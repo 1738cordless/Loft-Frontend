@@ -31,9 +31,18 @@ abstract class LoftActivity : ComponentActivity() {
     protected val screenId: Int
         get() = currentScreenId
 
+    protected val isWindowAttached: Boolean
+        get() = window?.peekDecorView()?.isAttachedToWindow == true
+
+    /**
+     * Prefers [getDisplay] (API 30+), which ActivityThread updates immediately when Android
+     * reparents an activity onto another display; [View.getDisplay] on the decor view can lag
+     * behind on the old display until the next traversal. Uses [Window.peekDecorView] so calling
+     * this early never forces DecorView installation before [onCreate].
+     */
     protected fun resolveDisplayId(): Int =
-        window?.decorView?.display?.displayId
-            ?: display?.displayId
+        display?.displayId
+            ?: window?.peekDecorView()?.display?.displayId
             ?: Display.DEFAULT_DISPLAY
 
     protected fun refreshScreenId(): Int {
@@ -73,11 +82,13 @@ abstract class LoftActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         refreshScreenId()
+        window?.peekDecorView()?.post { refreshScreenId() }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         refreshScreenId()
+        window?.peekDecorView()?.post { refreshScreenId() }
     }
 
     override fun onStart() {
@@ -94,6 +105,11 @@ abstract class LoftActivity : ComponentActivity() {
         hideSystemBars()
     }
 
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        if (isTopResumedActivity) refreshScreenId()
+    }
+
     override fun onPause() {
         app.focus.reset()
         super.onPause()
@@ -102,6 +118,7 @@ abstract class LoftActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
+            refreshScreenId()
             app.host = this
             hideSystemBars()
         } else {

@@ -35,7 +35,12 @@ class AppContainer(val context: Context) {
     val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val settings = JsonStore(context.filesDir.resolve("settings.json"), LoftSettings.serializer(), LoftSettings(), io)
-    val screens = Screens(context)
+    val screens = Screens(context) {
+        if (secondScreenRefused) {
+            secondScreenRefused = false
+            DebugLog.add("Screens", "display topology changed; cleared refused flag")
+        }
+    }
     val status = DeviceStatus(context)
     val feedback = Feedback(
         SoundPlayer(context, io) { settings.state.value },
@@ -88,7 +93,10 @@ class AppContainer(val context: Context) {
             }.distinctUntilChanged().collect {
                 roles = it
                 isReady = true
-                DebugLog.add("Screens", "stage on ${it.stageId}, hands on ${it.handsId ?: it.stageId}")
+                DebugLog.add(
+                    "Screens",
+                    "stage on ${it.stageId}, hands on ${it.handsId ?: it.stageId} (main=$mainDisplayId, refused=$secondScreenRefused, displays=${screens.all.size})",
+                )
             }
         }
     }

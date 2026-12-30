@@ -1,8 +1,11 @@
 package dev.cordless.loft.dual
 
+import android.app.ActivityManager
 import android.app.ActivityOptions
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.Display
 import androidx.compose.runtime.getValue
@@ -40,18 +43,38 @@ internal fun secondScreenAction(
     return SecondScreenAction.Launch(target, closeExistingFirst = closeFirst)
 }
 
+/**
+ * Whether [MainActivity.onStop] represents genuinely leaving Loft (so the second screen should
+ * close once the stop settles) versus staying behind an app Loft launched or rotating/recreating.
+ */
+internal fun shouldCloseSecondOnStop(
+    isChangingConfigurations: Boolean,
+    keepSecondScreen: Boolean,
+    wasBehindApp: Boolean,
+    shownForMs: Long,
+    glimpseMs: Long = 1500L,
+): Boolean {
+    val wasGlimpse = wasBehindApp && shownForMs < glimpseMs
+    val behindApp = keepSecondScreen || wasGlimpse
+    return !isChangingConfigurations && !behindApp
+}
+
 /** Loft itself. On dual-screen devices it also opens [SecondScreenActivity] on the other display. */
 class MainActivity : LoftActivity() {
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var pendingClose: Runnable? = null
     private var shownAt = 0L
     private var isBehindApp = false
+    private var leftLoft = false
     private var launchingDisplayId = Display.INVALID_DISPLAY
     private var launchingAt = 0L
     private var restoreSecondOnResume = false
     private var relaunchTick by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        app.mainDisplayId = resolveDisplayId()
         super.onCreate(savedInstanceState)
+        app.mainDisplayId = screenId
+        DebugLog.add("Screens", "main activity created on display $screenId")
         lifecycleScope.launch {
             // Wait until MainActivity is RESUMED so we never race a launcher (e.g. iiSU) transition
             // on the opposite display, and so explicit re-launches restore a covered second screen
@@ -66,56 +89,126 @@ class MainActivity : LoftActivity() {
     }
 
     override fun onNewIntent(intent: Intent) {
+        cancelPendingClose()
+        leftLoft = false
+        launchingDisplayId = Display.INVALID_DISPLAY
         restoreSecondOnResume = true
+        if (app.secondScreenRefused) {
+            app.secondScreenRefused = false
+            DebugLog.add("Screens", "relaunch intent; retrying second screen")
+        }
         super.onNewIntent(intent)
+        DebugLog.add("Screens", "main activity onNewIntent on display $screenId")
         relaunchTick++
     }
 
     override fun onScreenIdChanged(newId: Int) {
         app.mainDisplayId = newId
+        launchingDisplayId = Display.INVALID_DISPLAY
         DebugLog.add("Screens", "main activity moved to display $newId")
     }
 
     override fun onStart() {
+        cancelPendingClose()
         super.onStart()
         shownAt = SystemClock.uptimeMillis()
         app.mainDisplayId = screenId
+        if (leftLoft) {
+            leftLoft = false
+            // Returning to Loft from a launcher (e.g. iiSU) may bring the task to front without
+            // delivering onNewIntent; restore the second screen and retry any prior refusal.
+            restoreSecondOnResume = true
+            if (app.secondScreenRefused) {
+                app.secondScreenRefused = false
+                DebugLog.add("Screens", "returning to Loft; retrying second screen")
+            }
+        }
         app.screens.refresh()
         app.feedback.sounds.hush()
         app.updater.checkIfDue()
+    }
+
+    override fun onResume() {
+        cancelPendingClose()
+        super.onResume()
+        app.mainDisplayId = screenId
     }
 
     override fun onStop() {
         super.onStop()
         launchingDisplayId = Display.INVALID_DISPLAY
         restoreSecondOnResume = false
+        val shownFor = SystemClock.uptimeMillis() - shownAt
         // Some apps close one of their pages and open the next, and Loft shows for a moment in between.
-        val wasGlimpse = isBehindApp && SystemClock.uptimeMillis() - shownAt < GLIMPSE
-        isBehindApp = app.keepSecondScreen || wasGlimpse
-        // Leaving Loft leaves both screens, unless Loft itself just opened something on this one.
-        if (!isChangingConfigurations && !isBehindApp) SecondScreenActivity.close()
+        val wasGlimpse = isBehindApp && shownFor < GLIMPSE
+        val keep = app.keepSecondScreen
+        val shouldClose = shouldCloseSecondOnStop(isChangingConfigurations, keep, isBehindApp, shownFor, GLIMPSE)
+        isBehindApp = keep || wasGlimpse
         app.keepSecondScreen = false
+        DebugLog.add(
+            "Screens",
+            "main stopped on $screenId (changingConfig=$isChangingConfigurations, keep=$keep, behindApp=$isBehindApp, close=$shouldClose)",
+        )
+        // Leaving Loft leaves both screens, unless Loft itself just opened something on this one.
+        if (shouldClose) {
+            leftLoft = true
+            scheduleSecondScreenClose()
+        }
+    }
+
+    override fun onDestroy() {
+        cancelPendingClose()
+        if (!isChangingConfigurations && !isBehindApp) {
+            SecondScreenActivity.close()
+        }
+        super.onDestroy()
+    }
+
+    private fun scheduleSecondScreenClose() {
+        cancelPendingClose()
+        val task = Runnable {
+            pendingClose = null
+            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && !isChangingConfigurations && !isBehindApp) {
+                DebugLog.add("Screens", "closing second screen after main left foreground")
+                SecondScreenActivity.close()
+            }
+        }
+        pendingClose = task
+        // Defer briefly so a display reparent or iiSU transition (onStop -> onStart) never kills
+        // the second screen, while genuinely leaving Loft still cleans up promptly.
+        mainHandler.postDelayed(task, CLOSE_DELAY)
+    }
+
+    private fun cancelPendingClose() {
+        pendingClose?.let {
+            mainHandler.removeCallbacks(it)
+            pendingClose = null
+        }
     }
 
     private fun syncSecondScreen(roles: ScreenRoles, mainId: Int) {
         val restoreIfCovered = restoreSecondOnResume
         restoreSecondOnResume = false
+        val currentSecond = SecondScreenActivity.currentDisplayId()
+        val secondVisible = SecondScreenActivity.isVisible()
         when (
             val action = secondScreenAction(
                 roles = roles,
                 mainDisplayId = mainId,
-                currentSecondDisplayId = SecondScreenActivity.currentDisplayId(),
-                isSecondVisible = SecondScreenActivity.isVisible(),
+                currentSecondDisplayId = currentSecond,
+                isSecondVisible = secondVisible,
                 restoreIfCovered = restoreIfCovered,
             )
         ) {
             SecondScreenAction.None -> Unit
             SecondScreenAction.Close -> {
+                DebugLog.add("Screens", "closing second screen on $currentSecond (single-screen mode)")
                 launchingDisplayId = Display.INVALID_DISPLAY
                 SecondScreenActivity.close()
             }
             is SecondScreenAction.Launch -> {
                 if (action.closeExistingFirst) {
+                    DebugLog.add("Screens", "closing second screen on $currentSecond before launching on ${action.displayId}")
                     launchingDisplayId = Display.INVALID_DISPLAY
                     SecondScreenActivity.close()
                 }
@@ -140,18 +233,25 @@ class MainActivity : LoftActivity() {
                     Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
                     Intent.FLAG_ACTIVITY_NO_ANIMATION,
             )
+        val allowed = getSystemService(ActivityManager::class.java)
+            ?.isActivityStartAllowedOnDisplay(this, displayId, intent)
         try {
             startActivity(intent, ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle())
-            DebugLog.add("Screens", "opening the second screen on $displayId")
+            DebugLog.add("Screens", "opening second screen on $displayId from main=$screenId (allowed=$allowed)")
         } catch (e: SecurityException) {
             launchingDisplayId = Display.INVALID_DISPLAY
             DebugLog.add("Screens", "display $displayId refused Loft: ${e.message}")
             app.secondScreenRefused = true
+        } catch (e: IllegalArgumentException) {
+            launchingDisplayId = Display.INVALID_DISPLAY
+            DebugLog.add("Screens", "display $displayId unavailable for Loft: ${e.message}")
+            app.screens.refresh()
         }
     }
 
     private companion object {
         const val GLIMPSE = 1500L
-        const val LAUNCH_COOLDOWN = 400L
+        const val CLOSE_DELAY = 350L
+        const val LAUNCH_COOLDOWN = 1000L
     }
 }

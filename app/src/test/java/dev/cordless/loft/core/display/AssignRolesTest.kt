@@ -18,9 +18,10 @@ class AssignRolesTest {
         heightPx: Int = 900,
         xDpi: Float = 300f,
         yDpi: Float = 300f,
+        state: Int = Display.STATE_ON,
     ) = ScreenInfo(
         id = id, name = "Screen $id", widthPx = widthPx, heightPx = heightPx, densityDpi = 300, xDpi = xDpi, yDpi = yDpi,
-        refreshRate = 60f, rotation = 0, flags = flags, state = Display.STATE_ON, isExternal = external,
+        refreshRate = 60f, rotation = 0, flags = flags, state = state, isExternal = external,
     )
 
     private val large = screen(0, 5f)
@@ -136,6 +137,24 @@ class AssignRolesTest {
                 connectionToSinkType = DeviceProductInfo.CONNECTION_TO_SINK_BUILT_IN,
             ),
         )
+        // Built-in secondary panel is never external, even with odd diagonal or name
+        assertFalse(
+            isExternalDisplay(
+                displayId = 4,
+                name = "Built-in Screen",
+                diagonalInches = 24f,
+                connectionToSinkType = DeviceProductInfo.CONNECTION_TO_SINK_BUILT_IN,
+            ),
+        )
+        // Small handheld USB-C add-on behind a passthrough DP hub/bridge reports small EDID diagonal
+        assertFalse(
+            isExternalDisplay(
+                displayId = 2,
+                name = "HDMI Screen",
+                diagonalInches = 5.5f,
+                connectionToSinkType = DeviceProductInfo.CONNECTION_TO_SINK_TRANSITIVE,
+            ),
+        )
         // Primary display is never external
         assertFalse(
             isExternalDisplay(
@@ -176,12 +195,20 @@ class AssignRolesTest {
                 connectionToSinkType = DeviceProductInfo.CONNECTION_TO_SINK_DIRECT,
             ),
         )
-        // Dock / AVR transitive link
+        // Dock / AVR transitive link with missing or monitor-sized EDID
         assertTrue(
             isExternalDisplay(
                 displayId = 3,
                 name = "Display",
-                diagonalInches = 6f,
+                diagonalInches = null,
+                connectionToSinkType = DeviceProductInfo.CONNECTION_TO_SINK_TRANSITIVE,
+            ),
+        )
+        assertTrue(
+            isExternalDisplay(
+                displayId = 3,
+                name = "Display",
+                diagonalInches = 13.8f,
                 connectionToSinkType = DeviceProductInfo.CONNECTION_TO_SINK_TRANSITIVE,
             ),
         )
@@ -193,6 +220,34 @@ class AssignRolesTest {
                 diagonalInches = 5f,
                 connectionToSinkType = null,
             ),
+        )
+    }
+
+    @Test
+    fun `bogus physical dpi on high-density handheld panels is ignored while real TVs stay detected`() {
+        // Handheld 1240x1080 @ 420dpi with broken EDID xDpi/yDpi=72 would otherwise compute 22.8" (TV)
+        assertNull(trustedDiagonalInches(1240, 1080, densityDpi = 420, xDpi = 72f, yDpi = 72f))
+        assertNull(trustedDiagonalInches(1920, 1080, densityDpi = 320, xDpi = 25.4f, yDpi = 25.4f))
+        // Absurdly huge diagonal from 1 dpi fallback
+        assertNull(trustedDiagonalInches(1920, 1080, densityDpi = 160, xDpi = 1f, yDpi = 1f))
+        // Real 3.92" AYN Thor bottom panel
+        val thor = trustedDiagonalInches(1240, 1080, densityDpi = 420, xDpi = 420f, yDpi = 420f)!!
+        assertEquals(3.92f, thor, 0.05f)
+        // Real 55" 1080p TV (densityDpi 160)
+        val tv1080 = trustedDiagonalInches(1920, 1080, densityDpi = 160, xDpi = 40f, yDpi = 40f)!!
+        assertEquals(55.07f, tv1080, 0.1f)
+        // Real 55" 4K TV (densityDpi 320, pixel count > 2.5M)
+        val tv4k = trustedDiagonalInches(3840, 2160, densityDpi = 320, xDpi = 80f, yDpi = 80f)!!
+        assertEquals(55.07f, tv4k, 0.1f)
+    }
+
+    @Test
+    fun `assignRoles prefers an active secondary display over an off one`() {
+        val offDisplay = screen(2, 4f, state = Display.STATE_OFF)
+        val onDisplay = screen(4, 3f, state = Display.STATE_ON)
+        assertEquals(
+            ScreenRoles(0, 4),
+            assignRoles(listOf(large, offDisplay, onDisplay), mainId = 0, allowSecond = true, swapped = false),
         )
     }
 }

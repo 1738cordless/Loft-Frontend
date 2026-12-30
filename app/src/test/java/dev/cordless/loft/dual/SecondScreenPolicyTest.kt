@@ -1,7 +1,10 @@
 package dev.cordless.loft.dual
 
+import android.view.Display
 import dev.cordless.loft.core.display.ScreenRoles
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SecondScreenPolicyTest {
@@ -79,6 +82,78 @@ class SecondScreenPolicyTest {
         assertEquals(
             SecondScreenAction.Launch(displayId = 0, closeExistingFirst = true),
             secondScreenAction(dual, mainDisplayId = 4, currentSecondDisplayId = 4, isSecondVisible = true),
+        )
+    }
+
+    @Test
+    fun `second screen verification distinguishes firmware refusal from main moving onto its display`() {
+        assertEquals(
+            SecondDisplayCheck.Ok,
+            checkSecondDisplay(actualDisplayId = 4, mainDisplayId = 0, targetDisplayId = 4),
+        )
+        // Main moved onto display 4 where SecondScreenActivity was legitimately launched:
+        // must close cleanly without poisoning secondScreenRefused.
+        assertEquals(
+            SecondDisplayCheck.CloseWithoutRefusing,
+            checkSecondDisplay(actualDisplayId = 4, mainDisplayId = 4, targetDisplayId = 4),
+        )
+        // Firmware ignored setLaunchDisplayId(4) and placed SecondScreenActivity onto main display 0.
+        assertEquals(
+            SecondDisplayCheck.RefuseAndClose,
+            checkSecondDisplay(actualDisplayId = 0, mainDisplayId = 0, targetDisplayId = 4),
+        )
+        assertEquals(
+            SecondDisplayCheck.RefuseAndClose,
+            checkSecondDisplay(actualDisplayId = 0, mainDisplayId = 0, targetDisplayId = Display.INVALID_DISPLAY),
+        )
+    }
+
+    @Test
+    fun `stop close policy keeps second screen when Loft launched an app and closes when leaving Loft`() {
+        // Leaving Loft to Home / iiSU closes the second screen.
+        assertTrue(
+            shouldCloseSecondOnStop(
+                isChangingConfigurations = false,
+                keepSecondScreen = false,
+                wasBehindApp = false,
+                shownForMs = 5000L,
+            ),
+        )
+        // Configuration change never closes the second screen.
+        assertFalse(
+            shouldCloseSecondOnStop(
+                isChangingConfigurations = true,
+                keepSecondScreen = false,
+                wasBehindApp = false,
+                shownForMs = 5000L,
+            ),
+        )
+        // Launching a game/app on MainActivity's display keeps the second screen alive.
+        assertFalse(
+            shouldCloseSecondOnStop(
+                isChangingConfigurations = false,
+                keepSecondScreen = true,
+                wasBehindApp = false,
+                shownForMs = 5000L,
+            ),
+        )
+        // Brief glimpse between pages of a running app keeps the second screen alive.
+        assertFalse(
+            shouldCloseSecondOnStop(
+                isChangingConfigurations = false,
+                keepSecondScreen = false,
+                wasBehindApp = true,
+                shownForMs = 400L,
+            ),
+        )
+        // After genuinely returning to Loft and then leaving to Home/iiSU, close the second screen.
+        assertTrue(
+            shouldCloseSecondOnStop(
+                isChangingConfigurations = false,
+                keepSecondScreen = false,
+                wasBehindApp = true,
+                shownForMs = 3000L,
+            ),
         )
     }
 }

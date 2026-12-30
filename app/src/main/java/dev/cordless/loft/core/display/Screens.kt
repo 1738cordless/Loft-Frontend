@@ -68,7 +68,8 @@ data class ScreenRoles(val stageId: Int, val handsId: Int?) {
  */
 fun assignRoles(screens: List<ScreenInfo>, mainId: Int, allowSecond: Boolean, swapped: Boolean): ScreenRoles {
     val main = screens.firstOrNull { it.id == mainId }
-    val other = screens.firstOrNull { it.id != mainId && !it.isPrivate && !it.isExternal }
+    val candidates = screens.filter { it.id != mainId && !it.isPrivate && !it.isExternal }
+    val other = candidates.firstOrNull { it.state != Display.STATE_OFF } ?: candidates.firstOrNull()
     if (!allowSecond || main == null || other == null) return ScreenRoles(mainId, null)
     val (first, second) = listOf(main, other).sortedBy { it.id }
     val secondIsLarger = if (first.areaInches > 0f && second.areaInches > 0f) {
@@ -80,15 +81,43 @@ fun assignRoles(screens: List<ScreenInfo>, mainId: Int, allowSecond: Boolean, sw
 }
 
 /**
+ * Computes physical diagonal in inches when the reported x/y DPI look physically plausible, or
+ * null when EDID physical dimensions are missing or clearly bogus.
+ *
+ * Some handheld DisplayHALs report bogus physical DPI (e.g. 25.4 or 72 dpi on a 320-420 dpi
+ * panel) when EDID physical dimensions are absent or scaled incorrectly, which would falsely
+ * inflate a 4"-6" handheld panel into a 25"+ TV.
+ */
+internal fun trustedDiagonalInches(
+    widthPx: Int,
+    heightPx: Int,
+    densityDpi: Int,
+    xDpi: Float,
+    yDpi: Float,
+): Float? {
+    if (widthPx <= 0 || heightPx <= 0 || xDpi <= 0f || yDpi <= 0f) return null
+    val pixels = widthPx.toLong() * heightPx.toLong()
+    val bogusHandheldDpi = pixels <= HANDHELD_MAX_PIXELS &&
+        densityDpi >= HIGH_DENSITY_HANDHELD_DPI &&
+        (xDpi < densityDpi * MIN_TRUSTED_DPI_RATIO || yDpi < densityDpi * MIN_TRUSTED_DPI_RATIO)
+    if (bogusHandheldDpi) return null
+    val diag = hypot(widthPx / xDpi, heightPx / yDpi)
+    return diag.takeIf { it in MIN_VALID_DIAGONAL_INCHES..MAX_VALID_DIAGONAL_INCHES }
+}
+
+/**
  * Distinguishes an external TV, desktop monitor, or wireless cast from the second half of a
  * dual-screen handheld.
  *
+ * Built-in panels ([DeviceProductInfo.CONNECTION_TO_SINK_BUILT_IN]) are never external.
  * Handheld second screens (e.g. AYN Thor's DP-bridged bottom panel or the Retroid Dual Screen
- * USB-C add-on) often report [DeviceProductInfo.CONNECTION_TO_SINK_DIRECT], carry generic
+ * USB-C add-on) often report [DeviceProductInfo.CONNECTION_TO_SINK_DIRECT] (or even
+ * [DeviceProductInfo.CONNECTION_TO_SINK_TRANSITIVE] through a USB-C/DP bridge IC), carry generic
  * Snapdragon DisplayHAL names like "HDMI Screen", and fall back to 160 dpi (13.8" at 1080p) or
  * 0 dpi when EDID physical dimensions are absent. Filtering monitor/TV-sized panels (18"+),
- * transitive dock/AVR links, wireless/virtual displays, and explicit TV names keeps handheld
- * dual-screen attachments working without mistaking a TV or desktop monitor for a second half.
+ * transitive dock/AVR links without handheld-sized EDID, wireless/virtual displays, and explicit
+ * TV names keeps handheld dual-screen attachments working without mistaking a TV or desktop
+ * monitor for a second half.
  */
 internal fun isExternalDisplay(
     displayId: Int,
@@ -97,8 +126,11 @@ internal fun isExternalDisplay(
     connectionToSinkType: Int?,
 ): Boolean {
     if (displayId == Display.DEFAULT_DISPLAY) return false
+    if (connectionToSinkType == DeviceProductInfo.CONNECTION_TO_SINK_BUILT_IN) return false
     if (isVirtualOrWirelessName(name)) return true
-    if (connectionToSinkType == DeviceProductInfo.CONNECTION_TO_SINK_TRANSITIVE) return true
+    if (connectionToSinkType == DeviceProductInfo.CONNECTION_TO_SINK_TRANSITIVE) {
+        if (diagonalInches == null || diagonalInches >= HANDHELD_BRIDGE_MAX_INCHES) return true
+    }
     if (diagonalInches != null && diagonalInches >= EXTERNAL_MONITOR_INCHES) return true
     return diagonalInches == null && isTvLikeName(name)
 }
@@ -111,10 +143,19 @@ private fun isTvLikeName(name: String): Boolean =
 
 /** Safely above 1080p at Android's 160 dpi fallback (13.77"), while filtering 21"+ monitors and TVs. */
 private const val EXTERNAL_MONITOR_INCHES = 18f
+private const val HANDHELD_BRIDGE_MAX_INCHES = 10f
+private const val HANDHELD_MAX_PIXELS = 2_500_000L
+private const val HIGH_DENSITY_HANDHELD_DPI = 240
+private const val MIN_TRUSTED_DPI_RATIO = 0.4f
+private const val MIN_VALID_DIAGONAL_INCHES = 1f
+private const val MAX_VALID_DIAGONAL_INCHES = 120f
 private val VIRTUAL_OR_WIRELESS_NAMES = listOf("Miracast", "Wireless", "Cast", "Virtual", "DisplayLink")
 private val TV_LIKE_NAMES = listOf("TV", "Television")
 
-class Screens(context: Context) {
+class Screens(
+    context: Context,
+    private val onTopologyChanged: () -> Unit = {},
+) {
     private val manager = context.getSystemService(DisplayManager::class.java)
 
     var all by mutableStateOf(read())
@@ -123,9 +164,9 @@ class Screens(context: Context) {
     init {
         manager.registerDisplayListener(
             object : DisplayManager.DisplayListener {
-                override fun onDisplayAdded(displayId: Int) = refresh("added $displayId")
-                override fun onDisplayRemoved(displayId: Int) = refresh("removed $displayId")
-                override fun onDisplayChanged(displayId: Int) = refresh(null)
+                override fun onDisplayAdded(displayId: Int) = refresh("added $displayId", topologyChanged = true)
+                override fun onDisplayRemoved(displayId: Int) = refresh("removed $displayId", topologyChanged = true)
+                override fun onDisplayChanged(displayId: Int) = refresh(null, topologyChanged = false)
             },
             Handler(Looper.getMainLooper()),
         )
@@ -133,11 +174,21 @@ class Screens(context: Context) {
     }
 
     /** Re-reads the current displays from [DisplayManager]. Safe to call on resume or relaunch. */
-    fun refresh() = refresh(null)
+    fun refresh() = refresh(null, topologyChanged = false)
 
-    private fun refresh(what: String?) {
+    private fun refresh(what: String?, topologyChanged: Boolean) {
         what?.let { DebugLog.add("Screens", it) }
-        all = read()
+        val previousIds = all.map { it.id }.toSet()
+        val updated = read()
+        val changed = updated != all
+        all = updated
+        val currentIds = updated.map { it.id }.toSet()
+        if (topologyChanged || currentIds != previousIds) {
+            onTopologyChanged()
+        }
+        if (what != null || (changed && currentIds != previousIds)) {
+            logAll()
+        }
     }
 
     private fun logAll() {
@@ -145,9 +196,11 @@ class Screens(context: Context) {
             val info = all.firstOrNull { it.id == display.displayId } ?: return@forEach
             val conn = if (Build.VERSION.SDK_INT >= 31) display.deviceProductInfo?.connectionToSinkType else null
             val diag = info.diagonalInches?.let { String.format(java.util.Locale.ROOT, "%.1f\"", it) } ?: "?"
+            val xyDpi = String.format(java.util.Locale.ROOT, "%.0fx%.0f", info.xDpi, info.yDpi)
+            val flags = info.flagNames.joinToString(",").ifEmpty { "none" }
             DebugLog.add(
                 "Screens",
-                "${info.id} ${info.name} ${info.widthPx}x${info.heightPx} ${info.densityDpi}dpi diag=$diag conn=$conn external=${info.isExternal}",
+                "${info.id} ${info.name} ${info.widthPx}x${info.heightPx} ${info.densityDpi}dpi xy=$xyDpi diag=$diag conn=$conn state=${info.state} flags=$flags external=${info.isExternal}",
             )
         }
     }
@@ -162,11 +215,7 @@ class Screens(context: Context) {
         val isTurned = display.rotation == Surface.ROTATION_90 || display.rotation == Surface.ROTATION_270
         val widthPx = if (isTurned) mode.physicalHeight else mode.physicalWidth
         val heightPx = if (isTurned) mode.physicalWidth else mode.physicalHeight
-        val diagonal = if (metrics.xdpi > 0f && metrics.ydpi > 0f && widthPx > 0 && heightPx > 0) {
-            hypot(widthPx / metrics.xdpi, heightPx / metrics.ydpi)
-        } else {
-            null
-        }
+        val diagonal = trustedDiagonalInches(widthPx, heightPx, metrics.densityDpi, metrics.xdpi, metrics.ydpi)
         val connectionType = if (Build.VERSION.SDK_INT >= 31) {
             display.deviceProductInfo?.connectionToSinkType
         } else {
