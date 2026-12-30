@@ -166,7 +166,9 @@ private fun HandsPane(app: AppContainer) {
         Backdrop(session.screen.tint, hingeBelow = false)
         Column(Modifier.fillMaxSize()) {
             HandsContent(session, Modifier.weight(1f))
-            Box(Modifier.fillMaxWidth().padding(vertical = Space.x2), Alignment.Center) { Dock(app) }
+            if (session.place != Place.Setup) {
+                Box(Modifier.fillMaxWidth().padding(vertical = Space.x2), Alignment.Center) { Dock(app) }
+            }
         }
         MenuLayer(session)
     }
@@ -187,7 +189,7 @@ private fun SinglePane(app: AppContainer) {
             BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = Size.marginHands, vertical = Space.x2)) {
                 val isTight = maxWidth < RoomForThree
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Dock(app)
+                    if (session.place != Place.Setup) Dock(app)
                     HintRow(session.hints, isTight = isTight)
                 }
             }
@@ -408,4 +410,4 @@ private val DockButton = 34.dp
 private const val PLATE = 0.18f
 
 /** Places in the dock take these from the eight hues: blue and orange. */
-private val DockHues = listOf(0, 4)
+private val DockHues = listOf(0, 4, 2)

@@ -61,6 +61,11 @@ enum class ShelfName(@param:StringRes val label: Int) {
  * smaller, and it is large again when the shelf grows back.
  */
 @Serializable
+data class GamePin(val id: String, val systemId: String, val title: String) {
+    companion object { const val WIDGET = "game" }
+}
+
+@Serializable
 data class Tile(
     val id: String,
     val widget: String,
@@ -69,6 +74,7 @@ data class Tile(
     /** Null follows Loft's launch-screen setting. */
     val opensOn: LaunchPreference? = null,
     val picture: String? = null,
+    val game: GamePin? = null,
 )
 
 @Serializable

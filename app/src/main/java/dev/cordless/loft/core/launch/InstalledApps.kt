@@ -31,7 +31,7 @@ import kotlinx.coroutines.withContext
 import java.text.Collator
 
 /** [kind] is Android's own word for the app's category ("Game", "Video"), when it has one. */
-data class InstalledApp(val ref: AppRef, val kind: String?) {
+data class InstalledApp(val ref: AppRef, val kind: String?, val isGame: Boolean = false) {
     val key get() = "${ref.packageName}/${ref.activity}"
 }
 
@@ -116,6 +116,7 @@ class InstalledApps(private val context: Context, private val main: CoroutineSco
                 InstalledApp(
                     AppRef(activity.packageName, activity.name, info.loadLabel(packages).toString().trim()),
                     ApplicationInfo.getCategoryTitle(context, activity.applicationInfo.category)?.toString(),
+                    isGame = activity.applicationInfo.category == ApplicationInfo.CATEGORY_GAME,
                 )
             }
             .distinctBy { it.key }

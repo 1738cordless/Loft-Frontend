@@ -33,8 +33,7 @@ internal class LibraryActions(
 
     fun tapGame(game: Game) {
         state.enterGame(game.systemId, game.id)
-        state.openDetail()
-        finish(PadResult.Opened)
+        finish(app.session.playGame(game.id))
     }
 
     fun holdGame(game: Game) {

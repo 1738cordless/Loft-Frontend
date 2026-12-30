@@ -1,0 +1,163 @@
+package dev.cordless.loft.ui.screens.systems
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import dev.cordless.loft.AppContainer
+import dev.cordless.loft.R
+import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.data.scrape.ArtworkTarget
+import dev.cordless.loft.data.scrape.RunProgress
+import dev.cordless.loft.data.scrape.RunScope
+import dev.cordless.loft.data.scrape.RunState
+import dev.cordless.loft.ui.components.MenuSpec
+import dev.cordless.loft.ui.components.RowItem
+import dev.cordless.loft.ui.components.SheetFace
+import dev.cordless.loft.ui.components.text
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+
+/** Control the one foreground artwork job; closing a progress page never starts a second one. */
+internal class ArtworkQueue(private val app: AppContainer) {
+    private val session get() = app.session
+    private val art get() = app.library.artwork
+    private var progress by mutableStateOf(RunProgress())
+    private var busy by mutableStateOf(false)
+    private var failed by mutableStateOf(false)
+    private var enabled by mutableStateOf(app.artAccount.canScrape)
+    private var available by mutableStateOf(false)
+    private val underway get() = progress.state == RunState.Running || progress.state == RunState.WaitingForNetwork ||
+        progress.state == RunState.WaitingForWifi
+
+    init {
+        app.main.launch { app.artAccount.state.collect { enabled = app.artAccount.canScrape } }
+        app.main.launch {
+            art.volume.collectLatest { store ->
+                available = store != null
+                progress = store?.runner?.progress?.value ?: RunProgress()
+                store?.runner?.progress?.collect { progress = it }
+            }
+        }
+    }
+
+    fun game(target: ArtworkTarget, back: () -> Unit) {
+        configure(RunScope.Game(requireNotNull(target.gameId)), target.title, ArtworkChoice(), back) { }
+    }
+
+    fun system(id: String, name: String, choice: ArtworkChoice, back: () -> Unit, save: (ArtworkChoice) -> Unit) {
+        configure(RunScope.System(id), name, choice, back, save)
+    }
+
+    fun library(back: () -> Unit) = configure(RunScope.Everything, app.context.getString(R.string.find_all), ArtworkChoice(), back) { }
+
+    private fun configure(scope: RunScope, name: String, initial: ArtworkChoice, back: () -> Unit, save: (ArtworkChoice) -> Unit) {
+        var choice by mutableStateOf(initial)
+        fun edit(next: ArtworkChoice) { choice = next; save(next) }
+        lateinit var page: MenuSpec
+        fun reopen() = session.openMenu(page)
+        page = MenuSpec({ SheetFace(text(R.string.find_get), text(name)) }, onClosed = back) {
+            buildList {
+                if (progress.state != RunState.Idle) add(RowItem.Action(
+                    "progress", text(R.string.find_progress), icon = R.drawable.ic_download,
+                    value = text(R.string.find_count, progress.done, progress.total), goesDeeper = true,
+                ) { status(::reopen); PadResult.Opened })
+                for (kind in listOf(ArtKind.Cover, ArtKind.Icon, ArtKind.Logo, ArtKind.Background)) {
+                    add(RowItem.Toggle(kind.name, text(kind.label), text(kind.about), kind.icon, isOn = kind in choice.kinds) { on ->
+                        edit(choice.copy(kinds = if (on) choice.kinds + kind else choice.kinds - kind))
+                    })
+                }
+                add(RowItem.Choice(
+                    "scope", text(R.string.find_replace), text(R.string.find_protection), R.drawable.ic_list,
+                    options = listOf(text(R.string.systems_art_missing), text(R.string.systems_art_all)),
+                    selected = if (choice.missingOnly) 0 else 1,
+                ) { edit(choice.copy(missingOnly = it == 0)) })
+                when {
+                    !enabled -> add(RowItem.Action("key", text(R.string.find_account), text(R.string.find_key), R.drawable.ic_shield) {
+                        session.openArtSettings(); PadResult.Opened
+                    })
+                    !available -> add(RowItem.Action("storage", text(R.string.setup_storage), text(R.string.find_full), R.drawable.ic_folder) {
+                        session.dismissPages(); app.library.setup.open(true); PadResult.Opened
+                    })
+                    else -> add(RowItem.Action(
+                        "begin", text(R.string.find_start), text(R.string.find_bulk_help), R.drawable.ic_download,
+                        enabled = !underway && !busy && choice.media().isNotEmpty(), isFeature = true,
+                    ) {
+                        fun start() {
+                            val current = choice
+                            command { art.start(scope, current.media(), current.missingOnly) }
+                            status(::reopen)
+                        }
+                        if (progress.state == RunState.Paused || progress.state == RunState.Stopped) {
+                            confirm(R.string.find_new_run, ::reopen, ::start)
+                        } else start()
+                        PadResult.Opened
+                    })
+                }
+            }
+        }
+        reopen()
+    }
+
+    private fun command(job: suspend () -> Boolean) {
+        if (busy) return
+        busy = true
+        failed = false
+        app.main.launch {
+            try { failed = !job() }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { failed = true }
+            finally { busy = false }
+        }
+    }
+
+    private fun confirm(title: Int, back: () -> Unit, yes: () -> Unit) {
+        session.openMenu(MenuSpec(text(title), onClosed = back) {
+            listOf(
+                RowItem.Action("back", text(R.string.hint_back)) { session.closeMenu(); PadResult.WentBack },
+                RowItem.Action("yes", text(title), text(R.string.find_kept), R.drawable.ic_warning, isDanger = true) {
+                    yes(); PadResult.Selected
+                },
+            )
+        })
+    }
+
+    fun status(back: () -> Unit = {}) {
+        lateinit var page: MenuSpec
+        fun reopen() = session.openMenu(page)
+        page = MenuSpec({
+            val label = when {
+                failed -> R.string.find_failed
+                busy -> R.string.find_saving
+                else -> when (progress.state) {
+                    RunState.Idle -> R.string.find_idle
+                    RunState.Finished -> if (progress.total > 0) R.string.find_finished else R.string.find_nothing
+                    RunState.Paused -> R.string.find_paused
+                    RunState.WaitingForNetwork, RunState.WaitingForWifi -> R.string.find_offline
+                    RunState.Stopped -> progress.problem?.messageId ?: R.string.find_failed
+                    RunState.Running -> R.string.find_running
+                }
+            }
+            SheetFace(text(label), text(R.string.find_count, progress.done, progress.total))
+        }, onClosed = back) {
+            buildList {
+                add(RowItem.Header("counts", text(R.string.find_summary, progress.stored, progress.needsReview, progress.failed)))
+                val pending = progress.state == RunState.Paused || progress.state == RunState.Stopped
+                if (underway || pending) {
+                    add(RowItem.Action("pause", text(if (underway) R.string.find_pause else R.string.find_resume),
+                        icon = R.drawable.ic_download, enabled = !busy && (underway || enabled)) {
+                        val pause = underway
+                        command { if (pause) art.pause() else art.resume(); true }
+                        PadResult.Selected
+                    })
+                    add(RowItem.Action("cancel", text(R.string.find_stop), text(R.string.find_kept), R.drawable.ic_close, enabled = !busy) {
+                        confirm(R.string.find_stop, ::reopen) { command { art.cancel(); true }; reopen() }
+                        PadResult.Opened
+                    })
+                }
+                add(RowItem.Action("back", text(R.string.hint_back), text(R.string.find_kept)) { session.closeMenu(); PadResult.WentBack })
+            }
+        }
+        reopen()
+    }
+}

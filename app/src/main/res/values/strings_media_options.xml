@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="find_icons">Icons</string>
+    <string name="find_icons_help">Square shortcuts for games on Home.</string>
+    <string name="control_game_hint">Select for artwork, file details and launch options.</string>
+</resources>

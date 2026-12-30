@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_not_here">ROM not found</string>
+    <string name="library_no_emulator">No compatible emulator installed</string>
+    <string name="library_no_activity">Emulator unavailable</string>
+    <string name="library_file_type">This emulator can’t open this format</string>
+    <string name="library_file_path">Choose a local folder for this emulator</string>
+    <string name="library_incomplete">Some parts of this game are missing</string>
+    <string name="library_refused">Android couldn’t start this game</string>
+    <string name="library_quick_exit">The emulator closed right away</string>
+    <string name="library_choose_emulator">Launch with</string>
+    <string name="library_anyway">Try anyway</string>
+    <string name="library_parts_help">This game may need additional tracks or discs.</string>
+    <string name="library_emulator_screen">Let the emulator choose the screen</string>
+</resources>

@@ -1,0 +1,17 @@
+<resources>
+    <string name="shelf_activity_loading">Loading your library…</string>
+    <string name="shelf_continue_empty">Play a game to see it here</string>
+    <string name="shelf_added">Recently added</string>
+    <string name="shelf_added_about">Choose a game from your latest scans.</string>
+    <string name="shelf_added_empty">New games appear here after a scan</string>
+    <string name="shelf_play">Play</string>
+    <string name="shelf_choose">Choose game</string>
+    <string name="shelf_week">Last 7 days</string>
+    <string name="shelf_week_about">Daily playtime over the last seven days, including today.</string>
+    <string name="shelf_week_empty">No playtime in the last 7 days</string>
+    <string name="shelf_today">Today: %1$s</string>
+    <string name="shelf_under_minute">&lt;1m</string>
+    <string name="shelf_minutes">%1$dm</string>
+    <string name="shelf_hours">%1$dh</string>
+    <string name="shelf_duration">%1$dh %2$dm</string>
+</resources>

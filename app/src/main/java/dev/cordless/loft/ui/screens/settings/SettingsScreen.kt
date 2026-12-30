@@ -28,6 +28,11 @@ internal fun keyPanel(stage: Int, hands: Int?, secure: Set<Int>): Int? =
 class SettingsScreen(private val app: AppContainer) : LoftScreen {
     private val model = SettingsModel(AppSettingsHost(app))
 
+    internal fun openArt() {
+        model.sections.focusOn(Section.Art.name)
+        model.open(Section.Art)
+    }
+
     override val hints: List<Hint>
         get() = if (model.editingKey) emptyList() else listOfNotNull(
             model.verb?.let { Hint(PadButton.A, text(it)) { app.focus.press(PadAction.Open) } },

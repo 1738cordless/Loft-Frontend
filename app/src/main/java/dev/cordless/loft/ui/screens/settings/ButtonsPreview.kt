@@ -40,7 +40,7 @@ fun ButtonsPreview(style: GlyphStyle, width: Dp, height: Dp) {
     val enlarged = Density(density.density * scale.coerceAtMost(MAX_SCALE), fontScale = 1f)
     TakeTurns(style) { shown ->
         CompositionLocalProvider(LocalGlyphStyle provides shown, LocalDensity provides enlarged) {
-            if (isTall) TallButtons(shown) else WideButtons(shown)
+            if (isTall) TallButtons() else WideButtons()
         }
     }
 }
@@ -48,7 +48,7 @@ fun ButtonsPreview(style: GlyphStyle, width: Dp, height: Dp) {
 private const val MAX_SCALE = 2.25f
 
 @Composable
-private fun TallButtons(style: GlyphStyle) = Column(
+private fun TallButtons() = Column(
     Modifier.size(TallSet, TallSetHeight),
     Arrangement.spacedBy(Space.x4),
     Alignment.CenterHorizontally,
@@ -65,13 +65,13 @@ private fun TallButtons(style: GlyphStyle) = Column(
     }
     Row(Modifier.size(TallSet, DiamondSize), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Glyph(PadButton.Select)
-        FaceDiamond(style)
+        FaceDiamond()
         Glyph(PadButton.Start)
     }
 }
 
 @Composable
-private fun WideButtons(style: GlyphStyle) = Row(
+private fun WideButtons() = Row(
     Modifier.size(WideSet, DiamondSize),
     Arrangement.SpaceBetween,
     Alignment.CenterVertically,
@@ -81,7 +81,7 @@ private fun WideButtons(style: GlyphStyle) = Row(
         Glyph(PadButton.L1)
     }
     Glyph(PadButton.Select)
-    FaceDiamond(style)
+    FaceDiamond()
     Glyph(PadButton.Start)
     Column(Modifier.size(Size.iconSm * 2, DiamondSize), Arrangement.spacedBy(Space.x2, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         Glyph(PadButton.R2)
@@ -91,10 +91,9 @@ private fun WideButtons(style: GlyphStyle) = Row(
 
 /** Nintendo and Xbox put the same letters on opposite sides. */
 @Composable
-private fun FaceDiamond(style: GlyphStyle) = Box(Modifier.size(DiamondSize)) {
-    val nintendo = style == GlyphStyle.Nintendo
-    Glyph(if (nintendo) PadButton.X else PadButton.Y, Modifier.align(Alignment.TopCenter))
+private fun FaceDiamond() = Box(Modifier.size(DiamondSize)) {
+    Glyph(PadButton.Y, Modifier.align(Alignment.TopCenter))
     Glyph(PadButton.B, Modifier.align(Alignment.CenterEnd))
     Glyph(PadButton.A, Modifier.align(Alignment.BottomCenter))
-    Glyph(if (nintendo) PadButton.Y else PadButton.X, Modifier.align(Alignment.CenterStart))
+    Glyph(PadButton.X, Modifier.align(Alignment.CenterStart))
 }

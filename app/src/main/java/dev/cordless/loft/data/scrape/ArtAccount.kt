@@ -33,6 +33,17 @@ class ArtAccount internal constructor(
     val state = current.asStateFlow()
     private lateinit var keys: PlayerKeys
     private var checking: Job? = null
+    internal var beforeKeyChange: suspend () -> Unit = {}
+    internal val canScrape: Boolean
+        get() = current.value.let {
+            it.saved && !it.busy && it.status != KeyStatus.Refused && it.status != KeyStatus.StorageUnavailable
+        }
+
+    /** No key text is ever put into an observable value, saved state or a network image request. */
+    internal val artAccess = object : ScrapeAccounts {
+        override suspend fun steamGridDbKey() = if (canScrape) keys.steamGridDbKey()?.takeIf { canScrape } else null
+        override suspend fun screenScraper(): ScreenScraperAccount? = null
+    }
 
     init {
         scope.launch {
@@ -57,6 +68,7 @@ class ArtAccount internal constructor(
         current.value = before.copy(status = KeyStatus.Saving)
         scope.launch {
             val result = try {
+                if (before.saved) beforeKeyChange()
                 keys.saveSteamGridDb(input)
             } catch (_: SecurityException) {
                 KeyResult.NotSaved
@@ -103,6 +115,7 @@ class ArtAccount internal constructor(
         scope.launch {
             checking?.cancelAndJoin()
             val removed = try {
+                beforeKeyChange()
                 keys.removeSteamGridDb()
             } catch (_: SecurityException) {
                 false

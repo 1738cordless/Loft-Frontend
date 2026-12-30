@@ -17,6 +17,8 @@ import dev.cordless.loft.data.catalog.SystemDef
 import dev.cordless.loft.data.catalog.SystemEntry
 
 internal enum class Level { Systems, Games, Detail }
+internal enum class CollectionScope { Platforms, Games }
+internal enum class SelectionScope { Platform, Game, None }
 
 internal enum class Loading { Waiting, Ready, Failed }
 
@@ -29,6 +31,7 @@ internal class LibraryState(
     /** Milliseconds, for telling a long hold from a few quick presses. */
     private val clock: () -> Long,
     private val onSave: ((LibraryPrefs) -> LibraryPrefs) -> Unit = {},
+    private val onFavourite: ((String, Boolean) -> Unit)? = null,
 ) {
     var loading by mutableStateOf(Loading.Waiting)
         private set
@@ -99,7 +102,17 @@ internal class LibraryState(
     val gamesInShelfCross: Boolean
         get() = shelfView == LibraryView.Cross && gamesView(openSystemId) == LibraryView.Cross
 
-    fun isFavourite(game: Game): Boolean = game.id in prefs.of(game.systemId).favourites
+    val collectionScope get() = if (level == Level.Systems) CollectionScope.Platforms else CollectionScope.Games
+    val selectionScope get() = when {
+        system == null -> SelectionScope.None
+        level == Level.Systems -> SelectionScope.Platform
+        game != null -> SelectionScope.Game
+        else -> SelectionScope.None
+    }
+
+    private var liveFavourites by mutableStateOf<Set<String>?>(null)
+    fun syncFavourites(ids: Set<String>) { liveFavourites = ids }
+    fun isFavourite(game: Game): Boolean = game.id in (liveFavourites ?: prefs.of(game.systemId).favourites)
 
     val hasLongList: Boolean
         get() = when (level) {
@@ -108,14 +121,38 @@ internal class LibraryState(
             Level.Detail -> 0
         } > LONG_LIST
 
-    fun load(entries: List<SystemEntry>, saved: LibraryPrefs) {
+    /** Reconcile by identity, falling back to the neighbour when the last selected file disappears. */
+    fun load(entries: List<SystemEntry>, saved: LibraryPrefs, moves: Map<String, String> = emptyMap()) {
+        val oldSystem = focusedSystemId
+        val oldIndex = systemIndex
+        val oldGame = game?.id
+        val oldPosition = if (oldGame == null) 0 else gameIndex(oldSystem)
         shelves.clear()
-        this.entries = entries
+        this.entries = entries.filter { it.games.isNotEmpty() }
         prefs = saved
-        focusedSystemId = systems.firstOrNull()?.system?.id.orEmpty()
+        val kept = entry(oldSystem) != null
+        focusedSystemId = if (kept) oldSystem else systems.getOrNull(minOf(oldIndex, systems.lastIndex))?.system?.id.orEmpty()
         openSystemId = focusedSystemId
-        loading = if (entries.isEmpty()) Loading.Failed else Loading.Ready
+        if (!kept) {
+            level = Level.Systems
+            stayInCross = false
+        }
+        for ((systemId, gameId) in focusedGameIds.toMap()) {
+            moves[gameId]?.let { focusedGameIds[systemId] = it }
+        }
+        if (kept && oldGame != null) {
+            val items = games(oldSystem)
+            val previous = moves[oldGame] ?: oldGame
+            val retained = items.any { it.id == previous }
+            focusedGameIds[oldSystem] = if (retained) previous else items[minOf(oldPosition, items.lastIndex)].id
+            if (!retained && level == Level.Detail) level = Level.Games
+        }
+        column = null
+        badge = null
+        loading = Loading.Ready
     }
+
+    fun catalogFailed() { loading = Loading.Failed }
 
     fun edit(change: (LibraryPrefs) -> LibraryPrefs) {
         prefs = change(prefs)
@@ -269,7 +306,11 @@ internal class LibraryState(
         val add = !isFavourite(game)
         // Pins focus to this game before the list may be put in a new order.
         focusGame(game.systemId, game.id)
-        editSystem(game.systemId) { it.copy(favourites = if (add) it.favourites + game.id else it.favourites - game.id) }
+        if (onFavourite != null) {
+            onFavourite(game.id, add)
+        } else {
+            editSystem(game.systemId) { it.copy(favourites = if (add) it.favourites + game.id else it.favourites - game.id) }
+        }
         return if (add) PadResult.ToggledOn else PadResult.ToggledOff
     }
 
@@ -292,7 +333,7 @@ internal class LibraryState(
         // The order only depends on these two, so changing a cover size never sorts 500 games again.
         val order = derivedStateOf {
             val saved = prefs.of(systemId)
-            saved.sort to if (saved.sort == GameSort.FavouritesFirst) saved.favourites else emptySet()
+            saved.sort to if (saved.sort == GameSort.FavouritesFirst) (liveFavourites ?: saved.favourites) else emptySet()
         }
         val games = derivedStateOf { sorted(entry(systemId)?.games.orEmpty(), order.value.first, order.value.second) }
         val focus = derivedStateOf {

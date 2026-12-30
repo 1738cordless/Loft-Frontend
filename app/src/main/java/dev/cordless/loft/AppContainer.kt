@@ -16,12 +16,14 @@ import dev.cordless.loft.core.feedback.Feedback
 import dev.cordless.loft.core.feedback.Haptics
 import dev.cordless.loft.core.feedback.SoundPlayer
 import dev.cordless.loft.core.input.FocusController
+import dev.cordless.loft.core.launch.InstalledApps
 import dev.cordless.loft.core.settings.JsonStore
 import dev.cordless.loft.core.settings.LoftSettings
 import dev.cordless.loft.core.settings.SecondScreen
 import dev.cordless.loft.core.update.Updater
 import dev.cordless.loft.data.scrape.ArtAccount
 import dev.cordless.loft.ui.shell.LoftSession
+import dev.cordless.loft.ui.shell.Place
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -48,6 +50,8 @@ class AppContainer(val context: Context) {
         Haptics(context) { settings.state.value },
     )
     val updater = Updater(context, main, io, settings)
+    internal val library by lazy { LibraryHub(this) }
+    val installedApps by lazy { InstalledApps(context, main) }
     val artAccount by lazy { ArtAccount.on(context, main) }
 
     /** False for the few milliseconds it takes to read the saved settings. */
@@ -96,6 +100,7 @@ class AppContainer(val context: Context) {
     init {
         main.launch {
             settings.awaitLoaded()
+            if (!settings.value.setupDone) session.go(Place.Setup)
             combine(
                 settings.state,
                 snapshotFlow { Triple(screens.all, mainDisplayId, secondScreenRefused) },

@@ -30,8 +30,8 @@ import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.launch.AppLauncher
 import dev.cordless.loft.core.launch.AppRef
 import dev.cordless.loft.core.launch.InstalledApp
-import dev.cordless.loft.core.launch.InstalledApps
 import dev.cordless.loft.core.launch.LaunchDecision
+import dev.cordless.loft.core.launch.LaunchPreference
 import dev.cordless.loft.core.launch.LaunchOutcome
 import dev.cordless.loft.core.launch.LaunchScreen
 import dev.cordless.loft.core.launch.decideAppLaunch
@@ -61,9 +61,11 @@ import dev.cordless.loft.ui.screens.home.shelves.repaired
 import dev.cordless.loft.ui.screens.home.shelves.withNewTile
 import dev.cordless.loft.ui.screens.home.shelves.withTile
 import dev.cordless.loft.ui.screens.home.shelves.withoutTile
+import dev.cordless.loft.ui.screens.home.widgets.AddedWidget
 import dev.cordless.loft.ui.screens.home.widgets.AppWidget
 import dev.cordless.loft.ui.screens.home.widgets.ClockWidget
 import dev.cordless.loft.ui.screens.home.widgets.ContinueWidget
+import dev.cordless.loft.ui.screens.home.widgets.GameWidget
 import dev.cordless.loft.ui.screens.home.widgets.HomeWidgets
 import dev.cordless.loft.ui.screens.home.widgets.PhotoPicker
 import dev.cordless.loft.ui.screens.home.widgets.PictureProblem
@@ -71,6 +73,7 @@ import dev.cordless.loft.ui.screens.home.widgets.PictureStore
 import dev.cordless.loft.ui.screens.home.widgets.PictureWidget
 import dev.cordless.loft.ui.screens.home.widgets.PlaytimeWidget
 import dev.cordless.loft.ui.screens.home.widgets.RecentWidget
+import dev.cordless.loft.ui.screens.home.widgets.ShelfActivity
 import dev.cordless.loft.ui.screens.home.widgets.SystemsWidget
 import dev.cordless.loft.ui.screens.home.widgets.choosePlaying
 import dev.cordless.loft.ui.screens.home.widgets.firstLayout
@@ -82,6 +85,7 @@ import dev.cordless.loft.ui.theme.Motion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
 internal fun gridColumns(roles: ScreenRoles, screens: List<ScreenInfo>): Int {
@@ -93,7 +97,7 @@ internal fun gridColumns(roles: ScreenRoles, screens: List<ScreenInfo>): Int {
 /** Home shares one stage and picker between the free grid and the original shelves. */
 class HomeScreen(private val app: AppContainer) : LoftScreen {
     private val store = JsonStore(app.context.filesDir.resolve("home.json"), HomeLayout.serializer(), HomeLayout(), app.io)
-    private val apps = InstalledApps(app.context, app.main)
+    private val apps = app.installedApps
     private val pictures = PictureStore(app.context, app.main)
     private val photoPicker = PhotoPicker(app) { tileId, uri ->
         pictures.bring(uri, tileId) { name -> state.change { it.withTile(tileId) { old -> old.copy(picture = name) } } }
@@ -101,17 +105,19 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
     private val launcher = AppLauncher(app)
     private val moment = LaunchMoment()
 
+    private val activity = ShelfActivity(app) { app.session.go(Place.Systems); PadResult.Opened }
     private val widgets: HomeWidgets = run {
-        val goToSystems = { app.session.go(Place.Systems); PadResult.Opened }
         HomeWidgets(
             gallery = listOf(
-                ContinueWidget(goToSystems),
-                RecentWidget(goToSystems),
-                PlaytimeWidget(goToSystems),
+                ContinueWidget(activity),
+                RecentWidget(activity),
+                PlaytimeWidget(activity),
                 ClockWidget(app.status) { menus.open() },
-                SystemsWidget(goToSystems),
+                SystemsWidget(activity.systems),
                 PictureWidget(pictures, ::choosePicture),
+                AddedWidget(activity),
             ),
+            gameWidget = GameWidget(app),
             appWidget = AppWidget(app, apps, moment, ::launch) { tile, screen ->
                 state.change { it.withTile(tile.id) { old -> old.copy(opensOn = screen) } }
             },
@@ -148,6 +154,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
             val saved = store.state.value
             val loaded = if (saved.shelves.isEmpty()) firstLayout().copy(grid = saved.grid) else saved.repaired(widgets::knows)
             grid.load(loaded.grid)
+            launch { app.library.index.filterNotNull().collect { index -> grid.migrate(index.moves) } }
             state.load(loaded)
             if (saved.shelves.isNotEmpty() && saved.version < HomeLayout.CURRENT_VERSION) {
                 store.update { loaded }
@@ -294,8 +301,6 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
     private fun gridActive() = state.isLoaded && grid.enabled && !picker.isOpen &&
         app.session.screen === this && !app.session.menuOpen
 
-    private fun touchPage(page: Int) = browseGrid { grid.goTo(page) }
-
     private fun panGrid(first: Int) = browseGrid { grid.focus(grid.panTarget(first, gridColumns)) }
 
     private inline fun browseGrid(move: () -> Boolean) {
@@ -390,9 +395,14 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
 
     // Adding
 
+    private val pins = PinChooser(app, widgets, grid) { picker.open("grid", preferApps = true) }
+
+    internal fun pinApp(ref: AppRef, screen: LaunchPreference?) = if (!state.isLoaded) PadResult.Quiet else pins.pinFromLibrary(widgets.newTile(ref).copy(opensOn = screen))
+    internal fun pinGame(id: String) = if (!state.isLoaded) PadResult.Quiet else pins.pinGame(id, here = false)
+
     private fun openPicker(): PadResult {
         if (grid.enabled) {
-            picker.open("grid", preferApps = true)
+            pins.open()
             return PadResult.Opened
         }
         val shelf = state.focusedShelf ?: return PadResult.Quiet
@@ -609,6 +619,12 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
     @Composable
     override fun Hands(modifier: Modifier) {
         photoPicker.Register()
+        if (state.isLoaded && !grid.enabled) {
+            LaunchedEffect(activity) { activity.observe() }
+            if (picker.isOpen || state.layout.shelves.any { shelf -> shelf.tiles.any { it.widget == AddedWidget.ID } }) {
+                LaunchedEffect(activity) { activity.observeAdditions() }
+            }
+        }
         val reduced = Loft.reduceMotion
         val live = mayAnimate()
         AnimatedContent(
@@ -632,7 +648,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
                 if (adding) {
                     PickerView(picker, apps, active = picker.isOpen, pickerActions, Modifier.fillMaxSize(), appsOnly = grid.enabled)
                 } else if (grid.enabled) {
-                    HomeGridView(grid, widgets, gridColumns, ::touchGrid, ::touchPage, ::panGrid)
+                    HomeGridView(grid, widgets, gridColumns, ::touchGrid, ::panGrid)
                 } else {
                     ShelvesView(state, shelfActions, live, arriving?.id, Modifier.fillMaxSize())
                 }

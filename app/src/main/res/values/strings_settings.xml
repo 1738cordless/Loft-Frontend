@@ -20,7 +20,7 @@
     <string name="settings_theme_shiro">Shiro</string>
     <string name="settings_theme_kuro">Kuro</string>
     <string name="settings_buttons">Button layout</string>
-    <string name="settings_buttons_about">Nintendo: B opens, A goes back. Xbox: A opens, B goes back. X and Y stay the same.</string>
+    <string name="settings_buttons_about">Match the labels on your controller. The bottom button always opens and the right button goes back.</string>
     <string name="settings_buttons_nintendo">Nintendo</string>
     <string name="settings_buttons_xbox">Xbox</string>
     <string name="settings_motion">Reduce motion</string>

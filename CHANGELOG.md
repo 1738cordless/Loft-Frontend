@@ -2,6 +2,18 @@
 
 What changed for players, newest first.
 
+## 0.3.0 — Loft Dev
+
+- Pick internal or available SD storage for artwork, then select a ROM root with Android’s folder picker.
+  Setup can be skipped. Platforms starts empty and shows scanned games instead of samples.
+- Pin games and installed apps in the same Home grid. The strip at the top is gone; triggers still jump across it.
+- Open the Android tab for Apps, Games and Emulators. Nintendo labels now follow the physical Xbox button positions.
+- Press Start to edit the Platforms or Games collection. Select opens the focused item. Choose an emulator for a
+  platform or one game, inspect ROM details, and adjust square platform covers, logos and backgrounds.
+- Choose individual pictures or request selected artwork types for a platform’s games. Online art uses only
+  SteamGridDB with the player’s own key. Live matching and real emulator launches still need handheld testing.
+- [What still needs work](BACKLOG.md)
+
 ## 0.2.8
 
 - Open Settings → Game art → SteamGridDB to enter or paste your own key. Save checks it with a fixed test search on an unmetered connection.

@@ -16,8 +16,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class HomeNavigationTest {
-    @Test fun `dock has only the two destinations and settings is secondary`() {
-        assertEquals(listOf(Place.Home, Place.Systems), Place.dock)
+    @Test fun `dock has exactly three destinations without setup or settings`() {
+        assertEquals(listOf(Place.Home, Place.Systems, Place.Android), Place.dock)
+        assertEquals(false, Place.Setup.inDock)
         assertEquals(false, Place.Settings.inDock)
     }
 
@@ -50,21 +51,22 @@ class HomeNavigationTest {
         assertEquals(emptyList<Place>(), updates.opening(Place.Update, Place.Home))
     }
 
-    @Test fun `controller hints match the button that performs each action`() {
-        val keys = mapOf(
-            PadButton.A to KeyEvent.KEYCODE_BUTTON_A, PadButton.B to KeyEvent.KEYCODE_BUTTON_B,
-            PadButton.X to KeyEvent.KEYCODE_BUTTON_X, PadButton.Y to KeyEvent.KEYCODE_BUTTON_Y,
-        )
+    @Test fun `printed letters change but Android button positions keep their actions`() {
+        val positions = listOf(PadButton.A, PadButton.B, PadButton.X, PadButton.Y)
+        assertEquals(listOf(PadButton.B, PadButton.A, PadButton.Y, PadButton.X),
+            positions.map { it.forProfile(GlyphStyle.Nintendo) })
+        assertEquals(positions, positions.map { it.forProfile(GlyphStyle.Xbox) })
+    }
+
+    @Test fun `both profiles use the same Android keys including Home swap`() {
         for (style in GlyphStyle.entries) {
-            val open = if (style == GlyphStyle.Nintendo) PadButton.B else PadButton.A
-            assertEquals(open, PadButton.A.forProfile(style))
-            assertEquals(PadAction.Open, padActionFor(keys.getValue(open), style))
-            assertEquals(PadAction.Back, padActionFor(keys.getValue(PadButton.B.forProfile(style)), style))
-            assertEquals(PadButton.Y, PadButton.Y.forProfile(style))
-            assertEquals(PadAction.Options, padActionFor(KeyEvent.KEYCODE_BUTTON_X, style))
+            assertEquals(PadAction.Open, padActionFor(96, style))
+            assertEquals(PadAction.Back, padActionFor(97, style))
+            assertEquals(PadAction.Options, padActionFor(99, style))
+            assertEquals(null, padActionFor(KeyEvent.KEYCODE_BACK, style))
             assertEquals(PadAction.Open, padActionFor(KeyEvent.KEYCODE_ENTER, style))
             assertEquals(PadAction.Back, padActionFor(KeyEvent.KEYCODE_ESCAPE, style))
-            val y = padActionFor(KeyEvent.KEYCODE_BUTTON_Y, style)!!
+            val y = padActionFor(100, style)!!
             assertEquals(PadAction.Swap, Place.Home.route(y))
             assertEquals(PadAction.Favourite, Place.Systems.route(y))
         }

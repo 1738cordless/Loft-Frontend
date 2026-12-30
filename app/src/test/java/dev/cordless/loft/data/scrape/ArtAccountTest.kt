@@ -17,6 +17,31 @@ class ArtAccountTest {
         override fun open(sealed: ByteArray) = sealed.reversedArray()
     }
 
+    @Test fun `art requests lose access before replacement and removal drain active downloads`() = runTest {
+        val keys = PlayerKeys(temp.root.resolve("accounts"), sealer, kotlinx.coroutines.test.StandardTestDispatcher(testScheduler))
+        val account = ArtAccount(this, { keys }) { null }
+        runCurrent()
+        assertFalse(account.canScrape)
+        account.save("fixture")
+        runCurrent()
+        assertEquals(true, account.canScrape)
+        val drained = mutableListOf<KeyStatus>()
+        account.beforeKeyChange = {
+            assertFalse(account.canScrape)
+            assertEquals(null, account.artAccess.steamGridDbKey())
+            drained += account.state.value.status
+        }
+        account.save("changed")
+        runCurrent()
+        assertEquals(true, account.canScrape)
+        account.remove()
+        runCurrent()
+        assertEquals(listOf(KeyStatus.Saving, KeyStatus.Removing), drained)
+        assertFalse(account.canScrape)
+        assertEquals(null, account.artAccess.steamGridDbKey())
+        assertEquals(null, account.artAccess.screenScraper())
+    }
+
     @Test fun `load is silent, save checks once, retry and remove do not leave a live request`() = runTest {
         val keys = PlayerKeys(temp.root.resolve("accounts"), sealer, kotlinx.coroutines.test.StandardTestDispatcher(testScheduler))
         var calls = 0

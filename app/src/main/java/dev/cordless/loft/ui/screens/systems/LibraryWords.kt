@@ -52,6 +52,7 @@ internal val ArtKind.label: Int
         ArtKind.Background -> R.string.systems_art_background
         ArtKind.Logo -> R.string.systems_art_logo
         ArtKind.Screenshot -> R.string.systems_art_screenshot
+        ArtKind.Icon -> R.string.find_icons
     }
 
 @get:StringRes
@@ -60,6 +61,7 @@ internal val ArtKind.about: Int
         ArtKind.Cover -> R.string.systems_art_cover_about
         ArtKind.Background -> R.string.systems_art_background_about
         ArtKind.Logo -> R.string.systems_art_logo_about
+        ArtKind.Icon -> R.string.find_icons_help
         ArtKind.Screenshot -> R.string.systems_art_screenshot_about
     }
 
@@ -94,5 +96,6 @@ internal val ArtKind.icon: Int
         ArtKind.Cover -> R.drawable.ic_art
         ArtKind.Background -> R.drawable.ic_image
         ArtKind.Logo -> R.drawable.ic_rename
+        ArtKind.Icon -> R.drawable.ic_app
         ArtKind.Screenshot -> R.drawable.ic_monitor
     }

@@ -1,7 +1,6 @@
 package dev.cordless.loft.ui.screens.systems
 
 import android.os.SystemClock
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -9,6 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,6 +19,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -27,6 +30,9 @@ import androidx.compose.ui.unit.min
 import dev.cordless.loft.R
 import dev.cordless.loft.core.launch.LaunchPreference
 import dev.cordless.loft.data.catalog.SystemEntry
+import dev.cordless.loft.data.scrape.MediaKind
+import dev.cordless.loft.data.scrape.platformArtId
+import dev.cordless.loft.ui.components.LibraryPicture
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.lifted
@@ -34,7 +40,6 @@ import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.shell.LocalStageInsets
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
-import dev.cordless.loft.ui.theme.Shapes
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 import kotlinx.coroutines.delay
@@ -50,6 +55,12 @@ internal fun SystemsStage(state: LibraryState, launchScreen: LaunchPreference, m
     }
     val subject = rested(subjectOf(state) ?: return Box(modifier))
     Box(modifier) {
+        if (subject.look(state).background) {
+            LibraryPicture(
+                subject.artId, listOf(MediaKind.Hero),
+                Modifier.fillMaxSize().graphicsLayer { alpha = 0.22f }, ContentScale.Crop,
+            )
+        }
         BoxWithConstraints(
             Modifier.fillMaxSize().padding(LocalStageInsets.current)
                 .padding(horizontal = Size.marginStage, vertical = if (LocalSingleScreen.current) Space.x1 else Space.x2),
@@ -60,6 +71,11 @@ internal fun SystemsStage(state: LibraryState, launchScreen: LaunchPreference, m
         }
     }
 }
+
+private val Subject.artId: String get() = gameId ?: platformArtId(systemId)
+
+private fun Subject.look(state: LibraryState): ShelfLook =
+    if (gameId == null) state.prefs.shelf else state.prefs.of(systemId).look
 
 private fun subjectOf(state: LibraryState): Subject? {
     val systemId = state.system?.system?.id ?: return null
@@ -76,7 +92,6 @@ private fun Poster(subject: Subject, state: LibraryState, launchScreen: LaunchPr
     Row(Modifier.fillMaxSize(), Arrangement.spacedBy(Space.x6), Alignment.Bottom) {
         Column(Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(Space.x2), verticalAlignment = Alignment.CenterVertically) {
-                if (entry.isSample) SampleChip()
                 if (subject.count > 0) {
                     LoftText(
                         stringResource(R.string.systems_position, subject.index + 1, subject.count),
@@ -85,24 +100,26 @@ private fun Poster(subject: Subject, state: LibraryState, launchScreen: LaunchPr
                 }
             }
             Spacer(Modifier.weight(1f))
-            LoftText(
-                game?.title ?: entry.system.name, Loft.type.display, maxLines = if (height >= notesNeed() * 1.5f) 2 else 1,
-            )
-            LoftText(facts(entry, isGame = game != null, state, launchScreen), Loft.type.body, color = Loft.colors.textSecondary)
-            // On one shared screen the note is the first thing to give up its line.
-            if (entry.isSample && height >= notesNeed()) {
+            val title: @Composable () -> Unit = {
                 LoftText(
-                    stringResource(R.string.systems_sample_note), Loft.type.label,
-                    Modifier.padding(top = Space.x1), Loft.colors.textSecondary,
+                    game?.title ?: entry.system.name, Loft.type.display, Modifier.fillMaxWidth(),
+                    maxLines = if (height >= notesNeed() * 1.5f) 2 else 1,
                 )
             }
+            if (subject.look(state).marquee) {
+                LibraryPicture(
+                    subject.artId, listOf(MediaKind.Logo), Modifier.fillMaxWidth().heightIn(max = height * 0.45f),
+                    fallback = title,
+                )
+            } else title()
+            LoftText(facts(entry, isGame = game != null, state, launchScreen), Loft.type.body, color = Loft.colors.textSecondary)
         }
         val size = posterCover(width, height, if (game == null) SYSTEM_ASPECT else entry.system.coverAspect)
         Box(Modifier.align(Alignment.CenterVertically).lifted(coverRadius(size))) {
             if (game == null) {
                 SystemCover(entry.system, state.dressOf(entry.system), size)
             } else {
-                GameCover(game.title, entry.system.shortName, state.hueOf(entry.system.id), size)
+                GameCover(game, entry.system.shortName, state.hueOf(entry.system.id), size)
                 if (state.isFavourite(game)) FavouriteBadge()
             }
         }
@@ -126,18 +143,13 @@ internal fun posterCover(width: Dp, height: Dp, aspect: Float): DpSize {
 @Composable
 private fun facts(entry: SystemEntry, isGame: Boolean, state: LibraryState, launchScreen: LaunchPreference): String {
     if (isGame) {
-        return stringResource(R.string.systems_facts, entry.system.name, stringResource(R.string.systems_not_played))
+        return entry.system.name
     }
     val games = pluralStringResource(R.plurals.systems_games, entry.games.size, entry.games.size)
     if (LocalSingleScreen.current) return games
     val playOn = effectivePlatformScreen(state.prefs.of(entry.system.id).playOn, entry.system.playOn, launchScreen)
     return stringResource(R.string.systems_facts, games, stringResource(playOn.fact))
 }
-
-@Composable
-private fun SampleChip() = Box(
-    Modifier.background(Loft.colors.bgRaised, Shapes.md).padding(horizontal = Space.x2, vertical = Space.x1),
-) { LoftText(stringResource(R.string.systems_sample), Loft.type.label, color = Loft.colors.textSecondary) }
 
 /**
  * Follows [value] at once after a single move, but while moves come quickly it waits until they

@@ -1,0 +1,1170 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": "2026.12.0",
+  "emulators": [
+    {
+      "id": "eden",
+      "name": "Eden",
+      "packages": ["dev.eden.eden_emulator", "dev.legacy.eden_emulator", "dev.eden.eden_emulator.nightly"],
+      "officialSource": "https://eden-emu.dev/",
+      "status": "sourceVerified",
+      "systems": ["switch"],
+      "extensions": ["xci", "nsp", "nca", "nro", "nsz", "xcz"],
+      "profiles": [
+        {
+          "id": "view",
+          "activity": "org.yuzu.yuzu_emu.activities.EmulationActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/octet-stream",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://git.eden-emu.dev/eden-emu/eden/src/commit/b0af49172778b3a99fde10f8d164c0a2b88e4b00/src/android/app/src/main/AndroidManifest.xml",
+          "https://git.eden-emu.dev/eden-emu/eden/src/commit/b0af49172778b3a99fde10f8d164c0a2b88e4b00/src/android/app/build.gradle.kts",
+          "https://git.eden-emu.dev/eden-emu/eden/src/commit/b0af49172778b3a99fde10f8d164c0a2b88e4b00/src/android/app/src/main/java/org/yuzu/yuzu_emu/fragments/EmulationFragment.kt",
+          "https://git.eden-emu.dev/eden-emu/eden/src/commit/b0af49172778b3a99fde10f8d164c0a2b88e4b00/src/android/app/src/main/java/org/yuzu/yuzu_emu/model/Game.kt"
+        ],
+        "revision": "master b0af49172778b3a99fde10f8d164c0a2b88e4b00",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "Reads the game from the data address and checks its name for a known ending. The declared filter wants a content address and application/octet-stream. The build that borrows the package name of an unrelated game is left out on purpose. Needs its own keys and firmware, which Loft never supplies. Not run on a device yet."
+    },
+    {
+      "id": "eden-duo",
+      "name": "Eden Duo",
+      "packages": ["dev.igawa6.edenduo", "dev.igawa6.edenduo.dev"],
+      "officialSource": "https://github.com/igawa6/eden-duo",
+      "status": "sourceVerified",
+      "systems": ["switch"],
+      "extensions": ["xci", "nsp", "nca", "nro", "nsz", "xcz"],
+      "profiles": [
+        {
+          "id": "view",
+          "activity": "org.yuzu.yuzu_emu.activities.EmulationActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/octet-stream",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/igawa6/eden-duo/blob/7ccf38ac7638aa1719526d66b2b14107f05370f1/src/android/app/duo.gradle",
+          "https://github.com/igawa6/eden-duo/blob/7ccf38ac7638aa1719526d66b2b14107f05370f1/src/android/app/src/main/AndroidManifest.xml",
+          "https://github.com/igawa6/eden-duo/blob/7ccf38ac7638aa1719526d66b2b14107f05370f1/src/android/app/src/main/java/org/yuzu/yuzu_emu/fragments/EmulationFragment.kt",
+          "https://github.com/igawa6/eden-duo/blob/7ccf38ac7638aa1719526d66b2b14107f05370f1/src/android/app/src/main/java/org/yuzu/yuzu_emu/model/Game.kt",
+          "https://github.com/igawa6/eden-duo/blob/7ccf38ac7638aa1719526d66b2b14107f05370f1/dist/frontends/README.md"
+        ],
+        "revision": "v1.4.2 7ccf38ac7638aa1719526d66b2b14107f05370f1",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "A fork of Eden for devices with two screens, with its own package name, so it can be installed next to Eden. The package is set in duo.gradle and not in build.gradle.kts. Needs its own keys and firmware, which Loft never supplies. Not run on a device yet."
+    },
+    {
+      "id": "azahar-rf",
+      "name": "Azahar RF",
+      "packages": [
+        "io.github.rfandango.azahar"
+      ],
+      "officialSource": "https://github.com/rfandango/azahar-rf",
+      "status": "sourceVerified",
+      "systems": [
+        "n3ds"
+      ],
+      "extensions": [
+        "3ds",
+        "3dsx",
+        "app",
+        "axf",
+        "bcci",
+        "bcxi",
+        "cci",
+        "cxi",
+        "elf",
+        "z3dsx",
+        "zcci",
+        "zcxi"
+      ],
+      "profiles": [
+        {
+          "id": "view",
+          "activity": "org.citra.citra_emu.activities.EmulationActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/octet-stream",
+          "flags": [
+            "NEW_TASK"
+          ],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/rfandango/azahar-rf/blob/097eb754f0f2dad6801ae82d0f4f89fa800b7eb9/src/android/app/src/main/AndroidManifest.xml",
+          "https://github.com/rfandango/azahar-rf/blob/097eb754f0f2dad6801ae82d0f4f89fa800b7eb9/src/android/app/src/main/java/org/citra/citra_emu/utils/GameHelper.kt",
+          "https://github.com/rfandango/azahar-rf/blob/097eb754f0f2dad6801ae82d0f4f89fa800b7eb9/src/android/app/src/main/java/org/citra/citra_emu/model/Game.kt",
+          "https://github.com/rfandango/azahar-rf/blob/097eb754f0f2dad6801ae82d0f4f89fa800b7eb9/src/android/app/build.gradle.kts"
+        ],
+        "revision": "release 097eb754f, 097eb754f0f2dad6801ae82d0f4f89fa800b7eb9",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "A fork of Azahar with a package of its own, so both can be installed. It only supports devices with an Adreno GPU and calls itself experimental. Goes before Azahar, because a player who installed it wants it. Reads the data address. Not run on a device yet."
+    },
+    {
+      "id": "prism-native",
+      "name": "Prism Native",
+      "packages": [
+        "dev.nxnative.android.onyx"
+      ],
+      "officialSource": "https://github.com/1738cordless/Prism-Native",
+      "status": "sourceVerified",
+      "systems": [
+        "switch"
+      ],
+      "extensions": [
+        "nup",
+        "nsp",
+        "nutshell"
+      ],
+      "profiles": [
+        {
+          "id": "frontend",
+          "activity": "dev.peanuts.launch.LaunchActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "flags": [
+            "NEW_TASK"
+          ],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/1738cordless/Prism-Native/blob/98d185e61033cad4fecb61065f5f2bbdf8389069/android/app/src/main/AndroidManifest.xml",
+          "https://github.com/1738cordless/Prism-Native/blob/98d185e61033cad4fecb61065f5f2bbdf8389069/android/app/src/main/java/dev/nxnative/android/FrontendLaunch.java",
+          "https://github.com/1738cordless/Prism-Native/blob/98d185e61033cad4fecb61065f5f2bbdf8389069/android/app/src/main/java/dev/nxnative/android/Nup.java",
+          "https://github.com/1738cordless/Prism-Native/blob/98d185e61033cad4fecb61065f5f2bbdf8389069/android/app/src/main/java/dev/nxnative/android/PathUtil.java",
+          "https://github.com/1738cordless/Prism-Native/blob/98d185e61033cad4fecb61065f5f2bbdf8389069/android/app/build.gradle"
+        ],
+        "revision": "v0.4.23, 98d185e61033cad4fecb61065f5f2bbdf8389069",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "Its own door for frontends, without filters. It turns the address of a file on the device's storage or a card into a path itself and needs All files access for that, so Loft needs no path. A game that is not prepared yet opens its home screen instead. The ending has to be in small letters. Its Frontend folder holds one .nutshell file for each prepared game. Not run on a device yet."
+    },
+    {
+      "id": "azahar",
+      "name": "Azahar",
+      "packages": ["org.azahar_emu.azahar", "io.github.lime3ds.android"],
+      "officialSource": "https://azahar-emu.org/",
+      "status": "sourceVerified",
+      "systems": ["n3ds"],
+      "extensions": ["3ds", "3dsx", "app", "axf", "bcci", "bcxi", "cci", "cxi", "elf", "z3dsx", "zcci", "zcxi"],
+      "profiles": [
+        {
+          "id": "view",
+          "activity": "org.citra.citra_emu.activities.EmulationActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/octet-stream",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/azahar-emu/azahar/blob/ab42e9699edc0702d3b78ade53f749f832c2243f/src/android/app/src/main/AndroidManifest.xml",
+          "https://github.com/azahar-emu/azahar/blob/ab42e9699edc0702d3b78ade53f749f832c2243f/src/android/app/build.gradle.kts",
+          "https://github.com/azahar-emu/azahar/blob/ab42e9699edc0702d3b78ade53f749f832c2243f/src/android/app/src/main/java/org/citra/citra_emu/utils/GameHelper.kt",
+          "https://github.com/azahar-emu/azahar/blob/ab42e9699edc0702d3b78ade53f749f832c2243f/src/android/app/src/main/java/org/citra/citra_emu/model/Game.kt"
+        ],
+        "revision": "master ab42e9699edc0702d3b78ade53f749f832c2243f",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "Two builds: the direct download and the Google Play one. Both read the data address and open it through Android, so no file path is needed. Encrypted games are refused by the emulator itself. It places its own second screen. Not run on a device yet."
+    },
+    {
+      "id": "ppsspp",
+      "name": "PPSSPP",
+      "packages": ["org.ppsspp.ppssppgold", "org.ppsspp.ppsspp", "org.ppsspp.ppsspplegacy"],
+      "officialSource": "https://www.ppsspp.org/",
+      "status": "sourceVerified",
+      "systems": ["psp"],
+      "extensions": ["iso", "cso", "chd", "pbp", "elf", "prx"],
+      "profiles": [
+        {
+          "id": "view",
+          "activity": "org.ppsspp.ppsspp.PpssppActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/octet-stream",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        },
+        {
+          "id": "shortcut",
+          "activity": "org.ppsspp.ppsspp.PpssppActivity",
+          "action": "android.intent.action.MAIN",
+          "extras": {
+            "org.ppsspp.ppsspp.Shortcuts": { "type": "string", "value": "{file.uri}" }
+          },
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/hrydgard/ppsspp/blob/0c97b644f68aea66bd448b337c8daf79b40865de/android/AndroidManifest.xml",
+          "https://github.com/hrydgard/ppsspp/blob/0c97b644f68aea66bd448b337c8daf79b40865de/android/build.gradle.kts",
+          "https://github.com/hrydgard/ppsspp/blob/0c97b644f68aea66bd448b337c8daf79b40865de/android/src/org/ppsspp/ppsspp/PpssppActivity.java",
+          "https://github.com/hrydgard/ppsspp/blob/0c97b644f68aea66bd448b337c8daf79b40865de/Core/Loaders.cpp"
+        ],
+        "revision": "master 0c97b644f68aea66bd448b337c8daf79b40865de",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "The view filter only covers names with few dots, and Android 13 blocks a launch outside it. The second profile is the one PPSSPP uses for its own shortcuts and has no such limit; it is only tried when Android finds no match for the first. Not run on a device yet."
+    },
+    {
+      "id": "dolphin",
+      "name": "Dolphin",
+      "packages": ["org.dolphinemu.dolphinemu"],
+      "officialSource": "https://dolphin-emu.org/",
+      "status": "sourceVerified",
+      "systems": ["gc", "wii"],
+      "extensions": ["rvz", "iso", "gcm", "gcz", "ciso", "wia", "wbfs", "tgc", "nfs", "wad", "dol", "elf", "m3u"],
+      "profiles": [
+        {
+          "id": "discs",
+          "activity": "org.dolphinemu.dolphinemu.ui.main.MainActivity",
+          "action": "android.intent.action.MAIN",
+          "clip": "discs",
+          "flags": ["NEW_TASK", "CLEAR_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/dolphin-emu/dolphin/blob/eb282819b2cf1a1fe8dcfa58a36354a777b3c0d0/Source/Android/app/src/main/AndroidManifest.xml",
+          "https://github.com/dolphin-emu/dolphin/blob/eb282819b2cf1a1fe8dcfa58a36354a777b3c0d0/Source/Android/app/build.gradle.kts",
+          "https://github.com/dolphin-emu/dolphin/blob/eb282819b2cf1a1fe8dcfa58a36354a777b3c0d0/Source/Android/app/src/main/java/org/dolphinemu/dolphinemu/utils/StartupHandler.kt",
+          "https://github.com/dolphin-emu/dolphin/blob/eb282819b2cf1a1fe8dcfa58a36354a777b3c0d0/Source/Core/Core/Boot/Boot.cpp"
+        ],
+        "revision": "master eb282819b2cf1a1fe8dcfa58a36354a777b3c0d0",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "Every address in the clip data is taken as a disc, in order, so a playlist is handed over as its discs and never as the playlist. The activity only declares MAIN without data, and Android 13 blocks anything else, so the data address stays empty. Not run on a device yet."
+    },
+    {
+      "id": "melonds",
+      "name": "melonDS",
+      "packages": ["me.magnum.melonds", "me.magnum.melonds.nightly"],
+      "officialSource": "https://github.com/rafaelvcaetano/melonDS-android",
+      "status": "sourceVerified",
+      "systems": ["nds"],
+      "extensions": ["nds", "dsi", "zip", "7z"],
+      "profiles": [
+        {
+          "id": "launch-rom",
+          "activity": "me.magnum.melonds.ui.emulator.EmulatorActivity",
+          "action": "{package}.LAUNCH_ROM",
+          "extras": {
+            "uri": { "type": "string", "value": "{file.uri}" }
+          },
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/rafaelvcaetano/melonDS-android/blob/909647ba95ce903797e0112fedae570732bfd9cc/README.md",
+          "https://github.com/rafaelvcaetano/melonDS-android/blob/909647ba95ce903797e0112fedae570732bfd9cc/app/src/main/AndroidManifest.xml",
+          "https://github.com/rafaelvcaetano/melonDS-android/blob/909647ba95ce903797e0112fedae570732bfd9cc/app/build.gradle.kts",
+          "https://github.com/rafaelvcaetano/melonDS-android/blob/909647ba95ce903797e0112fedae570732bfd9cc/app/src/main/java/me/magnum/melonds/ui/emulator/model/LaunchArgs.kt"
+        ],
+        "revision": "master 909647ba95ce903797e0112fedae570732bfd9cc",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "The project prefers the data address, but its declared filter has no data, and Android 13 blocks a launch outside the filter. The uri extra is marked deprecated there and is still read. Games melonDS has not scanned keep their saves in its own folder. Not run on a device yet."
+    },
+    {
+      "id": "m64plus-fz",
+      "name": "M64Plus FZ",
+      "packages": ["org.mupen64plusae.v3.fzurita.pro", "org.mupen64plusae.v3.fzurita"],
+      "officialSource": "https://github.com/fzurita/mupen64plus-ae",
+      "status": "sourceVerified",
+      "systems": ["n64"],
+      "extensions": ["z64", "n64", "v64", "zip", "7z"],
+      "profiles": [
+        {
+          "id": "view",
+          "activity": "paulscode.android.mupen64plusae.SplashActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/octet-stream",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/fzurita/mupen64plus-ae/blob/5ba02de6e4820f63d284bf4467d74b65d5eb98d5/app/src/main/AndroidManifest.xml",
+          "https://github.com/fzurita/mupen64plus-ae/blob/5ba02de6e4820f63d284bf4467d74b65d5eb98d5/app/build.gradle",
+          "https://github.com/fzurita/mupen64plus-ae/blob/5ba02de6e4820f63d284bf4467d74b65d5eb98d5/app/src/main/java/paulscode/android/mupen64plusae/ActivityHelper.java",
+          "https://github.com/fzurita/mupen64plus-ae/blob/5ba02de6e4820f63d284bf4467d74b65d5eb98d5/app/src/main/java/paulscode/android/mupen64plusae/GalleryActivity.java"
+        ],
+        "revision": "fz-master-pro 5ba02de6e4820f63d284bf4467d74b65d5eb98d5",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "The activity that receives the game closes at once and passes only the address on, so the read permission may end early for a game it has not scanned itself. The filter does not cover names with extra dots, which Android 13 blocks. Not run on a device yet."
+    },
+    {
+      "id": "flycast",
+      "name": "Flycast",
+      "packages": ["com.flycast.emulator"],
+      "officialSource": "https://github.com/flyinghead/flycast",
+      "status": "sourceVerified",
+      "systems": ["dreamcast"],
+      "extensions": ["chd", "cdi"],
+      "profiles": [
+        {
+          "id": "view",
+          "activity": "com.flycast.emulator.NativeGLActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/octet-stream",
+          "flags": ["NEW_TASK", "CLEAR_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/flyinghead/flycast/blob/fca27f0acddac84e997ecf4bfb2e6e12a8df8ecc/shell/android-studio/flycast/src/main/AndroidManifest.xml",
+          "https://github.com/flyinghead/flycast/blob/fca27f0acddac84e997ecf4bfb2e6e12a8df8ecc/shell/android-studio/flycast/build.gradle.kts",
+          "https://github.com/flyinghead/flycast/blob/fca27f0acddac84e997ecf4bfb2e6e12a8df8ecc/shell/android-studio/flycast/src/main/java/com/flycast/emulator/BaseGLActivity.java",
+          "https://github.com/flyinghead/flycast/blob/fca27f0acddac84e997ecf4bfb2e6e12a8df8ecc/shell/android-studio/flycast/src/main/java/com/flycast/emulator/AndroidStorage.java"
+        ],
+        "revision": "master fca27f0acddac84e997ecf4bfb2e6e12a8df8ecc",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "The main activity only declares file addresses, so the exported activity behind it, which declares no filter, is used. GDI and CUE are left out: Flycast looks for their tracks through the folder, which it was not given. Not run on a device yet."
+    },
+    {
+      "id": "duckstation",
+      "name": "DuckStation",
+      "packages": ["com.github.stenzek.duckstation"],
+      "officialSource": "https://play.google.com/store/apps/details?id=com.github.stenzek.duckstation",
+      "status": "unverified",
+      "systems": ["psx"],
+      "extensions": ["chd", "pbp", "iso"],
+      "profiles": [
+        {
+          "id": "boot-path",
+          "activity": "com.github.stenzek.duckstation.EmulationActivity",
+          "action": "android.intent.action.VIEW",
+          "extras": {
+            "bootPath": { "type": "string", "value": "{file.uri}" }
+          },
+          "flags": ["NEW_TASK", "CLEAR_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://play.google.com/store/apps/details?id=com.github.stenzek.duckstation",
+          "https://github.com/stenzek/duckstation/blob/81da9be2d1040665ebfaf2db6d7fdb710a48a383/android/app/src/main/AndroidManifest.xml",
+          "https://github.com/stenzek/duckstation/blob/81da9be2d1040665ebfaf2db6d7fdb710a48a383/android/app/src/main/java/com/github/stenzek/duckstation/EmulationActivity.java",
+          "https://github.com/stenzek/duckstation/blob/81da9be2d1040665ebfaf2db6d7fdb710a48a383/android/app/src/main/java/com/github/stenzek/duckstation/FileHelper.java"
+        ],
+        "revision": "last public Android source, 2021-03-20, 81da9be2d1040665ebfaf2db6d7fdb710a48a383",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "Unverified: the Android source left the public repository in June 2021, so activity and extra are only known for that old version. The package name is confirmed by the store page. CUE and M3U are left out because their parts are looked up through the folder. Not run on a device yet."
+    },
+    {
+      "id": "armsx2",
+      "name": "ARMSX2",
+      "packages": ["com.armsx2"],
+      "officialSource": "https://github.com/ARMSX2/ARMSX2",
+      "status": "sourceVerified",
+      "systems": ["ps2"],
+      "extensions": ["iso", "chd", "cso", "zso", "gz", "bin", "img", "mdf", "nrg"],
+      "profiles": [
+        {
+          "id": "view",
+          "activity": "com.armsx2.Main",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/octet-stream",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/ARMSX2/ARMSX2/blob/bb6e453cfda9f5e92cb8c7c796273a5dda3acea7/platforms/android/app/src/main/AndroidManifest.xml",
+          "https://github.com/ARMSX2/ARMSX2/blob/bb6e453cfda9f5e92cb8c7c796273a5dda3acea7/platforms/android/app/build.gradle.kts",
+          "https://github.com/ARMSX2/ARMSX2/blob/bb6e453cfda9f5e92cb8c7c796273a5dda3acea7/platforms/android/app/src/main/java/com/armsx2/runtime/MainActivityRuntime.kt",
+          "https://github.com/ARMSX2/ARMSX2/blob/bb6e453cfda9f5e92cb8c7c796273a5dda3acea7/platforms/android/app/src/main/java/com/armsx2/data/library/LaunchFiles.kt"
+        ],
+        "revision": "master bb6e453cfda9f5e92cb8c7c796273a5dda3acea7",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "Playlists are left out because their discs are looked up through a folder ARMSX2 was given itself. Nightly builds may use another package name, which the source does not state. Needs its own BIOS, which Loft never supplies. Not run on a device yet."
+    },
+    {
+      "id": "play",
+      "name": "Play!",
+      "packages": ["com.virtualapplications.play"],
+      "officialSource": "https://purei.org/",
+      "status": "sourceVerified",
+      "systems": ["ps2"],
+      "extensions": ["iso", "cso", "isz", "bin", "elf"],
+      "profiles": [
+        {
+          "id": "view",
+          "activity": "com.virtualapplications.play.MainActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/octet-stream",
+          "flags": ["NEW_TASK", "CLEAR_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/jpd002/Play-/blob/fcca0c4ad8dc6cbc4f182194a067247a9c564f7c/build_android/src/main/AndroidManifest.xml",
+          "https://github.com/jpd002/Play-/blob/fcca0c4ad8dc6cbc4f182194a067247a9c564f7c/build_android/build.gradle",
+          "https://github.com/jpd002/Play-/blob/fcca0c4ad8dc6cbc4f182194a067247a9c564f7c/Source/ui_android/java/com/virtualapplications/play/MainActivity.java"
+        ],
+        "revision": "master fcca0c4ad8dc6cbc4f182194a067247a9c564f7c",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "CHD is not in the endings the app declares, so it is left out. The filter does not cover names with extra dots, which Android 13 blocks. Not run on a device yet."
+    },
+    {
+      "id": "cemu",
+      "name": "Cemu",
+      "packages": ["info.cemu.cemu"],
+      "officialSource": "https://github.com/SSimco/Cemu",
+      "status": "sourceVerified",
+      "systems": ["wiiu"],
+      "extensions": ["wud", "wux", "wua", "wuhb", "rpx"],
+      "profiles": [
+        {
+          "id": "view",
+          "activity": "info.cemu.cemu.emulation.EmulationActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/octet-stream",
+          "flags": ["NEW_TASK", "CLEAR_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/SSimco/Cemu/blob/7c2324eda01a3974ff89aa1e4ee7a594d278662a/src/android/app/src/main/AndroidManifest.xml",
+          "https://github.com/SSimco/Cemu/blob/7c2324eda01a3974ff89aa1e4ee7a594d278662a/src/android/app/build.gradle.kts",
+          "https://github.com/SSimco/Cemu/blob/7c2324eda01a3974ff89aa1e4ee7a594d278662a/src/android/app/src/main/java/info/cemu/cemu/emulation/EmulationActivity.kt"
+        ],
+        "revision": "android 7c2324eda01a3974ff89aa1e4ee7a594d278662a",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "The Android port lives in its developer's own repository, not in the main Cemu one. The filter does not cover names with extra dots, which Android 13 blocks. Not run on a device yet."
+    },
+    {
+      "id": "nes-emu",
+      "name": "NES.emu",
+      "packages": ["com.explusalpha.NesEmu"],
+      "officialSource": "https://www.explusalpha.com/",
+      "status": "sourceVerified",
+      "systems": ["nes", "fds"],
+      "extensions": ["nes", "fds", "unf", "unif", "zip", "7z"],
+      "profiles": [
+        {
+          "id": "view",
+          "activity": "com.imagine.BaseActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/octet-stream",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        },
+        {
+          "id": "archive-type",
+          "activity": "com.imagine.BaseActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/zip",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/NES.emu/metadata/conf.mk",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/EmuFramework/metadata/conf.mk",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/imagine/tools/genAndroidMeta.sh",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/imagine/src/base/android/imagine-v9/src/main/java/com/imagine/BaseActivity.java"
+        ],
+        "revision": "master 1c12fac5ce49badaadff2e2f210dcc30b89f4943",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "The app reads only the address, never the declared type. The second profile uses the archive type from its other filter, for names with extra dots that Android 13 would block; it is only tried when Android finds no match for the first. Not run on a device yet."
+    },
+    {
+      "id": "snes9x-ex-plus",
+      "name": "Snes9x EX+",
+      "packages": ["com.explusalpha.Snes9xPlus"],
+      "officialSource": "https://www.explusalpha.com/",
+      "status": "sourceVerified",
+      "systems": ["snes"],
+      "extensions": ["sfc", "smc", "swc", "fig", "bs", "st", "mgd", "zip", "7z"],
+      "profiles": [
+        {
+          "id": "view",
+          "activity": "com.imagine.BaseActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/octet-stream",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        },
+        {
+          "id": "archive-type",
+          "activity": "com.imagine.BaseActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/zip",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/Snes9x/metadata/conf.mk",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/EmuFramework/metadata/conf.mk",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/imagine/tools/genAndroidMeta.sh",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/imagine/src/base/android/imagine-v9/src/main/java/com/imagine/BaseActivity.java"
+        ],
+        "revision": "master 1c12fac5ce49badaadff2e2f210dcc30b89f4943",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "The app reads only the address, never the declared type. The second profile uses the archive type from its other filter, for names with extra dots that Android 13 would block; it is only tried when Android finds no match for the first. Not run on a device yet."
+    },
+    {
+      "id": "gbc-emu",
+      "name": "GBC.emu",
+      "packages": ["com.explusalpha.GbcEmu"],
+      "officialSource": "https://www.explusalpha.com/",
+      "status": "sourceVerified",
+      "systems": ["gb", "gbc"],
+      "extensions": ["gb", "gbc", "dmg", "zip", "7z"],
+      "profiles": [
+        {
+          "id": "view",
+          "activity": "com.imagine.BaseActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/octet-stream",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        },
+        {
+          "id": "archive-type",
+          "activity": "com.imagine.BaseActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/zip",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/GBC.emu/metadata/conf.mk",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/EmuFramework/metadata/conf.mk",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/imagine/tools/genAndroidMeta.sh",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/imagine/src/base/android/imagine-v9/src/main/java/com/imagine/BaseActivity.java"
+        ],
+        "revision": "master 1c12fac5ce49badaadff2e2f210dcc30b89f4943",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "The app reads only the address, never the declared type. The second profile uses the archive type from its other filter, for names with extra dots that Android 13 would block; it is only tried when Android finds no match for the first. Not run on a device yet."
+    },
+    {
+      "id": "gba-emu",
+      "name": "GBA.emu",
+      "packages": ["com.explusalpha.GbaEmu"],
+      "officialSource": "https://www.explusalpha.com/",
+      "status": "sourceVerified",
+      "systems": ["gba"],
+      "extensions": ["gba", "mb", "zip", "7z"],
+      "profiles": [
+        {
+          "id": "view",
+          "activity": "com.imagine.BaseActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/octet-stream",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        },
+        {
+          "id": "archive-type",
+          "activity": "com.imagine.BaseActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/zip",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/GBA.emu/metadata/conf.mk",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/EmuFramework/metadata/conf.mk",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/imagine/tools/genAndroidMeta.sh",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/imagine/src/base/android/imagine-v9/src/main/java/com/imagine/BaseActivity.java"
+        ],
+        "revision": "master 1c12fac5ce49badaadff2e2f210dcc30b89f4943",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "The app reads only the address, never the declared type. The second profile uses the archive type from its other filter, for names with extra dots that Android 13 would block; it is only tried when Android finds no match for the first. Not run on a device yet."
+    },
+    {
+      "id": "md-emu",
+      "name": "MD.emu",
+      "packages": ["com.explusalpha.MdEmu"],
+      "officialSource": "https://www.explusalpha.com/",
+      "status": "sourceVerified",
+      "systems": ["megadrive", "mastersystem", "segacd"],
+      "extensions": ["md", "gen", "smd", "sms", "chd", "iso", "zip", "7z"],
+      "profiles": [
+        {
+          "id": "view",
+          "activity": "com.imagine.BaseActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/octet-stream",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        },
+        {
+          "id": "archive-type",
+          "activity": "com.imagine.BaseActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/zip",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/MD.emu/metadata/conf.mk",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/EmuFramework/metadata/conf.mk",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/imagine/tools/genAndroidMeta.sh",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/imagine/src/base/android/imagine-v9/src/main/java/com/imagine/BaseActivity.java"
+        ],
+        "revision": "master 1c12fac5ce49badaadff2e2f210dcc30b89f4943",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "The app reads only the address, never the declared type. The second profile uses the archive type from its other filter, for names with extra dots that Android 13 would block; it is only tried when Android finds no match for the first. Not run on a device yet."
+    },
+    {
+      "id": "saturn-emu",
+      "name": "Saturn.emu",
+      "packages": ["com.explusalpha.SaturnEmu"],
+      "officialSource": "https://www.explusalpha.com/",
+      "status": "sourceVerified",
+      "systems": ["saturn"],
+      "extensions": ["chd", "zip", "7z"],
+      "profiles": [
+        {
+          "id": "view",
+          "activity": "com.imagine.BaseActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/octet-stream",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        },
+        {
+          "id": "archive-type",
+          "activity": "com.imagine.BaseActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/zip",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/Saturn.emu/metadata/conf.mk",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/EmuFramework/metadata/conf.mk",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/imagine/tools/genAndroidMeta.sh",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/imagine/src/base/android/imagine-v9/src/main/java/com/imagine/BaseActivity.java"
+        ],
+        "revision": "master 1c12fac5ce49badaadff2e2f210dcc30b89f4943",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "The app reads only the address, never the declared type. The second profile uses the archive type from its other filter, for names with extra dots that Android 13 would block; it is only tried when Android finds no match for the first. Not run on a device yet."
+    },
+    {
+      "id": "pce-emu",
+      "name": "PCE.emu",
+      "packages": ["com.PceEmu"],
+      "officialSource": "https://www.explusalpha.com/",
+      "status": "sourceVerified",
+      "systems": ["pcengine"],
+      "extensions": ["pce", "chd", "zip", "7z"],
+      "profiles": [
+        {
+          "id": "view",
+          "activity": "com.imagine.BaseActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/octet-stream",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        },
+        {
+          "id": "archive-type",
+          "activity": "com.imagine.BaseActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/zip",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/PCE.emu/metadata/conf.mk",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/EmuFramework/metadata/conf.mk",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/imagine/tools/genAndroidMeta.sh",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/imagine/src/base/android/imagine-v9/src/main/java/com/imagine/BaseActivity.java"
+        ],
+        "revision": "master 1c12fac5ce49badaadff2e2f210dcc30b89f4943",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "The app reads only the address, never the declared type. The second profile uses the archive type from its other filter, for names with extra dots that Android 13 would block; it is only tried when Android finds no match for the first. Its Android package id differs from its sisters; the build file and the store page agree on it. Not run on a device yet."
+    },
+    {
+      "id": "ngp-emu",
+      "name": "NGP.emu",
+      "packages": ["com.explusalpha.NgpEmu"],
+      "officialSource": "https://www.explusalpha.com/",
+      "status": "sourceVerified",
+      "systems": ["ngp", "ngpc"],
+      "extensions": ["ngp", "ngc", "npc", "zip", "7z"],
+      "profiles": [
+        {
+          "id": "view",
+          "activity": "com.imagine.BaseActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/octet-stream",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        },
+        {
+          "id": "archive-type",
+          "activity": "com.imagine.BaseActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/zip",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/NGP.emu/metadata/conf.mk",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/EmuFramework/metadata/conf.mk",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/imagine/tools/genAndroidMeta.sh",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/imagine/src/base/android/imagine-v9/src/main/java/com/imagine/BaseActivity.java"
+        ],
+        "revision": "master 1c12fac5ce49badaadff2e2f210dcc30b89f4943",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "The app reads only the address, never the declared type. The second profile uses the archive type from its other filter, for names with extra dots that Android 13 would block; it is only tried when Android finds no match for the first. Not run on a device yet."
+    },
+    {
+      "id": "swan-emu",
+      "name": "Swan.emu",
+      "packages": ["com.explusalpha.SwanEmu"],
+      "officialSource": "https://www.explusalpha.com/",
+      "status": "sourceVerified",
+      "systems": ["wonderswan", "wonderswancolor"],
+      "extensions": ["ws", "wsc", "zip", "7z"],
+      "profiles": [
+        {
+          "id": "view",
+          "activity": "com.imagine.BaseActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/octet-stream",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        },
+        {
+          "id": "archive-type",
+          "activity": "com.imagine.BaseActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/zip",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/Swan.emu/metadata/conf.mk",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/EmuFramework/metadata/conf.mk",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/imagine/tools/genAndroidMeta.sh",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/imagine/src/base/android/imagine-v9/src/main/java/com/imagine/BaseActivity.java"
+        ],
+        "revision": "master 1c12fac5ce49badaadff2e2f210dcc30b89f4943",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "The app reads only the address, never the declared type. The second profile uses the archive type from its other filter, for names with extra dots that Android 13 would block; it is only tried when Android finds no match for the first. Not run on a device yet."
+    },
+    {
+      "id": "lynx-emu",
+      "name": "Lynx.emu",
+      "packages": ["com.explusalpha.LynxEmu"],
+      "officialSource": "https://www.explusalpha.com/",
+      "status": "sourceVerified",
+      "systems": ["atarilynx"],
+      "extensions": ["lnx", "lyx", "zip", "7z"],
+      "profiles": [
+        {
+          "id": "view",
+          "activity": "com.imagine.BaseActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/octet-stream",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        },
+        {
+          "id": "archive-type",
+          "activity": "com.imagine.BaseActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/zip",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/Lynx.emu/metadata/conf.mk",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/EmuFramework/metadata/conf.mk",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/imagine/tools/genAndroidMeta.sh",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/imagine/src/base/android/imagine-v9/src/main/java/com/imagine/BaseActivity.java"
+        ],
+        "revision": "master 1c12fac5ce49badaadff2e2f210dcc30b89f4943",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "The app reads only the address, never the declared type. The second profile uses the archive type from its other filter, for names with extra dots that Android 13 would block; it is only tried when Android finds no match for the first. Not run on a device yet."
+    },
+    {
+      "id": "2600-emu",
+      "name": "2600.emu",
+      "packages": ["com.explusalpha.A2600Emu"],
+      "officialSource": "https://www.explusalpha.com/",
+      "status": "sourceVerified",
+      "systems": ["atari2600"],
+      "extensions": ["a26", "zip", "7z"],
+      "profiles": [
+        {
+          "id": "view",
+          "activity": "com.imagine.BaseActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/octet-stream",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        },
+        {
+          "id": "archive-type",
+          "activity": "com.imagine.BaseActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/zip",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/2600.emu/metadata/conf.mk",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/EmuFramework/metadata/conf.mk",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/imagine/tools/genAndroidMeta.sh",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/imagine/src/base/android/imagine-v9/src/main/java/com/imagine/BaseActivity.java"
+        ],
+        "revision": "master 1c12fac5ce49badaadff2e2f210dcc30b89f4943",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "The app reads only the address, never the declared type. The second profile uses the archive type from its other filter, for names with extra dots that Android 13 would block; it is only tried when Android finds no match for the first. Not run on a device yet."
+    },
+    {
+      "id": "retroarch",
+      "name": "RetroArch",
+      "packages": ["com.retroarch.aarch64", "com.retroarch", "com.retroarch.ra32"],
+      "officialSource": "https://www.retroarch.com/",
+      "status": "sourceVerified",
+      "cores": [
+        {
+          "id": "mesen",
+          "name": "Mesen",
+          "systems": ["nes", "fds"],
+          "extensions": ["nes", "fds", "unf", "unif", "zip", "7z"]
+        },
+        {
+          "id": "fceumm",
+          "name": "FCEUmm",
+          "systems": ["nes", "fds"],
+          "extensions": ["nes", "fds", "unf", "unif", "zip", "7z"]
+        },
+        {
+          "id": "nestopia",
+          "name": "Nestopia",
+          "systems": ["nes", "fds"],
+          "extensions": ["nes", "fds", "unf", "unif", "zip", "7z"]
+        },
+        {
+          "id": "snes9x",
+          "name": "Snes9x",
+          "systems": ["snes"],
+          "extensions": ["sfc", "smc", "swc", "fig", "bs", "st", "zip", "7z"]
+        },
+        {
+          "id": "bsnes",
+          "name": "bsnes",
+          "systems": ["snes"],
+          "extensions": ["sfc", "smc", "swc", "fig", "bs", "zip", "7z"]
+        },
+        {
+          "id": "mupen64plus_next_gles3",
+          "name": "Mupen64Plus-Next",
+          "systems": ["n64"],
+          "extensions": ["z64", "n64", "v64", "ndd", "zip", "7z"]
+        },
+        {
+          "id": "parallel_n64",
+          "name": "ParaLLEl N64",
+          "systems": ["n64"],
+          "extensions": ["z64", "n64", "v64", "ndd", "zip", "7z"]
+        },
+        {
+          "id": "gambatte",
+          "name": "Gambatte",
+          "systems": ["gb", "gbc"],
+          "extensions": ["gb", "gbc", "dmg", "zip", "7z"]
+        },
+        {
+          "id": "mgba",
+          "name": "mGBA",
+          "systems": ["gb", "gbc", "gba"],
+          "extensions": ["gb", "gbc", "gba", "zip", "7z"]
+        },
+        {
+          "id": "vbam",
+          "name": "VBA-M",
+          "systems": ["gb", "gbc", "gba"],
+          "extensions": ["gb", "gbc", "gba", "dmg", "zip", "7z"]
+        },
+        {
+          "id": "melondsds",
+          "name": "melonDS DS",
+          "systems": ["nds"],
+          "extensions": ["nds", "ids", "dsi", "zip", "7z"]
+        },
+        {
+          "id": "desmume",
+          "name": "DeSmuME",
+          "systems": ["nds"],
+          "extensions": ["nds", "ids", "zip", "7z"]
+        },
+        {
+          "id": "genesis_plus_gx",
+          "name": "Genesis Plus GX",
+          "systems": ["megadrive", "mastersystem", "gamegear", "segacd"],
+          "extensions": ["md", "gen", "smd", "bin", "68k", "sms", "gg", "sg", "cue", "iso", "chd", "m3u", "zip", "7z"]
+        },
+        {
+          "id": "picodrive",
+          "name": "PicoDrive",
+          "systems": ["megadrive", "mastersystem", "gamegear", "segacd", "sega32x"],
+          "extensions": ["md", "gen", "smd", "bin", "68k", "32x", "sms", "gg", "sg", "cue", "iso", "chd", "m3u", "zip", "7z"]
+        },
+        {
+          "id": "swanstation",
+          "name": "SwanStation",
+          "systems": ["psx"],
+          "extensions": ["chd", "cue", "pbp", "m3u", "iso", "bin", "img"]
+        },
+        {
+          "id": "pcsx_rearmed",
+          "name": "PCSX ReARMed",
+          "systems": ["psx"],
+          "extensions": ["chd", "cue", "pbp", "m3u", "iso", "bin", "img"]
+        },
+        {
+          "id": "mednafen_psx_hw",
+          "name": "Beetle PSX HW",
+          "systems": ["psx"],
+          "extensions": ["chd", "cue", "pbp", "m3u", "bin"]
+        },
+        {
+          "id": "ppsspp",
+          "name": "PPSSPP",
+          "systems": ["psp"],
+          "extensions": ["iso", "cso", "chd", "pbp", "elf", "prx"]
+        },
+        {
+          "id": "dolphin",
+          "name": "Dolphin",
+          "systems": ["gc", "wii"],
+          "extensions": ["rvz", "iso", "gcm", "gcz", "ciso", "wia", "wbfs", "tgc", "wad", "dol", "elf", "m3u"]
+        },
+        {
+          "id": "flycast",
+          "name": "Flycast",
+          "systems": ["dreamcast"],
+          "extensions": ["chd", "cdi", "gdi", "cue", "m3u"]
+        },
+        {
+          "id": "mednafen_saturn",
+          "name": "Beetle Saturn",
+          "systems": ["saturn"],
+          "extensions": ["chd", "cue", "ccd", "m3u"]
+        },
+        {
+          "id": "yabasanshiro",
+          "name": "YabaSanshiro",
+          "systems": ["saturn"],
+          "extensions": ["chd", "cue", "ccd", "iso"]
+        },
+        {
+          "id": "mednafen_pce_fast",
+          "name": "Beetle PCE Fast",
+          "systems": ["pcengine"],
+          "extensions": ["pce", "cue", "ccd", "chd", "m3u", "zip", "7z"]
+        },
+        {
+          "id": "mednafen_ngp",
+          "name": "Beetle NeoPop",
+          "systems": ["ngp", "ngpc"],
+          "extensions": ["ngp", "ngc", "ngpc", "npc", "zip", "7z"]
+        },
+        {
+          "id": "mednafen_wswan",
+          "name": "Beetle Cygne",
+          "systems": ["wonderswan", "wonderswancolor"],
+          "extensions": ["ws", "wsc", "zip", "7z"]
+        },
+        {
+          "id": "mednafen_vb",
+          "name": "Beetle VB",
+          "systems": ["virtualboy"],
+          "extensions": ["vb", "vboy", "bin", "zip", "7z"]
+        },
+        {
+          "id": "stella",
+          "name": "Stella",
+          "systems": ["atari2600"],
+          "extensions": ["a26", "bin", "zip", "7z"]
+        },
+        {
+          "id": "prosystem",
+          "name": "ProSystem",
+          "systems": ["atari7800"],
+          "extensions": ["a78", "bin", "zip", "7z"]
+        },
+        {
+          "id": "handy",
+          "name": "Handy",
+          "systems": ["atarilynx"],
+          "extensions": ["lnx", "lyx", "zip", "7z"]
+        }
+      ],
+      "profiles": [
+        {
+          "id": "core",
+          "activity": "com.retroarch.browser.retroactivity.RetroActivityFuture",
+          "action": "android.intent.action.MAIN",
+          "extras": {
+            "ROM": { "type": "string", "value": "{file.path}" },
+            "LIBRETRO": { "type": "string", "value": "/data/data/{package}/cores/{core}_libretro_android.so" },
+            "CONFIGFILE": { "type": "string", "value": "/storage/emulated/0/Android/data/{package}/files/retroarch.cfg" },
+            "DATADIR": { "type": "string", "value": "/data/data/{package}" },
+            "SDCARD": { "type": "string", "value": "/storage/emulated/0" },
+            "EXTERNAL": { "type": "string", "value": "/storage/emulated/0/Android/data/{package}/files" }
+          },
+          "flags": ["NEW_TASK", "CLEAR_TASK"],
+          "handover": "filePath",
+          "grantReadUri": false
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/libretro/RetroArch/blob/v1.22.2/pkg/android/phoenix/AndroidManifest.xml",
+          "https://github.com/libretro/RetroArch/blob/v1.22.2/pkg/android/phoenix/src/com/retroarch/browser/mainmenu/MainMenuActivity.java",
+          "https://github.com/libretro/RetroArch/blob/2a3ef41f786fb326ada4457d2ace5fc23ee57b92/pkg/android/phoenix/build.gradle",
+          "https://github.com/libretro/RetroArch/blob/2a3ef41f786fb326ada4457d2ace5fc23ee57b92/frontend/drivers/platform_unix.c",
+          "https://github.com/libretro/libretro-core-info/tree/949b1ff9db5ff6790e78c874c6a16dbe5cf3bb21",
+          "https://buildbot.libretro.com/nightly/android/latest/arm64-v8a/"
+        ],
+        "revision": "v1.22.2 and master 2a3ef41f786fb326ada4457d2ace5fc23ee57b92",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "Needs a real file path and its own access to storage; a content address is not read. The extras are the ones RetroArch passes to itself in v1.22.2. The core has to be installed in RetroArch first, and Loft cannot see whether it is. The Google Play build keeps its shared files elsewhere, so its folders need a check on a device. Not run on a device yet."
+    }
+  ]
+}

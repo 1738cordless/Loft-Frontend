@@ -11,12 +11,48 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
 
-    <!-- Only apps with a launcher entry are visible to Loft, for "Add an app". -->
+    <!-- Launcher entries for Android and the known emulator builds in the offline catalog. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <package android:name="dev.eden.eden_emulator" />
+        <package android:name="dev.legacy.eden_emulator" />
+        <package android:name="dev.eden.eden_emulator.nightly" />
+        <package android:name="dev.igawa6.edenduo" />
+        <package android:name="dev.igawa6.edenduo.dev" />
+        <package android:name="dev.nxnative.android.onyx" />
+        <package android:name="io.github.rfandango.azahar" />
+        <package android:name="org.azahar_emu.azahar" />
+        <package android:name="io.github.lime3ds.android" />
+        <package android:name="org.ppsspp.ppssppgold" />
+        <package android:name="org.ppsspp.ppsspp" />
+        <package android:name="org.ppsspp.ppsspplegacy" />
+        <package android:name="org.dolphinemu.dolphinemu" />
+        <package android:name="me.magnum.melonds" />
+        <package android:name="me.magnum.melonds.nightly" />
+        <package android:name="org.mupen64plusae.v3.fzurita.pro" />
+        <package android:name="org.mupen64plusae.v3.fzurita" />
+        <package android:name="com.flycast.emulator" />
+        <package android:name="com.github.stenzek.duckstation" />
+        <package android:name="com.armsx2" />
+        <package android:name="com.virtualapplications.play" />
+        <package android:name="info.cemu.cemu" />
+        <package android:name="com.explusalpha.NesEmu" />
+        <package android:name="com.explusalpha.Snes9xPlus" />
+        <package android:name="com.explusalpha.GbcEmu" />
+        <package android:name="com.explusalpha.GbaEmu" />
+        <package android:name="com.explusalpha.MdEmu" />
+        <package android:name="com.explusalpha.SaturnEmu" />
+        <package android:name="com.PceEmu" />
+        <package android:name="com.explusalpha.NgpEmu" />
+        <package android:name="com.explusalpha.SwanEmu" />
+        <package android:name="com.explusalpha.LynxEmu" />
+        <package android:name="com.explusalpha.A2600Emu" />
+        <package android:name="com.retroarch.aarch64" />
+        <package android:name="com.retroarch" />
+        <package android:name="com.retroarch.ra32" />
     </queries>
 
     <application

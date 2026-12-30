@@ -61,7 +61,15 @@ internal fun SystemsHands(
         // The list is read in a few milliseconds, so anything drawn here would only flash.
         Loading.Waiting -> Box(modifier)
         Loading.Failed -> Failed(modifier)
-        Loading.Ready -> Library(state, actions, detailRows, launchNote, modifier)
+        Loading.Ready -> if (state.system == null) {
+            Column(
+                modifier.onTap { actions.press(PadAction.Open) }.padding(horizontal = Size.marginHands),
+                Arrangement.spacedBy(Space.x2, Alignment.CenterVertically), Alignment.CenterHorizontally,
+            ) {
+                LoftText(stringResource(R.string.setup_folder), Loft.type.title, maxLines = 2)
+                LoftText(stringResource(R.string.pin_empty), Loft.type.label, color = Loft.colors.textSecondary, maxLines = 2)
+            }
+        } else Library(state, actions, detailRows, launchNote, modifier)
     }
 }
 
@@ -190,7 +198,7 @@ internal fun gameItems(
         hueOf = { hue },
     ) { index, size ->
         val game = games[index]
-        GameCover(game.title, system?.shortName.orEmpty(), hue, size)
+        GameCover(game, system?.shortName.orEmpty(), hue, size)
         if (state.isFavourite(game)) FavouriteBadge()
     }
 }
@@ -220,7 +228,7 @@ private fun Header(state: LibraryState, actions: LibraryActions) {
                 LoftText(stringResource(order), Loft.type.label, color = colors.textSecondary)
             }
         }
-        Box(Modifier.size(Size.touch, HandsHeader).onTap { actions.press(if (onShelf) PadAction.Menu else PadAction.Sort) }, Alignment.Center) {
+        Box(Modifier.size(Size.touch, HandsHeader).onTap { actions.press(PadAction.Menu) }, Alignment.Center) {
             LoftIcon(view.icon, tint = colors.textSecondary, description = stringResource(R.string.hint_customize))
         }
     }

@@ -18,6 +18,8 @@ import dev.cordless.loft.ui.components.SheetFace
 enum class Place(@param:StringRes val label: Int, @param:DrawableRes val icon: Int, val inDock: Boolean) {
     Home(R.string.place_home, R.drawable.ic_home, true),
     Systems(R.string.place_systems, R.drawable.ic_systems, true),
+    Android(R.string.place_android, R.drawable.ic_grid, true),
+    Setup(R.string.setup_title, R.drawable.ic_folder, false),
     Settings(R.string.place_settings, R.drawable.ic_settings, false),
     Debug(R.string.place_debug, R.drawable.ic_bug, false),
     Update(R.string.update_title, R.drawable.ic_update, false),

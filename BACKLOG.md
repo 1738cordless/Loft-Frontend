@@ -1,0 +1,37 @@
+# After Loft Dev 0.3.0
+
+This is a testing checklist, not a promise that a particular emulator or artwork match works. The Dev build and the eventual stable release share the same app code. Keep the Dev install and its saved data while testing.
+
+## First handheld pass — highest priority
+
+- [ ] **Upgrade and setup.** Upgrade from 0.2.8 without uninstalling. Check existing Home gaps, app pins, shelves, theme and button labels. Try a fresh install separately: skip setup, then select the parent of the platform folders. Check internal and removable artwork storage, low space, card removal, permission loss and a cancelled rescan. Confirm no ROM or other frontend files change.
+- [ ] **Duo relaunch.** From Android and from iiSU, open on each panel, go Home and reopen ten times. Check that only one Loft session remains in Recents and both panels return. Repeat after sleep, swapping displays and an emulator exit. A second rendering window is expected; duplicate launcher tasks are not.
+- [ ] **Controllers.** On both button presets the physical bottom button opens and the right button backs out. Check Options and Swap labels, held directions, Bluetooth disconnect, long press, swipe from a pin, swap while moving, cancel and restart. A hold must never launch. Check single-screen use on Pocket 5 and dual-screen use on Thor.
+- [ ] **Real launches.** Verify Prism Native with prepared `.nsp`, `.nup` and `.nutshell` entries, not `.xci`; both Eden Duo variants; Azahar RF on supported hardware; and platform default → single-game override → clear override. Check the chosen display, file access, return focus, time tracking and missing emulator recovery. No games or emulators are bundled.
+- [ ] **Live artwork.** On an unmetered network, connect a personal SteamGridDB key in Settings → Game art. Try an individual platform and one game, each with a cover, icon, logo and background. Run a covers-only batch for one platform and check that other art is unchanged. Check wrong/no matches, offline and metered transitions, cancellation, restart, key removal and SD availability. Some platforms have no matching record; use local artwork instead.
+
+## Still to build or finish
+
+### Library and emulator compatibility
+
+- [ ] Add Hide ROM with a searchable restore list **together**. Hiding the last game must not strand the player, erase pins or remove a file.
+- [ ] Surface search, filters, recently added, recently played, favourites, collections and play history consistently across Home and Platforms. Make duplicate titles, folders, regions and multi-disc sets easy to distinguish.
+- [ ] Finish multi-root management, manual folder-to-platform mapping, safe rescan recovery and backup/restore for settings, artwork choices and pins. Verify moved-game links across all stores. Measure large-library indexing and memory; evaluate a database migration against the current index.
+- [ ] Check the remaining emulator and core mappings against published launch contracts. Test at least one owned game per combination before marking it verified. Add missing variants, including the requested PS2 options where supported, local overrides and validated catalog updates with rollback.
+- [ ] Let players map Prism’s standalone `Frontend` folder. For now use a `switch` folder and lowercase extensions. Add tested aliases for `3ds`, `gamecube` and `ps1` (currently `n3ds`, `gc` and `psx`). Distinguish an installed RetroArch package from an available core. Recheck all discs and tracks at launch.
+- [ ] Improve launch diagnostics, especially emulator-specific permissions and emulator-controlled displays. Validate playtime through sleep and interrupted launches. Test rapid external relaunches and companion recovery during a game; the free screen must not take focus.
+
+### Artwork, Home and presentation
+
+- [ ] Add square SteamGridDB grid requests for platforms. Platform tiles are square, but the online cover query currently asks for portrait images. Review console-name matches; hardware has no dedicated search endpoint. Finish manual search corrections, result paging, uncertain-match review and useful metadata.
+- [ ] Count partial download failures accurately, preserve cached player selections across storage errors, and improve queue recovery after interruption. Add storage usage, cleanup and relocation controls. Confirm provider terms before unattended bulk downloads.
+- [ ] Tune the square platform layout, marquee placement, backdrop contrast, true-aspect game covers and transitions with real art on both panels. Check long and non-Latin titles, reduced motion, single-screen proportions and fast reversals.
+- [ ] Refine Settings, sheets, the Android category browser and touch scrolling. Check that manual category changes and resets survive relaunch. Improve the Home game picker, folders, widget previews and layout customization without adding an Undo button or a permanent Add tile.
+- [ ] Add adjustable wallpaper and translucent theme treatments, licensed or human-designed dimensional navigation icons, and optional previews with motion and power limits. Keep the existing Loft app icon. Finish the licensed sound and haptic pass.
+
+### Setup and release quality
+
+- [ ] Round out the setup walkthrough, resume and rerun options, explicit read-only imports and optional Android Home integration. Do not enable Home by default.
+- [ ] Measure a 1,000-file scan, fast scrolling and a busy widget layout on actual hardware. Target 60 fps on Pocket 5. Check memory, battery, readable contrast, larger type, touch targets, gamepad-only operation and focus after dismissing every sheet.
+- [ ] Expand automated interaction coverage and CI. Recheck upgrade cancellation, offline and invalid updates, data migration, privacy-safe diagnostic export and recovery on a physical device.
+- [ ] Review full-size device screenshots and collect creator approval before merging visual changes. Finish the public guide, compatibility list, screenshots, licensing and credits review. Stable distribution needs a separate sign-off.

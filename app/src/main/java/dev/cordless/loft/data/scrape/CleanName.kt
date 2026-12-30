@@ -46,7 +46,7 @@ fun cleanName(name: String): CleanName {
 
 internal val SubtitleBreak = Regex("""\s+[-\u2013\u2014]\s+|\s*:\s+|_\s+""")
 
-private val Ending = Regex("""\.(?=[A-Za-z0-9]{1,5}$)[0-9]{0,2}[A-Za-z][A-Za-z0-9]*$""")
+private val Ending = Regex("""\.(?=(?:[A-Za-z0-9]{1,5}|(?i:nutshell))$)[0-9]{0,2}[A-Za-z][A-Za-z0-9]*$""")
 private val WideBrackets = mapOf('\uFF08' to '(', '\uFF09' to ')', '\uFF3B' to '[', '\uFF3D' to ']', '\u3000' to ' ')
 private val Serial = Regex(
     """^(?:S[CL][UEPKA][SMDXN]|PAPX|PBPX|U[CL][UEJAK][SMB]|NP[UEJH][A-Z])[-_ ]?\d{3}\.?\d{2}[-_. ]+""", RegexOption.IGNORE_CASE,

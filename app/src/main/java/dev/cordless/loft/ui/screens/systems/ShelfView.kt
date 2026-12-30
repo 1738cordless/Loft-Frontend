@@ -88,7 +88,7 @@ private fun CarouselShelf(items: ShelfItems, look: ShelfLook, places: CoverPlace
     FocusArea(Modifier.fillMaxSize(), active) {
         CoverField(plan, items.focus, items.name + "/row", places, items.idOf, items.onFocus) { index ->
             val focused = index == items.focus
-            ShelfTile(items, index, places, Resting.Behind, cover)
+            ShelfTile(items, index, places, Resting.Carousel, cover)
             if (look.titles) {
                 val shown by animateFloatAsState(if (focused) 1f else 0f, Motion.fast(), label = "title")
                 Title(

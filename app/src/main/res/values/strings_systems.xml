@@ -1,9 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="systems_sample_game">Sample game %1$d</string>
-    <string name="systems_long_list">Long list test</string>
-    <string name="systems_sample">Sample</string>
-    <string name="systems_sample_note">These are samples. Your own games arrive with the library.</string>
     <string name="systems_no_games">No games here yet.</string>
     <string name="systems_failed">Loft can\'t read its list of systems.</string>
     <string name="systems_failed_fix">Install Loft again to put it right.</string>
@@ -18,21 +14,16 @@
     <string name="systems_fact_top">Played on the top screen</string>
     <string name="systems_fact_bottom">Played on the bottom screen</string>
     <string name="systems_fact_emulator">The emulator picks the screen</string>
-    <string name="systems_not_played">Not played yet</string>
-    <string name="systems_start_note">Starting games comes in a later version of Loft.</string>
     <string name="systems_play">Play</string>
     <string name="systems_play_about">Start this game on the chosen screen.</string>
-    <string name="systems_launch_ready_top">Chosen top screen. Starting games arrives once emulators are wired.</string>
-    <string name="systems_launch_ready_bottom">Chosen bottom screen. Starting games arrives once emulators are wired.</string>
-    <string name="systems_launch_ready_emulator">The emulator will pick the screen once game launching arrives.</string>
 
     <string name="systems_favourite">Favourite</string>
-    <string name="systems_favourite_about">Marks this game with a star. The Y button does the same.</string>
+    <string name="systems_favourite_about">Find this game again in Favourites.</string>
     <string name="systems_about_game">About this game</string>
     <string name="systems_about_game_about">See its cover and what Loft knows about it.</string>
 
 
-    <string name="systems_artwork">Artwork to look for, once downloads arrive</string>
+    <string name="systems_artwork">Artwork</string>
     <string name="systems_art_cover">Covers</string>
     <string name="systems_art_cover_about">The front of the box, used in every view.</string>
     <string name="systems_art_background">Backgrounds</string>
@@ -41,8 +32,6 @@
     <string name="systems_art_logo_about">The game\'s own title, drawn over its background.</string>
     <string name="systems_art_screenshot">Screenshots</string>
     <string name="systems_art_screenshot_about">A picture from the game itself.</string>
-    <string name="systems_art_scope">Games</string>
-    <string name="systems_art_scope_about">Look only where a picture is missing, or for every game again.</string>
     <string name="systems_art_missing">Missing only</string>
     <string name="systems_art_all">All games</string>
 

@@ -2,6 +2,7 @@ package dev.cordless.loft.data.scrape
 
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -19,7 +20,7 @@ class SteamGridDb(
     private val base: HttpUrl = "https://www.steamgriddb.com/api/v2/".toHttpUrl(),
 ) : ArtProvider {
     override val source = ArtSource.SteamGridDb
-    override val kinds = setOf(MediaKind.Cover, MediaKind.Hero, MediaKind.Logo)
+    override val kinds = setOf(MediaKind.Cover, MediaKind.Hero, MediaKind.Logo, MediaKind.Icon)
 
     override suspend fun blocker(): ScrapeProblem? = if (key() == null) ScrapeProblem.NeedsAccount else null
 
@@ -27,7 +28,7 @@ class SteamGridDb(
 
     /** Asks one small question with the saved key, for "Check key". Null when it works. The art search has to be on. */
     suspend fun checkKey(): ScrapeProblem? {
-        val reply = ask(requireArray = true) { addPathSegments("search/autocomplete").addPathSegment("Tetris") }
+        val reply = ask { addPathSegments("search/autocomplete").addPathSegment("Tetris") }
         return (reply as? Answer.Failed)?.problem
     }
 
@@ -54,6 +55,7 @@ class SteamGridDb(
                 addQueryParameter("types", "static").addQueryParameter("nsfw", "false")
                 addQueryParameter("humor", "false").addQueryParameter("epilepsy", "false")
                 if (kind == MediaKind.Cover) addQueryParameter("dimensions", "600x900,660x930,342x482")
+                if (kind == MediaKind.Icon) addQueryParameter("mimes", "image/png")
             }
             when (reply) {
                 is Answer.Found -> found += reply.value.mapIndexedNotNull { place, item -> optionOf(kind, place, item) }
@@ -64,8 +66,10 @@ class SteamGridDb(
     }
 
     private fun optionOf(kind: MediaKind, place: Int, item: JsonElement): MediaOption? {
+        if (item["nsfw"].isYes || item["humor"].isYes || item["epilepsy"].isYes) return null
+        val preview = item["thumb"].text?.toHttpUrlOrNull()?.takeIf(rules::allows)
         val address = item["url"].text?.toHttpUrlOrNull()?.takeIf(rules::allows) ?: return null
-        return MediaOption(source, kind, address.toString(), null, item["width"].number ?: 0, item["height"].number ?: 0, place)
+        return MediaOption(source, kind, address.toString(), null, item["width"].number ?: 0, item["height"].number ?: 0, place, preview?.toString())
     }
 
     /** The pictures are public. The key stays with the API. */
@@ -75,13 +79,13 @@ class SteamGridDb(
         return http.get(address, "image/webp,image/png,image/jpeg", option.kind.mostBytes)
     }
 
-    private suspend fun ask(requireArray: Boolean = false, address: HttpUrl.Builder.() -> Unit): Answer<List<JsonElement>> {
+    private suspend fun ask(address: HttpUrl.Builder.() -> Unit): Answer<List<JsonElement>> {
         val key = key() ?: return Answer.Failed(ScrapeProblem.NeedsAccount)
         return http.get(base.newBuilder().apply(address).build(), "application/json", MOST_REPLY, key).then { content ->
             val reply = replyOf(content)
             val data = reply["data"]
-            if (!reply["success"].isYes || (requireArray && data !is JsonArray)) Answer.Failed(ScrapeProblem.BadAnswer)
-            else Answer.Found(data.items)
+            if (reply["success"] != JsonPrimitive(true) || data !is JsonArray) Answer.Failed(ScrapeProblem.BadAnswer)
+            else Answer.Found(data)
         }
     }
 
@@ -89,6 +93,6 @@ class SteamGridDb(
         /** Where a player finds their own key, once signed in. */
         const val KEY_PAGE = "https://www.steamgriddb.com/profile/preferences/api"
         private const val MOST_REPLY = 2 * 1024 * 1024
-        private val FOLDERS = mapOf(MediaKind.Cover to "grids", MediaKind.Hero to "heroes", MediaKind.Logo to "logos")
+        private val FOLDERS = mapOf(MediaKind.Cover to "grids", MediaKind.Hero to "heroes", MediaKind.Logo to "logos", MediaKind.Icon to "icons")
     }
 }

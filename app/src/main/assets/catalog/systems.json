@@ -5,129 +5,711 @@
       "id": "nes",
       "name": "Nintendo Entertainment System",
       "shortName": "NES",
-      "folders": ["nes", "famicom"],
-      "extensions": ["nes", "unf", "unif", "zip", "7z"],
+      "folders": [
+        "nes",
+        "famicom"
+      ],
+      "extensions": [
+        "nes",
+        "unf",
+        "unif",
+        "zip",
+        "7z"
+      ],
       "coverAspect": 0.72,
       "playOn": "top",
-      "emulators": []
+      "emulators": [
+        "nes-emu",
+        "retroarch:mesen",
+        "retroarch:fceumm",
+        "retroarch:nestopia"
+      ]
     },
     {
       "id": "snes",
       "name": "Super Nintendo",
       "shortName": "SNES",
-      "folders": ["snes", "sfc"],
-      "extensions": ["sfc", "smc", "fig", "swc", "zip", "7z"],
+      "folders": [
+        "snes",
+        "sfc"
+      ],
+      "extensions": [
+        "sfc",
+        "smc",
+        "fig",
+        "swc",
+        "zip",
+        "7z"
+      ],
       "coverAspect": 1.38,
       "playOn": "top",
-      "emulators": []
+      "emulators": [
+        "snes9x-ex-plus",
+        "retroarch:snes9x",
+        "retroarch:bsnes"
+      ]
     },
     {
       "id": "n64",
       "name": "Nintendo 64",
       "shortName": "N64",
-      "folders": ["n64"],
-      "extensions": ["z64", "n64", "v64", "zip", "7z"],
+      "folders": [
+        "n64"
+      ],
+      "extensions": [
+        "z64",
+        "n64",
+        "v64",
+        "zip",
+        "7z"
+      ],
       "coverAspect": 1.38,
       "playOn": "top",
-      "emulators": []
+      "emulators": [
+        "m64plus-fz",
+        "retroarch:mupen64plus_next_gles3",
+        "retroarch:parallel_n64"
+      ]
     },
     {
       "id": "gc",
       "mark": "disc",
       "name": "GameCube",
       "shortName": "GC",
-      "folders": ["gc"],
-      "extensions": ["rvz", "iso", "gcm", "gcz", "ciso", "wia", "m3u"],
+      "folders": [
+        "gc"
+      ],
+      "extensions": [
+        "rvz",
+        "iso",
+        "gcm",
+        "gcz",
+        "ciso",
+        "wia",
+        "m3u"
+      ],
       "coverAspect": 0.71,
       "playOn": "top",
-      "emulators": []
+      "emulators": [
+        "dolphin",
+        "retroarch:dolphin"
+      ]
     },
     {
       "id": "gb",
       "mark": "handheld",
       "name": "Game Boy",
       "shortName": "GB",
-      "folders": ["gb"],
-      "extensions": ["gb", "zip", "7z"],
-      "coverAspect": 1.0,
+      "folders": [
+        "gb"
+      ],
+      "extensions": [
+        "gb",
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 1,
       "playOn": "top",
-      "emulators": []
+      "emulators": [
+        "gbc-emu",
+        "retroarch:gambatte",
+        "retroarch:mgba",
+        "retroarch:vbam"
+      ]
     },
     {
       "id": "gba",
       "mark": "handheld",
       "name": "Game Boy Advance",
       "shortName": "GBA",
-      "folders": ["gba"],
-      "extensions": ["gba", "zip", "7z"],
-      "coverAspect": 1.0,
+      "folders": [
+        "gba"
+      ],
+      "extensions": [
+        "gba",
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 1,
       "playOn": "top",
-      "emulators": []
+      "emulators": [
+        "gba-emu",
+        "retroarch:mgba",
+        "retroarch:vbam"
+      ]
     },
     {
       "id": "nds",
       "mark": "handheld",
       "name": "Nintendo DS",
       "shortName": "DS",
-      "folders": ["nds"],
-      "extensions": ["nds", "zip", "7z"],
+      "folders": [
+        "nds"
+      ],
+      "extensions": [
+        "nds",
+        "zip",
+        "7z"
+      ],
       "coverAspect": 0.9,
       "playOn": "emulator",
-      "emulators": []
+      "emulators": [
+        "melonds",
+        "retroarch:melondsds",
+        "retroarch:desmume"
+      ]
     },
     {
       "id": "n3ds",
       "mark": "handheld",
       "name": "Nintendo 3DS",
       "shortName": "3DS",
-      "folders": ["n3ds"],
-      "extensions": ["3ds", "cci", "cxi", "3dsx", "app"],
+      "folders": [
+        "n3ds"
+      ],
+      "extensions": [
+        "3ds",
+        "cci",
+        "cxi",
+        "3dsx",
+        "app",
+        "zcci",
+        "zcxi",
+        "z3dsx"
+      ],
       "coverAspect": 0.9,
       "playOn": "emulator",
-      "emulators": []
+      "emulators": [
+        "azahar-rf",
+        "azahar"
+      ]
     },
     {
       "id": "megadrive",
       "name": "Mega Drive",
       "shortName": "MD",
-      "folders": ["megadrive", "genesis"],
-      "extensions": ["md", "gen", "smd", "bin", "68k", "zip", "7z"],
+      "folders": [
+        "megadrive",
+        "genesis"
+      ],
+      "extensions": [
+        "md",
+        "gen",
+        "smd",
+        "bin",
+        "68k",
+        "zip",
+        "7z"
+      ],
       "coverAspect": 0.71,
       "playOn": "top",
-      "emulators": []
+      "emulators": [
+        "md-emu",
+        "retroarch:genesis_plus_gx",
+        "retroarch:picodrive"
+      ]
     },
     {
       "id": "psx",
       "mark": "disc",
       "name": "PlayStation",
       "shortName": "PS1",
-      "folders": ["psx"],
-      "extensions": ["chd", "cue", "pbp", "m3u", "iso"],
+      "folders": [
+        "psx"
+      ],
+      "extensions": [
+        "chd",
+        "cue",
+        "pbp",
+        "m3u",
+        "iso"
+      ],
       "coverAspect": 0.98,
       "playOn": "top",
-      "emulators": []
+      "emulators": [
+        "duckstation",
+        "retroarch:swanstation",
+        "retroarch:pcsx_rearmed",
+        "retroarch:mednafen_psx_hw"
+      ]
     },
     {
       "id": "ps2",
       "mark": "disc",
       "name": "PlayStation 2",
       "shortName": "PS2",
-      "folders": ["ps2"],
-      "extensions": ["chd", "iso", "cso", "zso", "gz"],
+      "folders": [
+        "ps2"
+      ],
+      "extensions": [
+        "chd",
+        "iso",
+        "cso",
+        "zso",
+        "gz"
+      ],
       "coverAspect": 0.71,
       "playOn": "top",
-      "emulators": []
+      "emulators": [
+        "armsx2",
+        "play"
+      ]
     },
     {
       "id": "psp",
       "mark": "handheld",
       "name": "PlayStation Portable",
       "shortName": "PSP",
-      "folders": ["psp"],
-      "extensions": ["iso", "cso", "chd", "pbp"],
+      "folders": [
+        "psp"
+      ],
+      "extensions": [
+        "iso",
+        "cso",
+        "chd",
+        "pbp"
+      ],
       "coverAspect": 0.58,
       "playOn": "top",
-      "emulators": []
+      "emulators": [
+        "ppsspp",
+        "retroarch:ppsspp"
+      ]
+    },
+    {
+      "id": "switch",
+      "mark": "handheld",
+      "name": "Nintendo Switch",
+      "shortName": "NSW",
+      "folders": [
+        "switch"
+      ],
+      "extensions": [
+        "xci",
+        "nsp",
+        "nsz",
+        "xcz",
+        "nca",
+        "nro",
+        "nup",
+        "nutshell"
+      ],
+      "coverAspect": 0.62,
+      "playOn": "top",
+      "emulators": [
+        "eden",
+        "eden-duo",
+        "prism-native"
+      ]
+    },
+    {
+      "id": "wii",
+      "mark": "disc",
+      "name": "Wii",
+      "shortName": "WII",
+      "folders": [
+        "wii"
+      ],
+      "extensions": [
+        "rvz",
+        "wbfs",
+        "iso",
+        "wia",
+        "gcz",
+        "ciso",
+        "wad",
+        "m3u"
+      ],
+      "coverAspect": 0.71,
+      "playOn": "top",
+      "emulators": [
+        "dolphin",
+        "retroarch:dolphin"
+      ]
+    },
+    {
+      "id": "wiiu",
+      "mark": "disc",
+      "name": "Wii U",
+      "shortName": "WIIU",
+      "folders": [
+        "wiiu"
+      ],
+      "extensions": [
+        "wua",
+        "wux",
+        "wud",
+        "wuhb",
+        "rpx"
+      ],
+      "coverAspect": 0.71,
+      "playOn": "top",
+      "emulators": [
+        "cemu"
+      ]
+    },
+    {
+      "id": "gbc",
+      "mark": "handheld",
+      "name": "Game Boy Color",
+      "shortName": "GBC",
+      "folders": [
+        "gbc"
+      ],
+      "extensions": [
+        "gbc",
+        "gb",
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 1,
+      "playOn": "top",
+      "emulators": [
+        "gbc-emu",
+        "retroarch:gambatte",
+        "retroarch:mgba",
+        "retroarch:vbam"
+      ]
+    },
+    {
+      "id": "virtualboy",
+      "name": "Virtual Boy",
+      "shortName": "VB",
+      "folders": [
+        "virtualboy"
+      ],
+      "extensions": [
+        "vb",
+        "vboy",
+        "bin",
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 0.8,
+      "playOn": "top",
+      "emulators": [
+        "retroarch:mednafen_vb"
+      ]
+    },
+    {
+      "id": "fds",
+      "mark": "disc",
+      "name": "Famicom Disk System",
+      "shortName": "FDS",
+      "folders": [
+        "fds"
+      ],
+      "extensions": [
+        "fds",
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 0.8,
+      "playOn": "top",
+      "emulators": [
+        "nes-emu",
+        "retroarch:mesen",
+        "retroarch:fceumm",
+        "retroarch:nestopia"
+      ]
+    },
+    {
+      "id": "mastersystem",
+      "name": "Master System",
+      "shortName": "SMS",
+      "folders": [
+        "mastersystem"
+      ],
+      "extensions": [
+        "sms",
+        "bin",
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 0.71,
+      "playOn": "top",
+      "emulators": [
+        "md-emu",
+        "retroarch:genesis_plus_gx",
+        "retroarch:picodrive"
+      ]
+    },
+    {
+      "id": "gamegear",
+      "mark": "handheld",
+      "name": "Game Gear",
+      "shortName": "GG",
+      "folders": [
+        "gamegear"
+      ],
+      "extensions": [
+        "gg",
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 0.8,
+      "playOn": "top",
+      "emulators": [
+        "retroarch:genesis_plus_gx",
+        "retroarch:picodrive"
+      ]
+    },
+    {
+      "id": "segacd",
+      "mark": "disc",
+      "name": "Mega-CD",
+      "shortName": "MCD",
+      "folders": [
+        "segacd",
+        "megacd"
+      ],
+      "extensions": [
+        "chd",
+        "cue",
+        "iso",
+        "m3u"
+      ],
+      "coverAspect": 0.71,
+      "playOn": "top",
+      "emulators": [
+        "md-emu",
+        "retroarch:genesis_plus_gx",
+        "retroarch:picodrive"
+      ]
+    },
+    {
+      "id": "sega32x",
+      "name": "Mega Drive 32X",
+      "shortName": "32X",
+      "folders": [
+        "sega32x"
+      ],
+      "extensions": [
+        "32x",
+        "bin",
+        "smd",
+        "md",
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 0.71,
+      "playOn": "top",
+      "emulators": [
+        "retroarch:picodrive"
+      ]
+    },
+    {
+      "id": "saturn",
+      "mark": "disc",
+      "name": "Saturn",
+      "shortName": "SAT",
+      "folders": [
+        "saturn"
+      ],
+      "extensions": [
+        "chd",
+        "cue",
+        "ccd",
+        "iso",
+        "m3u"
+      ],
+      "coverAspect": 0.8,
+      "playOn": "top",
+      "emulators": [
+        "saturn-emu",
+        "retroarch:mednafen_saturn",
+        "retroarch:yabasanshiro"
+      ]
+    },
+    {
+      "id": "dreamcast",
+      "mark": "disc",
+      "name": "Dreamcast",
+      "shortName": "DC",
+      "folders": [
+        "dreamcast"
+      ],
+      "extensions": [
+        "chd",
+        "gdi",
+        "cdi",
+        "cue",
+        "m3u"
+      ],
+      "coverAspect": 1,
+      "playOn": "top",
+      "emulators": [
+        "flycast",
+        "retroarch:flycast"
+      ]
+    },
+    {
+      "id": "pcengine",
+      "name": "PC Engine",
+      "shortName": "PCE",
+      "folders": [
+        "pcengine",
+        "tg16"
+      ],
+      "extensions": [
+        "pce",
+        "chd",
+        "cue",
+        "ccd",
+        "m3u",
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 0.9,
+      "playOn": "top",
+      "emulators": [
+        "pce-emu",
+        "retroarch:mednafen_pce_fast"
+      ]
+    },
+    {
+      "id": "ngp",
+      "mark": "handheld",
+      "name": "Neo Geo Pocket",
+      "shortName": "NGP",
+      "folders": [
+        "ngp"
+      ],
+      "extensions": [
+        "ngp",
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 0.8,
+      "playOn": "top",
+      "emulators": [
+        "ngp-emu",
+        "retroarch:mednafen_ngp"
+      ]
+    },
+    {
+      "id": "ngpc",
+      "mark": "handheld",
+      "name": "Neo Geo Pocket Color",
+      "shortName": "NGPC",
+      "folders": [
+        "ngpc"
+      ],
+      "extensions": [
+        "ngc",
+        "ngpc",
+        "npc",
+        "ngp",
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 0.8,
+      "playOn": "top",
+      "emulators": [
+        "ngp-emu",
+        "retroarch:mednafen_ngp"
+      ]
+    },
+    {
+      "id": "wonderswan",
+      "mark": "handheld",
+      "name": "WonderSwan",
+      "shortName": "WS",
+      "folders": [
+        "wonderswan"
+      ],
+      "extensions": [
+        "ws",
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 0.8,
+      "playOn": "top",
+      "emulators": [
+        "swan-emu",
+        "retroarch:mednafen_wswan"
+      ]
+    },
+    {
+      "id": "wonderswancolor",
+      "mark": "handheld",
+      "name": "WonderSwan Color",
+      "shortName": "WSC",
+      "folders": [
+        "wonderswancolor"
+      ],
+      "extensions": [
+        "wsc",
+        "ws",
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 0.8,
+      "playOn": "top",
+      "emulators": [
+        "swan-emu",
+        "retroarch:mednafen_wswan"
+      ]
+    },
+    {
+      "id": "atari2600",
+      "name": "Atari 2600",
+      "shortName": "2600",
+      "folders": [
+        "atari2600"
+      ],
+      "extensions": [
+        "a26",
+        "bin",
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 0.72,
+      "playOn": "top",
+      "emulators": [
+        "2600-emu",
+        "retroarch:stella"
+      ]
+    },
+    {
+      "id": "atari7800",
+      "name": "Atari 7800",
+      "shortName": "7800",
+      "folders": [
+        "atari7800"
+      ],
+      "extensions": [
+        "a78",
+        "bin",
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 0.72,
+      "playOn": "top",
+      "emulators": [
+        "retroarch:prosystem"
+      ]
+    },
+    {
+      "id": "atarilynx",
+      "mark": "handheld",
+      "name": "Atari Lynx",
+      "shortName": "LYNX",
+      "folders": [
+        "atarilynx"
+      ],
+      "extensions": [
+        "lnx",
+        "lyx",
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 0.8,
+      "playOn": "top",
+      "emulators": [
+        "lynx-emu",
+        "retroarch:handy"
+      ]
     }
   ]
 }

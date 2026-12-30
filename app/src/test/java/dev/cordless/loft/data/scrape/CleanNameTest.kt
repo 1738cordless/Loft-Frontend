@@ -8,6 +8,12 @@ import org.junit.Test
 
 /** File names in the styles of the big collections. Only names: there is no game content anywhere in the tests. */
 class CleanNameTest {
+    @Test
+    fun `a shortcut's ending and number are not part of the name`() {
+        assertEquals("Star Racer Z-A", cleanFileName("Star Racer Z-A [0100AB00CD00E000].nutshell").title)
+        assertEquals("Star Racer Z-A", cleanFileName("Star Racer Z-A [0100AB00CD00E000].NUTSHELL").title)
+    }
+
     private val titles = listOf(
         // No-Intro
         "Super Mario World (USA).sfc" to "Super Mario World",

@@ -1,6 +1,7 @@
 package dev.cordless.loft.ui.screens.home.widgets
 
 import dev.cordless.loft.core.launch.AppRef
+import dev.cordless.loft.ui.screens.home.shelves.GamePin
 import dev.cordless.loft.ui.screens.home.shelves.HomeLayout
 import dev.cordless.loft.ui.screens.home.shelves.Shelf
 import dev.cordless.loft.ui.screens.home.shelves.ShelfName
@@ -9,14 +10,15 @@ import dev.cordless.loft.ui.screens.home.shelves.TileSize
 import dev.cordless.loft.ui.screens.home.shelves.newId
 
 /** Every kind of thing a shelf can hold. [gallery] is what the "Add" screen offers, in order. */
-class HomeWidgets(val gallery: List<LoftWidget>, private val appWidget: LoftWidget) {
-    private val byId = (gallery + appWidget).associateBy { it.id }
+class HomeWidgets(val gallery: List<LoftWidget>, private val appWidget: LoftWidget, gameWidget: LoftWidget) {
+    private val byId = (gallery + appWidget + gameWidget).associateBy { it.id }
 
     fun of(tile: Tile): LoftWidget = byId.getValue(tile.widget)
     fun knows(tile: Tile): Boolean = tile.widget in byId && (tile.widget != appWidget.id || tile.app != null)
     fun sizesOf(tile: Tile): List<TileSize> = of(tile).sizes
 
     fun newTile(widget: LoftWidget) = Tile(newId(), widget.id, widget.firstSize)
+    fun newTile(game: GamePin) = Tile(newId(), GamePin.WIDGET, TileSize.Small, game = game)
     fun newTile(app: AppRef) = Tile(newId(), appWidget.id, appWidget.firstSize, app = app)
 }
 

@@ -250,8 +250,9 @@ class SettingsModelTest {
     }
 
     @Test
-    fun `reset asks first, starts on the safe answer and keeps the update check time`() {
-        host.saved = LoftSettings(soundsOn = false, glyphs = GlyphStyle.Xbox, lastUpdateCheck = 42)
+    fun `reset asks first and preserves completed setup, storage and update time`() {
+        val kept = LoftSettings(lastUpdateCheck = 42, setupDone = true, mediaVolume = "card", mediaLimitMb = 2048)
+        host.saved = kept.copy(soundsOn = false, glyphs = GlyphStyle.Xbox)
         enter(Section.About, Rows.RESET)
         assertEquals(PadResult.Opened, press(PadAction.Open))
         val menu = host.menu
@@ -261,7 +262,7 @@ class SettingsModelTest {
         assertEquals(GlyphStyle.Xbox, host.saved.glyphs)
         menu.list.focusOn(Rows.RESET)
         assertEquals(PadResult.Selected, menu.list.onPad(PadEvent(PadAction.Open)))
-        assertEquals(LoftSettings(lastUpdateCheck = 42), host.saved)
+        assertEquals(kept, host.saved)
         assertNull(host.menu)
     }
 

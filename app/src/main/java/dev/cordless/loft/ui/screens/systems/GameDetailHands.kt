@@ -42,14 +42,14 @@ internal fun GameDetailHands(
         val cover = detailCover(maxWidth, maxHeight, entry.system.coverAspect)
         Row(Modifier.fillMaxSize(), Arrangement.spacedBy(Space.x6), Alignment.CenterVertically) {
             Box {
-                GameCover(game.title, entry.system.shortName, state.hueOf(entry.system.id), cover)
+                GameCover(game, entry.system.shortName, state.hueOf(entry.system.id), cover)
                 if (state.isFavourite(game)) FavouriteBadge()
             }
             Column(Modifier.weight(1f), Arrangement.spacedBy(Space.x2)) {
                 LoftText(game.title, Loft.type.headline, maxLines = 2)
                 LoftText(entry.system.name, Loft.type.label, color = Loft.colors.textSecondary)
                 LoftText(
-                    launchNote?.get() ?: stringResource(R.string.systems_start_note),
+                    launchNote?.get() ?: stringResource(R.string.control_game_hint),
                     Loft.type.label, color = Loft.colors.textSecondary, maxLines = 3,
                 )
                 RowList(

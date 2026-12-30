@@ -32,4 +32,7 @@ data class LoftSettings(
     val launchScreen: LaunchPreference = LaunchPreference.Ask,
     val checkForUpdates: Boolean = true,
     val lastUpdateCheck: Long = 0,
+    val setupDone: Boolean = false,
+    val mediaVolume: String = "internal",
+    val mediaLimitMb: Int = 4096,
 )

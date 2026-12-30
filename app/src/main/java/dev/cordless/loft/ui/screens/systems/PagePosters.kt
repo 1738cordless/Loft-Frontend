@@ -58,7 +58,7 @@ internal fun LargeGame(game: Game, system: SystemDef, hue: Color, isFavourite: B
     BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
         val size = largest(maxWidth, maxHeight, system.coverAspect)
         Box(Modifier.lifted(coverRadius(size))) {
-            GameCover(game.title, system.shortName, hue, size)
+            GameCover(game, system.shortName, hue, size)
             if (isFavourite) FavouriteBadge()
         }
     }

@@ -32,7 +32,7 @@ class SteamKeyTest {
             assertEquals(ScrapeProblem.NotFound, grid.checkKey())
             server.enqueue(MockResponse(code = 401))
             assertEquals(ScrapeProblem.AccountRefused, grid.checkKey())
-            val malformed = listOf("""{"success":true}""", """{"success":true,"data":null}""", """{"success":true,"data":{}}""")
+            val malformed = listOf("""{"success":"true","data":[]}""", """{"success":1,"data":[]}""", """{"success":true}""", """{"success":true,"data":null}""", """{"success":true,"data":{}}""")
             for (body in malformed) {
                 server.enqueue(MockResponse(body = body))
                 assertEquals(ScrapeProblem.BadAnswer, grid.checkKey())

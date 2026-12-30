@@ -1,0 +1,289 @@
+package dev.cordless.loft.data.scrape
+
+import android.net.Uri
+import dev.cordless.loft.AppContainer
+import dev.cordless.loft.core.device.DebugLog
+import dev.cordless.loft.core.storage.SafFolderTree
+import dev.cordless.loft.data.browse.LibraryMarks
+import dev.cordless.loft.data.library.GameIndex
+import dev.cordless.loft.ui.screens.setup.mediaHomes
+import java.io.File
+import java.io.IOException
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+internal data class ArtVolume(
+    val id: String,
+    val cache: MediaCache,
+    val runner: ScrapeRuns,
+    val settings: MutableStateFlow<ScrapeSettings>,
+)
+
+/** The cache lives on the selected volume. Account, matches, queue and ROM index stay private. */
+internal class ArtworkLibrary(
+    private val app: AppContainer,
+    private val index: StateFlow<GameIndex?>,
+    private val marks: StateFlow<LibraryMarks>,
+) {
+    private val context = app.context
+    private val account = app.artAccount
+    private val rules = HostRules("steamgriddb.com")
+    private val http = ScrapeHttp(
+        rules, Dispatchers.IO, Pace(500),
+        isOn = { account.canScrape },
+        isUnmetered = { activeConnection(context) == Connection.Free },
+    )
+    private val grid = SteamGridDb(http, rules, account.artAccess)
+    private val root = context.noBackupFilesDir.resolve("art")
+    val memory = ScrapeMemory(root.resolve("matches.json"), Dispatchers.IO)
+    private val active = MutableStateFlow<ArtVolume?>(null)
+    val volume = active.asStateFlow()
+    private val offline = MutableStateFlow(false)
+    val unavailable = offline.asStateFlow()
+    private val lock = Mutex()
+    private val converter = AndroidPictureConverter()
+    private val loaded = app.io.async { memory.load() }
+    private var requests = SupervisorJob()
+    private val previews = context.cacheDir.resolve("art-previews")
+
+    init {
+        account.beforeKeyChange = {
+            withContext(Dispatchers.IO) {
+                lock.withLock {
+                    requests.cancelAndJoin()
+                    requests = SupervisorJob()
+                    active.value?.let {
+                        it.settings.value = ScrapeSettings(isOn = false)
+                        it.runner.cancel()
+                    }
+                }
+            }
+        }
+        app.io.launch {
+            loaded.await()
+            previews.listFiles()?.filter { it.isFile && it.extension == "webp" }?.forEach { it.delete() }
+            app.settings.awaitLoaded()
+            app.settings.state.map { it.mediaVolume }.distinctUntilChanged().collect { mount(it) }
+        }
+        app.io.launch {
+            loaded.await()
+            index.filterNotNull().collect { current ->
+                if (current.moves.isNotEmpty()) lock.withLock {
+                    active.value?.let { volume ->
+                        val running = volume.runner.progress.value.state in runningStates
+                        if (running) volume.runner.pause()
+                        volume.cache.moved(current.moves)
+                        memory.moved(current.moves)
+                        if (running && account.canScrape) volume.runner.resume()
+                    } ?: memory.moved(current.moves)
+                }
+            }
+        }
+    }
+
+    fun refreshStorage() {
+        app.io.launch {
+            app.settings.awaitLoaded()
+            loaded.await()
+            mount(app.settings.state.value.mediaVolume)
+        }
+    }
+
+    private suspend fun mount(id: String) = lock.withLock {
+        if (app.settings.state.value.mediaVolume != id) return@withLock
+        val folder = mediaHomes(context).entries.firstOrNull { it.key.id == id }?.value
+        val old = active.value
+        if (old?.id == id && folder?.isDirectory == true) return@withLock
+        active.value = null
+        requests.cancelAndJoin()
+        requests = SupervisorJob()
+        old?.runner?.pause()
+        old?.cache?.flush()
+        offline.value = false
+        if (folder == null || (!folder.isDirectory && !folder.mkdirs()) || !folder.canWrite()) {
+            offline.value = true
+            return@withLock
+        }
+        try {
+            val cache = MediaCache(folder, converter, Dispatchers.IO, mostBytes = {
+                app.settings.state.value.mediaLimitMb.coerceIn(256, 32768) * 1024L * 1024
+            })
+            cache.load()
+            index.value?.moves?.takeIf { it.isNotEmpty() }?.let { cache.moved(it) }
+            val policy = MutableStateFlow(ScrapeSettings(isOn = false))
+            val finder = GameArtFinder(listOf(grid), cache, memory, { policy.value })
+            val runner = ScrapeRunner(
+                app.io, root.resolve("queue-$id"), Dispatchers.IO, finder, cache, memory,
+                library = {
+                    val hidden = marks.value.hidden
+                    index.value?.let { current ->
+                        if (hidden.isEmpty()) current else current.copy(games = current.games.filterNot { it.id in hidden })
+                    }
+                },
+                connection = connectionOf(context), settings = policy,
+            )
+            // Never start traffic because the launcher started. A previous queue needs Resume.
+            runner.restore()
+            active.value = ArtVolume(id, cache, runner, policy)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            offline.value = true
+            DebugLog.add("Artwork", "Artwork storage is unavailable")
+        }
+    }
+
+    suspend fun start(scope: RunScope, selection: Set<MediaKind>, onlyMissing: Boolean): Boolean = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val store = active.value ?: return@withLock false
+            val kinds = requestedArt(selection)
+            if (!account.canScrape || kinds.isEmpty() || index.value == null || store.runner.progress.value.state in runningStates) {
+                return@withLock false
+            }
+            store.settings.value = ScrapeSettings(isOn = true, kinds = kinds)
+            store.runner.start(scope, onlyMissing)
+            true
+        }
+    }
+
+    suspend fun resume() = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val store = active.value ?: return@withLock
+            if (!account.canScrape || index.value == null) return@withLock
+            store.settings.value = store.settings.value.copy(isOn = true)
+            store.runner.resume()
+        }
+    }
+
+    suspend fun pause() = withContext(Dispatchers.IO) { lock.withLock { active.value?.runner?.pause() } }
+    suspend fun cancel() = withContext(Dispatchers.IO) { lock.withLock { active.value?.runner?.cancel() } }
+
+    /** Manual requests have two owners: leaving a page or changing the key cancels the transfer. */
+    private suspend fun <T> request(block: suspend (ArtVolume) -> Answer<T>): Answer<T> {
+        val work = lock.withLock {
+            if (!account.canScrape) return Answer.Failed(ScrapeProblem.NeedsAccount)
+            val store = active.value ?: return Answer.Failed(ScrapeProblem.NoSpace)
+            CoroutineScope(requests + Dispatchers.IO).async {
+                if (activeConnection(context) != Connection.Free) return@async Answer.Failed(ScrapeProblem.Offline)
+                try {
+                    block(store)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    Answer.Failed(ScrapeProblem.BadAnswer)
+                }
+            }
+        }
+        return try {
+            work.await()
+        } catch (e: CancellationException) {
+            if (!currentCoroutineContext().isActive) throw e
+            Answer.Failed(ScrapeProblem.Off)
+        } finally {
+            work.cancel()
+        }
+    }
+
+    suspend fun search(target: ArtworkTarget, title: String): Answer<List<Candidate>> = request {
+        val name = cleanName(title.trim().take(150))
+        if (name.title.isBlank()) Answer.Failed(ScrapeProblem.NotFound) else grid.search(GameQuery(name, target.systemId))
+    }
+
+    suspend fun options(candidate: Candidate, kinds: Set<MediaKind>): Answer<List<MediaOption>> = request {
+        grid.media(candidate.id, requestedArt(kinds))
+    }
+
+    suspend fun preview(option: MediaOption): Answer<File> = request {
+        val thumb = option.thumbnail?.let { option.copy(address = it) } ?: option
+        grid.download(thumb).then { content ->
+            val shape = shapeOf(content)?.takeIf { it.isPicture } ?: return@then Answer.Failed(ScrapeProblem.BadAnswer)
+            val picture = converter.convert(content, shape, PREVIEW_SIDE) ?: return@then Answer.Failed(ScrapeProblem.BadAnswer)
+            previews.mkdirs()
+            val file = previews.resolve("${UUID.randomUUID()}.webp")
+            file.writeBytes(picture.webp)
+            Answer.Found(file)
+        }
+    }
+
+    suspend fun select(target: ArtworkTarget, candidate: Candidate, option: MediaOption): Answer<CachedMedia> = request { store ->
+        grid.download(option).then { content ->
+            currentCoroutineContext().ensureActive()
+            save(store, target, option.kind, content).also { result ->
+                if (result is Answer.Found) {
+                    memory.rememberPlayers(target.id, SavedMatch(
+                        grid.source, candidate.id, candidate.titles.firstOrNull(), Certainty.Player, System.currentTimeMillis(),
+                    ))
+                    memory.addFacts(target.id, candidate.facts, first = true)
+                    memory.flush()
+                }
+            }
+        }
+    }
+
+    /** Read a single selected picture once. We never need write or persisted access to the original. */
+    suspend fun local(target: ArtworkTarget, kind: MediaKind, uri: Uri): Answer<CachedMedia> = withContext(Dispatchers.IO) {
+        val store = active.value ?: return@withContext Answer.Failed(ScrapeProblem.NoSpace)
+        if (uri.scheme != "content" || kind !in availableArt) return@withContext Answer.Failed(ScrapeProblem.BadAnswer)
+        try {
+            val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                while (true) {
+                    ensureActive()
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    if (output.size() + n > kind.mostBytes) return@withContext Answer.Failed(ScrapeProblem.TooLarge)
+                    output.write(buffer, 0, n)
+                }
+                output.toByteArray()
+            } ?: return@withContext Answer.Failed(ScrapeProblem.NotFound)
+            lock.withLock {
+                if (active.value !== store) Answer.Failed(ScrapeProblem.NoSpace) else save(store, target, kind, bytes)
+            }
+        } catch (_: IOException) {
+            Answer.Failed(ScrapeProblem.NotFound)
+        } catch (_: SecurityException) {
+            Answer.Failed(ScrapeProblem.NotFound)
+        }
+    }
+
+    private suspend fun save(store: ArtVolume, target: ArtworkTarget, kind: MediaKind, content: ByteArray): Answer<CachedMedia> =
+        when (val result = store.cache.put(target.id, target.systemId, kind, content, ArtSource.Player)) {
+            is PutResult.Stored -> Answer.Found(result.media)
+            PutResult.NoSpace -> Answer.Failed(ScrapeProblem.NoSpace)
+            else -> Answer.Failed(ScrapeProblem.BadAnswer)
+        }
+
+    suspend fun import(uri: Uri, progress: (Int, Int) -> Unit): ImportResult = withContext(Dispatchers.IO) {
+        val current = index.value ?: return@withContext ImportResult(0, 0, 0, ScrapeProblem.NotFound)
+        val store = active.value ?: return@withContext ImportResult(0, 0, 0, ScrapeProblem.NoSpace)
+        val tree = SafFolderTree(context.contentResolver, uri)
+        val found = ArtFinder(tree, app.library.systems).find(current)
+        if (active.value !== store) return@withContext ImportResult(0, 0, 0, ScrapeProblem.NoSpace)
+        ArtImporter(tree, store.cache, memory).import(found, onProgress = progress)
+    }
+
+    companion object {
+        val runningStates = setOf(RunState.Running, RunState.WaitingForNetwork, RunState.WaitingForWifi)
+        private const val PREVIEW_SIDE = 480
+    }
+}

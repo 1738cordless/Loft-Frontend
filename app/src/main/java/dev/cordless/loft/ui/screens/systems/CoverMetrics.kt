@@ -14,7 +14,8 @@ import dev.cordless.loft.ui.theme.Space
 import kotlin.math.roundToInt
 
 /** Loft's own system covers all share one book-like shape. */
-internal const val SYSTEM_ASPECT = 0.74f
+internal const val SYSTEM_ASPECT = 1f
+internal const val FOCUS_GAIN = 1.18f
 
 /** The smallest cover that still holds readable words. */
 private val SmallestCover = 96.dp
@@ -48,26 +49,23 @@ internal fun carouselMetrics(
     fraction: Float = look.sizeFraction,
 ): CarouselMetrics {
     val titleRoom = if (look.titles) titleLine + Space.x1 else 0.dp
-    val byHeight = (height - titleRoom - EdgeRoom * 2) / Motion.FOCUS_SCALE
-    val largest = min(byHeight, width / 2 / widest)
-    val smallest = (largest * 0.6f).coerceAtLeast(SmallestCover).coerceAtMost(largest)
+    val byHeight = ((height - titleRoom - EdgeRoom * 2) / FOCUS_GAIN).coerceAtLeast(1.dp)
+    val largest = min(byHeight, width * 0.36f / widest)
+    val smallest = (largest * 0.56f).coerceAtLeast(SmallestCover).coerceAtMost(largest)
     val cover = lerp(smallest, largest, fraction)
+    val extra = cover * (FOCUS_GAIN - 1f) / 2
+    val y = (height - titleRoom - cover) / 2
     return CarouselMetrics(
         coverHeight = cover,
-        top = (height - titleRoom - cover) / 2,
-        anchor = anchorFor(width, cover * widest),
-        titleTop = cover * grownHalf() + OutlineRoom + Space.x1,
+        top = y,
+        anchor = width / 2,
+        titleTop = cover + extra + OutlineRoom + Space.x1,
     )
 }
 
-/** One third from the left, or a little further when a wide cover would touch the edge. */
 private fun anchorFor(width: Dp, widestCover: Dp): Dp =
     max(width / 3, Size.marginHands + OutlineRoom + widestCover * Motion.FOCUS_SCALE / 2)
 
-/** The bottom edge of a focused cover, as a share of its resting height. */
-private fun grownHalf() = 1 + (Motion.FOCUS_SCALE - 1) / 2
-
-/** Far enough under a cover that a focused one, with its outline, never touches the title. */
 internal val GridTitleTop = OutlineRoom + Space.x2
 
 internal data class GridMetrics(val columns: Int, val coverWidth: Dp, val coverHeight: Dp, val under: Dp)

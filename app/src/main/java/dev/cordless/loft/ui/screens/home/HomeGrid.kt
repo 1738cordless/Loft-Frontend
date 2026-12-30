@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.launch.AppRef
 import dev.cordless.loft.core.launch.LaunchPreference
+import dev.cordless.loft.ui.screens.home.shelves.GamePin
 import dev.cordless.loft.ui.screens.home.shelves.GridLayout
 import dev.cordless.loft.ui.screens.home.shelves.Tile
 import dev.cordless.loft.ui.screens.home.shelves.TileSize
@@ -28,11 +29,19 @@ internal class HomeGrid(private val save: (GridLayout) -> Unit) {
     fun load(saved: GridLayout) {
         val ids = mutableSetOf<String>()
         val apps = mutableSetOf<Pair<String, String>>()
+        val games = mutableSetOf<String>()
         val pins = saved.pins.filter { (slot, tile) ->
-            val app = tile.app ?: return@filter false
-            slot in SLOTS && tile.widget == AppWidget.ID && tile.id.isNotBlank() &&
-                app.packageName.isNotBlank() && app.activity.isNotBlank() && tile.id !in ids &&
-                apps.add(app.packageName to app.activity) && ids.add(tile.id)
+            if (slot !in SLOTS || tile.id.isBlank() || tile.id in ids) return@filter false
+            val app = tile.app
+            val game = tile.game
+            val valid = when {
+                app != null && game == null && tile.widget == AppWidget.ID ->
+                    app.packageName.isNotBlank() && app.activity.isNotBlank() && apps.add(app.packageName to app.activity)
+                game != null && app == null && tile.widget == GamePin.WIDGET ->
+                    game.id.isNotBlank() && game.systemId.isNotBlank() && games.add(game.id)
+                else -> false
+            }
+            valid && ids.add(tile.id)
         }.mapValues { it.value.copy(size = TileSize.Small, picture = null) }
         layout = saved.copy(pins = pins)
         source = null
@@ -78,9 +87,36 @@ internal class HomeGrid(private val save: (GridLayout) -> Unit) {
     private fun slotOf(app: AppRef) = layout.pins.entries.firstOrNull { it.value.app?.isSameApp(app) == true }?.key
     fun contains(app: AppRef) = slotOf(app) != null
 
+    private fun slotOf(tile: Tile) = when {
+        tile.app != null -> slotOf(tile.app)
+        tile.game != null -> layout.pins.entries.firstOrNull { it.value.game?.id == tile.game.id }?.key
+        else -> null
+    }
+
+    /** A pin requested from the browser may reveal an existing pin, but must never replace one. */
+    fun pinAvailable(tile: Tile): Boolean {
+        if (moving || (tile.app == null && tile.game == null)) return false
+        val old = slotOf(tile)
+        val here = old ?: cursor.takeIf { focused == null } ?: SLOTS.firstOrNull { it !in layout.pins } ?: return false
+        focus(here)
+        if (!enabled) toggleLayout()
+        if (old == null) pin(tile)
+        return true
+    }
+
+    fun migrate(moves: Map<String, String>) {
+        if (moves.isEmpty()) return
+        val next = layout.pins.mapValues { (_, tile) ->
+            val game = tile.game ?: return@mapValues tile
+            moves[game.id]?.let { tile.copy(game = game.copy(id = it)) } ?: tile
+        }
+        if (next != layout.pins) update(layout.copy(pins = next))
+    }
+
     fun pin(tile: Tile) {
         if (moving || focused != null) return
-        val old = slotOf(tile.app ?: return)
+        if (tile.app == null && tile.game == null) return
+        val old = slotOf(tile)
         if (old == null) edit(layout.pins + (cursor to tile)) else move(old)
     }
 

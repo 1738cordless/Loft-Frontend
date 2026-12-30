@@ -4,6 +4,7 @@ import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.launch.AppRef
 import dev.cordless.loft.core.launch.LaunchPreference
 import dev.cordless.loft.core.settings.LoftJson
+import dev.cordless.loft.ui.screens.home.shelves.GamePin
 import dev.cordless.loft.ui.screens.home.shelves.GridLayout
 import dev.cordless.loft.ui.screens.home.shelves.HomeLayout
 import dev.cordless.loft.ui.screens.home.shelves.Tile
@@ -17,6 +18,45 @@ class HomeGridTest {
     private val grid = HomeGrid { saves.add(it) }
     private val a = Tile("a", "app", app = AppRef("pkg", "one", "App"))
     private val b = Tile("b", "app", app = AppRef("pkg", "two", "App"))
+
+    @Test fun `a game and an app survive swaps and an indexed file move without filling any holes`() {
+        val game = Tile("g", "game", game = GamePin("old", "gba", "One"))
+        grid.focus(43)
+        grid.pin(game)
+        grid.focus(19)
+        grid.pin(a)
+        grid.lift()
+        grid.focus(43)
+        grid.migrate(mapOf("old" to "new"))
+        grid.drop()
+        val home = HomeLayout(grid = saves.last())
+        val saved = LoftJson.encodeToString(HomeLayout.serializer(), home)
+        grid.load(LoftJson.decodeFromString(HomeLayout.serializer(), saved).grid)
+        assertEquals(a, grid.at(43))
+        assertEquals(game.game?.copy(id = "new"), grid.at(19)?.game)
+        assertEquals(setOf(19, 43), saves.last().pins.keys)
+        grid.focus(37)
+        grid.pin(game.copy(id = "new tile", game = game.game!!.copy(id = "new")))
+        assertEquals("g", grid.at(37)?.id)
+        assertEquals(null, grid.at(19))
+    }
+
+    @Test fun `pin from outside home never overwrites an occupied cell and exposes a full grid`() {
+        grid.pin(a)
+        grid.focus(1)
+        grid.pin(b)
+        grid.focus(0)
+        for (slot in 2..59) {
+            val tile = Tile("g$slot", "game", game = GamePin("$slot", "gba", "One"))
+            assertEquals(true, grid.pinAvailable(tile))
+            assertEquals(tile, grid.focused)
+        }
+        assertEquals(false, grid.pinAvailable(Tile("extra", "game", game = GamePin("extra", "gba", "Other"))))
+        assertEquals(true, grid.pinAvailable(a))
+        assertEquals(a, grid.focused)
+        assertEquals(b, grid.at(1))
+        assertEquals(60, saves.size)
+    }
 
     @Test fun `gaps survive a round trip and removing the last pin leaves an empty grid`() {
         grid.focus(59)

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,24 +18,23 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import dev.cordless.loft.R
-import dev.cordless.loft.ui.components.Glyph
 import dev.cordless.loft.ui.components.LocalOnTouch
 import dev.cordless.loft.ui.components.LocalPadInUse
 import dev.cordless.loft.ui.components.LoftIcon
-import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.LoftTile
-import dev.cordless.loft.ui.components.PadButton
-import dev.cordless.loft.ui.components.onTap
 import dev.cordless.loft.ui.screens.home.widgets.HomeWidgets
 import dev.cordless.loft.ui.shell.LocalHandsActive
 import dev.cordless.loft.ui.shell.LocalSingleScreen
@@ -55,7 +53,6 @@ internal fun HomeGridView(
     widgets: HomeWidgets,
     columns: Int,
     onCell: (slot: Int, hold: Boolean) -> Unit,
-    onPage: (Int) -> Unit,
     onPan: (Int) -> Unit,
 ) {
     val single = LocalSingleScreen.current
@@ -72,50 +69,51 @@ internal fun HomeGridView(
         val sidePx = with(density) {
             minOf(
                 (constraints.maxWidth - Size.marginHands.roundToPx() * 2 - gapPx * (columns - 1)) / columns,
-                (constraints.maxHeight - Size.touch.roundToPx() - clearance.roundToPx() - gapPx * (HomeGrid.ROWS - 1)) / HomeGrid.ROWS,
+                (constraints.maxHeight - clearance.roundToPx() * 2 - gapPx * (HomeGrid.ROWS - 1)) / HomeGrid.ROWS,
             ).coerceAtLeast(Size.iconMd.roundToPx())
         }
         val stride = sidePx + gapPx
         val edge = with(density) { sidePx.toDp() }
         val width = with(density) { (columns * stride + gapPx).toDp() }
-        LaunchedEffect(start, stride, reduced, columns) {
+        var dragging by remember(columns, stride) { mutableStateOf(false) }
+        LaunchedEffect(start, stride, reduced, columns, dragging) {
+            if (dragging) return@LaunchedEffect
             val distance = (start - scroll.firstVisibleItemIndex) * stride - scroll.firstVisibleItemScrollOffset
-            if (reduced || abs(distance) >= columns * stride) {
+            if (reduced || abs(distance) > columns * stride) {
                 scroll.scrollToItem(start)
             } else if (distance != 0) {
-                scroll.animateScrollBy(distance.toFloat(), Motion.fast())
+                scroll.animateScrollBy(distance.toFloat(), if (abs(distance) > stride) Motion.base() else Motion.fast())
             }
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(bottom = clearance)) {
-            PageStrip(grid.page, onPage)
-            LazyRow(
-                state = scroll,
-                userScrollEnabled = false,
-                contentPadding = PaddingValues(horizontal = gap),
-                horizontalArrangement = Arrangement.spacedBy(gap),
-                modifier = Modifier.width(width).pointerInput(stride, columns) {
-                    var first = 0
-                    var distance = 0f
-                    detectHorizontalDragGestures(
-                        onDragStart = {
-                            touch()
-                            first = grid.firstVisible(columns)
-                            distance = 0f
-                        },
-                        onHorizontalDrag = { change, amount ->
-                            change.consume()
-                            distance -= amount
-                            val next = (first + (distance / stride).roundToInt()).coerceIn(0, HomeGrid.COLUMNS - columns)
-                            if (next != grid.firstVisible(columns)) onPan(next)
-                        },
-                    )
-                },
-            ) {
-                items(HomeGrid.COLUMNS) { column ->
-                    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-                        repeat(HomeGrid.ROWS) { row ->
-                            GridCell(grid, HomeGrid.slot(column, row), widgets, edge, onCell)
-                        }
+        LazyRow(
+            state = scroll,
+            userScrollEnabled = false,
+            contentPadding = PaddingValues(horizontal = gap),
+            horizontalArrangement = Arrangement.spacedBy(gap),
+            modifier = Modifier.width(width).pointerInput(stride, columns) {
+                detectHorizontalDragGestures(
+                    onDragStart = {
+                        touch()
+                        dragging = true
+                    },
+                    onHorizontalDrag = { change, amount ->
+                        change.consume()
+                        scroll.dispatchRawDelta(-amount)
+                    },
+                    onDragEnd = {
+                        val nearest = scroll.firstVisibleItemIndex +
+                            (scroll.firstVisibleItemScrollOffset.toFloat() / stride).roundToInt()
+                        if (nearest != grid.firstVisible(columns)) onPan(nearest)
+                        dragging = false
+                    },
+                    onDragCancel = { dragging = false },
+                )
+            },
+        ) {
+            items(HomeGrid.COLUMNS) { column ->
+                Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                    repeat(HomeGrid.ROWS) { row ->
+                        GridCell(grid, HomeGrid.slot(column, row), widgets, edge, onCell)
                     }
                 }
             }
@@ -129,7 +127,7 @@ private fun GridCell(grid: HomeGrid, slot: Int, widgets: HomeWidgets, edge: Dp, 
     val active = LocalHandsActive.current
     val tile = grid.at(slot)
     val focused = active && grid.cursor == slot
-    val label = tile?.app?.label ?: stringResource(R.string.home_grid_cell, slot + 1)
+    val label = tile?.app?.label ?: tile?.game?.title ?: stringResource(R.string.home_grid_cell, slot + 1)
     LoftTile(
         focused = focused,
         onTap = { onCell(slot, false) },
@@ -145,10 +143,7 @@ private fun GridCell(grid: HomeGrid, slot: Int, widgets: HomeWidgets, edge: Dp, 
                 Modifier.fillMaxSize()
                     .then(if (lit) Modifier.background(colors.surfaceFocused) else Modifier)
                     .border(Size.hairline, colors.gridOutline, Shapes.md),
-                Alignment.Center,
-            ) {
-                if (lit) LoftIcon(R.drawable.ic_plus, size = Size.iconMd, tint = colors.focusRing)
-            }
+            )
         } else {
             Box(Modifier.fillMaxSize(), Alignment.Center) {
                 widgets.of(tile).Art(tile, edge)
@@ -162,38 +157,6 @@ private fun GridCell(grid: HomeGrid, slot: Int, widgets: HomeWidgets, edge: Dp, 
                     LoftIcon(if (grid.swapping) R.drawable.ic_swap else R.drawable.ic_move, tint = colors.focusRing)
                 }
             }
-        }
-    }
-}
-
-/** Full touch targets stay in place as the selected segment expands around the page number. */
-@Composable
-private fun PageStrip(current: Int, onPage: (Int) -> Unit) {
-    val colors = Loft.colors
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(Size.touch).onTap { onPage(current - 1) }, Alignment.Center) {
-            Glyph(PadButton.L2, color = if (current == 0) colors.line else colors.textSecondary)
-        }
-        repeat(HomeGrid.PAGES) { page ->
-            val here = current == page
-            val label = stringResource(R.string.home_grid_page, page + 1, HomeGrid.PAGES)
-            Box(
-                Modifier.size(Size.touch).semantics { contentDescription = label; selected = here }.onTap { onPage(page) },
-                Alignment.Center,
-            ) {
-                if (here) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.x1)) {
-                        Box(Modifier.size(Space.x3, Size.pill).background(colors.focusRing, CircleShape))
-                        LoftText((page + 1).toString(), Loft.type.label)
-                        Box(Modifier.size(Space.x3, Size.pill).background(colors.focusRing, CircleShape))
-                    }
-                } else {
-                    Box(Modifier.size(Space.x8, Size.pill).background(colors.gridOutline, CircleShape))
-                }
-            }
-        }
-        Box(Modifier.size(Size.touch).onTap { onPage(current + 1) }, Alignment.Center) {
-            Glyph(PadButton.R2, color = if (current == HomeGrid.PAGES - 1) colors.line else colors.textSecondary)
         }
     }
 }

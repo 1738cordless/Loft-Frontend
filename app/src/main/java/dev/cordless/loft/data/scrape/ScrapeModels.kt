@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class MediaKind(val folder: String, val longestSide: Int, val mostBytes: Int, val leastSide: Int = 0) {
     Cover("cover", 1024, MOST_PICTURE, 200),
+    Icon("icon", 512, MOST_PICTURE, 32),
     BackCover("back", 1024, MOST_PICTURE, 200),
     Box3d("box3d", 1024, MOST_PICTURE, 200),
     Screenshot("screenshot", 1024, MOST_PICTURE),
@@ -88,6 +89,7 @@ data class MediaOption(
     val height: Int = 0,
     /** Lower is better, as the provider orders them. */
     val rank: Int = 0,
+    val thumbnail: String? = null,
 )
 
 /**

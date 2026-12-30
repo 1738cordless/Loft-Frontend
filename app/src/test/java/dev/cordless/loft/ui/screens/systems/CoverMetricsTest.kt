@@ -50,9 +50,9 @@ class CoverMetricsTest {
     }
 
     @Test
-    fun `most rows keep the anchor at one third`() {
+    fun `carousel stays centred as the selection moves`() {
         val (width, height) = areas.first()
-        assertEquals((width / 3).value, carouselMetrics(width, height, SYSTEM_ASPECT, ShelfLook(), line).anchor.value, 0.01f)
+        assertEquals((width / 2).value, carouselMetrics(width, height, SYSTEM_ASPECT, ShelfLook(), line).anchor.value, 0.01f)
     }
 
     @Test

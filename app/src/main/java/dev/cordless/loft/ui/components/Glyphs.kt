@@ -28,11 +28,13 @@ val LocalGlyphStyle = compositionLocalOf { GlyphStyle.Nintendo }
 
 enum class PadButton { A, B, X, Y, L1, R1, L2, R2, Start, Select }
 
-/** Hints use A for the primary action and B for back. Show the actual key for this profile. */
+/** Face buttons denote Android positions. Only the printed letters change. */
 internal fun PadButton.forProfile(style: GlyphStyle): PadButton = when {
     style != GlyphStyle.Nintendo -> this
     this == PadButton.A -> PadButton.B
     this == PadButton.B -> PadButton.A
+    this == PadButton.X -> PadButton.Y
+    this == PadButton.Y -> PadButton.X
     else -> this
 }
 

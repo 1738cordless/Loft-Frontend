@@ -10,6 +10,8 @@ import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.core.launch.AppRef
+import dev.cordless.loft.core.launch.LaunchPreference
 import dev.cordless.loft.ui.components.Hint
 import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.MenuSpec
@@ -18,9 +20,12 @@ import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.components.themeRow
+import dev.cordless.loft.ui.screens.androidapps.AndroidScreen
 import dev.cordless.loft.ui.screens.debug.DebugScreen
 import dev.cordless.loft.ui.screens.home.HomeScreen
 import dev.cordless.loft.ui.screens.settings.SettingsScreen
+import dev.cordless.loft.ui.screens.setup.SetupScreen
+import dev.cordless.loft.ui.screens.systems.ArtworkPages
 import dev.cordless.loft.ui.screens.systems.SystemsScreen
 import dev.cordless.loft.ui.screens.update.UpdateScreen
 import dev.cordless.loft.ui.theme.SystemHues
@@ -43,9 +48,14 @@ internal inline fun leaveDock(
  * so moving between screens is a state change and the two displays always change together.
  */
 class LoftSession(private val app: AppContainer) {
+    internal val artwork by lazy { ArtworkPages(app) }
+    private val home = HomeScreen(app)
+    private val systems = SystemsScreen(app)
     private val screens: Map<Place, LoftScreen> = mapOf(
-        Place.Home to HomeScreen(app),
-        Place.Systems to SystemsScreen(app),
+        Place.Home to home,
+        Place.Systems to systems,
+        Place.Android to AndroidScreen(app),
+        Place.Setup to SetupScreen(app),
         Place.Settings to SettingsScreen(app),
         Place.Debug to DebugScreen(app),
         Place.Update to UpdateScreen(app),
@@ -100,7 +110,8 @@ class LoftSession(private val app: AppContainer) {
         if (dockFocused) return handleDock(event)
 
         val result = screen.onPad(event)
-        if (result == PadResult.Edge && event.action == PadAction.Down && !event.isRepeat) {
+        if (place == Place.Setup && result == PadResult.Ignored && event.action != PadAction.Menu) return PadResult.Quiet
+        if (place != Place.Setup && result == PadResult.Edge && event.action == PadAction.Down && !event.isRepeat) {
             dockFocused = true
             return PadResult.Moved
         }
@@ -116,7 +127,7 @@ class LoftSession(private val app: AppContainer) {
     }
 
     private fun handleMenu(spec: MenuSpec, event: PadEvent): PadResult {
-        val result = spec.list.onPad(event)
+        val result = spec.onInput?.invoke(event) ?: spec.list.onPad(event)
         if (result != PadResult.Ignored) return result
         return when (event.action) {
             PadAction.Back, PadAction.Menu, PadAction.Sort -> { closeMenu(); PadResult.Closed }
@@ -150,6 +161,17 @@ class LoftSession(private val app: AppContainer) {
     }
 
     /** Opens a place. Ones outside the dock remember where they were opened from. */
+    internal fun playGame(id: String, screen: LaunchPreference? = null) = systems.playGame(id, screen)
+    internal fun showGame(id: String) = systems.showGame(id)
+    internal fun pinGame(id: String) = home.pinGame(id)
+    internal fun pinApp(ref: AppRef, screen: LaunchPreference?) = home.pinApp(ref, screen)
+
+    internal fun openArtSettings() {
+        dismissPages()
+        go(Place.Settings)
+        (screens.getValue(Place.Settings) as SettingsScreen).openArt()
+    }
+
     fun go(target: Place) {
         if (target == place) return
         show(target)
@@ -170,15 +192,22 @@ class LoftSession(private val app: AppContainer) {
     }
 
     fun openMenu(spec: MenuSpec) {
+        spec.thaw()
         menuClosing = false
         menu = spec
     }
 
     fun closeMenu() {
         val open = menu?.takeIf { menuOpen } ?: return
+        dismissPages()
+        open.onClosed()
+    }
+
+    /** Finish a command without following the Back path into an ancestor page. */
+    fun dismissPages() {
+        val open = menu?.takeIf { menuOpen } ?: return
         open.freeze()
         menuClosing = true
-        open.onClosed()
     }
 
     fun onMenuGone() {

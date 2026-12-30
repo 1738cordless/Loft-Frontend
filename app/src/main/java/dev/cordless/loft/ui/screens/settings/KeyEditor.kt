@@ -42,7 +42,6 @@ import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.padActionFor
 import dev.cordless.loft.ui.components.Glyph
-import dev.cordless.loft.ui.components.LocalGlyphStyle
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.onTap
@@ -62,7 +61,6 @@ internal fun KeyEditor(model: SettingsModel, onSave: (String) -> Unit) {
         val draft = remember { TextFieldState() }
         val requester = remember { FocusRequester() }
         val context = LocalContext.current
-        val profile = LocalGlyphStyle.current
         val hint = stringResource(R.string.art_hint)
         val colors = Loft.colors
         val save = { if (draft.text.isNotBlank()) onSave(draft.text.toString()) }
@@ -96,7 +94,7 @@ internal fun KeyEditor(model: SettingsModel, onSave: (String) -> Unit) {
                         KeyEvent.KEYCODE_BUTTON_X -> paste
                         KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B,
                         KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_DPAD_CENTER ->
-                            if (padActionFor(key.keyCode, profile) == PadAction.Back) onCancel else save
+                            if (padActionFor(key.keyCode) == PadAction.Back) onCancel else save
                         else -> return@onPreviewKeyEvent false
                     }
                     if (key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) action()

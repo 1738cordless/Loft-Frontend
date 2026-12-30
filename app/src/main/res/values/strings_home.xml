@@ -1,16 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="home_grid">Home grid</string>
-    <string name="home_grid_line">Pick any space to add an app.</string>
-    <string name="home_grid_add">Add an app</string>
+    <string name="home_grid_line">Pick any space to add a game or app.</string>
+    <string name="home_grid_add">Add a game or app</string>
     <string name="home_grid_open">Open · Hold to move</string>
     <string name="home_grid_cell">Empty space %1$d</string>
-    <string name="home_grid_page">Section %1$d of %2$d</string>
     <string name="home_grid_swap">Swap</string>
     <string name="home_grid_here">Move here</string>
-    <string name="home_grid_move">Choose a space or swap places with another app.</string>
+    <string name="home_grid_move">Choose a space or swap places with another shortcut.</string>
     <string name="home_grid_remove">Remove from Home</string>
-    <string name="home_grid_remove_about">Only the shortcut is removed. The app stays installed.</string>
+    <string name="home_grid_remove_about">Your games and apps stay where they are.</string>
     <string name="home_show_shelves">Show shelves</string>
     <string name="home_show_grid">Show grid</string>
     <string name="home_switch_about">Switch Home layouts. Both are saved separately.</string>
@@ -97,18 +96,13 @@
     <string name="home_systems_short">Browse games</string>
 
     <string name="home_continue">Continue playing</string>
-    <string name="home_continue_short">Continue</string>
     <string name="home_continue_about">Your last game, one press away.</string>
-    <string name="home_continue_empty">Nothing played yet</string>
 
     <string name="home_recent">Recently played</string>
     <string name="home_recent_about">The last few games you played.</string>
     <string name="home_recent_empty">Games you play line up here</string>
 
     <string name="home_playtime">Playtime</string>
-    <string name="home_playtime_about">How long you have played this week, day by day.</string>
-    <string name="home_playtime_empty">No play time yet this week</string>
-    <string name="home_this_week">This week</string>
 
     <string name="home_picture">Picture or GIF</string>
     <string name="home_picture_short">Picture</string>

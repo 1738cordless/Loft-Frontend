@@ -197,6 +197,7 @@ private fun Modifier.fadeAtTop(plan: FieldPlan, index: Int, at: () -> Float) = g
 /** How covers without focus step back. */
 internal enum class Resting(val scale: Float, val alpha: Float) {
     /** Beside the one in front, as in a carousel. */
+    Carousel(0.84f, 1f),
     Behind(Motion.NEIGHBOUR_SCALE, Motion.NEIGHBOUR_ALPHA),
 
     /** All equal, as in a grid. */
@@ -223,10 +224,11 @@ internal fun CoverTile(
 ) {
     val reduced = Loft.reduceMotion
     // Under a finger a grid shows no focus, but a carousel keeps the front cover in front.
-    val raised = current && (LocalPadInUse.current || resting == Resting.Behind)
+    val raised = current && (LocalPadInUse.current || resting != Resting.Level)
     val scale by animateFloatAsState(
         when {
             reduced -> 1f
+            raised && resting == Resting.Carousel -> FOCUS_GAIN
             raised -> Motion.FOCUS_SCALE
             else -> resting.scale
         },
@@ -238,7 +240,7 @@ internal fun CoverTile(
         modifier
             .fillMaxSize()
             .filedIn(places, placeKey)
-            .focusTarget(focused, radius, hue = hue)
+            .focusTarget(focused, radius, scale = if (resting == Resting.Carousel) FOCUS_GAIN else Motion.FOCUS_SCALE, hue = hue)
             .graphicsLayer {
                 val s = scale * press()
                 scaleX = s

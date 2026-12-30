@@ -1,6 +1,7 @@
 package dev.cordless.loft.dual
 
 import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
@@ -10,6 +11,7 @@ import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -24,6 +26,53 @@ import dev.cordless.loft.ui.shell.LoftRoot
 /** What both screens have in common: draw the shared session and pass every input to it. */
 abstract class LoftActivity : ComponentActivity() {
     protected val app: AppContainer by lazy { loft }
+    private val romFolder = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        app.keepSecondScreen = false
+        if (result.resultCode != RESULT_OK) return@registerForActivityResult
+        val intent = result.data ?: return@registerForActivityResult
+        val uri = intent.data ?: return@registerForActivityResult
+        if (uri.scheme == "content") app.library.folders.choose(uri.toString(), intent.flags)
+    }
+
+    private val artworkPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        app.keepSecondScreen = false
+        app.session.artwork.picked(result.data?.data?.takeIf { result.resultCode == RESULT_OK })
+    }
+
+    internal fun chooseArtwork(folder: Boolean): Boolean {
+        val intent = if (folder) Intent(Intent.ACTION_OPEN_DOCUMENT_TREE) else
+            Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        return try {
+            app.keepSecondScreen = true
+            artworkPicker.launch(intent)
+            true
+        } catch (_: ActivityNotFoundException) {
+            app.keepSecondScreen = false
+            false
+        } catch (_: SecurityException) {
+            app.keepSecondScreen = false
+            false
+        }
+    }
+
+    internal fun chooseRomFolder(): Boolean {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+                Intent.FLAG_GRANT_PREFIX_URI_PERMISSION,
+        )
+        return try {
+            app.keepSecondScreen = true
+            romFolder.launch(intent)
+            true
+        } catch (_: ActivityNotFoundException) {
+            app.keepSecondScreen = false
+            false
+        } catch (_: SecurityException) {
+            app.keepSecondScreen = false
+            false
+        }
+    }
 
     /** Reactive display id so Compose and role sync stay in step if Android moves this activity between displays. */
     private var currentScreenId by mutableIntStateOf(Display.DEFAULT_DISPLAY)
@@ -93,7 +142,12 @@ abstract class LoftActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        refreshScreenId()
+        app.library.plays.screenBack(refreshScreenId())
+    }
+
+    override fun onStop() {
+        if (!isChangingConfigurations) app.library.plays.screenCovered(screenId)
+        super.onStop()
     }
 
     override fun onResume() {

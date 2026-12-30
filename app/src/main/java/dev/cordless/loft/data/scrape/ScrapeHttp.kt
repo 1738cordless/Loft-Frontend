@@ -101,6 +101,7 @@ class ScrapeHttp(
     // Building the client reads certificates from disk, so it waits for the first request.
     private val requests = UpdateRequests(lazy {
         scrapeClient(rules) { chain ->
+            if (!isOn()) throw ScrapeException(ScrapeProblem.Off)
             if (!isUnmetered()) throw ScrapeException(ScrapeProblem.Offline)
             chain.proceed(chain.request())
         }

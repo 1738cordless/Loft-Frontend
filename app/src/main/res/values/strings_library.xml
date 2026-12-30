@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_picker_missing">Android could not open the folder picker.</string>
+    <string name="library_unknown">Unrecognized folder: %1$s</string>
+    <string name="library_repeated">Folder already scanned: %1$s</string>
+    <string name="library_deep">Too many subfolders: %1$s</string>
+    <string name="library_unreadable">Unable to read: %1$s</string>
+    <string name="library_missing_part">Missing track or disc: %1$s</string>
+    <string name="library_playlist">Check playlist: %1$s</string>
+    <string name="library_access">Choose the folder again to restore read access.</string>
+    <string name="library_check_folder">Reconnect your storage or choose another folder.</string>
+    <string name="library_catalog_missing">Loft couldn’t read its list of platforms.</string>
+    <string name="library_disk_full">Free some space and scan again.</string>
+    <string name="library_scan_again">Rebuild your library by scanning again.</string>
+    <string name="library_too_large">Choose a smaller folder to scan.</string>
+</resources>

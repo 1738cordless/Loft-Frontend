@@ -13,6 +13,36 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LibraryStateTest {
+    @Test fun `start describes the collection and select describes one item at all depths`() {
+        val state = library()
+        assertEquals(CollectionScope.Platforms, state.collectionScope)
+        assertEquals(SelectionScope.Platform, state.selectionScope)
+        state.openSystem()
+        assertEquals(CollectionScope.Games, state.collectionScope)
+        assertEquals(SelectionScope.Game, state.selectionScope)
+        state.openDetail()
+        assertEquals(CollectionScope.Games, state.collectionScope)
+        assertEquals(SelectionScope.Game, state.selectionScope)
+        state.load(emptyList(), saved)
+        assertEquals(SelectionScope.None, state.selectionScope)
+        assertEquals(CollectionScope.Platforms, state.collectionScope)
+    }
+
+    @Test fun `live favourites come from the library and keep focus after reordering`() {
+        val state = library()
+        state.openSystem()
+        val id = state.system!!.system.id
+        state.editSystem(id) { it.copy(sort = GameSort.FavouritesFirst) }
+        val game = state.games(id).last()
+        state.focusGame(id, game.id)
+        state.syncFavourites(setOf(game.id))
+        assertEquals(0, state.gameIndex(id))
+        assertEquals(true, state.isFavourite(game))
+        state.syncFavourites(emptySet())
+        assertEquals(game, state.game)
+        assertFalse(state.isFavourite(game))
+    }
+
     private var now = 0L
     private var saved = LibraryPrefs()
 
@@ -228,10 +258,33 @@ class LibraryStateTest {
     }
 
     @Test
-    fun `an unreadable catalogue leaves a calm, empty screen`() {
+    fun `an empty scan never invents platforms and a later scan can populate it`() {
+        val state = library()
+        val before = state.systems
+        state.openSystem()
+        state.press(PadAction.Right, PadAction.Right)
+        val removed = state.game!!
+        val next = state.games(removed.systemId)[3]
+        val kept = before.map { it.copy(games = it.games.filterNot { g -> g.id == removed.id }) }
+        state.load(kept, saved)
+        assertEquals(next, state.game)
+        assertEquals(Level.Games, state.level)
+        state.load(kept.drop(1), saved)
+        assertEquals(Level.Systems, state.level)
+        assertEquals("a", state.system?.system?.id)
+        state.load(emptyList(), saved)
+        assertEquals(Loading.Ready, state.loading)
+        assertNull(state.game)
+        assertNull(state.system)
+        state.load(before, saved)
+        assertEquals("c", state.system?.system?.id)
+    }
+
+    @Test
+    fun `a new empty library is not a catalogue failure`() {
         val state = LibraryState({ 0 })
         state.load(emptyList(), LibraryPrefs())
-        assertEquals(Loading.Failed, state.loading)
+        assertEquals(Loading.Ready, state.loading)
         assertEquals(PadResult.Edge, state.press(PadAction.Down))
     }
 }

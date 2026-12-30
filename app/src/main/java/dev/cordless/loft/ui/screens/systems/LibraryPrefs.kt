@@ -6,6 +6,7 @@ import dev.cordless.loft.core.launch.LaunchScreen
 import dev.cordless.loft.core.launch.decideGameLaunch
 import dev.cordless.loft.data.catalog.PlayOn
 import dev.cordless.loft.data.catalog.SystemMark
+import dev.cordless.loft.data.scrape.MediaKind
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -31,7 +32,18 @@ enum class SystemSort { Maker, Name, MostGames }
 enum class GameSort { Name, NameReversed, FavouritesFirst }
 
 @Serializable
-enum class ArtKind { Cover, Background, Logo, Screenshot }
+enum class ArtKind { Cover, Background, Logo, Screenshot, Icon }
+
+/** Keep the legacy Screenshot value readable; it is not a SteamGridDB category. */
+internal fun ArtworkChoice.media(): Set<MediaKind> = kinds.mapNotNullTo(mutableSetOf()) {
+    when (it) {
+        ArtKind.Cover -> MediaKind.Cover
+        ArtKind.Icon -> MediaKind.Icon
+        ArtKind.Background -> MediaKind.Hero
+        ArtKind.Logo -> MediaKind.Logo
+        ArtKind.Screenshot -> null
+    }
+}
 
 /** How one shelf of covers is drawn. The row of systems has one, and so does each system. */
 @Serializable
@@ -42,6 +54,8 @@ data class ShelfLook(
     val gap: CoverGap = CoverGap.Normal,
     // Every cover carries its own name until real art replaces it, so a title under it would repeat it.
     val titles: Boolean = false,
+    val marquee: Boolean = true,
+    val background: Boolean = true,
 ) {
     /** 0 to 1, whatever the file says. */
     val sizeFraction: Float get() = size.coerceIn(0, SIZE_STEPS) / SIZE_STEPS.toFloat()

@@ -418,7 +418,12 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
 
     private fun reset() {
         host.allowSecondScreen()
-        host.change { LoftSettings(lastUpdateCheck = it.lastUpdateCheck) }
+        host.change {
+            LoftSettings(
+                lastUpdateCheck = it.lastUpdateCheck, setupDone = it.setupDone,
+                mediaVolume = it.mediaVolume, mediaLimitMb = it.mediaLimitMb,
+            )
+        }
     }
 
     /** Row ids. They double as list keys and as the way the stage knows what to draw. */

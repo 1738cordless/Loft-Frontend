@@ -23,6 +23,8 @@ data class GameIndex(
     /** The first issues. [issueCount] is how many there were. */
     val issues: List<ScanIssue>,
     val issueCount: Int,
+    /** Games whose file has another name or place since the scan before: old id to new id. */
+    val moves: Map<String, String> = emptyMap(),
 ) {
     private val bySystem by lazy { games.groupBy { it.systemId } }
     private val byId by lazy { games.associateBy { it.id } }
@@ -33,13 +35,16 @@ data class GameIndex(
     fun gamesOf(systemId: String): List<LibraryGame> = bySystem[systemId].orEmpty()
     fun game(id: String): LibraryGame? = byId[id]
 
+    /** For something that points at one game, such as a pin on Home. */
+    fun currentId(id: String): String = moves[id] ?: id
+
     fun launchReference(gameId: String): LaunchReference? = game(gameId)?.let { game ->
         LaunchReference(treeUri, game.file.documentId, game.file.name, game.parts.map { it.documentId }, game.isComplete)
     }
 
-    /** The same shape the browser already draws, for systems that have games. */
-    fun entriesFor(systems: List<SystemDef>): List<SystemEntry> = systems.mapNotNull { system ->
-        val games = gamesOf(system.id).map { Game(it.id, it.systemId, it.title) }
+    /** The same shape the browser already draws, for systems that have games. [hidden] are game ids to leave out. */
+    fun entriesFor(systems: List<SystemDef>, hidden: Set<String> = emptySet()): List<SystemEntry> = systems.mapNotNull { system ->
+        val games = gamesOf(system.id).filter { it.id !in hidden }.map { Game(it.id, it.systemId, it.title) }
         if (games.isEmpty()) null else SystemEntry(system, games, isSample = false)
     }
 
@@ -57,7 +62,7 @@ data class LibraryGame(
     /** Stays the same for as long as the file keeps its place. See [gameId]. */
     val id: String,
     val systemId: String,
-    /** The file's name without its ending, exactly as the player wrote it. */
+    /** The file's name without its ending, exactly as the player wrote it. See [titleOf] for shortcuts. */
     val title: String,
     /** What an emulator should open: the playlist, the cue sheet or the game itself. */
     val file: GameFile,
@@ -110,7 +115,7 @@ data class LaunchReference(
 
 /**
  * Made from what the provider calls the document, and the system. Titles, order and the folder that was
- * picked play no part, so favourites and play time can hang on to it.
+ * picked play no part, so favourites and play time can hang on to it. [GameIndex.moves] says when it changed.
  */
 fun gameId(authority: String, documentId: String, systemId: String): String {
     val digest = MessageDigest.getInstance("SHA-256")

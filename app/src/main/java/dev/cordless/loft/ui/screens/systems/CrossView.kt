@@ -178,7 +178,7 @@ private fun HangingGame(
         Arrangement.spacedBy(Space.x3),
         Alignment.CenterVertically,
     ) {
-        BlankGameCover(hue, cover, Modifier.filedIn(actions.places, CROSS + game.id))
+        GameCover(game, "", hue, cover, Modifier.filedIn(actions.places, CROSS + game.id))
         LoftText(
             game.title, Loft.type.body, Modifier.weight(1f),
             if (focused) colors.textPrimary else colors.textSecondary,

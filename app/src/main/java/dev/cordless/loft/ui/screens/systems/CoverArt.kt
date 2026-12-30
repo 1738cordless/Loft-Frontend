@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -29,6 +30,9 @@ import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.data.catalog.SystemDef
 import dev.cordless.loft.data.catalog.SystemMark
+import dev.cordless.loft.data.scrape.MediaKind
+import dev.cordless.loft.data.scrape.platformArtId
+import dev.cordless.loft.ui.components.LibraryPicture
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.puffy
@@ -62,6 +66,18 @@ internal val LocalCoverPictures = staticCompositionLocalOf<PictureStore?> { null
  */
 @Composable
 internal fun SystemCover(system: SystemDef, dress: SystemDress, size: DpSize, modifier: Modifier = Modifier) {
+    if (dress.picture != null) {
+        SystemLabel(system, dress, size, modifier)
+        return
+    }
+    LibraryPicture(
+        platformArtId(system.id), listOf(MediaKind.Cover, MediaKind.Icon),
+        modifier.size(size).clip(RoundedCornerShape(coverRadius(size))), ContentScale.Fit,
+    ) { SystemLabel(system, dress, size, Modifier) }
+}
+
+@Composable
+private fun SystemLabel(system: SystemDef, dress: SystemDress, size: DpSize, modifier: Modifier) {
     BoxCard(dress.hue, dress.mark.icon, size, modifier, dress.picture) { room ->
         val type = Loft.type
         LoftText(system.shortName, fittingStyle(system.shortName, room, type.title, type.headline, type.label))
@@ -77,7 +93,15 @@ internal val SystemMark.icon
 
 /** A game without art yet, in the shape its real box would have. */
 @Composable
-internal fun GameCover(title: String, shortName: String, hue: Color, size: DpSize, modifier: Modifier = Modifier) {
+internal fun GameCover(game: dev.cordless.loft.data.catalog.Game, shortName: String, hue: Color, size: DpSize, modifier: Modifier = Modifier) {
+    LibraryPicture(
+        game.id, listOf(MediaKind.Cover, MediaKind.Icon, MediaKind.TitleScreen),
+        modifier.size(size).clip(RoundedCornerShape(coverRadius(size))), ContentScale.Fit,
+    ) { GameLabel(game.title, shortName, hue, size) }
+}
+
+@Composable
+private fun GameLabel(title: String, shortName: String, hue: Color, size: DpSize, modifier: Modifier = Modifier) {
     val fontScale = LocalDensity.current.fontScale
     if (size.width >= 72.dp * fontScale) {
         BoxCard(hue, R.drawable.ic_controller, size, modifier) {

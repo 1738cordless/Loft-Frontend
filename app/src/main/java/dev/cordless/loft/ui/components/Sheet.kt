@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.theme.Loft
@@ -57,16 +58,20 @@ class MenuSpec(
     private val face: () -> SheetFace,
     val step: ((by: Int) -> PadResult)? = null,
     val onClosed: () -> Unit = {},
+    val custom: (@Composable (Modifier) -> Unit)? = null,
+    val onInput: ((PadEvent) -> PadResult)? = null,
     rows: () -> List<RowItem>,
 ) {
     constructor(title: UiText, onClosed: () -> Unit = {}, rows: () -> List<RowItem>) :
-        this({ SheetFace(title) }, null, onClosed, rows)
+        this({ SheetFace(title) }, null, onClosed, rows = rows)
 
     /** What the page said when it was closed, so it does not change its mind on the way out. */
     private var last by mutableStateOf<Pair<SheetFace, List<RowItem>>?>(null)
 
     val list = RowListState { last?.second ?: rows() }
     fun faceNow(): SheetFace = last?.first ?: face()
+
+    fun thaw() { last = null }
 
     fun freeze() {
         list.settle()
@@ -124,12 +129,12 @@ fun Sheet(spec: MenuSpec, closing: Boolean, onGone: () -> Unit, onResult: (PadRe
                 ) {
                     val face = page.faceNow()
                     SheetTitle(face, hasNeighbours = page.step != null) { by -> page.step?.invoke(by)?.let(onResult) }
-                    RowList(
+                    if (page.custom != null) page.custom.invoke(Modifier.weight(1f)) else RowList(
                         page.list, onResult, Modifier.weight(1f, fill = false), active = !closing,
                         padding = PaddingValues(Space.x3), onPanel = true, hue = face.hue,
                     )
                     // With two screens the stage explains the focused row; with one, the page does it itself.
-                    if (LocalSingleScreen.current) {
+                    if (LocalSingleScreen.current && page.custom == null) {
                         LoftText(
                             page.list.focused?.about?.get().orEmpty(), Loft.type.label,
                             Modifier.padding(start = Space.x6, end = Space.x6, bottom = Space.x3),

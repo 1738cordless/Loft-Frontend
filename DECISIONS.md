@@ -2,6 +2,15 @@
 
 One short entry per decision that would be expensive to change later.
 
+### Keep ROMs separate from the artwork cache
+The player selects a read-only tree for scanning. Game pins refer to indexed IDs, not file positions or titles.
+The storage choice is for Loft’s artwork, not the game folder, the app installation or private credentials.
+Resetting preferences does not silently switch volumes or repeat completed setup.
+
+### Separate the collection from the selected item
+Start controls Platforms or Games according to the current level. Select operates on one item. A platform’s
+own artwork and a batch for its games have separate targets; absent logos fall back to readable titles.
+
 ### Keep Home rows fixed when trading screens
 The saved 4×3 sections form one 20-column grid. The display controls the window, never the coordinates.
 A wide panel reveals seven columns and a compact panel four. A screen change never writes or migrates pins.
@@ -9,9 +18,9 @@ A wide panel reveals seven columns and a compact panel four. A screen change nev
 ### Match navigation to the active panel and button profile
 Home uses the shape of the panel displaying the grid, not the display ID. Reflow preserves each pin, page and focus.
 Y on Home swaps displays, never a saved edit; Back cancels only a pending move. In the game library Y still marks a favourite.
-Nintendo opens with B and goes back with A; Xbox reverses those two actions. Both keep X and Y. Keyboard and Android Back
-are independent of the profile. The bottom dock has two destinations. Start holds Settings and, on platform covers, shared
-browser options. Select stays local to the platform.
+The Nintendo preset changes face-button labels, not the Android key mapping. Open stays at the bottom, Back at the
+right, Options at the left and Swap/Favourite at the top. The bottom dock holds Home, Platforms and Android.
+Settings stays under Start. Home no longer draws a numbered rail.
 
 ### Keep Home grid positions separate from packed shelves
 The grid stores absolute slots rather than a packed list. Twelve slots stay on the same page when the display changes.
