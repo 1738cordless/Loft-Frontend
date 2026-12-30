@@ -2,17 +2,22 @@ package dev.cordless.loft.core.update
 
 import android.annotation.SuppressLint
 import android.app.DownloadManager
+import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.IntentSender
 import android.content.pm.PackageInfo
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.Settings
-import androidx.core.content.FileProvider
+import android.system.ErrnoException
+import android.system.OsConstants
 import androidx.core.net.toUri
 import dev.cordless.loft.core.device.DebugLog
 import dev.cordless.loft.loft
@@ -20,7 +25,21 @@ import java.io.File
 import java.io.IOException
 
 private const val APK_TYPE = "application/vnd.android.package-archive"
+private const val SESSION_ENTRY = "base.apk"
+private const val COPY_BUFFER = 64 * 1024
 private val PUBLIC_FOLDER = "${Environment.DIRECTORY_DOWNLOADS}/Loft/"
+
+internal fun installResultPendingIntentFlags(sdkInt: Int): Int =
+    if (sdkInt >= Build.VERSION_CODES.S) {
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+    } else {
+        PendingIntent.FLAG_UPDATE_CURRENT
+    }
+
+internal fun installResultIntent(context: Context): Intent =
+    Intent(context, UpdateInstallReceiver::class.java).apply {
+        action = UpdateInstallReceiver.ACTION_INSTALL_RESULT
+    }
 
 class AndroidUpdatePlatform(private val context: Context) : UpdatePlatform {
     private val packages get() = context.packageManager
@@ -96,16 +115,76 @@ class AndroidUpdatePlatform(private val context: Context) : UpdatePlatform {
         Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri()),
     )
 
-    override fun openInstaller(apk: File): Boolean {
-        val address = FileProvider.getUriForFile(context, "${context.packageName}.files", apk)
-        return open(
-            Intent(Intent.ACTION_VIEW)
-                .setDataAndType(address, APK_TYPE)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                // Loft's own task closes the moment it is replaced. In a task of its own, Android's
-                // screen stays to say it is done, with its Open button.
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+    override fun startInstallSession(apk: File): InstallStart {
+        val installer = packages.packageInstaller
+        abandonStaleSessions(installer)
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+            setAppPackageName(context.packageName)
+            setSize(apk.length())
+            setInstallReason(PackageManager.INSTALL_REASON_USER)
+        }
+        var sessionId = PackageInstaller.SessionInfo.INVALID_ID
+        return try {
+            sessionId = installer.createSession(params)
+            installer.openSession(sessionId).use { session ->
+                session.openWrite(SESSION_ENTRY, 0L, apk.length()).use { out ->
+                    apk.inputStream().use { input -> input.copyTo(out, COPY_BUFFER) }
+                    session.fsync(out)
+                }
+                session.commit(installResultSender(sessionId))
+            }
+            DebugLog.add("Update", "committed install session $sessionId for ${apk.name}")
+            InstallStart.Started(sessionId)
+        } catch (e: IOException) {
+            abandonQuietly(installer, sessionId)
+            DebugLog.add("Update", "failed staging install session: ${e.message}")
+            InstallStart.Failed(if (isOutOfSpace(e)) UpdateProblem.NoSpace else UpdateProblem.InstallFailed)
+        } catch (e: SecurityException) {
+            abandonQuietly(installer, sessionId)
+            DebugLog.add("Update", "install session refused: ${e.message}")
+            InstallStart.Failed(UpdateProblem.InstallBlocked)
+        } catch (e: RuntimeException) {
+            abandonQuietly(installer, sessionId)
+            DebugLog.add("Update", "install session error: ${e.message}")
+            InstallStart.Failed(UpdateProblem.InstallFailed)
+        }
+    }
+
+    override fun hasActiveInstallSession(sessionId: Int): Boolean {
+        if (sessionId == PackageInstaller.SessionInfo.INVALID_ID) return false
+        return runCatching { packages.packageInstaller.getSessionInfo(sessionId) != null }.getOrDefault(false)
+    }
+
+    private fun installResultSender(sessionId: Int): IntentSender = PendingIntent.getBroadcast(
+        context,
+        sessionId,
+        installResultIntent(context),
+        installResultPendingIntentFlags(Build.VERSION.SDK_INT),
+    ).intentSender
+
+    private fun abandonStaleSessions(installer: PackageInstaller) {
+        val sessions = runCatching { installer.mySessions }.getOrDefault(emptyList())
+        for (info in sessions) {
+            abandonQuietly(installer, info.sessionId)
+        }
+    }
+
+    private fun abandonQuietly(installer: PackageInstaller, sessionId: Int) {
+        if (sessionId == PackageInstaller.SessionInfo.INVALID_ID) return
+        runCatching { installer.abandonSession(sessionId) }
+    }
+
+    private fun isOutOfSpace(error: IOException): Boolean {
+        var current: Throwable? = error
+        while (current != null) {
+            if (current is ErrnoException && current.errno == OsConstants.ENOSPC) return true
+            val message = current.message.orEmpty()
+            if (message.contains("ENOSPC", ignoreCase = true) || message.contains("No space", ignoreCase = true)) {
+                return true
+            }
+            current = current.cause
+        }
+        return false
     }
 
     override fun openDownloads(): Boolean =

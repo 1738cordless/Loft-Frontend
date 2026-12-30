@@ -6,6 +6,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import mockwebserver3.Dispatcher
@@ -289,6 +290,7 @@ class UpdaterTest {
         val hands = Any()
         updater.install()
         updater.reach<UpdateState.Installing>()
+        withTimeout(5_000) { while (platform.opened.isEmpty()) delay(5) }
         assertEquals(listOf("installer $apk"), platform.opened)
         updater.onShown(hands)
         assertTrue("nothing covered Loft yet", updater.state is UpdateState.Installing)
@@ -298,7 +300,105 @@ class UpdaterTest {
         assertEquals(1, platform.returns)
         updater.retry()
         updater.reach<UpdateState.Installing>()
+        withTimeout(5_000) { while (platform.opened.size < 2) delay(5) }
         assertEquals(2, platform.opened.size)
+    }
+
+    @Test fun `returning while Android is actively installing stays in Installing`() = onMain {
+        val updater = updater()
+        updater.reachReady()
+        val hands = Any()
+        updater.install()
+        updater.reach<UpdateState.Installing>()
+        withTimeout(5_000) { while (platform.lastSessionId < 0) delay(5) }
+        val sessionId = platform.lastSessionId
+        platform.activeSessions += sessionId
+        updater.onInstallResult(sessionId, InstallOutcome.PendingUserAction)
+        updater.onCovered(hands)
+        updater.onShown(hands)
+        assertTrue("active session should not flash NotInstalled", updater.state is UpdateState.Installing)
+        updater.onInstallResult(sessionId, InstallOutcome.Succeeded)
+        val updated = updater.reach<UpdateState.Updated>()
+        assertEquals("0.1.1 (1)", updated.versionName)
+        assertEquals(listOf("Faster shelves"), updated.notes)
+    }
+
+    @Test fun `cancelling Android's install prompt moves to NotInstalled and retry restarts`() = onMain {
+        val updater = updater()
+        updater.reachReady()
+        updater.install()
+        updater.reach<UpdateState.Installing>()
+        withTimeout(5_000) { while (platform.lastSessionId < 0) delay(5) }
+        val firstSession = platform.lastSessionId
+        platform.activeSessions += firstSession
+        updater.onInstallResult(firstSession, InstallOutcome.Cancelled)
+        assertTrue(updater.state is UpdateState.NotInstalled)
+        updater.retry()
+        updater.reach<UpdateState.Installing>()
+        withTimeout(5_000) { while (platform.lastSessionId == firstSession) delay(5) }
+        // A late callback from the superseded session must be ignored.
+        updater.onInstallResult(firstSession, InstallOutcome.Failed(UpdateProblem.InstallFailed))
+        assertTrue(updater.state is UpdateState.Installing)
+    }
+
+    @Test fun `install status failures report clear reasons and damaged APKs are removed`() = onMain {
+        val updater = updater()
+        updater.reachReady()
+        for (problem in listOf(
+            UpdateProblem.NoSpace,
+            UpdateProblem.InstallBlocked,
+            UpdateProblem.InstallConflict,
+            UpdateProblem.InstallIncompatible,
+            UpdateProblem.InstallFailed,
+        )) {
+            val countBefore = platform.opened.size
+            updater.install()
+            updater.reach<UpdateState.Installing>()
+            withTimeout(5_000) { while (platform.opened.size == countBefore) delay(5) }
+            val sessionId = platform.lastSessionId
+            updater.onInstallResult(sessionId, InstallOutcome.Failed(problem))
+            assertEquals(UpdateState.Failed(problem, UpdateStep.Install, updater.state.build), updater.failure())
+            assertTrue("non-damage failure keeps verified APK", folder.dir.resolve(apk).exists())
+        }
+
+        // STATUS_FAILURE_INVALID -> Unreadable (isDamage) removes the file so retry downloads fresh.
+        val countBefore = platform.opened.size
+        updater.install()
+        updater.reach<UpdateState.Installing>()
+        withTimeout(5_000) { while (platform.opened.size == countBefore) delay(5) }
+        updater.onInstallResult(platform.lastSessionId, InstallOutcome.Failed(UpdateProblem.Unreadable))
+        assertEquals(UpdateProblem.Unreadable, updater.failure().problem)
+        assertFalse(folder.dir.resolve(apk).exists())
+        updater.retry()
+        updater.reach<UpdateState.Ready>()
+    }
+
+    @Test fun `abandoning a prior session while restarting does not cancel the new session`() = onMain {
+        val updater = updater()
+        updater.reachReady()
+        updater.install()
+        updater.reach<UpdateState.Installing>()
+        withTimeout(5_000) { while (platform.lastSessionId < 0) delay(5) }
+        val firstSession = platform.lastSessionId
+        platform.activeSessions += firstSession
+
+        // Re-tapping Install abandons firstSession while staging the second session.
+        platform.onStartInstall = {
+            // Simulate Android delivering STATUS_FAILURE_ABORTED for the abandoned session mid-staging.
+            scope.launch { updater.onInstallResult(firstSession, InstallOutcome.Cancelled) }
+        }
+        updater.install()
+        withTimeout(5_000) { while (platform.lastSessionId == firstSession) delay(5) }
+        delay(50)
+        assertTrue("abandoned session callback must not clobber new session", updater.state is UpdateState.Installing)
+    }
+
+    @Test fun `staging failure reports install failure cleanly`() = onMain {
+        platform.installStartFailure = UpdateProblem.NoSpace
+        val updater = updater()
+        updater.reachReady()
+        updater.install()
+        assertEquals(UpdateState.Failed(UpdateProblem.NoSpace, UpdateStep.Install, updater.state.build), updater.failure())
     }
 
     @Test fun `the other screen waking up is not coming back`() = onMain {
@@ -329,6 +429,7 @@ class UpdaterTest {
         updater.onCovered(1)
         updater.onShown(1)
         updater.reach<UpdateState.Installing>()
+        withTimeout(5_000) { while (platform.opened.size < 2) delay(5) }
         assertEquals(listOf("permission", "installer $apk"), platform.opened)
     }
 
@@ -339,6 +440,7 @@ class UpdaterTest {
         updater.reach<UpdateState.Available>()
         updater.update()
         updater.reach<UpdateState.Installing>()
+        withTimeout(5_000) { while (platform.opened.isEmpty()) delay(5) }
         assertEquals(listOf("installer $apk"), platform.opened)
     }
 

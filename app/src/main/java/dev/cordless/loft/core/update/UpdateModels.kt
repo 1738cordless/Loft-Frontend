@@ -63,6 +63,24 @@ enum class UpdateProblem(
     DifferentKey(isFinal = true),
 
     InstallerMissing,
+    InstallBlocked,
+    InstallConflict(isFinal = true),
+    InstallIncompatible(isFinal = true),
+    InstallFailed,
+}
+
+/** Result of staging an APK into Android's package installer session. */
+sealed interface InstallStart {
+    data class Started(val sessionId: Int) : InstallStart
+    data class Failed(val problem: UpdateProblem) : InstallStart
+}
+
+/** Outcome reported by Android's PackageInstaller for a committed session. */
+sealed interface InstallOutcome {
+    data object PendingUserAction : InstallOutcome
+    data object Succeeded : InstallOutcome
+    data object Cancelled : InstallOutcome
+    data class Failed(val problem: UpdateProblem) : InstallOutcome
 }
 
 sealed interface UpdateState {

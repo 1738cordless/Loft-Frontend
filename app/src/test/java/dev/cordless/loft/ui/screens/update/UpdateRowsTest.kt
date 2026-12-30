@@ -55,6 +55,10 @@ class UpdateRowsTest {
         assertEquals("retry", failed(UpdateProblem.NoSpace, UpdateStep.Download).first())
         assertEquals("check", failed(UpdateProblem.DifferentKey, UpdateStep.Verify).first())
         assertEquals("files", failed(UpdateProblem.InstallerMissing, UpdateStep.Install).first())
+        assertEquals(listOf("retry", "files", "automatic"), failed(UpdateProblem.InstallFailed, UpdateStep.Install))
+        assertEquals(listOf("retry", "files", "automatic"), failed(UpdateProblem.InstallBlocked, UpdateStep.Install))
+        assertEquals(listOf("check", "files", "automatic"), failed(UpdateProblem.InstallConflict, UpdateStep.Install))
+        assertEquals(listOf("check", "files", "automatic"), failed(UpdateProblem.InstallIncompatible, UpdateStep.Install))
         assertEquals(listOf("retry", "update", "automatic"), failed(UpdateProblem.Offline, UpdateStep.Check))
         assertEquals(listOf("retry", "automatic"), failed(UpdateProblem.Offline, UpdateStep.Check, null))
     }

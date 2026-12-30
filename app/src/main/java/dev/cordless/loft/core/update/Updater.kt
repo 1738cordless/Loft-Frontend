@@ -1,6 +1,7 @@
 package dev.cordless.loft.core.update
 
 import android.content.Context
+import android.content.pm.PackageInstaller
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -54,6 +55,8 @@ class Updater internal constructor(private val main: CoroutineScope, parts: Upda
     private var job: Job? = null
     private var quietCheck: Job? = null
     private var lastQuietTry = 0L
+    private var activeSessionId: Int? = null
+    private val staleSessionIds = mutableSetOf<Int>()
 
     /** Views of the update screen that another app covers now, and whether that happened since the last return. */
     private val covered = mutableSetOf<Any>()
@@ -183,8 +186,42 @@ class Updater internal constructor(private val main: CoroutineScope, parts: Upda
         val failed = state as? UpdateState.Failed ?: return install()
         when {
             failed.build == null || failed.step == UpdateStep.Check || failed.problem.isFinal -> check()
+            failed.problem.isDamage -> update()
             failed.step == UpdateStep.Install -> install()
             else -> update()
+        }
+    }
+
+    /** Handles a status callback from Android's system PackageInstaller on the main thread. */
+    fun onInstallResult(sessionId: Int, outcome: InstallOutcome) {
+        val current = state as? UpdateState.Installing ?: return
+        val validSession = sessionId != PackageInstaller.SessionInfo.INVALID_ID
+        if (validSession && sessionId in staleSessionIds) return
+        val expected = activeSessionId
+        if (expected != null && validSession && sessionId != expected) return
+        when (outcome) {
+            InstallOutcome.PendingUserAction -> {
+                if (activeSessionId == null && validSession) activeSessionId = sessionId
+            }
+            InstallOutcome.Succeeded -> {
+                if (validSession) staleSessionIds += sessionId
+                moveTo(UpdateState.Updated(current.build.versionName, current.build.notes))
+            }
+            InstallOutcome.Cancelled -> {
+                if (validSession) staleSessionIds += sessionId
+                moveTo(UpdateState.NotInstalled(current.build))
+            }
+            is InstallOutcome.Failed -> {
+                if (validSession) staleSessionIds += sessionId
+                if (outcome.problem.isDamage) {
+                    work {
+                        onIo { folder.delete(current.build) }
+                        fail(outcome.problem, UpdateStep.Install, current.build)
+                    }
+                } else {
+                    fail(outcome.problem, UpdateStep.Install, current.build)
+                }
+            }
         }
     }
 
@@ -195,7 +232,7 @@ class Updater internal constructor(private val main: CoroutineScope, parts: Upda
         wentAway = true
     }
 
-    /** ... and it is in front again. Loft still running means Android did not replace it. */
+    /** ... and it is in front again. If no install session is still active, Android did not replace it. */
     fun onShown(view: Any) {
         covered -= view
         inFront += view
@@ -204,7 +241,12 @@ class Updater internal constructor(private val main: CoroutineScope, parts: Upda
         platform.onReturned()
         val build = state.build ?: return
         when (state) {
-            is UpdateState.Installing -> moveTo(UpdateState.NotInstalled(build))
+            is UpdateState.Installing -> {
+                val sessionId = activeSessionId
+                if (sessionId == null || !platform.hasActiveInstallSession(sessionId)) {
+                    moveTo(UpdateState.NotInstalled(build))
+                }
+            }
             is UpdateState.NeedsPermission -> work {
                 if (onIo { platform.mayInstall() } && stillGood(build)) handOver(build)
             }
@@ -280,9 +322,22 @@ class Updater internal constructor(private val main: CoroutineScope, parts: Upda
         }
     }
 
-    private fun handOver(build: UpdateBuild) {
+    private suspend fun handOver(build: UpdateBuild) {
+        activeSessionId?.let { staleSessionIds += it }
+        activeSessionId = null
         moveTo(UpdateState.Installing(build))
-        if (!platform.openInstaller(folder.apk(build))) fail(UpdateProblem.InstallerMissing, UpdateStep.Install, build)
+        when (val started = onIo { platform.startInstallSession(folder.apk(build)) }) {
+            is InstallStart.Started -> {
+                if (state is UpdateState.Installing && started.sessionId !in staleSessionIds) {
+                    activeSessionId = started.sessionId
+                }
+            }
+            is InstallStart.Failed -> {
+                if (state is UpdateState.Installing) {
+                    fail(started.problem, UpdateStep.Install, build)
+                }
+            }
+        }
     }
 
     private fun remember(found: UpdateBuild?) {
@@ -298,6 +353,10 @@ class Updater internal constructor(private val main: CoroutineScope, parts: Upda
 
     private fun moveTo(next: UpdateState) {
         val isNewStep = next::class != state::class
+        if (next !is UpdateState.Installing) {
+            activeSessionId?.let { staleSessionIds += it }
+            activeSessionId = null
+        }
         state = next
         if (isNewStep) onStep()
     }

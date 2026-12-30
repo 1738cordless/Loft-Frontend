@@ -74,4 +74,8 @@ fun reasonFor(problem: UpdateProblem, build: UpdateBuild?): UiText = when (probl
     UpdateProblem.NeedsNewerAndroid -> text(R.string.update_problem_android)
     UpdateProblem.DifferentKey -> text(R.string.update_problem_key)
     UpdateProblem.InstallerMissing -> text(R.string.update_problem_installer)
+    UpdateProblem.InstallBlocked -> text(R.string.update_problem_install_blocked)
+    UpdateProblem.InstallConflict -> text(R.string.update_problem_install_conflict)
+    UpdateProblem.InstallIncompatible -> text(R.string.update_problem_install_incompatible)
+    UpdateProblem.InstallFailed -> text(R.string.update_problem_install_failed)
 }

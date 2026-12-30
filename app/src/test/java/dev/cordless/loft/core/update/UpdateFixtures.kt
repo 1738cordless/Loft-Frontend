@@ -51,6 +51,11 @@ class FakePlatform : UpdatePlatform {
     var space = Long.MAX_VALUE
     var allowed = true
     var hasInstaller = true
+    var installStartFailure: UpdateProblem? = null
+    var activeSessions = mutableSetOf<Int>()
+    var nextSessionId = 100
+    var lastSessionId = -1
+    var onStartInstall: ((Int) -> Unit)? = null
     var copies = true
     var returns = 0
     val opened = mutableListOf<String>()
@@ -61,7 +66,16 @@ class FakePlatform : UpdatePlatform {
     override fun mayInstall() = allowed
     override fun copyToDownloads(apk: File) = copies.also { opened += "copy ${apk.name}" }
     override fun openInstallPermission() = true.also { opened += "permission" }
-    override fun openInstaller(apk: File) = hasInstaller.also { opened += "installer ${apk.name}" }
+    override fun startInstallSession(apk: File): InstallStart {
+        opened += "installer ${apk.name}"
+        installStartFailure?.let { return InstallStart.Failed(it) }
+        if (!hasInstaller) return InstallStart.Failed(UpdateProblem.InstallerMissing)
+        val id = nextSessionId++
+        lastSessionId = id
+        onStartInstall?.invoke(id)
+        return InstallStart.Started(id)
+    }
+    override fun hasActiveInstallSession(sessionId: Int) = sessionId in activeSessions
     override fun openDownloads() = true.also { opened += "downloads" }
     override fun onReturned() { returns++ }
 }
