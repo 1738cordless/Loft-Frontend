@@ -14,6 +14,7 @@ class LoftSettingsTest {
             secondScreen = SecondScreen.Off, screensSwapped = true, checkForUpdates = false, lastUpdateCheck = 1234567890123,
         )
         assertEquals(changed, read(write(changed)))
+        assertEquals(LoftSettings(secondScreen = SecondScreen.Always), read(write(LoftSettings(secondScreen = SecondScreen.Always))))
         assertEquals(LoftSettings(), read(write(LoftSettings())))
     }
 

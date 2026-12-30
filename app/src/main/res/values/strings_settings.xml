@@ -45,8 +45,9 @@
 
     <!-- Screens -->
     <string name="settings_second">Second screen</string>
-    <string name="settings_second_about">Auto uses both screens. Off keeps everything on one and leaves the other alone.</string>
+    <string name="settings_second_about">Auto uses a built-in second screen. Always also uses external displays. Off keeps everything on one.</string>
     <string name="settings_second_auto">Auto</string>
+    <string name="settings_second_always">Always</string>
     <string name="settings_refused_about">Android wouldn\'t open Loft on the second screen, so everything is on this one for now.</string>
     <string name="settings_one_screen_about">This device has one screen, so Loft shows everything on it. A device with two uses both.</string>
     <string name="settings_swap">Swap screens</string>

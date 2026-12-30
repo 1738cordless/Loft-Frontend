@@ -192,6 +192,10 @@ class SettingsModelTest {
         enter(Section.Screens)
         assertEquals(PadResult.Edge, press(PadAction.Down))
         choose(-1)
+        assertEquals(SecondScreen.Always, host.saved.secondScreen)
+        assertFalse(host.secondScreenRefused)
+        host.secondScreenRefused = true
+        choose(-1)
         assertEquals(SecondScreen.Auto, host.saved.secondScreen)
         assertFalse(host.secondScreenRefused)
     }

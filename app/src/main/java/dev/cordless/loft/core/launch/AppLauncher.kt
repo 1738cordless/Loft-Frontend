@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.ActivityOptions
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.os.SystemClock
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.core.device.DebugLog
 
@@ -23,6 +24,7 @@ class AppLauncher(private val app: AppContainer) {
         val displayId = resolveLaunchDisplayId(app.roles, screen)
         // Android stops Loft's main activity when the app covers it. That must not close the other
         // screen, but the flag would wrongly outlive a launch that leaves the main activity alone.
+        app.lastAppLaunchAt = SystemClock.uptimeMillis()
         app.keepSecondScreen = shouldKeepSecondScreen(displayId, app.mainDisplayId)
         val outcome = try {
             start(intent, displayId)

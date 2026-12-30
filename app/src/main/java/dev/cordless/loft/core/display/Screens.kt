@@ -29,11 +29,19 @@ data class ScreenInfo(
     val flags: Int,
     val state: Int,
     val isExternal: Boolean,
+    val isVirtualOrWireless: Boolean = false,
 ) {
     val diagonalInches: Float?
         get() = trustedDiagonalInches(widthPx, heightPx, densityDpi, xDpi, yDpi)
     val areaInches: Float
-        get() = if (diagonalInches != null) (widthPx / xDpi) * (heightPx / yDpi) else 0f
+        get() {
+            // Android falls back to exact 160 dpi when EDID physical size is absent; don't let a
+            // synthetic 160 dpi fallback outweigh a real high-DPI primary panel when picking Stage.
+            val syntheticFallback = densityDpi == DisplayMetrics.DENSITY_DEFAULT &&
+                xDpi == DisplayMetrics.DENSITY_DEFAULT.toFloat() &&
+                yDpi == DisplayMetrics.DENSITY_DEFAULT.toFloat()
+            return if (!syntheticFallback && diagonalInches != null) (widthPx / xDpi) * (heightPx / yDpi) else 0f
+        }
     val pixelArea: Float get() = widthPx.toFloat() * heightPx.toFloat()
     val isPrivate get() = flags and Display.FLAG_PRIVATE != 0
 
@@ -63,9 +71,17 @@ data class ScreenRoles(val stageId: Int, val handsId: Int?) {
  * panel is on top, so this is only a first guess: the larger panel, or Android's default one when they
  * match. The guess never depends on which screen Loft was opened from. [swapped] is the player's answer.
  */
-fun assignRoles(screens: List<ScreenInfo>, mainId: Int, allowSecond: Boolean, swapped: Boolean): ScreenRoles {
+fun assignRoles(
+    screens: List<ScreenInfo>,
+    mainId: Int,
+    allowSecond: Boolean,
+    swapped: Boolean,
+    includeExternal: Boolean = false,
+): ScreenRoles {
     val main = screens.firstOrNull { it.id == mainId }
-    val candidates = screens.filter { it.id != mainId && !it.isPrivate && !it.isExternal }
+    val candidates = screens.filter {
+        it.id != mainId && !it.isPrivate && !it.isVirtualOrWireless && (includeExternal || !it.isExternal)
+    }
     val other = candidates.firstOrNull { it.state != Display.STATE_OFF } ?: candidates.firstOrNull()
     if (!allowSecond || main == null || other == null) return ScreenRoles(mainId, null)
     val (first, second) = listOf(main, other).sortedBy { it.id }
@@ -108,12 +124,12 @@ internal fun trustedDiagonalInches(
  *
  * Built-in panels ([DeviceProductInfo.CONNECTION_TO_SINK_BUILT_IN]) are never external.
  * Handheld second screens (e.g. AYN Thor's DP-bridged bottom panel or the Retroid Dual Screen
- * USB-C add-on) often report [DeviceProductInfo.CONNECTION_TO_SINK_DIRECT] (or even
- * [DeviceProductInfo.CONNECTION_TO_SINK_TRANSITIVE] through a USB-C/DP bridge IC), carry generic
- * Snapdragon DisplayHAL names like "HDMI Screen", and fall back to 160 dpi (13.8" at 1080p) or
- * 0 dpi when EDID physical dimensions are absent. Filtering monitor/TV-sized panels (18"+),
- * transitive dock/AVR links without handheld-sized EDID, wireless/virtual displays, and explicit
- * TV names keeps handheld dual-screen attachments working without mistaking a TV or desktop
+ * USB-C add-on with passthrough charging) often report [DeviceProductInfo.CONNECTION_TO_SINK_DIRECT]
+ * or [DeviceProductInfo.CONNECTION_TO_SINK_TRANSITIVE], carry generic Snapdragon DisplayHAL names
+ * like "HDMI Screen", and fall back to 160 dpi (10.3" at 1240x1080 or 13.8" at 1080p) or 0 dpi
+ * when EDID physical dimensions are absent. Filtering monitor/TV-sized panels (18"+),
+ * wireless/virtual displays, and explicit TV names keeps handheld dual-screen attachments working
+ * symmetrically regardless of which screen Loft is launched on, without mistaking a TV or desktop
  * monitor for a second half.
  */
 internal fun isExternalDisplay(
@@ -125,29 +141,24 @@ internal fun isExternalDisplay(
     if (displayId == Display.DEFAULT_DISPLAY) return false
     if (connectionToSinkType == DeviceProductInfo.CONNECTION_TO_SINK_BUILT_IN) return false
     if (isVirtualOrWirelessName(name)) return true
-    if (connectionToSinkType == DeviceProductInfo.CONNECTION_TO_SINK_TRANSITIVE) {
-        if (diagonalInches == null || diagonalInches >= HANDHELD_BRIDGE_MAX_INCHES) return true
-    }
     if (diagonalInches != null && diagonalInches >= EXTERNAL_MONITOR_INCHES) return true
     return diagonalInches == null && isTvLikeName(name)
 }
 
-private fun isVirtualOrWirelessName(name: String): Boolean =
+internal fun isVirtualOrWirelessName(name: String): Boolean =
     VIRTUAL_OR_WIRELESS_NAMES.any { name.contains(it, ignoreCase = true) }
 
-private fun isTvLikeName(name: String): Boolean =
-    TV_LIKE_NAMES.any { name.contains(it, ignoreCase = true) }
+private fun isTvLikeName(name: String): Boolean = TV_LIKE_REGEX.containsMatchIn(name)
 
 /** Safely above 1080p at Android's 160 dpi fallback (13.77"), while filtering 21"+ monitors and TVs. */
 private const val EXTERNAL_MONITOR_INCHES = 18f
-private const val HANDHELD_BRIDGE_MAX_INCHES = 10f
 private const val HANDHELD_MAX_PIXELS = 2_500_000L
 private const val HIGH_DENSITY_HANDHELD_DPI = 240
-private const val MIN_TRUSTED_DPI_RATIO = 0.4f
+private const val MIN_TRUSTED_DPI_RATIO = 0.5f
 private const val MIN_VALID_DIAGONAL_INCHES = 1f
 private const val MAX_VALID_DIAGONAL_INCHES = 120f
 private val VIRTUAL_OR_WIRELESS_NAMES = listOf("Miracast", "Wireless", "Cast", "Virtual", "DisplayLink")
-private val TV_LIKE_NAMES = listOf("TV", "Television")
+private val TV_LIKE_REGEX = Regex("""(?:^|[^a-zA-Z])(hd)?tv(?:$|[^a-zA-Z])|\btelevision\b""", RegexOption.IGNORE_CASE)
 
 class Screens(
     context: Context,
@@ -191,13 +202,19 @@ class Screens(
     private fun logAll() {
         manager.displays.forEach { display ->
             val info = all.firstOrNull { it.id == display.displayId } ?: return@forEach
-            val conn = if (Build.VERSION.SDK_INT >= 31) display.deviceProductInfo?.connectionToSinkType else null
+            val (conn, productDesc) = if (Build.VERSION.SDK_INT >= 31) {
+                val product = display.deviceProductInfo
+                product?.connectionToSinkType to
+                    (product?.let { "${it.manufacturerPnpId}/${it.productId}/${it.name ?: ""}" } ?: "none")
+            } else {
+                null to "none"
+            }
             val diag = info.diagonalInches?.let { String.format(java.util.Locale.ROOT, "%.1f\"", it) } ?: "?"
             val xyDpi = String.format(java.util.Locale.ROOT, "%.0fx%.0f", info.xDpi, info.yDpi)
             val flags = info.flagNames.joinToString(",").ifEmpty { "none" }
             DebugLog.add(
                 "Screens",
-                "${info.id} ${info.name} ${info.widthPx}x${info.heightPx} ${info.densityDpi}dpi xy=$xyDpi diag=$diag conn=$conn state=${info.state} flags=$flags external=${info.isExternal}",
+                "${info.id} ${info.name} ${info.widthPx}x${info.heightPx} ${info.densityDpi}dpi xy=$xyDpi diag=$diag conn=$conn prod=$productDesc state=${info.state} flags=$flags external=${info.isExternal} virtual=${info.isVirtualOrWireless}",
             )
         }
     }
@@ -231,6 +248,7 @@ class Screens(
             flags = display.flags,
             state = display.state,
             isExternal = isExternalDisplay(display.displayId, display.name, diagonal, connectionType),
+            isVirtualOrWireless = isVirtualOrWirelessName(display.name),
         )
     }
 }

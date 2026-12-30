@@ -67,6 +67,9 @@ class AppContainer(val context: Context) {
         set(value) { keepUntil = if (value) SystemClock.uptimeMillis() + KEEP_FOR else 0L }
     private var keepUntil = 0L
 
+    /** Uptime timestamp of the last app/game launch from Loft, on either screen. */
+    var lastAppLaunchAt: Long = 0L
+
     var roles by mutableStateOf(ScreenRoles(0, null))
         private set
 
@@ -89,7 +92,13 @@ class AppContainer(val context: Context) {
                 settings.state,
                 snapshotFlow { Triple(screens.all, mainDisplayId, secondScreenRefused) },
             ) { saved, (all, mainId, refused) ->
-                assignRoles(all, mainId, saved.secondScreen == SecondScreen.Auto && !refused, saved.screensSwapped)
+                assignRoles(
+                    screens = all,
+                    mainId = mainId,
+                    allowSecond = saved.secondScreen != SecondScreen.Off && !refused,
+                    swapped = saved.screensSwapped,
+                    includeExternal = saved.secondScreen == SecondScreen.Always,
+                )
             }.distinctUntilChanged().collect {
                 roles = it
                 isReady = true

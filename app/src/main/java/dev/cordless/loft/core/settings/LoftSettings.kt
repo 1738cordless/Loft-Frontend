@@ -14,7 +14,7 @@ enum class GlyphStyle { Nintendo, Xbox }
 enum class ThemeChoice { Shiro, Kuro }
 
 @Serializable
-enum class SecondScreen { Auto, Off }
+enum class SecondScreen { Auto, Always, Off }
 
 @Serializable
 data class LoftSettings(

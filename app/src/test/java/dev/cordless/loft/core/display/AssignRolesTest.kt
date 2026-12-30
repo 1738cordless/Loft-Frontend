@@ -14,6 +14,7 @@ class AssignRolesTest {
         inches: Float,
         flags: Int = 0,
         external: Boolean = false,
+        virtualOrWireless: Boolean = false,
         widthPx: Int = (inches * 300).toInt(),
         heightPx: Int = 900,
         xDpi: Float = 300f,
@@ -22,6 +23,7 @@ class AssignRolesTest {
     ) = ScreenInfo(
         id = id, name = "Screen $id", widthPx = widthPx, heightPx = heightPx, densityDpi = 300, xDpi = xDpi, yDpi = yDpi,
         refreshRate = 60f, rotation = 0, flags = flags, state = state, isExternal = external,
+        isVirtualOrWireless = virtualOrWireless,
     )
 
     private val large = screen(0, 5f)
@@ -155,6 +157,40 @@ class AssignRolesTest {
                 connectionToSinkType = DeviceProductInfo.CONNECTION_TO_SINK_TRANSITIVE,
             ),
         )
+        // USB-C DP add-on behind passthrough hub/bridge with 160 dpi fallback (10.3" or 13.8") or missing EDID
+        assertFalse(
+            isExternalDisplay(
+                displayId = 4,
+                name = "HDMI Screen",
+                diagonalInches = 10.28f,
+                connectionToSinkType = DeviceProductInfo.CONNECTION_TO_SINK_TRANSITIVE,
+            ),
+        )
+        assertFalse(
+            isExternalDisplay(
+                displayId = 2,
+                name = "HDMI Screen",
+                diagonalInches = 13.77f,
+                connectionToSinkType = DeviceProductInfo.CONNECTION_TO_SINK_TRANSITIVE,
+            ),
+        )
+        assertFalse(
+            isExternalDisplay(
+                displayId = 2,
+                name = "HDMI Screen",
+                diagonalInches = null,
+                connectionToSinkType = DeviceProductInfo.CONNECTION_TO_SINK_TRANSITIVE,
+            ),
+        )
+        // Panel model codes containing "TV" substring without word boundaries are not TVs
+        assertFalse(
+            isExternalDisplay(
+                displayId = 4,
+                name = "LTV392 Panel",
+                diagonalInches = null,
+                connectionToSinkType = DeviceProductInfo.CONNECTION_TO_SINK_DIRECT,
+            ),
+        )
         // Primary display is never external
         assertFalse(
             isExternalDisplay(
@@ -195,20 +231,28 @@ class AssignRolesTest {
                 connectionToSinkType = DeviceProductInfo.CONNECTION_TO_SINK_DIRECT,
             ),
         )
-        // Dock / AVR transitive link with missing or monitor-sized EDID
+        assertTrue(
+            isExternalDisplay(
+                displayId = 2,
+                name = "HDTV",
+                diagonalInches = null,
+                connectionToSinkType = DeviceProductInfo.CONNECTION_TO_SINK_DIRECT,
+            ),
+        )
+        // Dock / AVR transitive link to a real monitor or TV
         assertTrue(
             isExternalDisplay(
                 displayId = 3,
-                name = "Display",
-                diagonalInches = null,
+                name = "HDMI Screen",
+                diagonalInches = 24f,
                 connectionToSinkType = DeviceProductInfo.CONNECTION_TO_SINK_TRANSITIVE,
             ),
         )
         assertTrue(
             isExternalDisplay(
                 displayId = 3,
-                name = "Display",
-                diagonalInches = 13.8f,
+                name = "Living Room TV",
+                diagonalInches = null,
                 connectionToSinkType = DeviceProductInfo.CONNECTION_TO_SINK_TRANSITIVE,
             ),
         )
@@ -228,17 +272,66 @@ class AssignRolesTest {
         // Handheld 1240x1080 @ 420dpi with broken EDID xDpi/yDpi=72 would otherwise compute 22.8" (TV)
         assertNull(trustedDiagonalInches(1240, 1080, densityDpi = 420, xDpi = 72f, yDpi = 72f))
         assertNull(trustedDiagonalInches(1920, 1080, densityDpi = 320, xDpi = 25.4f, yDpi = 25.4f))
+        // Handheld 1080p @ 240dpi with bogus xDpi=100 would otherwise compute 22.0" (monitor)
+        assertNull(trustedDiagonalInches(1920, 1080, densityDpi = 240, xDpi = 100f, yDpi = 100f))
         // Absurdly huge diagonal from 1 dpi fallback
         assertNull(trustedDiagonalInches(1920, 1080, densityDpi = 160, xDpi = 1f, yDpi = 1f))
         // Real 3.92" AYN Thor bottom panel
         val thor = trustedDiagonalInches(1240, 1080, densityDpi = 420, xDpi = 420f, yDpi = 420f)!!
         assertEquals(3.92f, thor, 0.05f)
+        // Real 24" 1080p desktop monitor (densityDpi 160)
+        val monitor24 = trustedDiagonalInches(1920, 1080, densityDpi = 160, xDpi = 92f, yDpi = 92f)!!
+        assertEquals(23.94f, monitor24, 0.1f)
         // Real 55" 1080p TV (densityDpi 160)
         val tv1080 = trustedDiagonalInches(1920, 1080, densityDpi = 160, xDpi = 40f, yDpi = 40f)!!
         assertEquals(55.07f, tv1080, 0.1f)
         // Real 55" 4K TV (densityDpi 320, pixel count > 2.5M)
         val tv4k = trustedDiagonalInches(3840, 2160, densityDpi = 320, xDpi = 80f, yDpi = 80f)!!
         assertEquals(55.07f, tv4k, 0.1f)
+    }
+
+    @Test
+    fun `internal and external launch assign identical dual roles for bridged handheld displays`() {
+        val internalTop = ScreenInfo(
+            id = 0, name = "Built-in Screen", widthPx = 1920, heightPx = 1080, densityDpi = 420,
+            xDpi = 368f, yDpi = 368f, refreshRate = 120f, rotation = 0, flags = 0,
+            state = Display.STATE_ON, isExternal = false,
+        )
+        // Bridged bottom display with FLAG_PRESENTATION, TRANSITIVE link and 160 dpi fallback
+        val diagBottom = trustedDiagonalInches(1240, 1080, densityDpi = 160, xDpi = 160f, yDpi = 160f)
+        val externalBottom = ScreenInfo(
+            id = 4, name = "HDMI Screen", widthPx = 1240, heightPx = 1080, densityDpi = 160,
+            xDpi = 160f, yDpi = 160f, refreshRate = 60f, rotation = 0, flags = Display.FLAG_PRESENTATION,
+            state = Display.STATE_ON,
+            isExternal = isExternalDisplay(4, "HDMI Screen", diagBottom, DeviceProductInfo.CONNECTION_TO_SINK_TRANSITIVE),
+        )
+        assertFalse(externalBottom.isExternal)
+        val fromInternal = assignRoles(listOf(internalTop, externalBottom), mainId = 0, allowSecond = true, swapped = false)
+        val fromExternal = assignRoles(listOf(internalTop, externalBottom), mainId = 4, allowSecond = true, swapped = false)
+        assertEquals(ScreenRoles(stageId = 0, handsId = 4), fromInternal)
+        assertEquals(fromInternal, fromExternal)
+    }
+
+    @Test
+    fun `includeExternal lets Always mode use external physical displays symmetrically while excluding virtual and private ones`() {
+        val internal = screen(0, 6f)
+        val externalMonitor = screen(2, 24f, external = true)
+        val wirelessCast = screen(5, 5f, external = true, virtualOrWireless = true)
+        val privateDisplay = screen(6, 5f, flags = Display.FLAG_PRIVATE)
+        val screens = listOf(internal, externalMonitor, wirelessCast, privateDisplay)
+
+        // Auto skips external monitor when launched from internal
+        assertEquals(ScreenRoles(0, null), assignRoles(screens, mainId = 0, allowSecond = true, swapped = false, includeExternal = false))
+        // Always includes external physical display symmetrically from either screen
+        val fromInternal = assignRoles(screens, mainId = 0, allowSecond = true, swapped = false, includeExternal = true)
+        val fromExternal = assignRoles(screens, mainId = 2, allowSecond = true, swapped = false, includeExternal = true)
+        assertEquals(ScreenRoles(stageId = 2, handsId = 0), fromInternal)
+        assertEquals(fromInternal, fromExternal)
+        // Always still never picks wireless/virtual or private displays
+        assertEquals(
+            ScreenRoles(0, null),
+            assignRoles(listOf(internal, wirelessCast, privateDisplay), mainId = 0, allowSecond = true, swapped = false, includeExternal = true),
+        )
     }
 
     @Test

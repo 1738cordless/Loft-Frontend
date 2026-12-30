@@ -80,8 +80,9 @@ class AppSettingsHost(private val app: AppContainer) : SettingsHost {
     override val panels: Panels
         get() {
             val all = app.screens.all
-            // With swapping left out, the first guess puts the larger panel on top.
-            val guess = assignRoles(all, app.mainDisplayId, allowSecond = true, swapped = false)
+            // Include external displays when discovering panel hardware so users are never locked
+            // out of choosing "Always" if a handheld add-on reports a monitor-like EDID.
+            val guess = assignRoles(all, app.mainDisplayId, allowSecond = true, swapped = false, includeExternal = true)
             return Panels(
                 top = shapeOf(all.firstOrNull { it.id == guess.stageId }),
                 bottom = guess.handsId?.let { id -> shapeOf(all.firstOrNull { it.id == id }) },

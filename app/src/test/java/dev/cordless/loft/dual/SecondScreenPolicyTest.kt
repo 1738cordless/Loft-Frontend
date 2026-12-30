@@ -169,4 +169,117 @@ class SecondScreenPolicyTest {
         assertFalse(isLaunchTokenCurrent(intentToken = 0L, activeToken = 0L))
         assertFalse(isLaunchTokenCurrent(intentToken = -1L, activeToken = 1L))
     }
+
+    @Test
+    fun `post-launch verify retries once when external second screen is immediately covered and never steals game focus`() {
+        // Second screen covered by iiSU SecondaryHomeActivity right after launching from Internal (0) -> retry once.
+        assertTrue(
+            shouldRetrySecondLaunch(
+                targetDisplayId = 4,
+                currentDesiredDisplayId = 4,
+                isSecondOpenOnTarget = false,
+                isMainResumed = true,
+                secondScreenRefused = false,
+                isBehindApp = false,
+                keepSecondScreen = false,
+                launchedAppSince = false,
+                attempt = 0,
+            ),
+        )
+        // Bounded to 1 retry so it never loops.
+        assertFalse(
+            shouldRetrySecondLaunch(
+                targetDisplayId = 4,
+                currentDesiredDisplayId = 4,
+                isSecondOpenOnTarget = false,
+                isMainResumed = true,
+                secondScreenRefused = false,
+                isBehindApp = false,
+                keepSecondScreen = false,
+                launchedAppSince = false,
+                attempt = 1,
+            ),
+        )
+        // No-op when second screen is already visible on target.
+        assertFalse(
+            shouldRetrySecondLaunch(
+                targetDisplayId = 4,
+                currentDesiredDisplayId = 4,
+                isSecondOpenOnTarget = true,
+                isMainResumed = true,
+                secondScreenRefused = false,
+                isBehindApp = false,
+                keepSecondScreen = false,
+                launchedAppSince = false,
+                attempt = 0,
+            ),
+        )
+        // Never steals focus when Loft launched a game/app (on either screen) or main left foreground.
+        assertFalse(
+            shouldRetrySecondLaunch(
+                targetDisplayId = 4,
+                currentDesiredDisplayId = 4,
+                isSecondOpenOnTarget = false,
+                isMainResumed = true,
+                secondScreenRefused = false,
+                isBehindApp = false,
+                keepSecondScreen = false,
+                launchedAppSince = true,
+                attempt = 0,
+            ),
+        )
+        assertFalse(
+            shouldRetrySecondLaunch(
+                targetDisplayId = 4,
+                currentDesiredDisplayId = 4,
+                isSecondOpenOnTarget = false,
+                isMainResumed = true,
+                secondScreenRefused = false,
+                isBehindApp = true,
+                keepSecondScreen = false,
+                launchedAppSince = false,
+                attempt = 0,
+            ),
+        )
+        assertFalse(
+            shouldRetrySecondLaunch(
+                targetDisplayId = 4,
+                currentDesiredDisplayId = 4,
+                isSecondOpenOnTarget = false,
+                isMainResumed = false,
+                secondScreenRefused = false,
+                isBehindApp = false,
+                keepSecondScreen = false,
+                launchedAppSince = false,
+                attempt = 0,
+            ),
+        )
+        // Never retries if firmware refused the display or target changed.
+        assertFalse(
+            shouldRetrySecondLaunch(
+                targetDisplayId = 4,
+                currentDesiredDisplayId = 4,
+                isSecondOpenOnTarget = false,
+                isMainResumed = true,
+                secondScreenRefused = true,
+                isBehindApp = false,
+                keepSecondScreen = false,
+                launchedAppSince = false,
+                attempt = 0,
+            ),
+        )
+        assertFalse(
+            shouldRetrySecondLaunch(
+                targetDisplayId = 4,
+                currentDesiredDisplayId = 0,
+                isSecondOpenOnTarget = false,
+                isMainResumed = true,
+                secondScreenRefused = false,
+                isBehindApp = false,
+                keepSecondScreen = false,
+                launchedAppSince = false,
+                attempt = 0,
+            ),
+        )
+    }
 }

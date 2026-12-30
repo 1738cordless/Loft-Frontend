@@ -262,13 +262,17 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
                 ) { PadResult.Edge },
             )
         }
-        val refused = host.secondScreenRefused && host.saved.secondScreen == SecondScreen.Auto
+        val refused = host.secondScreenRefused && host.saved.secondScreen != SecondScreen.Off
         return buildList {
             add(
                 RowItem.Choice(
                     Rows.SECOND, text(R.string.settings_second),
                     text(if (refused) R.string.settings_refused_about else R.string.settings_second_about), R.drawable.ic_monitor,
-                    options = listOf(text(R.string.settings_second_auto), text(R.string.value_off)),
+                    options = listOf(
+                        text(R.string.settings_second_auto),
+                        text(R.string.settings_second_always),
+                        text(R.string.value_off),
+                    ),
                     selected = host.saved.secondScreen.ordinal,
                 ) { index -> chooseSecondScreen(SecondScreen.entries[index]) },
             )
@@ -304,8 +308,8 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
     }
 
     private fun chooseSecondScreen(choice: SecondScreen) {
-        // Choosing Auto is also how the player asks Loft to try a screen Android once refused.
-        if (choice == SecondScreen.Auto) host.allowSecondScreen()
+        // Choosing Auto or Always is also how the player asks Loft to try a screen Android once refused.
+        if (choice != SecondScreen.Off) host.allowSecondScreen()
         host.change { it.copy(secondScreen = choice) }
     }
 
