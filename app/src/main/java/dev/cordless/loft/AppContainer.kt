@@ -2,6 +2,7 @@ package dev.cordless.loft
 
 import android.app.Activity
 import android.content.Context
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -52,8 +53,14 @@ class AppContainer(val context: Context) {
     /** Set when Android refuses to put Loft on the second display, so one screen shows everything. */
     var secondScreenRefused by mutableStateOf(false)
 
-    /** Set just before Loft opens another app, so the other screen stays while it runs. */
-    var keepSecondScreen = false
+    /**
+     * Set just before Loft opens another app, so the other screen stays while it runs. It expires by
+     * itself: an app opened on the other display never covers the main one, and nothing would clear it.
+     */
+    var keepSecondScreen: Boolean
+        get() = SystemClock.uptimeMillis() < keepUntil
+        set(value) { keepUntil = if (value) SystemClock.uptimeMillis() + KEEP_FOR else 0L }
+    private var keepUntil = 0L
 
     var roles by mutableStateOf(ScreenRoles(0, null))
         private set
@@ -84,5 +91,9 @@ class AppContainer(val context: Context) {
                 DebugLog.add("Screens", "stage on ${it.stageId}, hands on ${it.handsId ?: it.stageId}")
             }
         }
+    }
+
+    private companion object {
+        const val KEEP_FOR = 3000L
     }
 }

@@ -2,4 +2,82 @@
 <resources>
     <string name="update_title">Updates</string>
     <string name="update_about">See what is new and update Loft.</string>
+
+    <!-- Rows -->
+    <string name="update_row_check">Check for updates</string>
+    <string name="update_row_check_about">Looks for a newer Loft on GitHub.</string>
+    <string name="update_row_check_busy">Checking</string>
+    <string name="update_row_update">Update to %1$s</string>
+    <string name="update_row_update_about">Downloads the new version. You can keep using Loft meanwhile.</string>
+    <string name="update_row_cancel">Cancel</string>
+    <string name="update_row_cancel_about">Stops here. What has already arrived is kept for next time.</string>
+    <string name="update_row_install">Install</string>
+    <string name="update_row_install_about">Opens Android\'s update screen. Choose Update there.</string>
+    <string name="update_row_files">Show in Files</string>
+    <string name="update_row_files_about">Puts a copy in Download/Loft and opens your file manager. Tap it there to install.</string>
+    <string name="update_row_files_opened">The update is in Download/Loft. Tap the file to install it.</string>
+    <string name="update_row_files_saved">The update is in Download/Loft. Open your file manager and tap the file to install it.</string>
+    <string name="update_row_files_failed">Couldn\'t put the update in Download/Loft. Try again, or choose Install.</string>
+    <string name="update_row_files_busy">Saving</string>
+    <string name="update_row_files_done">Saved</string>
+    <string name="update_row_allow">Allow updates</string>
+    <string name="update_row_allow_about">Opens the Android setting for Loft.</string>
+    <string name="update_row_retry">Try again</string>
+    <string name="update_row_auto">Check automatically</string>
+    <string name="update_row_auto_about">Looks for a new version now and then. Nothing is downloaded until you choose Update.</string>
+    <string name="update_hint_select">Select</string>
+    <string name="update_size">%1$s MB</string>
+    <string name="update_progress">%1$s of %2$s MB</string>
+    <string name="update_notes">What is new</string>
+    <string name="update_checked">Last checked %1$s</string>
+    <string name="update_checked_now">Checked just now</string>
+
+    <!-- States -->
+    <string name="update_idle">Loft %1$s</string>
+    <string name="update_idle_detail">Check whether there is a newer version.</string>
+    <string name="update_checking">Checking for updates</string>
+    <string name="update_checking_detail">Looking for the newest version on GitHub.</string>
+    <string name="update_current">Loft is up to date</string>
+    <string name="update_current_detail">%1$s is the newest version.</string>
+    <string name="update_updated">Loft is now %1$s</string>
+    <string name="update_updated_detail">Your games and settings are just as you left them.</string>
+    <string name="update_available">Loft %1$s is here</string>
+    <string name="update_available_detail">You have %1$s. The download is %2$s MB.</string>
+    <string name="update_downloading">Downloading Loft %1$s</string>
+    <string name="update_downloading_detail">You can keep using Loft. The download carries on.</string>
+    <string name="update_verifying">Checking the file</string>
+    <string name="update_verifying_detail">Making sure Android will accept it.</string>
+    <string name="update_ready">Loft %1$s is ready to install</string>
+    <string name="update_ready_detail">The file is checked and fits this Loft. Your games and settings stay as they are.</string>
+    <string name="update_permission">Android needs your permission</string>
+    <string name="update_permission_detail">Turn on \"Allow from this source\" there, then come back. Android asks only once.</string>
+    <string name="update_installing">Finish on Android\'s screen</string>
+    <string name="update_installing_detail">Choose Update there. Loft closes while Android replaces it, then choose Open.</string>
+    <string name="update_not_installed">The update wasn\'t installed</string>
+    <string name="update_not_installed_detail">Loft is still on %1$s. The file is ready, so you can try again.</string>
+
+    <!-- What went wrong: a headline for the step, then the reason -->
+    <string name="update_failed_check">Couldn\'t check for updates</string>
+    <string name="update_failed_download">Couldn\'t download the update</string>
+    <string name="update_failed_verify">Loft stopped this update</string>
+    <string name="update_failed_install">Couldn\'t open Android\'s screen</string>
+
+    <string name="update_problem_offline">There is no internet connection. Check Wi-Fi, then try again.</string>
+    <string name="update_problem_timed_out">The connection is too slow right now. Try again in a moment.</string>
+    <string name="update_problem_not_secure">Couldn\'t make a safe connection. Check that the date and time on this device are right.</string>
+    <string name="update_problem_busy">GitHub is getting too many requests from this network. Try again in an hour.</string>
+    <string name="update_problem_list">The list of versions can\'t be read right now. Try again later.</string>
+    <string name="update_problem_connection_lost">The connection dropped. Try again to carry on.</string>
+    <string name="update_problem_missing">That file is no longer on GitHub. Check again for a newer one.</string>
+    <string name="update_problem_server">GitHub didn\'t send the file. Try again later.</string>
+    <string name="update_problem_address">The download led away from GitHub, so Loft didn\'t follow it.</string>
+    <string name="update_problem_space">There isn\'t enough room. Free up about %1$s MB, then try again.</string>
+    <string name="update_problem_size">The file arrived incomplete, so it was removed. Try again for a fresh copy.</string>
+    <string name="update_problem_hash">The file doesn\'t match the published one, so it was removed. Try again for a fresh copy.</string>
+    <string name="update_problem_unreadable">Android can\'t read the file, so it was removed. Try again for a fresh copy.</string>
+    <string name="update_problem_wrong_app">The file is for a different app, so it was removed. Your Loft hasn\'t changed.</string>
+    <string name="update_problem_not_newer">The file isn\'t newer than the Loft you have, so it was removed. You don\'t need it.</string>
+    <string name="update_problem_android">This version needs a newer Android than this device has. Your Loft keeps working.</string>
+    <string name="update_problem_key">It is signed with a different key, so Android would refuse it. Your Loft hasn\'t changed.</string>
+    <string name="update_problem_installer">This device didn\'t open it. Choose Show in Files and install it from there.</string>
 </resources>

@@ -17,6 +17,8 @@ val versionLabel: String = versionProps.getProperty("name")
 val buildNumber: Int = (findProperty("loft.build") as String?)?.toInt()
     ?: versionProps.getProperty("build").toInt()
 
+require(buildNumber in 1..99) { "Raise the version name: build $buildNumber would overlap the next version" }
+
 // 0.1.0 build 1 -> 10001. Always rises, so Android always accepts the next build as an update.
 val versionNumber: Int = versionLabel.split(".").map(String::toInt)
     .let { (major, minor, patch) -> major * 1_000_000 + minor * 10_000 + patch * 100 + buildNumber }
