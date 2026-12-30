@@ -10,7 +10,7 @@
     <string name="home_grid_here">Move here</string>
     <string name="home_grid_move">Choose a space or swap places with another app.</string>
     <string name="home_grid_remove">Remove from Home</string>
-    <string name="home_grid_remove_about">The app stays installed. Press Y to undo.</string>
+    <string name="home_grid_remove_about">Only the shortcut is removed. The app stays installed.</string>
     <string name="home_show_shelves">Show shelves</string>
     <string name="home_show_grid">Show grid</string>
     <string name="home_switch_about">Switch Home layouts. Both are saved separately.</string>
@@ -57,7 +57,7 @@
     <string name="home_change_picture">Change picture</string>
     <string name="home_change_picture_about">Pick another picture or GIF, up to 8 MB.</string>
     <string name="home_shelf_options">Shelf</string>
-    <string name="home_remove_about">Take this off the shelf. Press Y afterwards to bring it back.</string>
+    <string name="home_remove_about">Take this tile off the shelf.</string>
 
     <!-- A shelf's menu -->
     <string name="home_shelf_name">Name</string>
@@ -73,7 +73,7 @@
     <string name="home_shelf_new">Add a shelf</string>
     <string name="home_shelf_new_about">Put an empty shelf under this one.</string>
     <string name="home_shelf_remove">Remove shelf</string>
-    <string name="home_shelf_remove_about">Take away this shelf and everything on it. Press Y afterwards to bring it back.</string>
+    <string name="home_shelf_remove_about">Remove the shelf and its tiles. Installed apps stay on your device.</string>
 
     <!-- Adding -->
     <string name="home_add_to">Add to %1$s</string>

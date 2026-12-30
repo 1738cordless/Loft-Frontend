@@ -2,6 +2,13 @@
 
 What changed for players, newest first.
 
+## 0.2.6
+
+- Home and Platforms now sit in a bottom dock. Open Settings from Start. A numbered strip above Home replaces the dots.
+- Y swaps displays on Home instead of undoing edits. Back still cancels a move before placement. The same twelve slots reflow to six columns on a wide panel and four on the squarer one.
+- Nintendo now uses B to open or place and A to go back. Xbox uses A to open and B to go back. Hints change with the profile. X remains Options and Y remains Swap on Home.
+- Press Start on the platform covers to change the whole browser layout, cover size, spacing, titles and order. Select customizes one platform.
+
 ## 0.2.5
 
 - Home starts with five blank pages. Choose any empty space to pin an installed Android app. Empty spaces stay where you left them.

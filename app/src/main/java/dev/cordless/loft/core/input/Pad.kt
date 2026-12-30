@@ -1,6 +1,7 @@
 package dev.cordless.loft.core.input
 
 import android.view.KeyEvent
+import dev.cordless.loft.core.settings.GlyphStyle
 
 /** What a button means. Screens only ever see these, never key codes. */
 enum class PadAction {
@@ -30,14 +31,16 @@ fun interface PadHandler {
 }
 
 /** The control map from docs/navigation-and-sound.md. System Back arrives separately. */
-fun padActionFor(keyCode: Int): PadAction? = when (keyCode) {
+fun padActionFor(keyCode: Int, profile: GlyphStyle = GlyphStyle.Xbox): PadAction? = when (keyCode) {
     KeyEvent.KEYCODE_DPAD_UP -> PadAction.Up
     KeyEvent.KEYCODE_DPAD_DOWN -> PadAction.Down
     KeyEvent.KEYCODE_DPAD_LEFT -> PadAction.Left
     KeyEvent.KEYCODE_DPAD_RIGHT -> PadAction.Right
-    KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER,
+    KeyEvent.KEYCODE_BUTTON_A -> if (profile == GlyphStyle.Nintendo) PadAction.Back else PadAction.Open
+    KeyEvent.KEYCODE_BUTTON_B -> if (profile == GlyphStyle.Nintendo) PadAction.Open else PadAction.Back
+    KeyEvent.KEYCODE_DPAD_CENTER,
     KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE -> PadAction.Open
-    KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_ESCAPE -> PadAction.Back
+    KeyEvent.KEYCODE_ESCAPE -> PadAction.Back
     KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_X -> PadAction.Options
     KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_Y -> PadAction.Favourite
     KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_Q -> PadAction.PrevTab

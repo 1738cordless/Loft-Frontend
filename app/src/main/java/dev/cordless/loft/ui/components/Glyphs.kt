@@ -28,11 +28,14 @@ val LocalGlyphStyle = compositionLocalOf { GlyphStyle.Nintendo }
 
 enum class PadButton { A, B, X, Y, L1, R1, L2, R2, Start, Select }
 
-/**
- * One controller button, drawn as part of a set. Actions never change with the style, only the way
- * the button is drawn: Nintendo buttons are filled discs with cut letters, Xbox ones are outlined.
- * Start is plus or three lines; Select is minus or two overlapping windows.
- */
+/** Hints use A for the primary action and B for back. Show the actual key for this profile. */
+internal fun PadButton.forProfile(style: GlyphStyle): PadButton = when {
+    style != GlyphStyle.Nintendo -> this
+    this == PadButton.A -> PadButton.B
+    this == PadButton.B -> PadButton.A
+    else -> this
+}
+
 @Composable
 fun Glyph(button: PadButton, modifier: Modifier = Modifier, color: Color = Loft.colors.textPrimary) {
     val style = LocalGlyphStyle.current
@@ -46,7 +49,7 @@ fun Glyph(button: PadButton, modifier: Modifier = Modifier, color: Color = Loft.
         PadButton.L2 -> if (filled) "ZL" else "LT"
         PadButton.R2 -> if (filled) "ZR" else "RT"
         PadButton.Start, PadButton.Select -> ""
-        else -> button.name
+        else -> button.forProfile(style).name
     }
     val shape = Modifier.drawBehind {
         val width = Size.hairline.toPx() * 1.5f

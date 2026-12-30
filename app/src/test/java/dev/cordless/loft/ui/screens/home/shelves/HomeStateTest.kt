@@ -79,7 +79,7 @@ class HomeStateTest {
             state.cancel()
             assertEquals("seed $seed", before, state.layout)
             assertEquals("seed $seed", start, state.cursor)
-            assertFalse(state.canUndo)
+            assertEquals(null, state.heldId)
             state.focusOn(before.shelves[cursor.shelf].id, cursor.id)
         }
         assertTrue(saved.isEmpty())
@@ -110,18 +110,15 @@ class HomeStateTest {
     }
 
     @Test
-    fun `steps can be taken back one by one while moving`() {
+    fun `cancelling a move with a resize does not write to disk`() {
         val state = stateOf(shelf("s", 1, small("a"), small("b"), small("c")))
         val before = state.layout
         state.pickUp("a")
         state.carry(PadAction.Right)
-        val once = state.layout
         state.cycleSize(1)
-        assertTrue(state.stepBack())
-        assertEquals(once, state.layout)
-        assertTrue(state.stepBack())
+        state.cancel()
         assertEquals(before, state.layout)
-        assertFalse(state.stepBack())
+        assertTrue(saved.isEmpty())
     }
 
     @Test
@@ -149,16 +146,15 @@ class HomeStateTest {
     }
 
     @Test
-    fun `removing a tile focuses its neighbour, and undo brings it back with focus`() {
+    fun `removing a tile focuses its neighbour and persists the removal`() {
         val state = stateOf(shelf("s", 1, small("a"), small("b"), small("c")))
         val before = state.layout
         state.focusOn("s", "b")
         state.change { it.withoutTile("b") }
         assertEquals("c", state.focusedTile?.id)
-        assertTrue(state.undo())
-        assertEquals(before, state.layout)
-        assertEquals(before, saved.last())
-        assertFalse(state.undo())
+        assertEquals(before.withoutTile("b"), saved.single())
+        state.cancel()
+        assertEquals(saved.single(), state.layout)
     }
 
     @Test
@@ -190,10 +186,9 @@ class HomeStateTest {
     }
 
     @Test
-    fun `a change that changes nothing cannot be undone`() {
+    fun `a change that changes nothing does not write`() {
         val state = stateOf(shelf("s", 1, small("a")))
         state.change { it }
-        assertFalse(state.canUndo)
         assertTrue(saved.isEmpty())
     }
 

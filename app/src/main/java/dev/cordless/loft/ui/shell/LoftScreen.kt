@@ -7,24 +7,35 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import dev.cordless.loft.R
+import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadHandler
 import dev.cordless.loft.ui.components.Hint
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.SheetFace
 
-/** Everywhere you can be. The first three live in the dock; the others are opened from somewhere. */
+/** Everywhere you can be. The first two live in the dock; the others are opened from somewhere. */
 enum class Place(@param:StringRes val label: Int, @param:DrawableRes val icon: Int, val inDock: Boolean) {
     Home(R.string.place_home, R.drawable.ic_home, true),
     Systems(R.string.place_systems, R.drawable.ic_systems, true),
-    Settings(R.string.place_settings, R.drawable.ic_settings, true),
+    Settings(R.string.place_settings, R.drawable.ic_settings, false),
     Debug(R.string.place_debug, R.drawable.ic_bug, false),
     Update(R.string.update_title, R.drawable.ic_update, false),
     ;
 
+    /** Y trades panels on Home, without stealing the library's favourite action. */
+    internal fun route(action: PadAction) = if (this == Home && action == PadAction.Favourite) PadAction.Swap else action
+
     companion object {
         val dock = entries.filter { it.inDock }
     }
+}
+
+/** Keep the original dock destination when a secondary page opens another, e.g. Settings → Updates. */
+internal fun List<Place>.opening(from: Place, target: Place): List<Place> = when {
+    target.inDock -> emptyList()
+    target in this -> take(indexOf(target))
+    else -> this + from
 }
 
 /**

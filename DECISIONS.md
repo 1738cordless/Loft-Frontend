@@ -2,6 +2,13 @@
 
 One short entry per decision that would be expensive to change later.
 
+### Match navigation to the active panel and button profile
+Home uses the shape of the panel displaying the grid, not the display ID. Reflow preserves each pin, page and focus.
+Y on Home swaps displays, never a saved edit; Back cancels only a pending move. In the game library Y still marks a favourite.
+Nintendo opens with B and goes back with A; Xbox reverses those two actions. Both keep X and Y. Keyboard and Android Back
+are independent of the profile. The bottom dock has two destinations. Start holds Settings and, on platform covers, shared
+browser options. Select stays local to the platform.
+
 ### Keep Home grid positions separate from packed shelves
 The grid stores absolute slots rather than a packed list. Twelve slots stay on the same page when the display changes.
 Moving previews a swap without saving until drop. Only pinned apps defer controller Open until release, so holding A
@@ -57,7 +64,7 @@ two, and it starts each trip from where it is on screen. Its four edges are sepa
 The old page has faded out before the new one fades in. Nothing in Loft fades over something else.
 
 ### Left and right never change a setting by accident
-Up and down move, A acts. Left goes back. Only a slider that A took hold of, and the row of tile sizes, use left and right.
+Up and down move, Open acts. Left goes back. Only a slider that Open took hold of, and the row of tile sizes, use left and right.
 
 ### Select is about the thing, Start is the menu
 Select opens everything that can be changed about the focused item. Start shows its picture and actions first and Loft's

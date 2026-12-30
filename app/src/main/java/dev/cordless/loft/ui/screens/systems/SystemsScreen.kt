@@ -52,7 +52,10 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
         pictures.bring(uri, systemId) { name -> state.editSystem(systemId) { it.copy(cover = name) } }
     }
     private val menus = LibraryMenus(app, state, pictures, photoPicker::open, ::launchCurrentGame)
-    private val actions = LibraryActions(app, state, places, menus, ::onPad)
+    private val actions = LibraryActions(app, state, places, menus) { action ->
+        app.session.focusContent()
+        app.focus.press(action)
+    }
 
     /** Feedback shown on a game's page after picking a launch screen, keyed by game id. */
     private var launchNote by mutableStateOf<Pair<String, UiText>?>(null)

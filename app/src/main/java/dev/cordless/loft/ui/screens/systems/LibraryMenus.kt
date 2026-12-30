@@ -4,6 +4,7 @@ import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.data.catalog.SystemMark
+import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.OptionMark
 import dev.cordless.loft.ui.components.RowItem
@@ -23,13 +24,21 @@ internal class LibraryMenus(
     private val playGame: () -> PadResult,
 ) {
     /** Drawn on the stage, so it keeps its own places and never disturbs the real covers. */
-    private val preview = LibraryActions(app, state, CoverPlaces(), this) { PadResult.Quiet }
+    private val preview = LibraryActions(app, state, CoverPlaces(), this) { }
 
     // Start: what has focus
 
     fun subject(): SheetFace? {
+        if (state.level == Level.Systems) {
+            if (state.loading != Loading.Ready || state.system == null) return null
+            return SheetFace(
+                text(R.string.place_systems), text(R.string.app_name), SystemHues[0],
+                art = { size -> IconPlate(R.drawable.ic_systems, SystemHues[0], size) },
+                poster = { WithCoverPictures(pictures) { PlatformPoster(ALL, state, preview) } },
+            )
+        }
         val system = state.system?.system ?: return null
-        val game = state.game?.takeIf { state.level != Level.Systems } ?: return platformFace()
+        val game = state.game ?: return platformFace()
         val hue = state.hueOf(system.id)
         return SheetFace(
             text(game.title), text(system.name), hue,
@@ -39,12 +48,15 @@ internal class LibraryMenus(
     }
 
     fun subjectRows(): List<RowItem> = when (state.level) {
-        Level.Systems -> listOf(
-            RowItem.Action(
-                "open", text(R.string.hint_open), text(R.string.systems_open_about), R.drawable.ic_external, isFeature = true,
-            ) { closing { state.openSystem() } },
-            customize(),
-        )
+        Level.Systems -> if (state.loading != Loading.Ready) emptyList() else buildList {
+            addAll(lookRows(null))
+            add(
+                RowItem.Choice(
+                    ALL + "sort", text(R.string.systems_sort), text(R.string.systems_sort_about), R.drawable.ic_list,
+                    options = SystemSort.entries.map { text(it.label) }, selected = state.prefs.sort.ordinal,
+                ) { index -> state.edit { it.copy(sort = SystemSort.entries[index]) } },
+            )
+        }
         else -> gameRows()
     }
 
@@ -185,15 +197,6 @@ internal class LibraryMenus(
                     options = listOf(text(R.string.systems_art_missing), text(R.string.systems_art_all)),
                     selected = if (saved.artwork.missingOnly) 0 else 1,
                 ) { index -> editArtwork(id) { it.copy(missingOnly = index == 0) } },
-            )
-
-            add(RowItem.Header("shelf", text(R.string.systems_all)))
-            addAll(lookRows(null))
-            add(
-                RowItem.Choice(
-                    ALL + "sort", text(R.string.systems_sort), text(R.string.systems_sort_about), R.drawable.ic_list,
-                    options = SystemSort.entries.map { text(it.label) }, selected = state.prefs.sort.ordinal,
-                ) { index -> state.edit { it.copy(sort = SystemSort.entries[index]) } },
             )
 
             add(RowItem.Gap("end"))

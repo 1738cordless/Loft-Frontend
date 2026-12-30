@@ -78,7 +78,7 @@ class PictureStore(private val context: Context, private val main: CoroutineScop
         return bounds.outWidth > 0 && bounds.outHeight > 0
     }
 
-    /** Deletes pictures nothing uses. Only at start-up, when no undo can bring a tile back. */
+    /** Deletes pictures nothing uses. Only at start-up, after the saved shelves have loaded. */
     fun sweep(used: Set<String>) {
         folder.listFiles()?.filter { it.name !in used }?.forEach(File::delete)
     }

@@ -220,7 +220,7 @@ private fun Header(state: LibraryState, actions: LibraryActions) {
                 LoftText(stringResource(order), Loft.type.label, color = colors.textSecondary)
             }
         }
-        Box(Modifier.size(Size.touch, HandsHeader).onTap { actions.press(PadAction.Sort) }, Alignment.Center) {
+        Box(Modifier.size(Size.touch, HandsHeader).onTap { actions.press(if (onShelf) PadAction.Menu else PadAction.Sort) }, Alignment.Center) {
             LoftIcon(view.icon, tint = colors.textSecondary, description = stringResource(R.string.hint_customize))
         }
     }

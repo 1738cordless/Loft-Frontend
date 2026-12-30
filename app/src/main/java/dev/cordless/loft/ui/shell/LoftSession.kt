@@ -25,6 +25,19 @@ import dev.cordless.loft.ui.screens.systems.SystemsScreen
 import dev.cordless.loft.ui.screens.update.UpdateScreen
 import dev.cordless.loft.ui.theme.SystemHues
 
+internal inline fun leaveDock(
+    action: PadAction,
+    current: Place,
+    target: Place,
+    focusContent: () -> Unit,
+    show: (Place) -> Unit,
+): PadResult {
+    focusContent()
+    if (action != PadAction.Open || target == current) return PadResult.Moved
+    show(target)
+    return PadResult.TabChanged
+}
+
 /**
  * The single source of truth for what Loft is showing. Both activities draw it and neither owns it,
  * so moving between screens is a state change and the two displays always change together.
@@ -54,18 +67,15 @@ class LoftSession(private val app: AppContainer) {
         private set
     val menuOpen get() = menu != null && !menuClosing
 
-    /** Rises with each press of A; focused items answer with a small dip. */
+    /** Rises with each press of Open; focused items answer with a small dip. */
     var presses by mutableIntStateOf(0)
         private set
 
-    private var cameFrom by mutableStateOf<Place?>(null)
+    private var returnPath by mutableStateOf(emptyList<Place>())
 
     /** The dock item that is lit: this place, or the one it was opened from. */
-    val dockPlace: Place get() = if (place.inDock) place else cameFrom ?: Place.Home
+    val dockPlace: Place get() = if (place.inDock) place else returnPath.firstOrNull() ?: Place.Home
     private var lastResult = PadResult.Quiet
-
-    /** Set by the activity host: where the dock sits decides which way leads to it. */
-    var dockIsAbove = true
 
     val screen: LoftScreen get() = screens.getValue(place)
     fun screenAt(place: Place): LoftScreen = screens.getValue(place)
@@ -85,12 +95,12 @@ class LoftSession(private val app: AppContainer) {
     fun focusContent() { dockFocused = false }
 
     private fun handle(event: PadEvent): PadResult {
-        if (event.action == PadAction.Swap) return if (event.isRepeat) PadResult.Quiet else swap()
+        if (place.route(event.action) == PadAction.Swap) return if (event.isRepeat) PadResult.Quiet else swap()
         menu?.takeIf { menuOpen }?.let { return handleMenu(it, event) }
         if (dockFocused) return handleDock(event)
 
         val result = screen.onPad(event)
-        if (result == PadResult.Edge && event.action == towardsDock && !event.isRepeat) {
+        if (result == PadResult.Edge && event.action == PadAction.Down && !event.isRepeat) {
             dockFocused = true
             return PadResult.Moved
         }
@@ -104,9 +114,6 @@ class LoftSession(private val app: AppContainer) {
             else -> PadResult.Quiet
         }
     }
-
-    private val towardsDock get() = if (dockIsAbove) PadAction.Up else PadAction.Down
-    private val awayFromDock get() = if (dockIsAbove) PadAction.Down else PadAction.Up
 
     private fun handleMenu(spec: MenuSpec, event: PadEvent): PadResult {
         val result = spec.list.onPad(event)
@@ -122,9 +129,9 @@ class LoftSession(private val app: AppContainer) {
     private fun handleDock(event: PadEvent): PadResult = when (event.action) {
         PadAction.Left, PadAction.PrevTab -> stepPlace(-1)
         PadAction.Right, PadAction.NextTab -> stepPlace(1)
-        awayFromDock, PadAction.Open, PadAction.Back -> { dockFocused = false; PadResult.Moved }
+        PadAction.Up, PadAction.Open, PadAction.Back -> leaveDock(event.action, place, dockPlace, ::focusContent, ::show)
         PadAction.Menu -> { openStartMenu(); PadResult.Opened }
-        towardsDock -> PadResult.Edge
+        PadAction.Down -> PadResult.Edge
         else -> PadResult.Quiet
     }
 
@@ -136,7 +143,7 @@ class LoftSession(private val app: AppContainer) {
     }
 
     private fun back(): PadResult {
-        val target = cameFrom ?: Place.Home
+        val target = returnPath.lastOrNull() ?: Place.Home
         if (place == Place.Home) return PadResult.Edge
         show(target)
         return PadResult.WentBack
@@ -145,22 +152,19 @@ class LoftSession(private val app: AppContainer) {
     /** Opens a place. Ones outside the dock remember where they were opened from. */
     fun go(target: Place) {
         if (target == place) return
-        val from = place
         show(target)
-        if (!target.inDock) cameFrom = if (from.inDock) from else cameFrom
         dockFocused = false
     }
 
     fun onDockTap(target: Place) {
-        if (target == place) return
-        show(target)
-        finish(PadResult.TabChanged)
+        val result = leaveDock(PadAction.Open, place, target, ::focusContent, ::show)
+        if (result == PadResult.TabChanged) finish(result)
     }
 
     private fun show(target: Place) {
         slide = if (target.ordinal >= place.ordinal) 1 else -1
         screen.onLeave()
-        if (target.inDock) cameFrom = null
+        returnPath = returnPath.opening(place, target)
         place = target
         screen.onEnter()
     }
@@ -191,7 +195,12 @@ class LoftSession(private val app: AppContainer) {
     }
 
     /** What the buttons do now, for whichever layer has them. */
-    val hints: List<Hint> get() = menu?.takeIf { menuOpen }?.let(::sheetHints) ?: screen.hints
+    val hints: List<Hint> get() = menu?.takeIf { menuOpen }?.let(::sheetHints) ?: if (dockFocused) {
+        listOf(
+            Hint(PadButton.A, text(R.string.hint_select)) { app.focus.press(PadAction.Open) },
+            Hint(PadButton.Start, text(R.string.hint_menu)) { app.focus.press(PadAction.Menu) },
+        )
+    } else screen.hints
 
     private fun sheetHints(spec: MenuSpec): List<Hint> = buildList {
         val list = spec.list
@@ -230,6 +239,13 @@ class LoftSession(private val app: AppContainer) {
             )
         }
         add(RowItem.Header("loft", text(R.string.app_name)))
+        if (place != Place.Settings) {
+            add(
+                RowItem.Action(
+                    "settings", text(R.string.place_settings), text(R.string.quick_settings_about), R.drawable.ic_settings, goesDeeper = true,
+                ) { openFromMenu(Place.Settings) },
+            )
+        }
         add(themeRow(settings.theme) { theme -> app.settings.update { it.copy(theme = theme) } })
         add(
             RowItem.Toggle(
@@ -244,13 +260,6 @@ class LoftSession(private val app: AppContainer) {
                     closeMenu()
                     swap()
                 },
-            )
-        }
-        if (place != Place.Settings) {
-            add(
-                RowItem.Action(
-                    "settings", text(R.string.place_settings), text(R.string.quick_settings_about), R.drawable.ic_settings, goesDeeper = true,
-                ) { openFromMenu(Place.Settings) },
             )
         }
         if (BuildConfig.DEV_TOOLS && place != Place.Debug) {

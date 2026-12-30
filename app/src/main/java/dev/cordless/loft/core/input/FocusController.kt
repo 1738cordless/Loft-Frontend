@@ -6,6 +6,7 @@ import android.view.MotionEvent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dev.cordless.loft.core.settings.GlyphStyle
 import kotlinx.coroutines.CoroutineScope
 import kotlin.math.abs
 
@@ -17,6 +18,7 @@ class FocusController(
     scope: CoroutineScope,
     mayGoFast: () -> Boolean,
     holdTarget: () -> String?,
+    private val profile: () -> GlyphStyle,
     private val onEvent: (PadEvent) -> Unit,
 ) {
     /** Focus outlines show only while a controller is in use, not while touching. */
@@ -42,7 +44,7 @@ class FocusController(
         if (event.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBL || event.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBR) {
             return onStickButton(event)
         }
-        val action = padActionFor(event.keyCode) ?: return false
+        val action = padActionFor(event.keyCode, profile()) ?: return false
         when (event.action) {
             KeyEvent.ACTION_DOWN -> {
                 if (event.repeatCount > 0) {

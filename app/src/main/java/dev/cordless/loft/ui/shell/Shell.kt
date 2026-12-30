@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
@@ -111,7 +110,6 @@ fun LoftRoot(app: AppContainer, displayId: Int) {
 private fun Panes(app: AppContainer, glyphs: GlyphStyle, pane: Pane) {
     val session = app.session
     val roles = app.roles
-    SideEffect { session.dockIsAbove = roles.isDual }
     CompositionLocalProvider(
         LocalGlyphStyle provides glyphs,
         LocalPadInUse provides app.focus.padInUse,
@@ -167,8 +165,8 @@ private fun HandsPane(app: AppContainer) {
     CursorHost(Modifier.fillMaxSize()) {
         Backdrop(session.screen.tint, hingeBelow = false)
         Column(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxWidth().padding(vertical = Space.x2), Alignment.Center) { Dock(app) }
             HandsContent(session, Modifier.weight(1f))
+            Box(Modifier.fillMaxWidth().padding(vertical = Space.x2), Alignment.Center) { Dock(app) }
         }
         MenuLayer(session)
     }
@@ -363,7 +361,6 @@ fun Battery(status: DeviceStatus, modifier: Modifier = Modifier) {
 @Composable
 private fun Dock(app: AppContainer, modifier: Modifier = Modifier) {
     val session = app.session
-    val colors = Loft.colors
     val at = Place.dock.indexOf(session.dockPlace).coerceAtLeast(0)
     val plateAt = animateFloatAsState(at.toFloat(), Motion.settle(Loft.reduceMotion), label = "dock plate")
     val plateHue = animateColorAsState(SystemHues[DockHues[at % DockHues.size]], Motion.base(), label = "dock hue")
@@ -400,12 +397,6 @@ private fun Dock(app: AppContainer, modifier: Modifier = Modifier) {
                     ) {
                         LoftIcon(place.icon, size = Size.iconMd, tint = hue, description = stringResource(place.label))
                     }
-                    if (place == Place.Settings && app.updater.updateReady) {
-                        Box(
-                            Modifier.align(Alignment.TopEnd).padding(Space.x2).size(Space.x2)
-                                .drawBehind { drawCircle(colors.accentLamp) },
-                        )
-                    }
                 }
             }
         }
@@ -415,5 +406,5 @@ private fun Dock(app: AppContainer, modifier: Modifier = Modifier) {
 private val DockButton = 34.dp
 private const val PLATE = 0.18f
 
-/** Places in the dock take these from the eight hues: blue, orange, slate. */
-private val DockHues = listOf(0, 4, 7)
+/** Places in the dock take these from the eight hues: blue and orange. */
+private val DockHues = listOf(0, 4)

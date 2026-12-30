@@ -28,8 +28,8 @@ class HomeGridTest {
         grid.focus(59)
         grid.remove()
         assertEquals(GridLayout(), saves.last())
-        grid.undo()
-        assertEquals(a, grid.focused)
+        grid.cancel()
+        assertEquals(null, grid.focused)
     }
 
     @Test fun `swap preview is reversible and never writes until drop`() {
@@ -49,9 +49,9 @@ class HomeGridTest {
         grid.focus(25)
         grid.drop()
         assertEquals(mapOf(1 to b, 25 to a), saves.single().pins)
-        grid.undo()
-        assertEquals(1, grid.cursor)
-        assertEquals(mapOf(1 to a, 25 to b), saves.last().pins)
+        grid.cancel()
+        assertEquals(25, grid.cursor)
+        assertEquals(mapOf(1 to b, 25 to a), saves.single().pins)
     }
 
     @Test fun `moving across page boundaries respects row and leaves source vacant`() {
@@ -76,9 +76,9 @@ class HomeGridTest {
         assertEquals(mapOf(34 to a.copy(opensOn = LaunchPreference.Bottom)), saves.last().pins)
         grid.toggleLayout()
         grid.toggleLayout()
-        grid.undo()
         assertEquals(true, saves.last().enabled)
-        assertEquals(LaunchPreference.Bottom, grid.at(0)?.opensOn)
+        assertEquals(LaunchPreference.Bottom, grid.at(34)?.opensOn)
+        assertEquals(null, grid.at(0))
     }
 
     @Test fun `invalid pins cannot shadow a valid pin`() {

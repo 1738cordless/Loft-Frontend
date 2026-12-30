@@ -20,9 +20,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import dev.cordless.loft.R
+import dev.cordless.loft.ui.components.Glyph
 import dev.cordless.loft.ui.components.LocalPadInUse
 import dev.cordless.loft.ui.components.LoftIcon
+import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.LoftTile
+import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.onTap
 import dev.cordless.loft.ui.screens.home.widgets.HomeWidgets
 import dev.cordless.loft.ui.shell.LocalHandsActive
@@ -37,13 +40,13 @@ import dev.cordless.loft.ui.theme.Space
 internal fun HomeGridView(
     grid: HomeGrid,
     widgets: HomeWidgets,
+    columns: Int,
     onCell: (slot: Int, hold: Boolean) -> Unit,
     onPage: (Int) -> Unit,
 ) {
     val colors = Loft.colors
-    val columns = HomeGrid.columns(LocalSingleScreen.current)
     val rows = HomeGrid.PER_PAGE / columns
-    val gap = Space.x3
+    val gap = if (LocalSingleScreen.current) Space.x3 else Space.x4
     val active = LocalHandsActive.current
     val empty = lerp(colors.surface, colors.shade, if (colors.isLight) 0.1f else 0.22f)
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -51,7 +54,8 @@ internal fun HomeGridView(
             (maxWidth - Size.marginHands * 2 - gap * (columns - 1)) / columns,
             (maxHeight - Space.x3 - Size.touch - gap * (rows - 1)) / rows,
         ).coerceAtLeast(Size.rim * 2)
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = Space.x3)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(bottom = Space.x3)) {
+            PageStrip(grid.page, onPage)
             Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                 repeat(rows) { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
@@ -97,21 +101,38 @@ internal fun HomeGridView(
                     }
                 }
             }
-            Row {
-                repeat(HomeGrid.PAGES) { page ->
-                    val here = page == grid.page
-                    val label = stringResource(R.string.home_grid_page, page + 1, HomeGrid.PAGES)
-                    Box(
-                        Modifier.size(Size.touch).semantics { contentDescription = label; selected = here }.onTap { onPage(page) },
-                        Alignment.Center,
-                    ) {
-                        Box(
-                            Modifier.size(if (here) Space.x6 else Size.dot, Size.dot)
-                                .background(if (here) colors.focusRing else colors.textMuted, CircleShape),
-                        )
+        }
+    }
+}
+
+/** Full touch targets stay in place as the selected segment expands around the page number. */
+@Composable
+private fun PageStrip(current: Int, onPage: (Int) -> Unit) {
+    val colors = Loft.colors
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(Size.touch).onTap { onPage(current - 1) }, Alignment.Center) {
+            Glyph(PadButton.L2, color = if (current == 0) colors.line else colors.textSecondary)
+        }
+        repeat(HomeGrid.PAGES) { page ->
+            val here = current == page
+            val label = stringResource(R.string.home_grid_page, page + 1, HomeGrid.PAGES)
+            Box(
+                Modifier.size(Size.touch).semantics { contentDescription = label; selected = here }.onTap { onPage(page) },
+                Alignment.Center,
+            ) {
+                if (here) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.x1)) {
+                        Box(Modifier.size(Space.x3, Size.pill).background(colors.focusRing, CircleShape))
+                        LoftText((page + 1).toString(), Loft.type.label)
+                        Box(Modifier.size(Space.x3, Size.pill).background(colors.focusRing, CircleShape))
                     }
+                } else {
+                    Box(Modifier.size(Space.x8, Size.pill).background(colors.line, CircleShape))
                 }
             }
+        }
+        Box(Modifier.size(Size.touch).onTap { onPage(current + 1) }, Alignment.Center) {
+            Glyph(PadButton.R2, color = if (current == HomeGrid.PAGES - 1) colors.line else colors.textSecondary)
         }
     }
 }

@@ -94,7 +94,7 @@ private fun WideButtons(style: GlyphStyle) = Row(
 private fun FaceDiamond(style: GlyphStyle) = Box(Modifier.size(DiamondSize)) {
     val nintendo = style == GlyphStyle.Nintendo
     Glyph(if (nintendo) PadButton.X else PadButton.Y, Modifier.align(Alignment.TopCenter))
-    Glyph(if (nintendo) PadButton.A else PadButton.B, Modifier.align(Alignment.CenterEnd))
-    Glyph(if (nintendo) PadButton.B else PadButton.A, Modifier.align(Alignment.BottomCenter))
+    Glyph(PadButton.B, Modifier.align(Alignment.CenterEnd))
+    Glyph(PadButton.A, Modifier.align(Alignment.BottomCenter))
     Glyph(if (nintendo) PadButton.Y else PadButton.X, Modifier.align(Alignment.CenterStart))
 }

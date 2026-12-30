@@ -22,6 +22,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
+import dev.cordless.loft.core.display.ScreenInfo
+import dev.cordless.loft.core.display.ScreenRoles
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadResult
@@ -82,6 +84,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
+internal fun gridColumns(roles: ScreenRoles, screens: List<ScreenInfo>): Int {
+    val panel = roles.handsId ?: roles.stageId
+    val screen = screens.firstOrNull { it.id == panel } ?: return 4
+    return HomeGrid.columns(screen.widthPx, screen.heightPx)
+}
+
 /** Home shares one stage and picker between the free grid and the original shelves. */
 class HomeScreen(private val app: AppContainer) : LoftScreen {
     private val store = JsonStore(app.context.filesDir.resolve("home.json"), HomeLayout.serializer(), HomeLayout(), app.io)
@@ -109,7 +117,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
             },
         )
     }
-    // An undo from either editor must not rewind changes in the other one.
+    // Shelf saves must not overwrite a newer grid.
     private val state = HomeState(widgets::sizesOf) { layout -> store.update { layout.copy(grid = it.grid) } }
     private val grid = HomeGrid { next -> store.update { it.copy(grid = next) } }
     private val gridMenus = GridMenus(app, grid, widgets, ::openPicker)
@@ -198,22 +206,24 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         if (grid.moving) {
             add(Hint(PadButton.B, text(R.string.home_cancel)) { press(PadAction.Back) })
         } else {
-            add(Hint(PadButton.Select, text(R.string.hint_customize)) { press(PadAction.Sort) })
-            if (grid.canUndo) add(Hint(PadButton.Y, text(R.string.hint_undo)) { press(PadAction.Favourite) })
-            else add(Hint(PadButton.Start, text(R.string.hint_menu)) { press(PadAction.Menu) })
+            addNavigationHints()
         }
+    }
+
+    private fun MutableList<Hint>.addNavigationHints() {
+        if (app.roles.isDual) {
+            add(Hint(PadButton.Y, text(R.string.quick_swap)) { press(PadAction.Swap) })
+        } else {
+            add(Hint(PadButton.Select, text(R.string.hint_customize)) { press(PadAction.Sort) })
+        }
+        add(Hint(PadButton.Start, text(R.string.hint_menu)) { press(PadAction.Menu) })
     }
 
     private fun shelfHints(): List<Hint> = buildList {
         val tile = state.focusedTile
         val verb = if (tile == null) text(R.string.home_add) else widgets.of(tile).verb(tile)
         verb?.let { add(Hint(PadButton.A, it) { press(PadAction.Open) }) }
-        add(Hint(PadButton.Select, text(R.string.hint_customize)) { press(PadAction.Sort) })
-        if (state.canUndo) {
-            add(Hint(PadButton.Y, text(R.string.hint_undo)) { press(PadAction.Favourite) })
-        } else {
-            add(Hint(PadButton.Start, text(R.string.hint_menu)) { press(PadAction.Menu) })
-        }
+        addNavigationHints()
     }
 
     private fun pickerHints(): List<Hint> = buildList {
@@ -251,9 +261,11 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         picker.close()
     }
 
+    private val gridColumns: Int get() = gridColumns(app.roles, app.screens.all)
+
     private fun onGrid(event: PadEvent): PadResult = when (event.action) {
         PadAction.Up, PadAction.Down, PadAction.Left, PadAction.Right, PadAction.PrevPage, PadAction.NextPage -> {
-            if (grid.step(event.action, HomeGrid.columns(!app.roles.isDual))) {
+            if (grid.step(event.action, gridColumns)) {
                 moment.refused = null
                 PadResult.Moved
             } else if (grid.moving) edgeInside(event) else PadResult.Edge
@@ -264,7 +276,6 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
             else -> grid.focused?.let { widgets.of(it).open(it) } ?: openPicker()
         }
         PadAction.Options -> app.session.openDetails()
-        PadAction.Favourite -> if (!grid.moving && grid.canUndo) { grid.undo(); PadResult.Selected } else PadResult.Quiet
         PadAction.Back -> if (grid.moving) { grid.cancel(); PadResult.EditOff } else PadResult.Ignored
         PadAction.Menu -> PadResult.Ignored
         else -> if (grid.moving) PadResult.Quiet else PadResult.Ignored
@@ -294,7 +305,6 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
             if (moveFocus { state.move(event.action) }) PadResult.Moved else PadResult.Edge
         PadAction.Open -> activate()
         PadAction.Options -> menus.open()
-        PadAction.Favourite -> if (state.undo()) PadResult.Selected else PadResult.Ignored
         else -> PadResult.Ignored
     }
 
@@ -303,7 +313,6 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
             if (state.carry(event.action)) PadResult.Moved else edgeInside(event)
         PadAction.PrevTab -> if (state.cycleSize(-1)) PadResult.Moved else PadResult.Edge
         PadAction.NextTab -> if (state.cycleSize(1)) PadResult.Moved else PadResult.Edge
-        PadAction.Favourite -> if (state.stepBack()) PadResult.Moved else PadResult.Quiet
         PadAction.Open -> { state.drop(); PadResult.EditOff }
         PadAction.Back -> { state.cancel(); PadResult.EditOff }
         PadAction.Menu -> PadResult.Ignored
@@ -326,8 +335,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
 
     /** While carrying a tile or choosing one, focus must not slip away to the dock. */
     private fun edgeInside(event: PadEvent): PadResult {
-        val towardsDock = if (app.session.dockIsAbove) PadAction.Up else PadAction.Down
-        return if (event.action == towardsDock) PadResult.Quiet else PadResult.Edge
+        return if (event.action == PadAction.Down) PadResult.Quiet else PadResult.Edge
     }
 
     /** Moves focus, and lets go of whatever only mattered while the last tile had it. */
@@ -617,7 +625,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
                 if (adding) {
                     PickerView(picker, apps, active = picker.isOpen, pickerActions, Modifier.fillMaxSize(), appsOnly = grid.enabled)
                 } else if (grid.enabled) {
-                    HomeGridView(grid, widgets, ::touchGrid, ::touchPage)
+                    HomeGridView(grid, widgets, gridColumns, ::touchGrid, ::touchPage)
                 } else {
                     ShelvesView(state, shelfActions, live, arriving?.id, Modifier.fillMaxSize())
                 }

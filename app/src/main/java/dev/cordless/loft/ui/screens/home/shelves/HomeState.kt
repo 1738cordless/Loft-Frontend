@@ -11,15 +11,13 @@ import kotlin.math.abs
 
 /**
  * The shelves, where focus is on them, and the tile being moved. Both screens draw this and neither
- * owns it. Every finished change is saved and can be undone.
+ * owns it. Only the in-flight move keeps a snapshot for cancellation.
  */
 class HomeState(
     private val sizesOf: (Tile) -> List<TileSize>,
     private val save: (HomeLayout) -> Unit,
 ) {
-    private class Holding(val tileId: String, val before: HomeLayout, val cursorBefore: Cursor) {
-        val steps = ArrayDeque<HomeLayout>()
-    }
+    private class Holding(val tileId: String, val before: HomeLayout, val cursorBefore: Cursor)
 
     var layout by mutableStateOf(HomeLayout())
         private set
@@ -28,7 +26,6 @@ class HomeState(
     var cursor by mutableStateOf(Cursor(0, ADD_TILE))
         private set
     private var holding by mutableStateOf<Holding?>(null)
-    private var history by mutableStateOf<List<HomeLayout>>(emptyList())
 
     private var metrics by mutableStateOf<ShelfMetrics?>(null)
     private val sideways = mutableStateMapOf<String, Float>()
@@ -38,7 +35,6 @@ class HomeState(
         private set
 
     val isLoaded get() = layout.shelves.isNotEmpty()
-    val canUndo get() = history.isNotEmpty()
 
     /** The tile being carried, while moving one. */
     val heldId: String? get() = holding?.tileId
@@ -103,17 +99,10 @@ class HomeState(
         return step(held, layout.resized(tile.id, next))
     }
 
-    fun stepBack(): Boolean {
-        val held = holding ?: return false
-        layout = held.steps.removeLastOrNull() ?: return false
-        followTile(held.tileId)
-        return true
-    }
-
     fun drop() {
         val held = holding ?: return
         holding = null
-        if (layout != held.before) remember(held.before)
+        if (layout != held.before) save(layout)
     }
 
     fun cancel() {
@@ -125,7 +114,6 @@ class HomeState(
     }
 
     private fun step(held: Holding, next: HomeLayout): Boolean {
-        held.steps += layout
         layout = next
         followTile(held.tileId)
         return true
@@ -146,19 +134,6 @@ class HomeState(
         val after = edit(before)
         if (after == before) return
         settle(after)
-        remember(before)
-    }
-
-    fun undo(): Boolean {
-        val previous = history.lastOrNull() ?: return false
-        history = history.dropLast(1)
-        settle(previous)
-        save(previous)
-        return true
-    }
-
-    private fun remember(before: HomeLayout) {
-        history = (history + before).takeLast(HISTORY)
         save(layout)
     }
 
@@ -216,9 +191,5 @@ class HomeState(
         scrollY = keepInView(
             scrollY, top, top + metrics.shelfHeight(shelf.rows), metrics.contentHeight(shelves), metrics.height, metrics.between,
         )
-    }
-
-    private companion object {
-        const val HISTORY = 30
     }
 }

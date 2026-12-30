@@ -2,7 +2,7 @@
 <resources>
     <!-- Sections -->
     <string name="settings_look">Look</string>
-    <string name="settings_look_about">Light or dark, button style and how things move.</string>
+    <string name="settings_look_about">Light or dark, button layout and how things move.</string>
     <string name="settings_sound">Sound</string>
     <string name="settings_sound_about">Interface sounds and how loud they are.</string>
     <string name="settings_vibration">Vibration</string>
@@ -19,8 +19,8 @@
     <string name="settings_theme_about">Shiro is light, Kuro is dark. Your layout stays as it is.</string>
     <string name="settings_theme_shiro">Shiro</string>
     <string name="settings_theme_kuro">Kuro</string>
-    <string name="settings_buttons">Button style</string>
-    <string name="settings_buttons_about">How buttons are drawn across Loft. What they do stays the same.</string>
+    <string name="settings_buttons">Button layout</string>
+    <string name="settings_buttons_about">Nintendo: B opens, A goes back. Xbox: A opens, B goes back. X and Y stay the same.</string>
     <string name="settings_buttons_nintendo">Nintendo</string>
     <string name="settings_buttons_xbox">Xbox</string>
     <string name="settings_motion">Reduce motion</string>

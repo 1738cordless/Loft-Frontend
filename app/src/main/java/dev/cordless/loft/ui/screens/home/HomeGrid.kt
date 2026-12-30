@@ -2,7 +2,6 @@ package dev.cordless.loft.ui.screens.home
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.cordless.loft.core.input.PadAction
@@ -15,8 +14,6 @@ import dev.cordless.loft.ui.screens.home.widgets.AppWidget
 
 /** One set of slots, even when the same page reflows from four columns to six. */
 internal class HomeGrid(private val save: (GridLayout) -> Unit) {
-    private data class Edit(val pins: Map<Int, Tile>, val focus: Int)
-    private val history = mutableStateListOf<Edit>()
     private var layout by mutableStateOf(GridLayout())
     private var source by mutableStateOf<Int?>(null)
     var cursor by mutableIntStateOf(0)
@@ -25,7 +22,6 @@ internal class HomeGrid(private val save: (GridLayout) -> Unit) {
     val enabled get() = layout.enabled
     val moving get() = source != null
     val swapping get() = moving && cursor != source && cursor in layout.pins
-    val canUndo get() = history.isNotEmpty()
     val focused get() = at(cursor)
     val page get() = cursor / PER_PAGE
 
@@ -39,7 +35,6 @@ internal class HomeGrid(private val save: (GridLayout) -> Unit) {
                 apps.add(app.packageName to app.activity) && ids.add(tile.id)
         }.mapValues { it.value.copy(size = TileSize.Small, picture = null) }
         layout = saved.copy(pins = pins)
-        history.clear()
         source = null
         cursor = 0
     }
@@ -99,7 +94,7 @@ internal class HomeGrid(private val save: (GridLayout) -> Unit) {
         val pins = layout.pins.toMutableMap()
         val held = pins.remove(from) ?: return
         pins.put(cursor, held)?.let { pins[from] = it }
-        edit(pins, from)
+        edit(pins)
     }
 
     fun cancel() {
@@ -119,18 +114,9 @@ internal class HomeGrid(private val save: (GridLayout) -> Unit) {
         update(layout.copy(enabled = !enabled))
     }
 
-    private fun edit(pins: Map<Int, Tile>, before: Int = cursor) {
+    private fun edit(pins: Map<Int, Tile>) {
         if (moving || pins == layout.pins) return
-        if (history.size == HISTORY) history.removeAt(0)
-        history.add(Edit(layout.pins, before))
         update(layout.copy(pins = pins))
-    }
-
-    fun undo() {
-        if (moving || !canUndo) return
-        val previous = history.removeAt(history.lastIndex)
-        cursor = previous.focus
-        update(layout.copy(pins = previous.pins))
     }
 
     private fun update(next: GridLayout) {
@@ -142,7 +128,7 @@ internal class HomeGrid(private val save: (GridLayout) -> Unit) {
         const val PER_PAGE = 12
         const val PAGES = 5
         private val SLOTS = 0 until PAGES * PER_PAGE
-        private const val HISTORY = 30
-        fun columns(single: Boolean) = if (single) 6 else 4
+        // Same twelve positions, reflowed on the panel that actually owns the grid.
+        fun columns(width: Int, height: Int) = if (height > 0 && width * 2 >= height * 3) 6 else 4
     }
 }

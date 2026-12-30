@@ -4,11 +4,11 @@
     <string name="debug_screens">Screens</string>
     <string name="debug_screens_about">Every display Android reports, and which part of Loft is on it.</string>
     <string name="debug_controllers">Controllers</string>
-    <string name="debug_controllers_about">Every controller Android reports. Open this and press anything: Loft shows what it heard. B leaves.</string>
+    <string name="debug_controllers_about">Every controller Android reports. Open this and press anything: Loft shows what it heard. Use Back to leave.</string>
     <string name="debug_timing">Timing</string>
-    <string name="debug_timing_about">Press A for a beep. Loft times the press, the sound and the picture.</string>
+    <string name="debug_timing_about">Select to play a beep. Loft times the press, the sound and the picture.</string>
     <string name="debug_frames">Frames</string>
-    <string name="debug_frames_about">How long each of the last 120 frames took. A starts the count again.</string>
+    <string name="debug_frames_about">How long each of the last 120 frames took. Select to restart the count.</string>
     <string name="debug_log">Log</string>
     <string name="debug_log_about">The latest things Loft noted about this device. The newest comes first.</string>
     <string name="debug_report">Copy report</string>

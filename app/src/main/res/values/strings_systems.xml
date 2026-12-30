@@ -49,10 +49,10 @@
     <string name="systems_view">View</string>
     <string name="systems_view_about">A row of large covers, a cross of systems and games, or a grid.</string>
     <string name="systems_view_carousel">Carousel</string>
-    <string name="systems_view_cross">Cross</string>
+    <string name="systems_view_cross">Cross (XMB)</string>
     <string name="systems_view_grid">Grid</string>
     <string name="systems_size">Cover size</string>
-    <string name="systems_size_about">Press A, then left for smaller covers and right for larger ones.</string>
+    <string name="systems_size_about">Select the slider, then move left or right to resize covers.</string>
     <string name="systems_gap">Spacing</string>
     <string name="systems_gap_about">How much room is left between covers.</string>
     <string name="systems_gap_close">Close</string>
@@ -77,7 +77,6 @@
     <string name="systems_play_bottom">Bottom screen</string>
     <string name="systems_play_emulator">Emulator decides</string>
     <string name="systems_platform">Platform</string>
-    <string name="systems_open_about">See the games in this system.</string>
     <string name="systems_customize">Customize platform</string>
     <string name="systems_customize_about">Its cover, colour, icon, layout and the screen its games open on.</string>
     <string name="systems_cover_choose">Choose a cover picture</string>
@@ -94,7 +93,6 @@
     <string name="systems_mark_disc">Disc</string>
     <string name="systems_mark_handheld">Handheld</string>
     <string name="systems_its_games">Its games</string>
-    <string name="systems_all">All platforms</string>
     <string name="systems_reset">Reset this platform</string>
     <string name="systems_reset_about">Its look and choices go back to how they came. Your favourites stay.</string>
 </resources>

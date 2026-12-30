@@ -2,7 +2,6 @@ package dev.cordless.loft.ui.screens.systems
 
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.core.input.PadAction
-import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.data.catalog.Game
 
@@ -12,12 +11,12 @@ internal class LibraryActions(
     private val state: LibraryState,
     val places: CoverPlaces,
     private val menus: LibraryMenus,
-    private val onPad: (PadEvent) -> PadResult,
+    private val onPad: (PadAction) -> Unit,
 ) {
     /** For on-screen controls that stand in for a button. */
     fun press(action: PadAction) {
         // A menu covers the hands, but the hints on the other screen can still be touched.
-        if (!app.session.menuOpen) finish(onPad(PadEvent(action)))
+        if (!app.session.menuOpen) onPad(action)
     }
 
     fun tapSystem(systemId: String) {
