@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.DisplayMetrics
 import android.view.Display
+import android.view.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -88,11 +89,15 @@ class Screens(context: Context) {
         val metrics = DisplayMetrics()
         @Suppress("DEPRECATION")
         display.getRealMetrics(metrics)
+        // Metrics take the size of the window Loft was opened in, even for the other display. The mode is the
+        // panel itself, as it was built, so a turned one trades its sides.
+        val mode = display.mode
+        val isTurned = display.rotation == Surface.ROTATION_90 || display.rotation == Surface.ROTATION_270
         ScreenInfo(
             id = display.displayId,
             name = display.name,
-            widthPx = metrics.widthPixels,
-            heightPx = metrics.heightPixels,
+            widthPx = if (isTurned) mode.physicalHeight else mode.physicalWidth,
+            heightPx = if (isTurned) mode.physicalWidth else mode.physicalHeight,
             densityDpi = metrics.densityDpi,
             xDpi = metrics.xdpi,
             yDpi = metrics.ydpi,
