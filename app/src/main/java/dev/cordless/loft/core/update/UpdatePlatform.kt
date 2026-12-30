@@ -16,7 +16,13 @@ interface UpdatePlatform {
     fun copyToDownloads(apk: File): Boolean
 
     fun openInstallPermission(): Boolean
-    fun openInstaller(apk: File): Boolean
+
+    /** Streams [apk] into an Android PackageInstaller session and commits it. Runs on IO. */
+    fun startInstallSession(apk: File): InstallStart
+
+    /** True while Android still tracks [sessionId] as an active or pending install session. */
+    fun hasActiveInstallSession(sessionId: Int): Boolean
+
     fun openDownloads(): Boolean
 
     /** The player is back in Loft after one of the `open` calls. */

@@ -5,6 +5,7 @@ import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.update.InstalledApp
 import dev.cordless.loft.core.update.PublicCopy
 import dev.cordless.loft.core.update.UpdateBuild
+import dev.cordless.loft.core.update.UpdateProblem
 import dev.cordless.loft.core.update.UpdateState
 import dev.cordless.loft.core.update.UpdateStep
 import dev.cordless.loft.core.update.megabytes
@@ -40,7 +41,10 @@ class UpdateRows(private val app: InstalledApp, private val actions: UpdateActio
     private fun afterFailure(state: UpdateState.Failed, copy: PublicCopy): List<RowItem> {
         val build = state.build
         return when {
-            state.step == UpdateStep.Install -> listOf(files(copy), retry())
+            state.step == UpdateStep.Install && state.problem == UpdateProblem.InstallerMissing ->
+                listOf(files(copy), retry())
+            state.step == UpdateStep.Install && state.problem.isFinal -> listOf(check(), files(copy))
+            state.step == UpdateStep.Install -> listOf(retry(), files(copy))
             state.step == UpdateStep.Check && build != null -> listOf(retry(), update(build))
             state.problem.isFinal -> listOf(check())
             else -> listOf(retry())

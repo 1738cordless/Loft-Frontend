@@ -51,8 +51,8 @@
     <string name="update_ready_detail">The file is checked and fits this Loft. Your games and settings stay as they are.</string>
     <string name="update_permission">Android needs your permission</string>
     <string name="update_permission_detail">Turn on \"Allow from this source\" there, then come back. Android asks only once.</string>
-    <string name="update_installing">Finish on Android\'s screen</string>
-    <string name="update_installing_detail">Choose Update there. Loft closes while Android replaces it, then choose Open.</string>
+    <string name="update_installing">Installing the update</string>
+    <string name="update_installing_detail">Choose Update when Android asks. Loft closes while Android replaces it.</string>
     <string name="update_not_installed">The update wasn\'t installed</string>
     <string name="update_not_installed_detail">Loft is still on %1$s. The file is ready, so you can try again.</string>
 
@@ -60,7 +60,7 @@
     <string name="update_failed_check">Couldn\'t check for updates</string>
     <string name="update_failed_download">Couldn\'t download the update</string>
     <string name="update_failed_verify">Loft stopped this update</string>
-    <string name="update_failed_install">Couldn\'t open Android\'s screen</string>
+    <string name="update_failed_install">Couldn\'t install the update</string>
 
     <string name="update_problem_offline">There is no internet connection. Check Wi-Fi, then try again.</string>
     <string name="update_problem_timed_out">The connection is too slow right now. Try again in a moment.</string>
@@ -80,4 +80,8 @@
     <string name="update_problem_android">This version needs a newer Android than this device has. Your Loft keeps working.</string>
     <string name="update_problem_key">It is signed with a different key, so Android would refuse it. Your Loft hasn\'t changed.</string>
     <string name="update_problem_installer">This device didn\'t open it. Choose Show in Files and install it from there.</string>
+    <string name="update_problem_install_blocked">Android blocked this update. Check your security settings, or try Show in Files.</string>
+    <string name="update_problem_install_conflict">This update conflicts with the Loft already installed. Your Loft hasn\'t changed.</string>
+    <string name="update_problem_install_incompatible">This update doesn\'t work on this device. Your Loft keeps working.</string>
+    <string name="update_problem_install_failed">Android couldn\'t finish the update. Try again, or choose Show in Files.</string>
 </resources>
