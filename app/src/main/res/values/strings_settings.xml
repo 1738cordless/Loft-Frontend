@@ -51,6 +51,8 @@
     <string name="settings_one_screen_about">This device has one screen, so Loft shows everything on it. A device with two uses both.</string>
     <string name="settings_swap">Swap screens</string>
     <string name="settings_swap_about">Trades what the two screens show. Press L3 and R3 together to do it from anywhere.</string>
+    <string name="settings_launch_screen">Open apps and games on</string>
+    <string name="settings_launch_screen_about">Ask every time lets you pick a screen when launching. Platforms and apps with their own screen skip the prompt.</string>
     <string name="settings_retry">Try the second screen</string>
     <string name="settings_retry_about">Asks Android once more to open Loft on the second screen.</string>
     <string name="settings_shows_stage">Art and details</string>

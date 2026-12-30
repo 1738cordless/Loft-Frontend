@@ -14,11 +14,17 @@
     </plurals>
     <string name="systems_position">%1$d of %2$d</string>
     <string name="systems_facts">%1$s · %2$s</string>
+    <string name="systems_fact_ask">Asks which screen</string>
     <string name="systems_fact_top">Played on the top screen</string>
     <string name="systems_fact_bottom">Played on the bottom screen</string>
     <string name="systems_fact_emulator">The emulator picks the screen</string>
     <string name="systems_not_played">Not played yet</string>
     <string name="systems_start_note">Starting games comes in a later version of Loft.</string>
+    <string name="systems_play">Play</string>
+    <string name="systems_play_about">Start this game on the chosen screen.</string>
+    <string name="systems_launch_ready_top">Chosen top screen. Starting games arrives once emulators are wired.</string>
+    <string name="systems_launch_ready_bottom">Chosen bottom screen. Starting games arrives once emulators are wired.</string>
+    <string name="systems_launch_ready_emulator">The emulator will pick the screen once game launching arrives.</string>
 
     <string name="systems_favourite">Favourite</string>
     <string name="systems_favourite_about">Marks this game with a star. The Y button does the same.</string>
@@ -64,7 +70,9 @@
 
     <string name="systems_starting">Starting games</string>
     <string name="systems_play_on">Screen</string>
-    <string name="systems_play_on_about">Where games open once Loft can start them. Systems with two screens usually let the emulator decide.</string>
+    <string name="systems_play_on_about">Which screen games open on. Default follows your Screens setting; dual-screen systems let the emulator decide.</string>
+    <string name="systems_play_default">Default</string>
+    <string name="systems_play_ask">Ask every time</string>
     <string name="systems_play_top">Top screen</string>
     <string name="systems_play_bottom">Bottom screen</string>
     <string name="systems_play_emulator">Emulator decides</string>

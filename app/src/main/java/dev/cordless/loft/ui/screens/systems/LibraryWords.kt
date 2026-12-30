@@ -3,7 +3,6 @@ package dev.cordless.loft.ui.screens.systems
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import dev.cordless.loft.R
-import dev.cordless.loft.data.catalog.PlayOn
 import dev.cordless.loft.data.catalog.SystemMark
 
 /** The words for every choice, kept apart so the choices themselves stay free of Android. */
@@ -65,20 +64,22 @@ internal val ArtKind.about: Int
     }
 
 @get:StringRes
-internal val PlayOn.label: Int
+internal val PlatformScreen.label: Int
     get() = when (this) {
-        PlayOn.Top -> R.string.systems_play_top
-        PlayOn.Bottom -> R.string.systems_play_bottom
-        PlayOn.Emulator -> R.string.systems_play_emulator
+        PlatformScreen.Ask -> R.string.systems_play_ask
+        PlatformScreen.Top -> R.string.systems_play_top
+        PlatformScreen.Bottom -> R.string.systems_play_bottom
+        PlatformScreen.Emulator -> R.string.systems_play_emulator
     }
 
 /** The same choice as a fact, for the stage. */
 @get:StringRes
-internal val PlayOn.fact: Int
+internal val PlatformScreen.fact: Int
     get() = when (this) {
-        PlayOn.Top -> R.string.systems_fact_top
-        PlayOn.Bottom -> R.string.systems_fact_bottom
-        PlayOn.Emulator -> R.string.systems_fact_emulator
+        PlatformScreen.Ask -> R.string.systems_fact_ask
+        PlatformScreen.Top -> R.string.systems_fact_top
+        PlatformScreen.Bottom -> R.string.systems_fact_bottom
+        PlatformScreen.Emulator -> R.string.systems_fact_emulator
     }
 
 internal val SystemMark.label: Int

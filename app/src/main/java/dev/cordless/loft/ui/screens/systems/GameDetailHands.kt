@@ -21,13 +21,21 @@ import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.RowList
 import dev.cordless.loft.ui.components.RowListState
+import dev.cordless.loft.ui.components.UiText
+import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 
 /** One game, quietly: its cover, what Loft knows, and what can be done with it today. */
 @Composable
-internal fun GameDetailHands(state: LibraryState, rows: RowListState, active: Boolean, onResult: (PadResult) -> Unit) {
+internal fun GameDetailHands(
+    state: LibraryState,
+    rows: RowListState,
+    launchNote: UiText?,
+    active: Boolean,
+    onResult: (PadResult) -> Unit,
+) {
     val entry = state.system ?: return
     val game = state.game ?: return
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = Size.marginHands, vertical = Space.x3)) {
@@ -40,7 +48,10 @@ internal fun GameDetailHands(state: LibraryState, rows: RowListState, active: Bo
             Column(Modifier.weight(1f), Arrangement.spacedBy(Space.x2)) {
                 LoftText(game.title, Loft.type.headline, maxLines = 2)
                 LoftText(entry.system.name, Loft.type.label, color = Loft.colors.textSecondary)
-                LoftText(stringResource(R.string.systems_start_note), Loft.type.label, color = Loft.colors.textSecondary, maxLines = 3)
+                LoftText(
+                    launchNote?.get() ?: stringResource(R.string.systems_start_note),
+                    Loft.type.label, color = Loft.colors.textSecondary, maxLines = 3,
+                )
                 RowList(
                     rows, onResult, Modifier.fillMaxWidth(), active,
                     PaddingValues(vertical = Space.x2),

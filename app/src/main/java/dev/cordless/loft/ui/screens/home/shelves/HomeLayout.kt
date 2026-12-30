@@ -3,7 +3,7 @@ package dev.cordless.loft.ui.screens.home.shelves
 import androidx.annotation.StringRes
 import dev.cordless.loft.R
 import dev.cordless.loft.core.launch.AppRef
-import dev.cordless.loft.core.launch.LaunchScreen
+import dev.cordless.loft.core.launch.LaunchPreference
 import java.util.UUID
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -66,7 +66,8 @@ data class Tile(
     val widget: String,
     val size: TileSize = TileSize.Small,
     val app: AppRef? = null,
-    val opensOn: LaunchScreen = LaunchScreen.Top,
+    /** Null follows Loft's launch-screen setting. */
+    val opensOn: LaunchPreference? = null,
     val picture: String? = null,
 )
 

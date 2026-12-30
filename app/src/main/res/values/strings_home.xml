@@ -31,7 +31,12 @@
     <string name="home_size">Size</string>
     <string name="home_size_about">Small, tall, wide or big. A short shelf grows when a tile needs the height.</string>
     <string name="home_open_on">Open on</string>
-    <string name="home_open_on_about">Which screen this app opens on. The other one keeps showing Loft.</string>
+    <string name="home_open_on_about">Which screen this app opens on. Default follows your Screens setting.</string>
+    <string name="launch_screen_default">Default</string>
+    <string name="launch_screen_ask">Ask every time</string>
+    <string name="launch_ask_kicker">Which screen?</string>
+    <string name="launch_pick_top_about">Opens on the top screen. Loft stays on the bottom.</string>
+    <string name="launch_pick_bottom_about">Opens on the bottom screen. Loft stays on the top.</string>
     <string name="home_screen_top">Top screen</string>
     <string name="home_screen_bottom">Bottom screen</string>
     <string name="home_change_picture">Change picture</string>
@@ -103,6 +108,7 @@
     <string name="home_app">App</string>
     <string name="home_app_about">Opens this app.</string>
     <string name="home_app_opens">Ready to open.</string>
+    <string name="home_opens_ask">Asks which screen</string>
     <string name="home_opens_top">Opens on the top screen</string>
     <string name="home_opens_bottom">Opens on the bottom screen</string>
     <string name="home_app_missing">This app isn\'t installed any more. Press Select to take it off the shelf.</string>

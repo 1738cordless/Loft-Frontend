@@ -2,6 +2,7 @@ package dev.cordless.loft.ui.screens.home.shelves
 
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.launch.AppRef
+import dev.cordless.loft.core.launch.LaunchPreference
 import dev.cordless.loft.core.settings.LoftJson
 import dev.cordless.loft.ui.screens.home.widgets.firstLayout
 import org.junit.Assert.assertEquals
@@ -220,6 +221,23 @@ class HomeStateTest {
         val app = small("app").copy(app = AppRef("com.example", "com.example.Main", "Example"))
         val layout = firstLayout().withNewTile("none", app).let { it.withNewTile(it.shelves[1].id, app) }
         assertEquals(layout, LoftJson.decodeFromString(HomeLayout.serializer(), LoftJson.encodeToString(HomeLayout.serializer(), layout)))
+    }
+
+    @Test
+    fun `saved app tiles decode legacy Top or Bottom as well as Ask and Default`() {
+        val json = """{"version":1,"shelves":[{"id":"s","tiles":[
+            {"id":"a","widget":"app","opensOn":"Top"},
+            {"id":"b","widget":"app","opensOn":"Bottom"},
+            {"id":"c","widget":"app","opensOn":"Ask"},
+            {"id":"d","widget":"app"},
+            {"id":"e","widget":"app","opensOn":"Unknown"}
+        ]}]}"""
+        val layout = LoftJson.decodeFromString(HomeLayout.serializer(), json)
+        assertEquals(LaunchPreference.Top, layout.tile("a")?.opensOn)
+        assertEquals(LaunchPreference.Bottom, layout.tile("b")?.opensOn)
+        assertEquals(LaunchPreference.Ask, layout.tile("c")?.opensOn)
+        assertNull(layout.tile("d")?.opensOn)
+        assertNull(layout.tile("e")?.opensOn)
     }
 
     @Test

@@ -1,8 +1,22 @@
 package dev.cordless.loft.ui.screens.systems
 
+import dev.cordless.loft.core.launch.LaunchDecision
+import dev.cordless.loft.core.launch.LaunchPreference
+import dev.cordless.loft.core.launch.LaunchScreen
+import dev.cordless.loft.core.launch.decideGameLaunch
 import dev.cordless.loft.data.catalog.PlayOn
 import dev.cordless.loft.data.catalog.SystemMark
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+
+/** Per-platform screen rule. Wire names match [PlayOn] so existing preferences stay valid. */
+@Serializable
+enum class PlatformScreen {
+    @SerialName("ask") Ask,
+    @SerialName("top") Top,
+    @SerialName("bottom") Bottom,
+    @SerialName("emulator") Emulator,
+}
 
 @Serializable
 enum class LibraryView { Carousel, Cross, Grid }
@@ -50,8 +64,8 @@ data class SystemPrefs(
     val sort: GameSort = GameSort.Name,
     val favourites: Set<String> = emptySet(),
     val artwork: ArtworkChoice = ArtworkChoice(),
-    /** Null while the player is happy with what the system suggests. */
-    val playOn: PlayOn? = null,
+    /** Null follows Loft's Screens setting (or Emulator decides for dual-screen consoles). */
+    val playOn: PlatformScreen? = null,
     /** The player's own picture for this system, by its name in Loft's folder. */
     val cover: String? = null,
     /** One of the eight colours, or null for the one Loft gave it. */
@@ -76,4 +90,42 @@ data class LibraryPrefs(
     /** The cross shows systems and games together, so its games stay in it unless told otherwise. */
     fun viewOf(systemId: String): LibraryView = of(systemId).look.view
         ?: if (shelfView == LibraryView.Cross) LibraryView.Cross else LibraryView.Carousel
+}
+
+/** Resolves what screen rule applies to a platform, combining per-platform lock, catalog hint and global setting. */
+fun effectivePlatformScreen(
+    saved: PlatformScreen?,
+    catalogDefault: PlayOn,
+    global: LaunchPreference,
+): PlatformScreen = saved ?: when (catalogDefault) {
+    PlayOn.Emulator -> PlatformScreen.Emulator
+    PlayOn.Top, PlayOn.Bottom -> when (global) {
+        LaunchPreference.Ask -> PlatformScreen.Ask
+        LaunchPreference.Top -> PlatformScreen.Top
+        LaunchPreference.Bottom -> PlatformScreen.Bottom
+    }
+}
+
+/** Decides whether starting a game on this platform prompts for a screen or launches straight away. */
+fun decidePlatformLaunch(
+    isDual: Boolean,
+    global: LaunchPreference,
+    saved: PlatformScreen?,
+    catalogDefault: PlayOn,
+): LaunchDecision {
+    val effective = effectivePlatformScreen(saved, catalogDefault, global)
+    val override = when (effective) {
+        PlatformScreen.Ask -> LaunchPreference.Ask
+        PlatformScreen.Top -> LaunchPreference.Top
+        PlatformScreen.Bottom -> LaunchPreference.Bottom
+        PlatformScreen.Emulator -> null
+    }
+    val defaultFocus = if (catalogDefault == PlayOn.Bottom) LaunchScreen.Bottom else LaunchScreen.Top
+    return decideGameLaunch(
+        isDual = isDual,
+        global = global,
+        platformOverride = override,
+        letEmulatorDecide = effective == PlatformScreen.Emulator,
+        defaultScreen = defaultFocus,
+    )
 }
