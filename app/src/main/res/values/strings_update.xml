@@ -15,7 +15,7 @@
     <string name="update_row_install_about">Opens Android\'s update screen. Choose Update there.</string>
     <string name="update_row_files">Show in Files</string>
     <string name="update_row_files_about">Puts a copy in Download/Loft and opens your file manager. Tap it there to install.</string>
-    <string name="update_row_files_opened">The update is in Download/Loft. Tap the file to install it.</string>
+    <string name="update_row_files_opened">Open the Loft folder there and tap the file to install it.</string>
     <string name="update_row_files_saved">The update is in Download/Loft. Open your file manager and tap the file to install it.</string>
     <string name="update_row_files_failed">Couldn\'t put the update in Download/Loft. Try again, or choose Install.</string>
     <string name="update_row_files_busy">Saving</string>
@@ -33,7 +33,7 @@
     <string name="update_checked_now">Checked just now</string>
 
     <!-- States -->
-    <string name="update_idle">Loft %1$s</string>
+    <string name="update_idle">Your Loft</string>
     <string name="update_idle_detail">Check whether there is a newer version.</string>
     <string name="update_checking">Checking for updates</string>
     <string name="update_checking_detail">Looking for the newest version on GitHub.</string>
@@ -44,7 +44,7 @@
     <string name="update_available">Loft %1$s is here</string>
     <string name="update_available_detail">You have %1$s. The download is %2$s MB.</string>
     <string name="update_downloading">Downloading Loft %1$s</string>
-    <string name="update_downloading_detail">You can keep using Loft. The download carries on.</string>
+    <string name="update_downloading_detail">You can keep using Loft meanwhile.</string>
     <string name="update_verifying">Checking the file</string>
     <string name="update_verifying_detail">Making sure Android will accept it.</string>
     <string name="update_ready">Loft %1$s is ready to install</string>

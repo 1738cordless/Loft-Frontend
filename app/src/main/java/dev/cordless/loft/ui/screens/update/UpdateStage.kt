@@ -137,7 +137,7 @@ private fun Foot(state: UpdateState, checked: String, oneLine: Boolean) {
         else -> null
     }
     val build = state.build
-    val room = if (oneLine) Space.x6 - Space.x1 else Space.x8
+    val room = if (oneLine) Space.x6 - Space.x1 else Space.x8 + Space.x2
     if (done == null || build == null) {
         val isResting = state == UpdateState.Idle || state == UpdateState.UpToDate
         LoftText(if (isResting) checked else "", Loft.type.caption, Modifier.height(room), Loft.colors.textMuted)
