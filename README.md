@@ -12,6 +12,7 @@ displays, and updates. Finding your games and starting them in your emulators co
   the quick menu. On a single screen, both halves share it.
 - **Shelves.** Home is made of shelves you fill yourself with apps and widgets, in the sizes you like.
 - **Systems.** Browse as a carousel, a cross or a grid, with settings for each system. The games shown for now are samples.
+- **Shiro and Kuro.** A light and a dark theme, soft and clean, with one bright outline to follow.
 - **Controller first.** D-pad and both sticks everywhere, a steady scroll speed, and an outline that always shows where you are.
 - **Updates inside the app.** Loft checks each new version before Android installs it.
 

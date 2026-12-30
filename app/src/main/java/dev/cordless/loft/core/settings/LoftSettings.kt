@@ -8,11 +8,16 @@ enum class HapticLevel { Off, Light, Full }
 @Serializable
 enum class GlyphStyle { Nintendo, Xbox }
 
+/** Shiro is light and Kuro is dark. */
+@Serializable
+enum class ThemeChoice { Shiro, Kuro }
+
 @Serializable
 enum class SecondScreen { Auto, Off }
 
 @Serializable
 data class LoftSettings(
+    val theme: ThemeChoice = ThemeChoice.Shiro,
     val soundsOn: Boolean = true,
     /** 0 to 10. */
     val soundVolume: Int = 7,

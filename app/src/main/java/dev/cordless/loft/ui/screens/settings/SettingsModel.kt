@@ -16,6 +16,7 @@ import dev.cordless.loft.core.settings.GlyphStyle
 import dev.cordless.loft.core.settings.HapticLevel
 import dev.cordless.loft.core.settings.LoftSettings
 import dev.cordless.loft.core.settings.SecondScreen
+import dev.cordless.loft.core.settings.ThemeChoice
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.RowListState
@@ -32,7 +33,7 @@ enum class Section(@param:StringRes val label: Int, @param:StringRes val about: 
 }
 
 /** What the stage draws beside the words. */
-enum class Preview { Buttons, Motion, Level, Pulse, Panels, Version, Wordmark, Privacy, Debug, Reset }
+enum class Preview { Themes, Buttons, Motion, Level, Pulse, Panels, Version, Wordmark, Privacy, Debug, Reset }
 
 /** How deep the player is: the list of sections, one section's rows, or a page of text. */
 enum class Level { Sections, Rows, Reading }
@@ -82,13 +83,15 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
 
     val preview: Preview
         get() = when (focused?.id.takeIf { level != Level.Sections }) {
+            Rows.THEME -> Preview.Themes
             Rows.MOTION -> Preview.Motion
+            Rows.BUTTONS -> Preview.Buttons
             Rows.VERSION -> Preview.Version
             Rows.PRIVACY -> Preview.Privacy
             Rows.DEBUG -> Preview.Debug
             Rows.RESET -> Preview.Reset
             else -> when (shown) {
-                Section.Look -> Preview.Buttons
+                Section.Look -> Preview.Themes
                 Section.Sound -> Preview.Level
                 Section.Vibration -> Preview.Pulse
                 Section.Screens -> Preview.Panels
@@ -179,6 +182,11 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
     }
 
     private fun lookRows() = listOf(
+        RowItem.Choice(
+            Rows.THEME, text(R.string.settings_theme), text(R.string.settings_theme_about), R.drawable.ic_palette,
+            options = listOf(text(R.string.settings_theme_shiro), text(R.string.settings_theme_kuro)),
+            selected = host.saved.theme.ordinal,
+        ) { index -> host.change { it.copy(theme = ThemeChoice.entries[index]) } },
         RowItem.Choice(
             Rows.BUTTONS, text(R.string.settings_buttons), text(R.string.settings_buttons_about), R.drawable.ic_controller,
             options = listOf(text(R.string.settings_buttons_nintendo), text(R.string.settings_buttons_xbox)),
@@ -370,6 +378,7 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
 
     /** Row ids. They double as list keys and as the way the stage knows what to draw. */
     object Rows {
+        const val THEME = "theme"
         const val BUTTONS = "buttons"
         const val MOTION = "motion"
         const val SOUNDS = "sounds"

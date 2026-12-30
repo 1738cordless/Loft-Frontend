@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="loft_icon_background">#16181C</color>
-    <color name="loft_window">#111316</color>
+    <color name="loft_window">#16181C</color>
 </resources>

@@ -74,6 +74,7 @@ internal fun CrossView(state: LibraryState, actions: LibraryActions, active: Boo
                     CoverTile(
                         CROSS + def.id, actions.places, current, focused = current && onSystems, Resting.Behind,
                         coverRadius(plate), onTap = { actions.tapSystem(def.id) }, onLongPress = { actions.holdSystem(def.id) },
+                        hue = hueAt(state.lookIndexOf(def.id)),
                     ) { SystemCover(def, state.lookIndexOf(def.id), plate) }
                 }
             }
@@ -89,7 +90,7 @@ internal fun CrossView(state: LibraryState, actions: LibraryActions, active: Boo
 @Composable
 private fun Beam(metrics: CrossMetrics) {
     val line = Loft.colors.line
-    val mark = Loft.colors.textPrimary
+    val mark = Loft.colors.focusRing
     Box(
         Modifier.fillMaxSize().drawBehind {
             val y = metrics.beam.toPx()
@@ -170,8 +171,8 @@ private fun HangingGame(
     Row(
         Modifier
             .fillMaxSize()
-            .focusTarget(focused, Radius.sm, scale = 1f)
-            .drawBehind { drawRoundRect(fill, cornerRadius = CornerRadius(Radius.sm.toPx())) }
+            .focusTarget(focused, Radius.md, scale = 1f, hue)
+            .drawBehind { drawRoundRect(fill, cornerRadius = CornerRadius(Radius.md.toPx())) }
             .onTap(onLongPress = { actions.holdGame(game) }) { actions.tapGame(game) }
             .padding(horizontal = Space.x1),
         Arrangement.spacedBy(Space.x3),

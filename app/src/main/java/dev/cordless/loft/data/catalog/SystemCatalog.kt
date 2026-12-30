@@ -12,6 +12,14 @@ enum class PlayOn {
 }
 
 /** One entry of systems.json. Folder names follow ES-DE, so existing game folders work unchanged. */
+/** The icon a system wears until its own art is downloaded. */
+@Serializable
+enum class SystemMark {
+    @SerialName("controller") Controller,
+    @SerialName("disc") Disc,
+    @SerialName("handheld") Handheld,
+}
+
 @Serializable
 data class SystemDef(
     val id: String,
@@ -22,6 +30,7 @@ data class SystemDef(
     /** Width divided by height of a real box front. */
     val coverAspect: Float,
     val playOn: PlayOn = PlayOn.Top,
+    val mark: SystemMark = SystemMark.Controller,
     val emulators: List<String> = emptyList(),
 )
 

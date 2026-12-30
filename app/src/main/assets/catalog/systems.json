@@ -33,6 +33,7 @@
     },
     {
       "id": "gc",
+      "mark": "disc",
       "name": "GameCube",
       "shortName": "GC",
       "folders": ["gc"],
@@ -43,6 +44,7 @@
     },
     {
       "id": "gb",
+      "mark": "handheld",
       "name": "Game Boy",
       "shortName": "GB",
       "folders": ["gb"],
@@ -53,6 +55,7 @@
     },
     {
       "id": "gba",
+      "mark": "handheld",
       "name": "Game Boy Advance",
       "shortName": "GBA",
       "folders": ["gba"],
@@ -63,6 +66,7 @@
     },
     {
       "id": "nds",
+      "mark": "handheld",
       "name": "Nintendo DS",
       "shortName": "DS",
       "folders": ["nds"],
@@ -73,6 +77,7 @@
     },
     {
       "id": "n3ds",
+      "mark": "handheld",
       "name": "Nintendo 3DS",
       "shortName": "3DS",
       "folders": ["n3ds"],
@@ -93,6 +98,7 @@
     },
     {
       "id": "psx",
+      "mark": "disc",
       "name": "PlayStation",
       "shortName": "PS1",
       "folders": ["psx"],
@@ -103,6 +109,7 @@
     },
     {
       "id": "ps2",
+      "mark": "disc",
       "name": "PlayStation 2",
       "shortName": "PS2",
       "folders": ["ps2"],
@@ -113,6 +120,7 @@
     },
     {
       "id": "psp",
+      "mark": "handheld",
       "name": "PlayStation Portable",
       "shortName": "PSP",
       "folders": ["psp"],

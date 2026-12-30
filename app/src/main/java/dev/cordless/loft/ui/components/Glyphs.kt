@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -19,6 +20,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import dev.cordless.loft.core.settings.GlyphStyle
 import dev.cordless.loft.ui.theme.Loft
+import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 
@@ -35,7 +37,7 @@ enum class PadButton { A, B, X, Y, L1, R1, L2, R2, Start, Select }
 fun Glyph(button: PadButton, modifier: Modifier = Modifier, color: Color = Loft.colors.textPrimary) {
     val style = LocalGlyphStyle.current
     val filled = style == GlyphStyle.Nintendo
-    val ink = if (filled) Loft.colors.bgBase else color
+    val ink = if (filled) Loft.colors.bgRaised else color
     val isFace = button in PadButton.A..PadButton.Y
     val isSystem = button == PadButton.Start || button == PadButton.Select
     val letters = when (button) {
@@ -88,7 +90,7 @@ fun Glyph(button: PadButton, modifier: Modifier = Modifier, color: Color = Loft.
         if (letters.isNotEmpty()) {
             LoftText(
                 letters,
-                Loft.type.caption.copy(fontWeight = FontWeight.SemiBold, letterSpacing = Loft.type.body.letterSpacing),
+                Loft.type.caption.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = Loft.type.body.letterSpacing),
                 Modifier.padding(horizontal = if (isFace) Space.x1 * 0 else Space.x1),
                 color = ink,
             )
@@ -100,16 +102,20 @@ fun Glyph(button: PadButton, modifier: Modifier = Modifier, color: Color = Loft.
 data class Hint(val button: PadButton, val verb: UiText, val onTap: (() -> Unit)? = null)
 
 @Composable
-fun HintRow(hints: List<Hint>, modifier: Modifier = Modifier) {
-    Row(modifier, Arrangement.spacedBy(Space.x4), Alignment.CenterVertically) {
+fun HintRow(hints: List<Hint>, modifier: Modifier = Modifier, most: Int = 3) {
+    if (hints.isEmpty()) return
+    Row(
+        modifier.puffyPanel(Radius.full).height(Space.x8 + Space.x1).padding(horizontal = Space.x3),
+        Arrangement.spacedBy(Space.x4), Alignment.CenterVertically,
+    ) {
         // Screens list the most useful first; on screen the buttons always stand in the same order.
-        hints.take(3).sortedBy { it.button }.forEach { hint ->
+        hints.take(3).sortedBy { it.button }.take(most).forEach { hint ->
             Row(
                 hint.onTap?.let { tap -> Modifier.onTap { tap() } } ?: Modifier,
                 Arrangement.spacedBy(Space.x2),
                 Alignment.CenterVertically,
             ) {
-                Glyph(hint.button)
+                Glyph(hint.button, color = if (hint.button == PadButton.A) Loft.colors.focusRing else Loft.colors.textPrimary)
                 LoftText(hint.verb.get(), Loft.type.label)
             }
         }

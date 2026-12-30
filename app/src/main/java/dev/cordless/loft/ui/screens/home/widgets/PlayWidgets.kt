@@ -1,7 +1,7 @@
 package dev.cordless.loft.ui.screens.home.widgets
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.text
@@ -37,10 +39,10 @@ abstract class PlayWidget(@param:StringRes protected val invitation: Int, privat
 
     @Composable
     override fun Content(tile: Tile, box: TileBox, live: Boolean) =
-        Invitation(icon, stringResource(title), stringResource(invitation), box)
+        Invitation(icon, hue, stringResource(title), stringResource(invitation), box)
 
     @Composable
-    override fun Poster(tile: Tile, live: Boolean) = IconPoster(icon, stringResource(title), stringResource(invitation))
+    override fun Poster(tile: Tile, live: Boolean) = IconPoster(icon, stringResource(title), stringResource(invitation), hue)
 }
 
 class ContinueWidget(goToSystems: () -> PadResult) : PlayWidget(R.string.home_continue_empty, goToSystems) {
@@ -50,11 +52,11 @@ class ContinueWidget(goToSystems: () -> PadResult) : PlayWidget(R.string.home_co
     override val icon = R.drawable.ic_play
     override val sizes = listOf(TileSize.Small, TileSize.Wide, TileSize.Large)
     override val firstSize = TileSize.Large
-    override val hue = SystemHues[7]
+    override val hue = SystemHues[0]
 
     @Composable
     override fun Content(tile: Tile, box: TileBox, live: Boolean) = Invitation(
-        icon, stringResource(if (box.size == TileSize.Small) R.string.home_continue_short else title),
+        icon, hue, stringResource(if (box.size == TileSize.Small) R.string.home_continue_short else title),
         stringResource(invitation), box,
     )
 
@@ -70,7 +72,7 @@ class RecentWidget(goToSystems: () -> PadResult) : PlayWidget(R.string.home_rece
     override val icon = R.drawable.ic_carousel
     override val sizes = listOf(TileSize.Wide, TileSize.Huge)
     override val firstSize = TileSize.Wide
-    override val hue = SystemHues[3]
+    override val hue = SystemHues[5]
 
     @Composable
     override fun Content(tile: Tile, box: TileBox, live: Boolean) {
@@ -78,7 +80,7 @@ class RecentWidget(goToSystems: () -> PadResult) : PlayWidget(R.string.home_rece
         Column(Modifier.fillMaxSize().padding(box.padding), Arrangement.spacedBy(Space.x3)) {
             Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(Space.x2)) {
                 repeat(PLACES) {
-                    Box(Modifier.weight(1f).fillMaxHeight().border(Size.hairline, Loft.colors.line, Shapes.sm))
+                    Box(Modifier.weight(1f).fillMaxHeight().background(Loft.colors.surface, Shapes.sm))
                 }
             }
             LoftText(stringResource(invitation), Loft.type.label, color = Loft.colors.textSecondary)
@@ -97,7 +99,7 @@ class PlaytimeWidget(goToSystems: () -> PadResult) : PlayWidget(R.string.home_pl
     override val icon = R.drawable.ic_gauge
     override val sizes = listOf(TileSize.Wide, TileSize.Large)
     override val firstSize = TileSize.Wide
-    override val hue = SystemHues[5]
+    override val hue = SystemHues[2]
 
     @Composable
     override fun Content(tile: Tile, box: TileBox, live: Boolean) {
@@ -105,14 +107,17 @@ class PlaytimeWidget(goToSystems: () -> PadResult) : PlayWidget(R.string.home_pl
         val colors = Loft.colors
         Column(Modifier.fillMaxSize().padding(box.padding), Arrangement.SpaceBetween) {
             if (box.size == TileSize.Large) {
-                LoftIcon(icon, size = Size.iconMd, tint = colors.textMuted)
+                IconPlate(icon, hue, Space.x8)
                 Column(verticalArrangement = Arrangement.spacedBy(Space.x1)) {
                     LoftText(stringResource(R.string.home_this_week), type.label, color = colors.textMuted)
                     LoftText(stringResource(invitation), type.body, color = colors.textSecondary, maxLines = 2)
                     RestingWeek(Modifier.fillMaxWidth().padding(top = Space.x2))
                 }
             } else {
-                LoftText(stringResource(invitation), type.label, color = colors.textSecondary, maxLines = 2)
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.x2), verticalAlignment = Alignment.CenterVertically) {
+                    IconPlate(icon, hue, Space.x6)
+                    LoftText(stringResource(invitation), type.caption, color = colors.textSecondary, maxLines = 2)
+                }
                 RestingWeek(Modifier.fillMaxWidth())
             }
         }

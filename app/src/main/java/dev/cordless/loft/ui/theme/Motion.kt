@@ -26,7 +26,7 @@ object Motion {
     const val FOCUS_SCALE = 1.06f
     const val PRESS_SCALE = 0.97f
     const val NEIGHBOUR_SCALE = 0.88f
-    const val NEIGHBOUR_ALPHA = 0.8f
+    const val NEIGHBOUR_ALPHA = 1f
     const val DISABLED_ALPHA = 0.4f
     const val EDIT_SCALE = 0.96f
 

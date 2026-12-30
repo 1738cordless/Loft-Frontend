@@ -1,26 +1,32 @@
 package dev.cordless.loft.ui.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.theme.Loft
@@ -43,9 +49,11 @@ class MenuSpec(
     val list = RowListState(rows)
 }
 
+private val PlateWidth = 144.dp
+
 /**
- * Loft's own menu, built from the logo's idea that the f and t share one roof beam. A beam slides out
- * from the thing you pressed, then the rows unfold beneath it and hang from it.
+ * Loft's own menu. A name plate slides open from the thing you pressed, like the beam the
+ * logo's f and t share, and then the menu puffs out beneath it.
  */
 @Composable
 fun BeamMenu(spec: MenuSpec, closing: Boolean, onGone: () -> Unit, onResult: (PadResult) -> Unit, onDismiss: () -> Unit) {
@@ -72,11 +80,11 @@ fun BeamMenu(spec: MenuSpec, closing: Boolean, onGone: () -> Unit, onResult: (Pa
         }
     }
     val colors = Loft.colors
-    val beamColor = colors.accentLamp
+    val beamColor = colors.bgRaised
     Box(
         Modifier
             .fillMaxSize()
-            .drawBehind { drawRect(colors.scrim, alpha = 0.5f * dim.value) }
+            .drawBehind { drawRect(colors.scrim, alpha = 0.42f * dim.value) }
             .onTap { onDismiss() },
     ) {
         Column(
@@ -98,39 +106,44 @@ fun BeamMenu(spec: MenuSpec, closing: Boolean, onGone: () -> Unit, onResult: (Pa
                     }
                 }
                 .width(Size.menuWidth)
-                .drawBehind {
-                    val height = Size.pill.toPx()
-                    val half = size.width / 2 * beam.value
-                    drawRoundRect(
-                        beamColor,
-                        topLeft = Offset(size.width / 2 - half, 0f),
-                        size = androidx.compose.ui.geometry.Size(half * 2, height),
-                        cornerRadius = CornerRadius(height / 2),
-                    )
-                }
-                .padding(top = Size.pill)
-                // The beam overhangs what hangs from it, like a roof.
-                .padding(horizontal = Space.x3)
                 .onTap { },
+            Arrangement.spacedBy(Space.x2),
+            Alignment.CenterHorizontally,
         ) {
-            val shape = RoundedCornerShape(bottomStart = Radius.lg, bottomEnd = Radius.lg)
+            Box(
+                Modifier
+                    .drawBehind {
+                        val width = size.width * beam.value
+                        val corner = CornerRadius(size.height / 2)
+                        val box = androidx.compose.ui.geometry.Size(width, size.height)
+                        val left = (size.width - width) / 2
+                        drawRoundRect(lerp(beamColor, colors.shade, 0.3f), Offset(left, Size.lip.toPx()), box, corner)
+                        drawRoundRect(beamColor, Offset(left, 0f), box, corner)
+                    }
+                    .height(Space.x8 + Space.x1)
+                    .widthIn(min = PlateWidth)
+                    .padding(horizontal = Space.x4),
+                Alignment.Center,
+            ) {
+                LoftText(
+                    spec.title.get(), Loft.type.label, Modifier.graphicsLayer { alpha = beam.value },
+                )
+            }
             Column(
                 Modifier
                     .graphicsLayer {
+                        val grown = if (reduced) 1f else 0.92f + 0.08f * drop.value
                         alpha = drop.value
-                        translationY = if (reduced) 0f else -Motion.SheetRise.toPx() * (1 - drop.value)
+                        scaleX = grown
+                        scaleY = grown
+                        transformOrigin = TransformOrigin(0.5f, 0f)
                     }
-                    .clip(shape)
-                    .background(colors.bgRaised.copy(alpha = Loft.material.panelAlpha))
-                    .padding(top = Space.x4),
+                    .puffyPanel(Radius.lg)
+                    .clip(RoundedCornerShape(Radius.lg)),
             ) {
-                LoftText(
-                    spec.title.get(), Loft.type.label,
-                    Modifier.padding(horizontal = Space.x6), colors.textSecondary,
-                )
                 RowList(
                     spec.list, onResult, Modifier.weight(1f, fill = false), active = !closing,
-                    padding = PaddingValues(Space.x3),
+                    padding = PaddingValues(Space.x3), onPanel = true,
                 )
                 // With two screens the stage explains the focused row; with one, the menu does it itself.
                 if (LocalSingleScreen.current) {

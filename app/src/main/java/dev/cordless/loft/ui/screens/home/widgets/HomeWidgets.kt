@@ -26,11 +26,12 @@ fun firstLayout() = HomeLayout(
         Shelf(
             newId(), ShelfName.RightNow, rows = 2,
             tiles = listOf(
-                Tile(newId(), "continue_playing", TileSize.Large),
-                Tile(newId(), "clock", TileSize.Small),
+                Tile(newId(), "continue_playing", TileSize.Wide),
                 Tile(newId(), "playtime", TileSize.Wide),
+                Tile(newId(), "clock", TileSize.Small),
                 Tile(newId(), "systems", TileSize.Small),
                 Tile(newId(), "picture", TileSize.Large),
+                Tile(newId(), "recently_played", TileSize.Wide),
             ),
         ),
         Shelf(newId(), ShelfName.MyApps),

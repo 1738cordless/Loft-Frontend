@@ -1,11 +1,12 @@
 package dev.cordless.loft.ui.screens.home.widgets
 
-import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -17,6 +18,7 @@ import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.get
+import dev.cordless.loft.ui.components.lifted
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.home.shelves.Tile
 import dev.cordless.loft.ui.screens.home.shelves.TileSize
@@ -36,6 +38,8 @@ class PictureWidget(private val store: PictureStore, private val choose: (Tile) 
     override val sizes = listOf(TileSize.Small, TileSize.Tall, TileSize.Wide, TileSize.Large, TileSize.Huge)
     override val firstSize = TileSize.Large
     override val hue = SystemHues[6]
+
+    override fun face(tile: Tile) = if (tile.picture == null) super.face(tile) else null
 
     override fun state(tile: Tile): WidgetState = when {
         store.isBusy(tile.id) -> WidgetState.Loading
@@ -66,10 +70,10 @@ class PictureWidget(private val store: PictureStore, private val choose: (Tile) 
         when (val state = state(tile)) {
             is WidgetState.Loading -> Skeleton(Radius.lg, Modifier.fillMaxSize())
             is WidgetState.Empty -> Invitation(
-                icon, stringResource(if (box.size == TileSize.Small) R.string.home_picture_short else title), state.invitation.get(), box,
+                icon, hue, stringResource(if (box.size == TileSize.Small) R.string.home_picture_short else title), state.invitation.get(), box,
             )
             is WidgetState.Error -> Invitation(
-                R.drawable.ic_warning, stringResource(R.string.home_picture_problem_short), state.problem.get(), box,
+                R.drawable.ic_warning, hue, stringResource(R.string.home_picture_problem_short), state.problem.get(), box,
             )
             is WidgetState.Ready -> {
                 val density = LocalDensity.current
@@ -78,9 +82,9 @@ class PictureWidget(private val store: PictureStore, private val choose: (Tile) 
                     with(density) { box.width.roundToPx() }, with(density) { box.height.roundToPx() },
                     fill = true,
                 ) { store.report(tile.id, PictureProblem.Unreadable) }
-                Box(Modifier.fillMaxSize().border(Size.hairline, Loft.colors.line, Shapes.lg)) {
-                    PictureView(picture, live, Modifier.fillMaxSize().padding(Size.hairline).clip(Shapes.lg))
-                }
+                PictureView(
+                    picture, live, Modifier.fillMaxSize().padding(Size.rim).clip(RoundedCornerShape(Radius.lg - Size.rim)),
+                )
             }
         }
     }
@@ -96,7 +100,7 @@ class PictureWidget(private val store: PictureStore, private val choose: (Tile) 
                 is WidgetState.Loading -> stringResource(R.string.home_picture_copying)
                 else -> stringResource(about)
             }
-            return IconPoster(icon, stringResource(title), line)
+            return IconPoster(icon, stringResource(title), line, hue)
         }
         StageArea {
             BoxWithConstraints(Modifier.fillMaxSize().padding(vertical = Space.x2), Alignment.Center) {
@@ -105,8 +109,10 @@ class PictureWidget(private val store: PictureStore, private val choose: (Tile) 
                 ) { store.report(tile.id, PictureProblem.Unreadable) } ?: return@BoxWithConstraints
                 val sharp = with(LocalDensity.current) { (picture.widthPx * MOST_ENLARGED).toDp() }
                 val width = min(min(maxWidth, maxHeight * picture.aspect), sharp)
-                Box(Modifier.size(width, width / picture.aspect).border(Size.hairline, Loft.colors.line, Shapes.md)) {
-                    PictureView(picture, live, Modifier.fillMaxSize().padding(Size.hairline).clip(Shapes.md))
+                Box(Modifier.size(width, width / picture.aspect).lifted(Radius.md).background(Loft.colors.rim, Shapes.md)) {
+                    PictureView(
+                        picture, live, Modifier.fillMaxSize().padding(Size.rim).clip(RoundedCornerShape(Radius.md - Size.rim)),
+                    )
                 }
             }
         }

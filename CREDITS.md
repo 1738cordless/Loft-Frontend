@@ -5,13 +5,12 @@ Every bundled asset, where it comes from and its licence.
 ## Fonts
 | Asset | Source | Licence |
 | --- | --- | --- |
-| Manrope (variable) | [Google Fonts](https://github.com/google/fonts/tree/main/ofl/manrope), The Manrope Project Authors | [SIL OFL 1.1](licenses/OFL-Manrope.txt) |
-| Inter (variable) | [Google Fonts](https://github.com/google/fonts/tree/main/ofl/inter), The Inter Project Authors | [SIL OFL 1.1](licenses/OFL-Inter.txt) |
+| Nunito (variable) | [Google Fonts](https://github.com/google/fonts/tree/main/ofl/nunito), The Nunito Project Authors | [SIL OFL 1.1](licenses/OFL-Nunito.txt) |
 
 ## Icons
 | Asset | Source | Licence |
 | --- | --- | --- |
-| Interface icons (`res/drawable/ic_*.xml`, except the launcher icons) | [Phosphor Icons](https://github.com/phosphor-icons/core), Regular | [MIT](licenses/MIT-Phosphor.txt) |
+| Interface icons (`res/drawable/ic_*.xml`, except the launcher icons) | [Phosphor Icons](https://github.com/phosphor-icons/core), Fill and Bold | [MIT](licenses/MIT-Phosphor.txt) |
 | Loft wordmark, launcher icon and splash | Loft | All rights reserved |
 | Controller button glyphs | Drawn in code for Loft | Part of Loft |
 

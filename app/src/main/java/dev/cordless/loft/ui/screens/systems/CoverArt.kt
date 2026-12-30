@@ -1,8 +1,5 @@
 package dev.cordless.loft.ui.screens.systems
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -18,7 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
@@ -30,9 +27,10 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.data.catalog.SystemDef
+import dev.cordless.loft.data.catalog.SystemMark
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
-import dev.cordless.loft.ui.components.TitleCard
+import dev.cordless.loft.ui.components.puffy
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.LoftColors
 import dev.cordless.loft.ui.theme.Radius
@@ -40,87 +38,79 @@ import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 import dev.cordless.loft.ui.theme.SystemHues
 
-/** The two inks and the paper of a system's cover. */
-internal data class CoverInks(val hue: Color, val ground: Color, val soft: Color)
-
 internal fun hueAt(index: Int): Color = SystemHues[index % SystemHues.size]
 
-/** The paper stays dark enough for white words to read on every hue. */
-internal fun inksFor(hue: Color, colors: LoftColors) =
-    CoverInks(hue, ground = lerp(colors.bgRaised, hue, 0.2f), soft = lerp(colors.bgRaised, hue, 0.46f))
+/** What an open system lays its games on: the theme's own paper with a breath of the system's colour. */
+internal fun paperFor(hue: Color, colors: LoftColors) = lerp(colors.skyNear, hue, 0.1f)
 
 /** Small covers get the small corner, so the rounding never eats the words. */
 internal fun coverRadius(size: DpSize): Dp = if (minOf(size.width, size.height) < 80.dp) Radius.sm else Radius.md
 
 /**
- * A system's cover: its pattern above, its short name large, its full name small. As the cover
- * shrinks it lets go of the full name first and then of the pattern's share of the height.
+ * A system's cover: a coloured plate with one white icon, and its short name on a white label
+ * below, like the spine card of a real box. The stage says the full name.
  */
 @Composable
 internal fun SystemCover(system: SystemDef, lookIndex: Int, size: DpSize, modifier: Modifier = Modifier) {
-    val colors = Loft.colors
-    val type = Loft.type
-    val inks = remember(lookIndex, colors) { inksFor(hueAt(lookIndex), colors) }
-    val motif = Motif.at(lookIndex)
-    val shape = RoundedCornerShape(coverRadius(size))
-    val fontScale = LocalDensity.current.fontScale
-    val showsFullName = size.width >= 120.dp * fontScale && size.height >= 160.dp * fontScale
-    val padding = when {
-        size.width >= 120.dp -> Space.x3
-        size.width >= 72.dp -> Space.x2
-        else -> Space.x1
+    BoxCard(hueAt(lookIndex), system.mark.icon, size, modifier) { room ->
+        val type = Loft.type
+        LoftText(system.shortName, fittingStyle(system.shortName, room, type.title, type.headline, type.label))
     }
-    Column(modifier.size(size).clip(shape).background(inks.ground).border(Size.hairline, colors.line, shape)) {
-        Box(Modifier.fillMaxWidth().weight(1f).drawBehind { motif.draw(this, inks.hue, inks.soft) })
-        Column(Modifier.fillMaxWidth().padding(horizontal = padding, vertical = minOf(padding, Space.x2))) {
-            LoftText(
-                system.shortName,
-                fittingStyle(system.shortName, size.width - padding * 2, type.display, type.title, type.headline, type.label),
-            )
-            if (showsFullName) LoftText(system.name, type.label, color = colors.textSecondary, maxLines = 3)
+}
+
+private val SystemMark.icon
+    get() = when (this) {
+        SystemMark.Controller -> R.drawable.ic_controller
+        SystemMark.Disc -> R.drawable.ic_disc
+        SystemMark.Handheld -> R.drawable.ic_handheld
+    }
+
+/** A game without art yet, in the shape its real box would have. */
+@Composable
+internal fun GameCover(title: String, shortName: String, hue: Color, size: DpSize, modifier: Modifier = Modifier) {
+    val fontScale = LocalDensity.current.fontScale
+    if (size.width >= 72.dp * fontScale) {
+        BoxCard(hue, R.drawable.ic_controller, size, modifier) {
+            val isLarge = size.height >= 144.dp * fontScale
+            LoftText(title, Loft.type.label, maxLines = if (isLarge) 2 else 1)
+            if (isLarge) LoftText(shortName, Loft.type.caption, color = Loft.colors.textMuted)
+        }
+    } else {
+        val mark = shortMark(title)
+        SmallCard(hue, size, modifier) {
+            LoftText(mark, fittingStyle(mark, size.width - Space.x3, Loft.type.title, Loft.type.headline, Loft.type.label), color = Color.White)
         }
     }
 }
 
-/** A game without art yet: a plain title card in the shape its real box would have. */
 @Composable
-internal fun GameCover(title: String, shortName: String, hue: Color, size: DpSize, modifier: Modifier = Modifier) {
-    val fontScale = LocalDensity.current.fontScale
-    when {
-        size.width >= 112.dp * fontScale && size.height >= 144.dp * fontScale ->
-            TitleCard(title, shortName, hue, modifier.size(size), coverRadius(size))
-        size.width >= 72.dp * fontScale -> PlainCard(hue, size, modifier, Space.x2) {
-            val lines = ((size.height - Space.x2 * 3 - Space.x1) / (18.dp * fontScale)).toInt().coerceIn(1, 3)
-            LoftText(title, Loft.type.label, maxLines = lines)
-        }
-        else -> PlainCard(hue, size, modifier, Space.x1 + Space.x1 / 2) {
-            val mark = shortMark(title)
-            val room = size.width - Space.x3
-            LoftText(mark, fittingStyle(mark, room, Loft.type.title, Loft.type.headline, Loft.type.label))
+private fun BoxCard(hue: Color, icon: Int, size: DpSize, modifier: Modifier, label: @Composable (room: Dp) -> Unit) {
+    val colors = Loft.colors
+    val radius = coverRadius(size)
+    val inner = radius - Size.rim
+    val padding = if (size.width >= 120.dp) Space.x3 else Space.x2
+    val paper = if (colors.isLight) colors.bgRaised else colors.surface
+    Column(modifier.size(size).puffy(paper, colors, radius).padding(Size.rim)) {
+        Box(
+            Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(inner))
+                .drawBehind { drawRect(Brush.verticalGradient(listOf(lerp(hue, Color.White, 0.2f), hue))) },
+            Alignment.Center,
+        ) { LoftIcon(icon, size = minOf(size.width, size.height) * 0.42f, tint = Color.White) }
+        Column(Modifier.fillMaxWidth().padding(horizontal = padding, vertical = Space.x1 + Space.x1 / 2)) {
+            label(size.width - (padding + Size.rim) * 2)
         }
     }
 }
 
 /** The same card without words, for rows that already carry the title beside it. */
 @Composable
-internal fun BlankGameCover(hue: Color, size: DpSize, modifier: Modifier = Modifier) =
-    PlainCard(hue, size, modifier, Space.x1 + Space.x1 / 2) {}
+internal fun BlankGameCover(hue: Color, size: DpSize, modifier: Modifier = Modifier) = SmallCard(hue, size, modifier) {
+    LoftIcon(R.drawable.ic_controller, size = minOf(size.width, size.height) * 0.5f, tint = Color.White)
+}
 
 @Composable
-private fun PlainCard(hue: Color, size: DpSize, modifier: Modifier, padding: Dp, words: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(coverRadius(size))
-    Column(
-        modifier.size(size).clip(shape).background(Loft.colors.surface).border(Size.hairline, Loft.colors.line, shape)
-            .padding(padding),
-        Arrangement.SpaceBetween,
-    ) {
-        Box(Modifier.weight(1f)) { words() }
-        Box(
-            Modifier.size(Space.x4, Space.x1)
-                .drawBehind { drawRoundRect(hue, cornerRadius = CornerRadius(this.size.height / 2)) },
-        )
-    }
-}
+private fun SmallCard(hue: Color, size: DpSize, modifier: Modifier, mark: @Composable () -> Unit) =
+    Box(modifier.size(size).puffy(hue, Loft.colors, coverRadius(size), Size.lip * 2), Alignment.Center) { mark() }
 
 /** What fits on a cover too small for a title: the number it ends with, or its first letter. */
 internal fun shortMark(title: String): String {

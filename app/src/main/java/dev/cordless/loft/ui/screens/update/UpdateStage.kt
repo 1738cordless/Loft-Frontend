@@ -86,7 +86,7 @@ fun UpdateStage(updater: Updater, time: String, about: UiText?, onFirstRow: Bool
         Crossfade(notes.take(MOST_NOTES), Modifier.weight(0.45f).fillMaxHeight(), Motion.base(), "notes") {
             if (it.isEmpty()) {
                 Box(Modifier.fillMaxSize(), Alignment.Center) {
-                    LoftIcon(R.drawable.loft_wordmark, size = WordmarkSize, tint = Loft.colors.line)
+                    LoftIcon(R.drawable.loft_wordmark, size = WordmarkSize, tint = Loft.colors.textPrimary)
                 }
             } else {
                 Notes(it, single)
@@ -164,9 +164,9 @@ private fun Foot(state: UpdateState, checked: String, oneLine: Boolean) {
 private fun ProgressBar(fraction: Float, modifier: Modifier) {
     val shown = animateFloatAsState(fraction, Motion.base(), label = "progress")
     val track = Loft.colors.line
-    val fill = Loft.colors.textPrimary
+    val fill = Loft.colors.focusRing
     Box(
-        modifier.progressSemantics(fraction).height(Size.dot).drawBehind {
+        modifier.progressSemantics(fraction).height(Space.x3).drawBehind {
             val corner = CornerRadius(size.height / 2)
             drawRoundRect(track, cornerRadius = corner)
             val width = size.width * shown.value

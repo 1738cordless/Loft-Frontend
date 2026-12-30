@@ -53,6 +53,9 @@ interface LoftWidget {
     fun name(tile: Tile): UiText = text(title)
     fun tint(tile: Tile): Color? = hue
 
+    /** The colour of the tile itself. Only the smallest are coloured all over, because they hold no words. */
+    fun face(tile: Tile): Color? = if (tile.size == TileSize.Small) hue else null
+
     /** The verb for A, or null when the widget only has options. */
     fun verb(tile: Tile): UiText?
     fun open(tile: Tile): PadResult

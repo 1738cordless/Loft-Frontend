@@ -14,7 +14,7 @@
     <string name="hint_done">Done</string>
 
     <string name="quick_menu">Quick menu</string>
-    <string name="quick_settings_about">Sounds, vibration, screens and updates.</string>
+    <string name="quick_settings_about">Theme, sounds, vibration, screens and updates.</string>
     <string name="quick_debug_about">Screens, controllers and timing, for testing Loft on your device.</string>
     <string name="quick_swap">Swap screens</string>
     <string name="quick_swap_about">Trade what the top and bottom screens show. L3 and R3 together do the same.</string>

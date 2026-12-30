@@ -11,7 +11,7 @@ import dev.cordless.loft.ui.theme.Size as Sizes
 
 /**
  * Every measurement of the shelves for one screen, in dp. Cells are square and as large as they can
- * be while four columns and a peek of the fifth fit across, and one tall shelf fits top to bottom.
+ * be while five columns and a peek of the sixth fit across, and one tall shelf fits top to bottom.
  */
 @Immutable
 data class ShelfMetrics(val width: Float, val height: Float) {
@@ -23,10 +23,10 @@ data class ShelfMetrics(val width: Float, val height: Float) {
     val top = if (isCompact) Space.x1.value else Space.x2.value
 
     /** Space above the tiles (to the shelf's name) and below them (to its edge). The outline lives here. */
-    val air = if (isCompact) Space.x2.value else Space.x3.value
-    val between = if (isCompact) Space.x4.value else Space.x6.value
+    val air = if (isCompact) Space.x2.value else Space.x2.value + 2f
+    val between = if (isCompact) Space.x2.value else Space.x2.value + 2f
     val titleHeight = TITLE_LINE
-    val edge = Sizes.hairline.value
+    val edge = Sizes.lip.value
 
     val cell: Float = run {
         val across = (width - margin - gap * COLUMNS - PEEK) / COLUMNS
@@ -59,10 +59,10 @@ data class ShelfMetrics(val width: Float, val height: Float) {
     }
 
     private companion object {
-        const val COLUMNS = 4
+        const val COLUMNS = 5
         const val PEEK = 24f
         const val COMPACT_BELOW = 260f
-        const val SMALLEST_CELL = 64f
+        const val SMALLEST_CELL = 56f
 
         /** The line height of `type.label`. */
         const val TITLE_LINE = 18f

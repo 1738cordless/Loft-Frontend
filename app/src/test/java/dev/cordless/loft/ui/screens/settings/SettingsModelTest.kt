@@ -4,6 +4,7 @@ import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.core.settings.ThemeChoice
 import dev.cordless.loft.core.settings.GlyphStyle
 import dev.cordless.loft.core.settings.HapticLevel
 import dev.cordless.loft.core.settings.LoftSettings
@@ -70,6 +71,7 @@ class SettingsModelTest {
     fun `each section remembers its own row`() {
         enter(Section.Look)
         press(PadAction.Down)
+        press(PadAction.Down)
         press(PadAction.Back)
         enter(Section.Sound)
         assertEquals(Rows.SOUNDS, model.focused?.id)
@@ -92,7 +94,10 @@ class SettingsModelTest {
 
     @Test
     fun `changes apply at once`() {
-        enter(Section.Look)
+        enter(Section.Look, Rows.THEME)
+        press(PadAction.Right)
+        assertEquals(ThemeChoice.Kuro, host.saved.theme)
+        enter(Section.Look, Rows.BUTTONS)
         press(PadAction.Right)
         assertEquals(GlyphStyle.Xbox, host.saved.glyphs)
         enter(Section.Look, Rows.MOTION)

@@ -17,6 +17,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -42,6 +43,7 @@ import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 import dev.cordless.loft.ui.theme.SystemHues
+import dev.cordless.loft.ui.theme.asAccent
 
 /** An installed app. */
 class AppWidget(
@@ -69,7 +71,8 @@ class AppWidget(
     }
 
     override fun name(tile: Tile): UiText = text(labelOf(tile))
-    override fun tint(tile: Tile) = tile.app?.let(apps::tintOf)
+    override fun tint(tile: Tile) = tile.app?.let(apps::tintOf)?.asAccent()
+    override fun face(tile: Tile): Color? = null
     override fun verb(tile: Tile) = text(R.string.hint_open)
     override fun open(tile: Tile) = launch(tile)
 
@@ -90,7 +93,10 @@ class AppWidget(
         val type = Loft.type
         val state = state(tile)
         val name = labelOf(tile)
-        if (box.size == TileSize.Small) {
+        if (box.size == TileSize.Small && state == WidgetState.Ready && tile.app != null) {
+            // Like a sticker: the icon is the whole tile, and the stage says its name.
+            Art(tile, state, box.width - Size.rim * 2, Radius.lg - Size.rim, Modifier.padding(Size.rim))
+        } else if (box.size == TileSize.Small) {
             val art = minOf(Size.iconLg, box.innerHeight - Space.x1 - NameLine)
             Column(
                 Modifier.fillMaxSize().padding(horizontal = Space.x1, vertical = box.padding),
@@ -98,10 +104,9 @@ class AppWidget(
                 Alignment.CenterHorizontally,
             ) {
                 Art(tile, state, art)
-                val isWell = state == WidgetState.Ready
                 LoftText(
-                    if (isWell) name else stringResource(R.string.home_app_missing_word), type.label,
-                    color = if (isWell) Loft.colors.textPrimary else Loft.colors.textSecondary, align = TextAlign.Center,
+                    stringResource(R.string.home_app_missing_word), type.label,
+                    color = Loft.colors.textSecondary, align = TextAlign.Center,
                 )
             }
         } else {
@@ -135,13 +140,13 @@ class AppWidget(
     }
 
     @Composable
-    private fun Art(tile: Tile, state: WidgetState, size: Dp, radius: Dp = Radius.md) {
+    private fun Art(tile: Tile, state: WidgetState, size: Dp, radius: Dp = Radius.md, modifier: Modifier = Modifier) {
         val scale by animateFloatAsState(
             if (moment.tileId == tile.id && !Loft.reduceMotion) LaunchMoment.GROWTH else 1f,
             if (moment.tileId == tile.id) Motion.enter() else Motion.fast(),
             label = "launch",
         )
-        Box(Modifier.size(size).graphicsLayer { scaleX = scale; scaleY = scale }, Alignment.Center) {
+        Box(modifier.size(size).graphicsLayer { scaleX = scale; scaleY = scale }, Alignment.Center) {
             val ref = tile.app
             if (ref == null || (state is WidgetState.Error && apps.isInstalled(ref) != true)) {
                 LoftIcon(R.drawable.ic_app, size = minOf(size, Size.iconLg), tint = Loft.colors.textMuted)

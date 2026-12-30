@@ -25,7 +25,8 @@ data class ShelfLook(
     val view: LibraryView? = null,
     val size: Int = DEFAULT_SIZE,
     val gap: CoverGap = CoverGap.Normal,
-    val titles: Boolean = true,
+    // Every cover carries its own name until real art replaces it, so a title under it would repeat it.
+    val titles: Boolean = false,
 ) {
     /** 0 to 1, whatever the file says. */
     val sizeFraction: Float get() = size.coerceIn(0, SIZE_STEPS) / SIZE_STEPS.toFloat()
@@ -55,8 +56,7 @@ data class SystemPrefs(
 /** Everything the Systems screen remembers, saved as systems_look.json. */
 @Serializable
 data class LibraryPrefs(
-    // System covers already carry their name, so a title under each would only repeat it.
-    val shelf: ShelfLook = ShelfLook(titles = false),
+    val shelf: ShelfLook = ShelfLook(),
     val sort: SystemSort = SystemSort.Maker,
     val perSystem: Map<String, SystemPrefs> = emptyMap(),
 ) {

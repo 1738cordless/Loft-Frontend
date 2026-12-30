@@ -13,12 +13,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
-import dev.cordless.loft.ui.components.LoftIcon
+import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.shell.LocalStageInsets
@@ -68,8 +70,8 @@ fun Poster(title: String, line: String, art: @Composable (size: Dp) -> Unit) {
 
 /** A poster whose mark is one of Loft's icons. */
 @Composable
-fun IconPoster(icon: Int, title: String, line: String) = Poster(title, line) {
-    LoftIcon(icon, size = Size.iconLg, tint = Loft.colors.textSecondary)
+fun IconPoster(icon: Int, title: String, line: String, hue: Color = Loft.colors.accent) = Poster(title, line) { size ->
+    IconPlate(icon, hue, size)
 }
 
 /** The resting brand moment, for when there is nothing better to show. */
@@ -83,7 +85,8 @@ fun WordmarkPoster(line: String) {
         ) {
             Image(
                 painterResource(R.drawable.loft_wordmark), null,
-                Modifier.width(if (single) 96.dp else 208.dp).aspectRatio(WORDMARK_SHAPE),
+                Modifier.width(if (single) 104.dp else 208.dp).aspectRatio(WORDMARK_SHAPE),
+                colorFilter = ColorFilter.tint(Loft.colors.textPrimary),
             )
             LoftText(line, Loft.type.body, Modifier.widthIn(max = LineWidth), Loft.colors.textSecondary, maxLines = 2, align = TextAlign.Center)
         }

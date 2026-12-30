@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.min
 import dev.cordless.loft.R
 import dev.cordless.loft.data.catalog.SystemEntry
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.lifted
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.shell.LocalStageInsets
 import dev.cordless.loft.ui.theme.Loft
@@ -40,9 +42,6 @@ import dev.cordless.loft.ui.theme.Shapes
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 import kotlinx.coroutines.delay
-
-/** How strongly a pattern prints on the stage: enough to see, never enough to fight the words. */
-internal const val STAGE_PRINT = 0.22f
 
 /** What the poster is about. [index] and [count] travel with it, so a fading poster stays true. */
 private data class Subject(val systemId: String, val gameId: String?, val index: Int, val count: Int)
@@ -56,7 +55,6 @@ internal fun SystemsStage(state: LibraryState, modifier: Modifier) {
     val subject = rested(subjectOf(state) ?: return Box(modifier))
     val fade: FiniteAnimationSpec<Float> = tween(if (Loft.reduceMotion) Motion.FAST else Motion.SLOW, easing = Motion.Standard)
     Box(modifier) {
-        Crossfade(state.lookIndexOf(subject.systemId), Modifier.fillMaxSize(), fade, "stage pattern") { StagePattern(it) }
         BoxWithConstraints(
             Modifier.fillMaxSize().padding(LocalStageInsets.current)
                 .padding(horizontal = Size.marginStage, vertical = if (LocalSingleScreen.current) Space.x1 else Space.x2),
@@ -77,31 +75,24 @@ private fun subjectOf(state: LibraryState): Subject? {
 }
 
 @Composable
-private fun StagePattern(lookIndex: Int) {
-    val colors = Loft.colors
-    val inks = remember(lookIndex, colors) { inksFor(hueAt(lookIndex), colors) }
-    val motif = Motif.at(lookIndex)
-    // Faded as one picture: fading each shape would show every place where two of them overlap.
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = STAGE_PRINT }.drawBehind { motif.draw(this, inks.hue, inks.soft) })
-}
-
-@Composable
 private fun Poster(subject: Subject, state: LibraryState, width: Dp, height: Dp) {
     val entry = state.entry(subject.systemId) ?: return
     val game = subject.gameId?.let { id -> entry.games.firstOrNull { it.id == id } }
     Row(Modifier.fillMaxSize(), Arrangement.spacedBy(Space.x6), Alignment.Bottom) {
         Column(Modifier.weight(1f)) {
-            if (subject.count > 0) {
-                LoftText(
-                    stringResource(R.string.systems_position, subject.index + 1, subject.count),
-                    Loft.type.label, color = Loft.colors.textSecondary,
-                )
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.x2), verticalAlignment = Alignment.CenterVertically) {
+                if (entry.isSample) SampleChip()
+                if (subject.count > 0) {
+                    LoftText(
+                        stringResource(R.string.systems_position, subject.index + 1, subject.count),
+                        Loft.type.label, color = Loft.colors.textSecondary,
+                    )
+                }
             }
             Spacer(Modifier.weight(1f))
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.x3), verticalAlignment = Alignment.CenterVertically) {
-                LoftText(game?.title ?: entry.system.name, Loft.type.display, Modifier.weight(1f, fill = false))
-                if (entry.isSample) SampleChip()
-            }
+            LoftText(
+                game?.title ?: entry.system.name, Loft.type.display, maxLines = if (height >= notesNeed() * 1.5f) 2 else 1,
+            )
             LoftText(facts(entry, isGame = game != null, state), Loft.type.body, color = Loft.colors.textSecondary)
             // On one shared screen the note is the first thing to give up its line.
             if (entry.isSample && height >= notesNeed()) {
@@ -111,9 +102,11 @@ private fun Poster(subject: Subject, state: LibraryState, width: Dp, height: Dp)
                 )
             }
         }
-        if (game != null) {
-            val size = posterCover(width, height, entry.system.coverAspect)
-            Box(Modifier.align(Alignment.CenterVertically)) {
+        val size = posterCover(width, height, if (game == null) SYSTEM_ASPECT else entry.system.coverAspect)
+        Box(Modifier.align(Alignment.CenterVertically).lifted(coverRadius(size))) {
+            if (game == null) {
+                SystemCover(entry.system, state.lookIndexOf(entry.system.id), size)
+            } else {
                 GameCover(game.title, entry.system.shortName, hueAt(state.lookIndexOf(entry.system.id)), size)
                 if (state.isFavourite(game)) FavouriteBadge()
             }
@@ -148,7 +141,7 @@ private fun facts(entry: SystemEntry, isGame: Boolean, state: LibraryState): Str
 
 @Composable
 private fun SampleChip() = Box(
-    Modifier.background(Loft.colors.surface, Shapes.sm).padding(horizontal = Space.x2, vertical = Space.x1),
+    Modifier.background(Loft.colors.bgRaised, Shapes.md).padding(horizontal = Space.x2, vertical = Space.x1),
 ) { LoftText(stringResource(R.string.systems_sample), Loft.type.label, color = Loft.colors.textSecondary) }
 
 /**

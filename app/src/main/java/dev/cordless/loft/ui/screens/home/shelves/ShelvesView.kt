@@ -34,6 +34,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -49,6 +52,7 @@ import dev.cordless.loft.ui.components.LocalOnTouch
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.LoftTile
+import dev.cordless.loft.ui.components.softTop
 import dev.cordless.loft.ui.screens.home.widgets.TileBox
 import dev.cordless.loft.ui.shell.LocalHandsActive
 import dev.cordless.loft.ui.theme.Loft
@@ -65,6 +69,9 @@ class ShelfActions(
     /** Where the focused tile is, so its menu can grow from it. */
     val onFocusPlaced: (LayoutCoordinates) -> Unit,
     val playing: (visible: List<Tile>) -> Set<String>,
+    /** The colour of the tile, and the colour of the outline around it. Null means plain. */
+    val face: (Tile) -> Color?,
+    val hue: (Tile) -> Color?,
     val content: @Composable (tile: Tile, box: TileBox, live: Boolean) -> Unit,
 )
 
@@ -88,7 +95,7 @@ fun ShelvesView(state: HomeState, actions: ShelfActions, live: Boolean, modifier
         val standing = standingTiles(state, metrics)
         val playing = actions.playing(standing.mapNotNull { it.tile })
         FocusOutlineHost(
-            Modifier.fillMaxSize().clipToBounds().dragShelves(scroll, metrics, scope, touch),
+            Modifier.fillMaxSize().softTop { scroll.down.value > 0.5f }.clipToBounds().dragShelves(scroll, metrics, scope, touch),
             active = LocalHandsActive.current,
         ) {
             shelves.forEachIndexed { index, shelf ->
@@ -99,8 +106,7 @@ fun ShelvesView(state: HomeState, actions: ShelfActions, live: Boolean, modifier
                         stringResource(state.layout.shelves[index].name.label),
                         isFocused = index == state.cursor.shelf,
                         top = metrics.shelfTop(shelves, index),
-                        rows = shelf.rows,
-                        metrics, scroll,
+                        scroll,
                     )
                 }
             }
@@ -135,18 +141,13 @@ private fun standingTiles(state: HomeState, metrics: ShelfMetrics): List<Standin
         }
     }
 
-/** The shelf's name above its tiles, and the thin edge they rest on. */
+/** The shelf's name above its tiles. */
 @Composable
-private fun ShelfFrame(name: String, isFocused: Boolean, top: Float, rows: Int, metrics: ShelfMetrics, scroll: ShelfScroll) {
+private fun ShelfFrame(name: String, isFocused: Boolean, top: Float, scroll: ShelfScroll) {
     val reduced = Loft.reduceMotion
     val y = remember { Animatable(top) }
-    val height = remember { Animatable(metrics.shelfHeight(rows)) }
     val spec = Motion.focus<Float>()
     LaunchedEffect(top, reduced) { if (reduced) y.snapTo(top) else y.animateTo(top, spec) }
-    LaunchedEffect(rows, metrics, reduced) {
-        val target = metrics.shelfHeight(rows)
-        if (reduced) height.snapTo(target) else height.animateTo(target, spec)
-    }
     val colors = Loft.colors
     val tone by animateColorAsState(if (isFocused) colors.textPrimary else colors.textMuted, Motion.fast(), label = "shelf name")
     Box(
@@ -156,13 +157,6 @@ private fun ShelfFrame(name: String, isFocused: Boolean, top: Float, rows: Int, 
             .padding(horizontal = Size.marginHands),
     ) {
         LoftText(name, Loft.type.label, color = tone)
-        Box(
-            Modifier
-                .offset { IntOffset(0, (height.value.dp - Size.hairline).roundToPx()) }
-                .fillMaxWidth()
-                .height(Size.hairline)
-                .drawBehind { drawRect(colors.line) },
-        )
     }
 }
 
@@ -206,7 +200,9 @@ private fun StandingTile(
         onLongPress = { actions.onLongPress(shelfId, slot.id) },
         radius = Radius.lg,
         focusScale = metrics.focusScale(slot.size),
-        glass = tile != null,
+        face = tile?.let(actions.face),
+        hue = tile?.let(actions.hue),
+        solid = tile != null,
         modifier = Modifier
             .layout { measurable, _ ->
                 val now = stand.value
@@ -252,25 +248,27 @@ private fun StandingTile(
 @Composable
 private fun AddTile(box: TileBox, focused: Boolean) {
     val colors = Loft.colors
-    val fill by animateFloatAsState(if (focused) Loft.material.tileFocusedAlpha else 0f, Motion.fast(), label = "add fill")
-    val tone by animateColorAsState(if (focused) colors.textPrimary else colors.textMuted, Motion.fast(), label = "add")
+    val fill by animateFloatAsState(if (focused) 1f else 0.45f, Motion.fast(), label = "add fill")
+    val tone by animateColorAsState(if (focused) colors.focusRing else colors.textMuted, Motion.fast(), label = "add")
     Box(
         Modifier.fillMaxSize().drawBehind {
-            val stroke = Size.hairline.toPx()
+            val stroke = Size.hairline.toPx() * 2
+            val dash = Space.x2.toPx()
             val round = CornerRadius(Radius.lg.toPx())
-            drawRoundRect(colors.surfaceFocused, cornerRadius = round, alpha = fill)
+            drawRoundRect(colors.bgRaised, cornerRadius = round, alpha = fill)
             drawRoundRect(
-                colors.line,
+                tone,
                 topLeft = Offset(stroke / 2, stroke / 2),
                 size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke),
                 cornerRadius = round,
-                style = Stroke(stroke),
+                style = Stroke(stroke, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash))),
+                alpha = 0.6f,
             )
         },
         Alignment.Center,
     ) {
         if (box.size.cols == 1) {
-            LoftIcon(R.drawable.ic_plus, size = Size.iconMd, tint = tone, description = stringResource(R.string.home_add))
+            LoftIcon(R.drawable.ic_plus, size = Space.x8, tint = tone, description = stringResource(R.string.home_add))
         } else {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(Space.x2),
@@ -286,8 +284,8 @@ private fun AddTile(box: TileBox, focused: Boolean) {
 /** Marks the tile in the player's hands. */
 @Composable
 private fun HeldBadge(modifier: Modifier) {
-    val back = Loft.colors.bgBase
-    Box(modifier.padding(Space.x2).size(Space.x8).drawBehind { drawCircle(back, alpha = 0.8f) }, Alignment.Center) {
-        LoftIcon(R.drawable.ic_move, size = Size.iconSm)
+    val back = Loft.colors.accent
+    Box(modifier.padding(Space.x2).size(Space.x8).drawBehind { drawCircle(back) }, Alignment.Center) {
+        LoftIcon(R.drawable.ic_move, size = Size.iconSm, tint = Color.White)
     }
 }

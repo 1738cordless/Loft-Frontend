@@ -28,6 +28,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
@@ -39,14 +40,15 @@ import androidx.compose.ui.zIndex
 import dev.cordless.loft.ui.components.LocalOnTouch
 import dev.cordless.loft.ui.components.LocalPadInUse
 import dev.cordless.loft.ui.components.focusTarget
+import dev.cordless.loft.ui.components.lifted
 import dev.cordless.loft.ui.components.onTap
 import dev.cordless.loft.ui.components.pressScale
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sign
+import kotlinx.coroutines.launch
 
 /**
  * Remembers where covers are on the hands, so menus and the opening animation can grow from the
@@ -203,6 +205,7 @@ internal fun CoverTile(
     onTap: () -> Unit,
     onLongPress: () -> Unit,
     modifier: Modifier = Modifier,
+    hue: Color? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val reduced = Loft.reduceMotion
@@ -222,13 +225,14 @@ internal fun CoverTile(
         modifier
             .fillMaxSize()
             .filedIn(places, placeKey)
-            .focusTarget(focused, radius)
+            .focusTarget(focused, radius, hue = hue)
             .graphicsLayer {
                 val s = scale * press()
                 scaleX = s
                 scaleY = s
                 this.alpha = alpha
             }
+            .lifted(radius)
             .clip(RoundedCornerShape(radius))
             .onTap(onLongPress, onTap),
         content = content,

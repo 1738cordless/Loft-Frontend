@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadAction
@@ -179,6 +180,7 @@ fun RowList(
     modifier: Modifier = Modifier,
     active: Boolean = true,
     padding: PaddingValues = PaddingValues(Space.x2),
+    onPanel: Boolean = false,
 ) {
     val list = rememberLazyListState()
     val focus = state.focus
@@ -201,9 +203,9 @@ fun RowList(
         }
     }
     FocusOutlineHost(modifier, active) {
-        LazyColumn(state = list, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(Space.x2)) {
+        LazyColumn(state = list, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(Space.x1 + Space.x1 / 2)) {
             itemsIndexed(state.items, key = { _, row -> row.id }) { index, row ->
-                RowView(row, active && index == focus) { onResult(state.activate(index)) }
+                RowView(row, active && index == focus, if (onPanel) Loft.colors.surface else Loft.colors.bgRaised) { onResult(state.activate(index)) }
             }
         }
     }
@@ -224,7 +226,7 @@ private suspend fun androidx.compose.foundation.lazy.LazyListState.animateScroll
 }
 
 @Composable
-private fun RowView(row: RowItem, focused: Boolean, onTap: () -> Unit) {
+private fun RowView(row: RowItem, focused: Boolean, rest: Color, onTap: () -> Unit) {
     val type = Loft.type
     val colors = Loft.colors
     if (row is RowItem.Header) {
@@ -235,7 +237,7 @@ private fun RowView(row: RowItem, focused: Boolean, onTap: () -> Unit) {
         return
     }
     val fill by animateColorAsState(
-        if (focused && LocalPadInUse.current) colors.surfaceFocused else colors.surfaceFocused.copy(alpha = 0f),
+        if (focused && LocalPadInUse.current) colors.surfaceFocused else rest,
         Motion.fast(), label = "row fill",
     )
     val main = if (row is RowItem.Action && row.isDanger) colors.danger else colors.textPrimary
@@ -243,15 +245,15 @@ private fun RowView(row: RowItem, focused: Boolean, onTap: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .alpha(if (row.enabled) 1f else Motion.DISABLED_ALPHA)
-            .focusTarget(focused, Radius.sm, scale = 1f)
-            .drawBehind { drawRoundRect(fill, cornerRadius = CornerRadius(Radius.sm.toPx())) }
+            .focusTarget(focused, Radius.md, scale = 1f)
+            .drawBehind { drawRoundRect(fill, cornerRadius = CornerRadius(Radius.md.toPx())) }
             .then(if (row.enabled) Modifier.onTap { onTap() } else Modifier)
             .heightIn(min = Size.touch)
             .padding(horizontal = Space.x3, vertical = Space.x2),
         Arrangement.spacedBy(Space.x3),
         Alignment.CenterVertically,
     ) {
-        row.icon?.let { LoftIcon(it, tint = if (main == colors.danger) main else colors.textSecondary) }
+        row.icon?.let { LoftIcon(it, size = Size.iconMd, tint = if (main == colors.danger) main else colors.focusRing) }
         LoftText(row.label.get(), type.body, Modifier.weight(1f), main)
         when (row) {
             is RowItem.Action -> {
@@ -288,8 +290,8 @@ private fun ChoiceValue(row: RowItem.Choice, focused: Boolean) {
 private fun Switch(isOn: Boolean) {
     val colors = Loft.colors
     val shift by animateDpAsState(if (isOn) 16.dp else 0.dp, Motion.focus(Loft.reduceMotion), label = "switch")
-    val track by animateColorAsState(if (isOn) colors.textPrimary else colors.line, Motion.fast(), label = "track")
-    val knob by animateColorAsState(if (isOn) colors.bgBase else colors.textSecondary, Motion.fast(), label = "knob")
+    val track by animateColorAsState(if (isOn) colors.accent else colors.line, Motion.fast(), label = "track")
+    val knob by animateColorAsState(if (isOn) Color.White else colors.textMuted, Motion.fast(), label = "knob")
     Box(
         Modifier
             .size(40.dp, 24.dp)
@@ -302,12 +304,12 @@ private fun Switch(isOn: Boolean) {
 
 @Composable
 private fun Bars(value: Int, steps: Int) {
-    val on = Loft.colors.textPrimary
+    val on = Loft.colors.focusRing
     val off = Loft.colors.line
     Row(horizontalArrangement = Arrangement.spacedBy(Space.x1)) {
         repeat(steps) { i ->
             Box(
-                Modifier.size(Space.x1, Space.x4).drawBehind {
+                Modifier.size(Space.x1 + Space.x1 / 2, Space.x4 + Space.x1).drawBehind {
                     drawRoundRect(if (i < value) on else off, cornerRadius = CornerRadius(size.width / 2))
                 },
             )

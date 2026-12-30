@@ -30,7 +30,7 @@ import dev.cordless.loft.core.input.PadHandler
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.ui.components.FocusOutlineHost
 import dev.cordless.loft.ui.components.focusTarget
-import dev.cordless.loft.ui.components.glassPanel
+import dev.cordless.loft.ui.components.puffyPanel
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Radius
@@ -99,7 +99,7 @@ fun ReadingPane(
             Modifier
                 .fillMaxSize()
                 .focusTarget(active, Radius.md, scale = 1f)
-                .glassPanel(Radius.md)
+                .puffyPanel(Radius.md)
                 .clip(Shapes.md)
                 .drawWithContent {
                     drawContent()

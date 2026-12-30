@@ -8,10 +8,13 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
@@ -21,9 +24,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size as DrawSize
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
@@ -31,15 +36,53 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.core.settings.HapticLevel
+import dev.cordless.loft.core.settings.ThemeChoice
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.get
+import dev.cordless.loft.ui.components.puffy
+import dev.cordless.loft.ui.theme.AllThemes
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
+import dev.cordless.loft.ui.theme.SystemHues
+
+/** Shiro and Kuro side by side, each drawn in its own colours. The outline sits on the one in use. */
+@Composable
+fun ThemesPreview(chosen: ThemeChoice) = Row(
+    Modifier.widthIn(max = 304.dp), Arrangement.spacedBy(Space.x4), Alignment.CenterVertically,
+) {
+    AllThemes.forEach { theme ->
+        val colors = theme.colors
+        val ring = Loft.colors.focusRing
+        val shown by animateFloatAsState(if (theme.id == chosen) 1f else 0f, Motion.fast(), label = "chosen theme")
+        Column(
+            Modifier.weight(1f).aspectRatio(0.8f).drawBehind {
+                val corner = Radius.lg.toPx()
+                val stroke = Size.focusStroke.toPx()
+                val away = Size.focusGap.toPx() + stroke / 2
+                drawRoundRect(colors.skyNear, cornerRadius = CornerRadius(corner))
+                drawRoundRect(
+                    ring, Offset(-away, -away), DrawSize(size.width + away * 2, size.height + away * 2),
+                    CornerRadius(corner + away), Stroke(stroke), shown,
+                )
+            }.padding(Space.x3),
+            Arrangement.SpaceBetween,
+        ) {
+            repeat(2) { line ->
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Space.x2)) {
+                    repeat(2) { Box(Modifier.weight(1f).aspectRatio(1f).puffy(SystemHues[THEME_HUES[line * 2 + it]], colors, Radius.sm)) }
+                }
+            }
+            LoftText(stringResource(if (theme.id == ThemeChoice.Shiro) R.string.settings_theme_shiro else R.string.settings_theme_kuro), Loft.type.label, color = colors.textPrimary)
+        }
+    }
+}
+
+private val THEME_HUES = listOf(0, 4, 2, 3)
 
 private const val TILES = 3
 
@@ -47,7 +90,6 @@ private const val TILES = 3
 @Composable
 fun MotionPreview(reduced: Boolean) {
     val colors = Loft.colors
-    val material = Loft.material
     val first = 0f
     val last = TILES - 1f
     val place = remember { Animatable(if (reduced) last else first) }
@@ -69,10 +111,12 @@ fun MotionPreview(reduced: Boolean) {
         val top = (size.height - tile) / 2
         val corner = Radius.md.toPx()
         fun leftOf(index: Float) = left + index * (tile + gap)
+        val rim = Size.rim.toPx()
         repeat(TILES) {
+            val at = Offset(leftOf(it.toFloat()), top)
+            drawRoundRect(colors.rim, at, DrawSize(tile, tile), CornerRadius(corner))
             drawRoundRect(
-                colors.surfaceFocused.copy(alpha = material.tileFocusedAlpha),
-                Offset(leftOf(it.toFloat()), top), DrawSize(tile, tile), CornerRadius(corner),
+                SystemHues[it * 3 % SystemHues.size], at + Offset(rim, rim), DrawSize(tile - rim * 2, tile - rim * 2), CornerRadius(corner - rim),
             )
         }
         val stroke = Size.focusStroke.toPx()
@@ -104,7 +148,7 @@ fun LevelPreview(volume: Int, on: Boolean) {
         repeat(BARS) { i ->
             val height = size.height * (0.2f + 0.8f * i / (BARS - 1))
             drawRoundRect(
-                lerp(colors.line, colors.textPrimary, (level - i).coerceIn(0f, 1f)),
+                lerp(colors.line, colors.focusRing, (level - i).coerceIn(0f, 1f)),
                 Offset(i * (width + gap), size.height - height), DrawSize(width, height), CornerRadius(width / 2),
                 alpha = strength,
             )
@@ -142,7 +186,7 @@ fun PulsePreview(level: HapticLevel, canVibrate: Boolean, pulse: Pulse) {
             val step = ((outer - inner) / RINGS).coerceAtLeast(Space.x1.toPx())
             val line = Size.hairline.toPx() * 1.5f
             repeat(RINGS) { i ->
-                val color = lerp(colors.line, colors.textSecondary, (lit - i).coerceIn(0f, 1f))
+                val color = lerp(colors.line, colors.focusRing, (lit - i).coerceIn(0f, 1f))
                 drawCircle(color, inner + step * i, style = Stroke(line))
             }
             val t = wave.value
@@ -188,6 +232,7 @@ fun WordmarkPreview(version: String, compact: Boolean) {
         Image(
             painterResource(R.drawable.loft_wordmark), stringResource(R.string.app_name),
             Modifier.size(WordmarkWidth * scale, WordmarkHeight * scale),
+            colorFilter = ColorFilter.tint(Loft.colors.textPrimary),
         )
         LoftText(splitVersion(version).first, Loft.type.label, color = Loft.colors.textSecondary)
     }

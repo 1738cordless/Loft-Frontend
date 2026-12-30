@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -48,6 +49,7 @@ import dev.cordless.loft.core.launch.InstalledApp
 import dev.cordless.loft.core.launch.InstalledApps
 import dev.cordless.loft.ui.components.FocusOutlineHost
 import dev.cordless.loft.ui.components.Glyph
+import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.LoftTile
@@ -62,6 +64,7 @@ import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
+import dev.cordless.loft.ui.theme.asAccent
 import kotlinx.coroutines.delay
 
 /** Room between the tiles and the edges of the list, so the outline is never cut. */
@@ -224,13 +227,13 @@ private suspend fun LazyGridState.keepInView(index: Int, columns: Int, jump: Boo
 
 @Composable
 private fun WidgetTile(widget: LoftWidget, focused: Boolean, onTap: () -> Unit) {
-    LoftTile(focused && LocalHandsActive.current, onTap, Modifier.fillMaxWidth().height(WidgetTileHeight), focusScale = WideFocusScale) {
+    LoftTile(focused && LocalHandsActive.current, onTap, Modifier.fillMaxWidth().height(WidgetTileHeight), focusScale = WideFocusScale, hue = widget.hue) {
         Row(
             Modifier.fillMaxSize().padding(horizontal = Space.x4),
             Arrangement.spacedBy(Space.x3),
             Alignment.CenterVertically,
         ) {
-            LoftIcon(widget.icon, size = Size.iconMd, tint = Loft.colors.textSecondary)
+            IconPlate(widget.icon, widget.hue, Space.x8 + Space.x1)
             LoftText(stringResource(widget.title), Loft.type.label)
         }
     }
@@ -241,7 +244,7 @@ private const val WideFocusScale = 1.03f
 
 @Composable
 private fun AppTile(app: InstalledApp, apps: InstalledApps, focused: Boolean, added: Boolean, onTap: () -> Unit) {
-    LoftTile(focused && LocalHandsActive.current, onTap, Modifier.fillMaxWidth().height(AppTileHeight)) {
+    LoftTile(focused && LocalHandsActive.current, onTap, Modifier.fillMaxWidth().height(AppTileHeight), hue = apps.tintOf(app.ref)?.asAccent()) {
         Column(
             Modifier.fillMaxSize().padding(horizontal = Space.x2),
             Arrangement.spacedBy(Space.x1, Alignment.CenterVertically),
@@ -251,13 +254,13 @@ private fun AppTile(app: InstalledApp, apps: InstalledApps, focused: Boolean, ad
             LoftText(app.ref.label, Loft.type.label, align = TextAlign.Center)
         }
         if (added) {
-            val lamp = Loft.colors.accentLamp
+            val lamp = Loft.colors.accent
             Box(
                 Modifier.align(Alignment.TopEnd).padding(Space.x2).size(Size.iconSm).drawBehind { drawCircle(lamp) },
                 Alignment.Center,
             ) {
                 LoftIcon(
-                    R.drawable.ic_check, size = Space.x3, tint = Loft.colors.bgBase,
+                    R.drawable.ic_check, size = Space.x3, tint = Color.White,
                     description = stringResource(R.string.home_on_this_shelf),
                 )
             }

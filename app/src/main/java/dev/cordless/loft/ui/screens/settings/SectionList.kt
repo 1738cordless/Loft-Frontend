@@ -85,20 +85,20 @@ private fun SectionRow(
     val colors = Loft.colors
     val lit = (focused && LocalPadInUse.current) || isOpen
     val fill by animateColorAsState(
-        if (lit) colors.surfaceFocused else colors.surfaceFocused.copy(alpha = 0f), Motion.fast(), label = "section fill",
+        if (lit) colors.surfaceFocused else colors.bgRaised, Motion.fast(), label = "section fill",
     )
     val tone by animateColorAsState(if (quiet) colors.textSecondary else colors.textPrimary, Motion.fast(), label = "section text")
     val mark by animateFloatAsState(if (isOpen) 1f else 0f, Motion.base(), label = "open mark")
     Row(
         Modifier
             .fillMaxWidth()
-            .focusTarget(focused, Radius.sm, scale = 1f)
+            .focusTarget(focused, Radius.md, scale = 1f)
             .drawBehind {
-                drawRoundRect(fill, cornerRadius = CornerRadius(Radius.sm.toPx()))
+                drawRoundRect(fill, cornerRadius = CornerRadius(Radius.md.toPx()))
                 val width = Size.pill.toPx()
                 val height = Space.x4.toPx() * mark
                 drawRoundRect(
-                    colors.textPrimary, Offset(0f, (size.height - height) / 2), DrawSize(width, height), CornerRadius(width / 2),
+                    colors.focusRing, Offset(0f, (size.height - height) / 2), DrawSize(width, height), CornerRadius(width / 2),
                 )
             }
             .onTap { onTap() }
@@ -107,7 +107,7 @@ private fun SectionRow(
         Arrangement.spacedBy(Space.x3),
         Alignment.CenterVertically,
     ) {
-        LoftIcon(section.icon, tint = colors.textSecondary)
+        LoftIcon(section.icon, size = Size.iconMd, tint = colors.focusRing)
         LoftText(stringResource(section.label), Loft.type.body, Modifier.weight(1f), tone)
         if (hasNews) Box(Modifier.size(Space.x2).drawBehind { drawCircle(colors.accentLamp) })
         if (showCaret) LoftIcon(R.drawable.ic_caret_right, size = Size.iconXs, tint = colors.textMuted)

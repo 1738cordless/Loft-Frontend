@@ -29,7 +29,7 @@ import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.RowListState
-import dev.cordless.loft.ui.components.glassPanel
+import dev.cordless.loft.ui.components.puffyPanel
 import dev.cordless.loft.ui.components.onTap
 import dev.cordless.loft.ui.shell.LocalHandsActive
 import dev.cordless.loft.ui.theme.Loft
@@ -75,7 +75,7 @@ private fun Library(state: LibraryState, actions: LibraryActions, detailRows: Ro
         ExpandingLayers(
             open = level == Level.Detail,
             cover = { state.game?.let { actions.places.find(GAMES + it.id) ?: actions.places.find(CROSS + it.id) } },
-            paper = Loft.colors.surface,
+            paper = Loft.colors.skyNear,
             base = {
                 Column(Modifier.fillMaxSize()) {
                     Header(state, actions)
@@ -98,7 +98,7 @@ private fun Levels(state: LibraryState, actions: LibraryActions, active: Boolean
     ExpandingLayers(
         open = !onShelf && !state.gamesInShelfCross,
         cover = { places.find(SHELF + openId) ?: places.find(CROSS + openId) },
-        paper = inksFor(hueAt(state.lookIndexOf(openId)), colors).ground,
+        paper = paperFor(hueAt(state.lookIndexOf(openId)), colors),
         modifier = Modifier.filedIn(places, CoverPlaces.AREA),
         base = {
             val view = state.shelfView
@@ -192,7 +192,7 @@ private fun Header(state: LibraryState, actions: LibraryActions) {
                     LoftText(title, Loft.type.headline)
                 }
             }
-            Box(Modifier.background(colors.surface, Shapes.sm).padding(horizontal = Space.x2, vertical = Space.x1)) {
+            Box(Modifier.background(colors.bgRaised, Shapes.md).padding(horizontal = Space.x2, vertical = Space.x1)) {
                 LoftText(stringResource(order), Loft.type.label, color = colors.textSecondary)
             }
         }
@@ -217,7 +217,7 @@ private fun BoxScope.PlaceBadge(state: LibraryState) {
     }
     if (shown == 0f && mark == null) return
     Box(
-        Modifier.align(Alignment.Center).graphicsLayer { alpha = shown }.size(BadgeSize).glassPanel(Radius.lg),
+        Modifier.align(Alignment.Center).graphicsLayer { alpha = shown }.size(BadgeSize).puffyPanel(Radius.lg),
         Alignment.Center,
     ) { LoftText(mark ?: last, Loft.type.display) }
 }

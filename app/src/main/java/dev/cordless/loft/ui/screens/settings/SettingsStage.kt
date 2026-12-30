@@ -16,8 +16,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
-import dev.cordless.loft.ui.components.LoftIcon
+import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.UiText
@@ -89,6 +90,7 @@ private fun Drawing(preview: Preview, model: SettingsModel, compact: Boolean) {
     val saved = model.host.saved
     BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
         when (preview) {
+            Preview.Themes -> ThemesPreview(saved.theme)
             Preview.Buttons -> ButtonsPreview(saved.glyphs, maxWidth, maxHeight)
             Preview.Motion -> MotionPreview(saved.reduceMotion)
             Preview.Level -> LevelPreview(saved.soundVolume, saved.soundsOn)
@@ -104,6 +106,6 @@ private fun Drawing(preview: Preview, model: SettingsModel, compact: Boolean) {
 }
 
 @Composable
-private fun Mark(icon: Int) = Box(contentAlignment = Alignment.Center) {
-    LoftIcon(icon, size = Size.iconLg, tint = Loft.colors.textSecondary)
-}
+private fun Mark(icon: Int) = IconPlate(icon, Loft.colors.accent, MarkSize)
+
+private val MarkSize = 96.dp

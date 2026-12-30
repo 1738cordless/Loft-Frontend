@@ -348,6 +348,8 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         },
         onFocusPlaced = { focusedCoords = it },
         playing = ::playingAmong,
+        face = { widgets.of(it).face(it) },
+        hue = { widgets.of(it).tint(it) },
         content = { tile, box, live -> widgets.of(tile).Content(tile, box, live) },
     )
 

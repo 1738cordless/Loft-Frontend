@@ -15,9 +15,12 @@ object Space {
 }
 
 object Radius {
-    val sm = 8.dp
-    val md = 14.dp
-    val lg = 22.dp
+    val sm = 12.dp
+    val md = 16.dp
+    val lg = 20.dp
+
+    /** Rounds any shape until its ends are half circles. */
+    val full = 100.dp
 }
 
 object Shapes {
@@ -28,19 +31,24 @@ object Shapes {
 
 object Size {
     val hairline = 1.dp
-    val statusRow = 32.dp
-    val hintRow = 40.dp
+
+    /** The pale edge of a tile, the shade under it, and how far it floats. */
+    val rim = 3.dp
+    val lip = 1.dp
+    val lift = 5.dp
+    val statusRow = 44.dp
+    val hintRow = 48.dp
     val dock = 44.dp
     val touch = 48.dp
-    val gap = 12.dp
+    val gap = 10.dp
     val marginStage = 24.dp
     val marginHands = 16.dp
     val iconXs = 16.dp
     val iconSm = 20.dp
     val iconMd = 24.dp
     val iconLg = 48.dp
-    val focusStroke = 2.5.dp
-    val focusGap = 3.dp
+    val focusStroke = 3.dp
+    val focusGap = 1.dp
     val dot = 6.dp
     val pill = 3.dp
     val menuWidth = 320.dp

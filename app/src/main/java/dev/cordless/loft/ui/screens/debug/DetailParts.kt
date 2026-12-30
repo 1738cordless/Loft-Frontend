@@ -13,7 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.get
-import dev.cordless.loft.ui.components.glassPanel
+import dev.cordless.loft.ui.components.puffyPanel
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Space
@@ -21,7 +21,7 @@ import dev.cordless.loft.ui.theme.Space
 /** The same panel a scrolling detail sits in, for the ones that always fit. */
 @Composable
 fun DetailPanel(modifier: Modifier = Modifier, content: @Composable BoxWithConstraintsScope.() -> Unit) = BoxWithConstraints(
-    modifier.fillMaxSize().padding(Space.x2).glassPanel(Radius.md).padding(horizontal = Space.x4, vertical = Space.x3),
+    modifier.fillMaxSize().padding(Space.x2).puffyPanel(Radius.md).padding(horizontal = Space.x4, vertical = Space.x3),
     content = content,
 )
 

@@ -25,7 +25,8 @@ import dev.cordless.loft.R
 import dev.cordless.loft.core.launch.InstalledApp
 import dev.cordless.loft.core.launch.InstalledApps
 import dev.cordless.loft.ui.components.LoftText
-import dev.cordless.loft.ui.components.glass
+import dev.cordless.loft.ui.components.lifted
+import dev.cordless.loft.ui.components.puffy
 import dev.cordless.loft.ui.screens.home.shelves.Tile
 import dev.cordless.loft.ui.screens.home.shelves.TileSize
 import dev.cordless.loft.ui.screens.home.widgets.AppIcon
@@ -101,11 +102,10 @@ fun HomeStage(subject: Subject?, widgets: HomeWidgets, apps: InstalledApps, live
 private fun WidgetPreview(widget: LoftWidget) {
     val name = stringResource(widget.title)
     val about = stringResource(widget.about)
-    if (LocalSingleScreen.current) return IconPoster(widget.icon, name, about)
+    if (LocalSingleScreen.current) return IconPoster(widget.icon, name, about, widget.hue)
 
     val size = widget.firstSize
-    val edge = Loft.colors.textPrimary
-    val material = Loft.material
+    val shown = previewTile(widget, size)
     StageArea {
         BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
             val cell = min(LargestCell, (maxHeight - WordsHeight - Size.gap) / 2)
@@ -115,12 +115,10 @@ private fun WidgetPreview(widget: LoftWidget) {
                 Box(
                     Modifier
                         .size(box.width, box.height)
-                        .glass(
-                            Loft.colors.surface.copy(alpha = material.tileAlpha),
-                            edge.copy(alpha = material.edgeTopAlpha), edge.copy(alpha = material.edgeBottomAlpha), Radius.lg,
-                        )
+                        .lifted(Radius.lg)
+                        .puffy(widget.face(shown) ?: Loft.colors.surface.takeIf { !Loft.colors.isLight } ?: Loft.colors.bgRaised, Loft.colors, Radius.lg)
                         .clip(RoundedCornerShape(Radius.lg)),
-                ) { widget.Content(previewTile(widget, size), box, live = false) }
+                ) { widget.Content(shown, box, live = false) }
                 LoftText(name, Loft.type.title, Modifier.padding(top = Space.x6))
                 LoftText(
                     about, Loft.type.body, Modifier.padding(top = Space.x1).widthIn(max = 420.dp),

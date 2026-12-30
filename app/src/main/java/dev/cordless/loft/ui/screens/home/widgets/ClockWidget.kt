@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -42,7 +43,9 @@ class ClockWidget(private val status: DeviceStatus, private val openOptions: (Ti
     override val icon = R.drawable.ic_clock
     override val sizes = listOf(TileSize.Small, TileSize.Wide)
     override val firstSize = TileSize.Wide
-    override val hue = SystemHues[4]
+    override val hue = SystemHues[3]
+
+    override fun face(tile: Tile): Color? = null
 
     override fun state(tile: Tile) = WidgetState.Ready
     override fun verb(tile: Tile): UiText? = null
@@ -55,13 +58,13 @@ class ClockWidget(private val status: DeviceStatus, private val openOptions: (Ti
         val large = if (box.isCompact) type.headline else type.title
         if (box.size == TileSize.Small) {
             Column(
-                Modifier.fillMaxSize().padding(horizontal = Space.x1, vertical = box.padding),
+                Modifier.fillMaxSize().padding(horizontal = Space.x1, vertical = Space.x3),
                 Arrangement.SpaceBetween,
                 Alignment.CenterHorizontally,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     LoftText(digits, large)
-                    LoftText(shortDay(), type.label, color = muted)
+                    LoftText(shortDay(), type.caption, color = muted)
                 }
                 BatteryBar(Modifier.padding(horizontal = Space.x3))
             }
@@ -135,7 +138,7 @@ class ClockWidget(private val status: DeviceStatus, private val openOptions: (Ti
             status.isCharging -> colors.success
             level <= 10 -> colors.danger
             level <= 20 -> colors.warning
-            else -> colors.textPrimary
+            else -> hue
         }
         Box(
             modifier.fillMaxWidth().height(Space.x1).drawBehind {

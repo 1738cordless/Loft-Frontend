@@ -80,7 +80,7 @@
     <string name="home_continue">Continue playing</string>
     <string name="home_continue_short">Continue</string>
     <string name="home_continue_about">Your last game, one press away.</string>
-    <string name="home_continue_empty">Play something and it shows up here</string>
+    <string name="home_continue_empty">Nothing played yet</string>
 
     <string name="home_recent">Recently played</string>
     <string name="home_recent_about">The last few games you played.</string>

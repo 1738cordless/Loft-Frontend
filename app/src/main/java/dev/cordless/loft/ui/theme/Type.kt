@@ -19,8 +19,8 @@ private fun variable(font: Int, vararg weights: FontWeight) = FontFamily(
     weights.map { Font(font, it, variationSettings = FontVariation.Settings(FontVariation.weight(it.weight))) },
 )
 
-private val Manrope = variable(R.font.manrope, FontWeight.SemiBold, FontWeight.Bold)
-private val Inter = variable(R.font.inter, FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold)
+/** Rounded ends like the wordmark, but calm enough to read all day. */
+private val Nunito = variable(R.font.nunito, FontWeight.SemiBold, FontWeight.Bold, FontWeight.ExtraBold)
 
 /** The six text styles. `caption` belongs to the top screen only. */
 @Immutable
@@ -51,11 +51,11 @@ private fun style(
     lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
 )
 
-val NightType = LoftType(
-    display = style(Manrope, FontWeight.Bold, 34, 40, (-0.01).em),
-    title = style(Manrope, FontWeight.SemiBold, 24, 30, (-0.005).em),
-    headline = style(Inter, FontWeight.SemiBold, 20, 26),
-    body = style(Inter, FontWeight.Normal, 16, 22),
-    label = style(Inter, FontWeight.Medium, 14, 18),
-    caption = style(Inter, FontWeight.Medium, 12, 16, 0.01.em),
+val PuffyType = LoftType(
+    display = style(Nunito, FontWeight.ExtraBold, 32, 38, (-0.01).em),
+    title = style(Nunito, FontWeight.ExtraBold, 23, 28, (-0.005).em),
+    headline = style(Nunito, FontWeight.ExtraBold, 18, 24),
+    body = style(Nunito, FontWeight.Bold, 16, 22),
+    label = style(Nunito, FontWeight.Bold, 14, 18),
+    caption = style(Nunito, FontWeight.ExtraBold, 12, 16, 0.01.em),
 )

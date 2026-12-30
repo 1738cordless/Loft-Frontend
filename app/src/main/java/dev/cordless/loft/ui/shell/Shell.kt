@@ -13,6 +13,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -22,6 +23,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -32,12 +35,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.PointMode
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -57,22 +61,26 @@ import dev.cordless.loft.ui.components.ProvideTouch
 import dev.cordless.loft.ui.components.focusTarget
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.onTap
+import dev.cordless.loft.ui.components.puffyPanel
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.LoftTheme
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
+import dev.cordless.loft.ui.theme.SystemHues
 
 /** What the stage must keep clear of: the status row and, on two screens, the hint row. */
 val LocalStageInsets = compositionLocalOf { PaddingValues() }
+
+private val RoomForThree = 520.dp
 
 private enum class Pane { Stage, Hands, Both }
 
 @Composable
 fun LoftRoot(app: AppContainer, displayId: Int) {
     val settings by app.settings.state.collectAsState()
-    LoftTheme(reduceMotion = settings.reduceMotion) {
+    LoftTheme(settings.reduceMotion, settings.theme) {
         if (!app.isReady) {
             Box(Modifier.fillMaxSize().background(Loft.colors.bgBase))
             return@LoftTheme
@@ -130,7 +138,8 @@ private fun StagePane(app: AppContainer) {
                 .align(Alignment.BottomEnd)
                 .graphicsLayer { alpha = 1f - explaining.value }
                 .padding(horizontal = Size.marginStage)
-                .height(Size.hintRow),
+                .height(Size.hintRow)
+                .wrapContentHeight(),
         )
     }
 }
@@ -141,7 +150,7 @@ private fun HandsPane(app: AppContainer) {
     Box(Modifier.fillMaxSize()) {
         Backdrop(session.screen.tint, hingeBelow = false)
         Column(Modifier.fillMaxSize()) {
-            Dock(app, Modifier.padding(horizontal = Size.marginHands, vertical = Space.x1))
+            Box(Modifier.fillMaxWidth().padding(vertical = Space.x2), Alignment.Center) { Dock(app) }
             HandsContent(session, Modifier.weight(1f))
         }
         MenuLayer(session)
@@ -159,13 +168,13 @@ private fun SinglePane(app: AppContainer) {
                 PlaceContent(session, Modifier.weight(0.42f)) { place -> session.screenAt(place).Stage(Modifier.fillMaxSize()) }
             }
             HandsContent(session, Modifier.weight(0.58f))
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = Size.marginHands, vertical = Space.x1),
-                Arrangement.SpaceBetween,
-                Alignment.CenterVertically,
-            ) {
-                Dock(app)
-                HintRow(session.screen.hints)
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = Size.marginHands, vertical = Space.x2)) {
+                // An upright screen has room beside the dock for two hints, never for a third cut short.
+                val most = if (maxWidth < RoomForThree) 2 else 3
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    Dock(app)
+                    HintRow(session.screen.hints, most = most)
+                }
             }
         }
         StatusRow(app.status, Modifier.align(Alignment.TopCenter), Size.marginHands)
@@ -235,58 +244,52 @@ private fun MenuExplanation(session: LoftSession, shown: State<Float>) {
 }
 
 /**
- * The room behind everything: a quiet tone, wide slanted bands like rafters, and a faint wash of
- * colour from whatever is focused. The bands meet at the hinge, so two screens read as one room.
+ * What everything rests on: pearl, or near black, with a fine weave of dots. Whatever is focused lends
+ * its colour to a soft light at the hinge, so two screens read as one place.
  */
 @Composable
 private fun Backdrop(tint: Color?, hingeBelow: Boolean) {
     val colors = Loft.colors
-    val wash by animateColorAsState(
-        (tint ?: colors.bgRaised).copy(alpha = if (tint == null) 0f else Loft.artTint), Motion.enter(), label = "tint",
-    )
+    val glow by animateColorAsState((tint ?: colors.accent).copy(alpha = Loft.artTint), Motion.enter(), label = "tint")
     Box(
-        Modifier.fillMaxSize().drawBehind {
-            val far = colors.bgBase
-            val near = colors.bgRaised
-            drawRect(Brush.verticalGradient(if (hingeBelow) listOf(far, near) else listOf(near, far)))
-            drawRect(
-                Brush.verticalGradient(
-                    if (hingeBelow) listOf(wash.copy(alpha = wash.alpha * 0.35f), wash)
-                    else listOf(wash, wash.copy(alpha = wash.alpha * 0.35f)),
-                ),
-            )
-            rafters(colors.textPrimary.copy(alpha = 0.022f), hingeBelow)
+        Modifier.fillMaxSize().drawWithCache {
+            val ground = listOf(colors.skyFar, colors.skyNear)
+            val base = Brush.verticalGradient(if (hingeBelow) ground else ground.reversed())
+            val area = size
+            val pitch = DotPitch.toPx()
+            val dots = buildList {
+                var y = pitch / 2
+                var row = 0
+                while (y < area.height) {
+                    var x = if (row % 2 == 0) pitch / 2 else pitch
+                    while (x < area.width) {
+                        add(Offset(x, y))
+                        x += pitch
+                    }
+                    y += pitch / 2
+                    row++
+                }
+            }
+            val hinge = Offset(size.width / 2, if (hingeBelow) size.height * 1.15f else size.height * -0.15f)
+            onDrawBehind {
+                drawRect(base)
+                drawRect(Brush.radialGradient(listOf(glow, glow.copy(alpha = 0f)), hinge, size.width * 0.62f))
+                drawPoints(dots, PointMode.Points, colors.dots, DotSize.toPx(), StrokeCap.Round)
+            }
         },
     )
 }
 
-private fun DrawScope.rafters(color: Color, hingeBelow: Boolean) {
-    val slope = size.height * 0.6f
-    val band = size.width * 0.17f
-    for (i in 0..2) {
-        val atHinge = size.width * (0.08f + i * 0.36f)
-        val away = atHinge + if (hingeBelow) slope else -slope
-        val hingeY = if (hingeBelow) size.height else 0f
-        val farY = size.height - hingeY
-        drawPath(
-            Path().apply {
-                moveTo(atHinge, hingeY)
-                lineTo(away, farY)
-                lineTo(away + band, farY)
-                lineTo(atHinge + band, hingeY)
-                close()
-            },
-            color,
-        )
-    }
-}
+private val DotPitch = 14.dp
+private val DotSize = 1.5.dp
 
 @Composable
 private fun StatusRow(status: DeviceStatus, modifier: Modifier, margin: androidx.compose.ui.unit.Dp) {
     val colors = Loft.colors
     Row(
-        modifier.fillMaxWidth().height(Size.statusRow).padding(horizontal = margin),
-        Arrangement.spacedBy(Space.x2, Alignment.End),
+        modifier.fillMaxWidth().height(Size.statusRow).padding(horizontal = margin).wrapContentSize(Alignment.CenterEnd)
+            .puffyPanel(Radius.full).height(Space.x8).padding(horizontal = Space.x3),
+        Arrangement.spacedBy(Space.x2),
         Alignment.CenterVertically,
     ) {
         LoftIcon(
@@ -331,37 +334,37 @@ fun Battery(status: DeviceStatus, modifier: Modifier = Modifier) {
     if (status.isCharging) LoftIcon(R.drawable.ic_bolt, size = Size.iconXs, tint = tone)
 }
 
+/** A small floating pill. Every place keeps its own colour; the one you are in rests on a soft plate. */
 @Composable
 private fun Dock(app: AppContainer, modifier: Modifier = Modifier) {
     val session = app.session
     val colors = Loft.colors
     FocusOutlineHost(modifier, active = session.dockFocused && !session.menuOpen) {
-        Row(Modifier.height(Size.dock), Arrangement.spacedBy(Space.x2)) {
-            Place.dock.forEach { place ->
+        Row(
+            Modifier.puffyPanel(Radius.full).height(Size.dock).padding(horizontal = Space.x2),
+            Arrangement.spacedBy(Space.x1), Alignment.CenterVertically,
+        ) {
+            Place.dock.forEachIndexed { index, place ->
                 val here = session.dockPlace == place
-                val tone by animateColorAsState(if (here) colors.textPrimary else colors.textMuted, Motion.fast(), label = "dock")
-                val pill by animateFloatAsState(if (here) 1f else 0f, Motion.focus(Loft.reduceMotion), label = "pill")
+                val hue = SystemHues[DockHues[index % DockHues.size]]
+                val fill by animateFloatAsState(if (here) 1f else 0f, Motion.focus(Loft.reduceMotion), label = "button")
                 Box(
                     Modifier
                         .size(Size.touch, Size.dock)
-                        // Keeps the outline clear of the screen edge.
-                        .padding(vertical = Space.x1)
-                        .focusTarget(session.dockFocused && here, Radius.sm, scale = 1f)
-                        .onTap { session.onDockTap(place) }
-                        .drawBehind {
-                            val width = Space.x4.toPx() * pill
-                            val height = Size.pill.toPx()
-                            drawRoundRect(
-                                colors.textPrimary,
-                                topLeft = Offset((size.width - width) / 2, size.height - height),
-                                size = androidx.compose.ui.geometry.Size(width, height),
-                                cornerRadius = CornerRadius(height / 2),
-                                alpha = pill.coerceIn(0f, 1f),
-                            )
-                        },
+                        .onTap { session.onDockTap(place) },
                     Alignment.Center,
                 ) {
-                    LoftIcon(place.icon, size = Size.iconMd, tint = tone, description = stringResource(place.label))
+                    Box(
+                        Modifier
+                            .size(DockButton)
+                            .focusTarget(session.dockFocused && here, Radius.sm, scale = 1f, hue)
+                            .drawBehind {
+                                drawRoundRect(hue, cornerRadius = CornerRadius(Radius.sm.toPx()), alpha = PLATE * fill.coerceIn(0f, 1f))
+                            },
+                        Alignment.Center,
+                    ) {
+                        LoftIcon(place.icon, size = Size.iconMd, tint = hue, description = stringResource(place.label))
+                    }
                     if (place == Place.Settings && app.updater.updateReady) {
                         Box(
                             Modifier.align(Alignment.TopEnd).padding(Space.x2).size(Space.x2)
@@ -373,3 +376,9 @@ private fun Dock(app: AppContainer, modifier: Modifier = Modifier) {
         }
     }
 }
+
+private val DockButton = 34.dp
+private const val PLATE = 0.18f
+
+/** Places in the dock take these from the eight hues: blue, orange, slate. */
+private val DockHues = listOf(0, 4, 7)

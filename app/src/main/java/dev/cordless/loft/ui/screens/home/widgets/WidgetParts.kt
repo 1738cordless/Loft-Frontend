@@ -19,8 +19,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.screens.home.shelves.TileSize
@@ -33,44 +36,34 @@ private const val SHIMMER_ALPHA = 0.06f
 
 /** What a widget shows while it has nothing yet: its icon and one friendly line, laid out for its size. */
 @Composable
-fun Invitation(@DrawableRes icon: Int, name: String, line: String, box: TileBox) {
+fun Invitation(@DrawableRes icon: Int, hue: Color, name: String, line: String, box: TileBox) {
     val colors = Loft.colors
+    val plate = if (box.isCompact) Space.x8 else box.height.coerceAtMost(PlateMost)
     when (box.size) {
-        TileSize.Small -> IconAndName(icon, name, box)
+        TileSize.Small -> TileIcon(icon, box)
         TileSize.Wide -> Row(
-            Modifier.fillMaxSize().padding(box.padding),
-            Arrangement.spacedBy(Space.x3),
-            Alignment.CenterVertically,
+            Modifier.fillMaxSize().padding(horizontal = Space.x3), Arrangement.spacedBy(Space.x3), Alignment.CenterVertically,
         ) {
-            LoftIcon(icon, size = Size.iconMd, tint = colors.textMuted)
-            LoftText(line, Loft.type.label, Modifier.weight(1f), colors.textSecondary, maxLines = 3)
+            IconPlate(icon, hue, plate)
+            // There is no room for the name as well, and the stage says it.
+            LoftText(line, Loft.type.caption, Modifier.weight(1f), colors.textSecondary, maxLines = 3)
         }
-        TileSize.Tall -> Column(Modifier.fillMaxSize().padding(box.padding), Arrangement.SpaceBetween) {
-            LoftIcon(icon, size = Size.iconMd, tint = colors.textMuted)
-            LoftText(line, Loft.type.label, color = colors.textSecondary, maxLines = 5)
-        }
-        TileSize.Large, TileSize.Huge -> Column(Modifier.fillMaxSize().padding(box.padding), Arrangement.SpaceBetween) {
-            LoftIcon(icon, size = if (box.isCompact) Size.iconMd else Size.iconLg, tint = colors.textMuted)
-            Column(verticalArrangement = Arrangement.spacedBy(Space.x1)) {
-                LoftText(name, Loft.type.label, color = colors.textMuted)
-                LoftText(line, Loft.type.body, color = colors.textSecondary, maxLines = 3)
+        else -> Column(Modifier.fillMaxSize().padding(box.padding), Arrangement.SpaceBetween) {
+            IconPlate(icon, hue, plate)
+            Column {
+                LoftText(name, Loft.type.label, maxLines = 2)
+                LoftText(line, Loft.type.caption, color = colors.textMuted, maxLines = 3)
             }
         }
     }
 }
 
-/** The smallest tile has room for a mark and a word. */
+private val PlateMost = 44.dp
+
+/** The smallest tile is a plate of its own: one large white mark. The stage says its name. */
 @Composable
-fun IconAndName(@DrawableRes icon: Int, name: String, box: TileBox, bright: Boolean = false) {
-    val colors = Loft.colors
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = Space.x1, vertical = box.padding),
-        Arrangement.spacedBy(Space.x2, Alignment.CenterVertically),
-        Alignment.CenterHorizontally,
-    ) {
-        LoftIcon(icon, size = if (box.isCompact) Size.iconMd else Space.x8, tint = if (bright) colors.textPrimary else colors.textMuted)
-        LoftText(name, Loft.type.label, color = if (bright) colors.textPrimary else colors.textSecondary, align = TextAlign.Center)
-    }
+fun TileIcon(@DrawableRes icon: Int, box: TileBox) = Box(Modifier.fillMaxSize(), Alignment.Center) {
+    LoftIcon(icon, size = box.height * 0.5f, tint = Color.White)
 }
 
 /** A quiet block in the shape of what is on its way, with a slow, faint shimmer. */

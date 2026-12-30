@@ -1,5 +1,6 @@
 package dev.cordless.loft.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
@@ -22,18 +23,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Dp
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Size
-import kotlinx.coroutines.flow.collectLatest
+import dev.cordless.loft.ui.theme.neighbour
 import kotlin.math.abs
+import kotlinx.coroutines.flow.collectLatest
 
 /** True while a controller is in use. Touch hides every outline until the next button press. */
 val LocalPadInUse = compositionLocalOf { true }
@@ -47,6 +47,7 @@ private class OutlineState {
     var target by mutableStateOf(Rect.Zero)
     var radius by mutableStateOf(0f)
     var scale by mutableStateOf(1f)
+    var hue by mutableStateOf<Color?>(null)
 
     /** Where the outline was when focus moved, relative to where it is going. */
     private var fromRect = Rect.Zero
@@ -55,7 +56,7 @@ private class OutlineState {
     var direction = Offset.Zero
         private set
 
-    fun report(owner: Any, coords: LayoutCoordinates, radiusPx: Float, itemScale: Float) {
+    fun report(owner: Any, coords: LayoutCoordinates, radiusPx: Float, itemScale: Float, itemHue: Color?) {
         val host = host?.takeIf { it.isAttached } ?: return
         if (!coords.isAttached) return
         val rect = host.localBoundingBoxOf(coords, clipBounds = false)
@@ -76,6 +77,7 @@ private class OutlineState {
         target = grown
         radius = radiusPx
         scale = itemScale
+        hue = itemHue
     }
 
     fun release(owner: Any) {
@@ -93,7 +95,7 @@ private infix fun Rect.times(f: Float) = Rect(left * f, top * f, right * f, bott
 
 /**
  * Draws the one focus outline for everything inside it. The outline glides from item to item and
- * reshapes on the way, and its trailing edge warms while it travels. At rest it is a plain ring.
+ * reshapes on the way, and takes the colour of whatever it holds. Its two colours slide along it as it lands.
  */
 @Composable
 fun FocusOutlineHost(
@@ -103,8 +105,7 @@ fun FocusOutlineHost(
 ) {
     val state = remember { OutlineState() }
     val reduced = Loft.reduceMotion
-    val ring = Loft.colors.focusRing
-    val tail = Loft.colors.accentLamp
+    val ring by animateColorAsState(Loft.colors.ringFor(state.hue), Motion.base(), label = "outline colour")
     val visible = active && LocalPadInUse.current && state.owner != null
     val alpha by animateFloatAsState(if (visible) 1f else 0f, Motion.fast(), label = "outline alpha")
 
@@ -122,7 +123,7 @@ fun FocusOutlineHost(
                 .onGloballyPositioned { state.host = it }
                 .drawWithContent {
                     drawContent()
-                    if (alpha > 0f) drawOutline(state, ring, tail, alpha)
+                    if (alpha > 0f) drawOutline(state, ring, ring.neighbour(), alpha)
                 },
             content = content,
         )
@@ -136,14 +137,9 @@ private fun ContentDrawScope.drawOutline(state: OutlineState, ring: Color, tail:
     val gap = Size.focusGap.toPx() + stroke / 2
     val outer = rect.inflate(gap)
     val moving = abs(state.travel.value).coerceIn(0f, 1f)
-    val brush = if (moving < 0.02f || state.direction == Offset.Zero) {
-        SolidColor(ring)
-    } else {
-        val length = state.direction.getDistance()
-        val unit = state.direction / length
-        val reach = Offset(unit.x * outer.width / 2, unit.y * outer.height / 2)
-        Brush.linearGradient(listOf(lerp(ring, tail, moving), ring), outer.center - reach, outer.center + reach)
-    }
+    // Two neighbouring colours meet along the diagonal. On the way they slide across each other.
+    val slide = Offset(outer.width, outer.height) * moving
+    val brush = Brush.linearGradient(listOf(ring, ring, tail, tail), outer.topLeft + slide, outer.bottomRight + slide)
     drawRoundRect(
         brush = brush,
         topLeft = outer.topLeft,
@@ -159,7 +155,7 @@ private fun ContentDrawScope.drawOutline(state: OutlineState, ring: Color, tail:
  * item's place in the layout. [scale] is the size the item grows to when focused.
  */
 @Composable
-fun Modifier.focusTarget(focused: Boolean, radius: Dp, scale: Float = Motion.FOCUS_SCALE): Modifier {
+fun Modifier.focusTarget(focused: Boolean, radius: Dp, scale: Float = Motion.FOCUS_SCALE, hue: Color? = null): Modifier {
     val outline = LocalOutline.current ?: return this
     val density = androidx.compose.ui.platform.LocalDensity.current
     val radiusPx = with(density) { radius.toPx() }
@@ -167,13 +163,13 @@ fun Modifier.focusTarget(focused: Boolean, radius: Dp, scale: Float = Motion.FOC
     val coords = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val grow = if (Loft.reduceMotion) 1f else scale
 
-    LaunchedEffect(focused, radiusPx, grow) {
-        if (focused) coords[0]?.let { outline.report(key, it, radiusPx, grow) }
+    LaunchedEffect(focused, radiusPx, grow, hue) {
+        if (focused) coords[0]?.let { outline.report(key, it, radiusPx, grow, hue) }
     }
     DisposableEffect(outline) { onDispose { outline.release(key) } }
 
     return onGloballyPositioned {
         coords[0] = it
-        if (focused) outline.report(key, it, radiusPx, grow)
+        if (focused) outline.report(key, it, radiusPx, grow, hue)
     }
 }
