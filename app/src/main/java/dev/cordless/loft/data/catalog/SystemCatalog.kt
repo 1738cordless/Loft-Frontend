@@ -11,7 +11,7 @@ enum class PlayOn {
     @SerialName("emulator") Emulator,
 }
 
-/** One entry of systems.json. Folder names follow ES-DE, so existing game folders work unchanged. */
+/** One entry of systems.json. Folder names follow the common layout, so existing game folders work unchanged. */
 /** The icon a system wears until its own art is downloaded. */
 @Serializable
 enum class SystemMark {
