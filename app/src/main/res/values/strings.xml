@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="place_home">Home</string>
+    <string name="place_systems">Systems</string>
+    <string name="place_settings">Settings</string>
+    <string name="place_debug">Debug</string>
+
+    <string name="hint_open">Open</string>
+    <string name="hint_back">Back</string>
+    <string name="hint_options">Options</string>
+    <string name="hint_menu">Menu</string>
+    <string name="hint_change">Change</string>
+    <string name="hint_undo">Undo</string>
+    <string name="hint_done">Done</string>
+
+    <string name="quick_menu">Quick menu</string>
+    <string name="quick_settings_about">Sounds, haptics, screens and updates.</string>
+    <string name="quick_debug_about">Screens, controllers and timing, for testing Loft on your device.</string>
+    <string name="quick_swap">Swap screens</string>
+    <string name="quick_swap_about">Trade what the top and bottom screens show. L3 and R3 together do the same.</string>
+    <string name="quick_sounds">Sounds</string>
+    <string name="quick_sounds_about">Turn every interface sound on or off.</string>
+
+    <string name="value_on">On</string>
+    <string name="value_off">Off</string>
+    <string name="battery_level">Battery %1$d percent</string>
+    <string name="battery_charging">Battery %1$d percent, charging</string>
+    <string name="wifi_on">Wi-Fi connected</string>
+    <string name="wifi_none">Wi-Fi not connected</string>
+</resources>

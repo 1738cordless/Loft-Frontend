@@ -1,0 +1,96 @@
+package dev.cordless.loft.core.feedback
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.SoundPool
+import android.os.SystemClock
+import androidx.annotation.RawRes
+import dev.cordless.loft.R
+import dev.cordless.loft.core.settings.LoftSettings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlin.math.pow
+import kotlin.random.Random
+
+/** Loft's sound map. Every file is a silent placeholder until the real set is recorded. */
+enum class SoundCue(@param:RawRes val file: Int) {
+    Move(R.raw.move),
+    Edge(R.raw.move_edge),
+    Select(R.raw.select),
+    Back(R.raw.back),
+    Open(R.raw.open),
+    Close(R.raw.close),
+    ChangeTab(R.raw.change_tab),
+    Launch(R.raw.launch),
+    ToggleOn(R.raw.toggle_on),
+    ToggleOff(R.raw.toggle_off),
+    EditOn(R.raw.edit_on),
+    EditOff(R.raw.edit_off),
+    Swap(R.raw.swap_screens),
+    Error(R.raw.error),
+    Notify(R.raw.notify),
+}
+
+/** Decides which `move` sounds play while scrolling fast: every other one, a little quieter. */
+class MoveLimiter(private val fastGapMs: Long = 1000 / 12) {
+    private var last = Long.MIN_VALUE / 2
+    private var skipNext = false
+
+    /** The gain for this move, or null to stay silent. */
+    fun gainFor(now: Long): Float? {
+        val fast = now - last < fastGapMs
+        last = now
+        if (!fast) {
+            skipNext = true
+            return 1f
+        }
+        skipNext = !skipNext
+        return if (skipNext) FAST_GAIN else null
+    }
+
+    private companion object {
+        /** -4 dB. */
+        val FAST_GAIN = 10f.pow(-4f / 20f)
+    }
+}
+
+class SoundPlayer(context: Context, scope: CoroutineScope, private val settings: () -> LoftSettings) {
+    private val pool = SoundPool.Builder()
+        .setMaxStreams(6)
+        .setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_GAME)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build(),
+        )
+        .build()
+    private val loaded = java.util.concurrent.ConcurrentHashMap<SoundCue, Int>()
+    private val ready = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
+    private val limiter = MoveLimiter()
+    private var quietUntil = 0L
+
+    init {
+        pool.setOnLoadCompleteListener { _, id, status -> if (status == 0) ready += id }
+        scope.launch { SoundCue.entries.forEach { loaded[it] = pool.load(context, it.file, 1) } }
+    }
+
+    val loadedCount get() = ready.size
+
+    /** Returns true when a sound was handed to the audio system. */
+    fun play(cue: SoundCue): Boolean {
+        val now = SystemClock.uptimeMillis()
+        val current = settings()
+        if (!current.soundsOn || current.soundVolume == 0 || now < quietUntil) return false
+        val gain = if (cue == SoundCue.Move) limiter.gainFor(now) ?: return false else 1f
+        val id = loaded[cue]?.takeIf { it in ready } ?: return false
+        // Squared, so each step of the slider sounds like an even change.
+        val volume = (current.soundVolume / 10f).pow(2) * gain
+        val pitch = if (cue == SoundCue.Move) 1f + Random.nextFloat() * 0.04f - 0.02f else 1f
+        return pool.play(id, volume, volume, 1, 0, pitch) != 0
+    }
+
+    /** Nothing plays just after coming back from another app. */
+    fun hush(millis: Long = 300) {
+        quietUntil = SystemClock.uptimeMillis() + millis
+    }
+}

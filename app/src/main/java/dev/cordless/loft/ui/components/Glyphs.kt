@@ -1,0 +1,116 @@
+package dev.cordless.loft.ui.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import dev.cordless.loft.core.settings.GlyphStyle
+import dev.cordless.loft.ui.theme.Loft
+import dev.cordless.loft.ui.theme.Size
+import dev.cordless.loft.ui.theme.Space
+
+val LocalGlyphStyle = compositionLocalOf { GlyphStyle.Nintendo }
+
+enum class PadButton { A, B, X, Y, L1, R1, L2, R2, Start, Select }
+
+/**
+ * One controller button, drawn as part of a set. Actions never change with the style, only the way
+ * the button is drawn: Nintendo buttons are filled discs with cut letters, Xbox ones are outlined.
+ * Start is plus or three lines; Select is minus or two overlapping windows.
+ */
+@Composable
+fun Glyph(button: PadButton, modifier: Modifier = Modifier, color: Color = Loft.colors.textPrimary) {
+    val style = LocalGlyphStyle.current
+    val filled = style == GlyphStyle.Nintendo
+    val ink = if (filled) Loft.colors.bgBase else color
+    val isFace = button in PadButton.A..PadButton.Y
+    val isSystem = button == PadButton.Start || button == PadButton.Select
+    val letters = when (button) {
+        PadButton.L1 -> if (filled) "L" else "LB"
+        PadButton.R1 -> if (filled) "R" else "RB"
+        PadButton.L2 -> if (filled) "ZL" else "LT"
+        PadButton.R2 -> if (filled) "ZR" else "RT"
+        PadButton.Start, PadButton.Select -> ""
+        else -> button.name
+    }
+    val shape = Modifier.drawBehind {
+        val width = Size.hairline.toPx() * 1.5f
+        val corner = CornerRadius(if (isFace || isSystem) size.height / 2 else size.height * 0.3f)
+        if (filled) {
+            drawRoundRect(color, cornerRadius = corner)
+        } else {
+            drawRoundRect(
+                color,
+                topLeft = Offset(width / 2, width / 2),
+                size = androidx.compose.ui.geometry.Size(size.width - width, size.height - width),
+                cornerRadius = corner,
+                style = Stroke(width),
+            )
+        }
+        if (isSystem) {
+            val arm = size.height * 0.2f
+            fun bar(dy: Float, half: Float = arm) = drawLine(
+                ink, Offset(center.x - half, center.y + dy), Offset(center.x + half, center.y + dy), width, StrokeCap.Round,
+            )
+            when {
+                filled && button == PadButton.Start -> {
+                    bar(0f)
+                    drawLine(ink, Offset(center.x, center.y - arm), Offset(center.x, center.y + arm), width, StrokeCap.Round)
+                }
+                filled -> bar(0f)
+                button == PadButton.Start -> { bar(-arm * 0.9f); bar(0f); bar(arm * 0.9f) }
+                else -> { bar(-arm * 0.5f, arm * 0.8f); bar(arm * 0.5f, arm * 0.8f) }
+            }
+        }
+    }
+    Box(
+        modifier
+            .then(
+                if (isFace || isSystem) Modifier.size(Size.iconSm)
+                else Modifier.defaultMinSize(minWidth = Size.iconSm + Space.x2, minHeight = Size.iconSm),
+            )
+            .then(shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (letters.isNotEmpty()) {
+            LoftText(
+                letters,
+                Loft.type.caption.copy(fontWeight = FontWeight.SemiBold, letterSpacing = Loft.type.body.letterSpacing),
+                Modifier.padding(horizontal = if (isFace) Space.x1 * 0 else Space.x1),
+                color = ink,
+            )
+        }
+    }
+}
+
+/** A glyph and one verb. */
+data class Hint(val button: PadButton, val verb: UiText, val onTap: (() -> Unit)? = null)
+
+@Composable
+fun HintRow(hints: List<Hint>, modifier: Modifier = Modifier) {
+    Row(modifier, Arrangement.spacedBy(Space.x4), Alignment.CenterVertically) {
+        hints.take(3).forEach { hint ->
+            Row(
+                hint.onTap?.let { tap -> Modifier.onTap { tap() } } ?: Modifier,
+                Arrangement.spacedBy(Space.x2),
+                Alignment.CenterVertically,
+            ) {
+                Glyph(hint.button)
+                LoftText(hint.verb.get(), Loft.type.label)
+            }
+        }
+    }
+}

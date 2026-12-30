@@ -1,0 +1,30 @@
+# Planning, research and reference material: never published
+/AGENTS.md
+/CLAUDE.md
+*-prompt.md
+/docs/
+/design/
+/Loft Frontend/
+
+# Secrets and machine-specific files
+local.properties
+keystore.properties
+/keys/
+*.jks
+*.keystore
+*.p12
+
+# Build output and tools
+.gradle/
+.kotlin/
+build/
+/dist/
+*.apk
+*.aab
+*.log
+.idea/
+*.iml
+.claude/
+.DS_Store
+Thumbs.db
+/.toolchain/
