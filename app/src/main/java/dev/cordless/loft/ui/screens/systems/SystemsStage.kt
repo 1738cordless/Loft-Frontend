@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.min
 import dev.cordless.loft.R
+import dev.cordless.loft.core.launch.LaunchPreference
 import dev.cordless.loft.data.catalog.SystemEntry
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.TakeTurns
@@ -42,7 +43,7 @@ import kotlinx.coroutines.delay
 private data class Subject(val systemId: String, val gameId: String?, val index: Int, val count: Int)
 
 @Composable
-internal fun SystemsStage(state: LibraryState, modifier: Modifier) {
+internal fun SystemsStage(state: LibraryState, launchScreen: LaunchPreference, modifier: Modifier) {
     if (state.loading != Loading.Ready) {
         Box(modifier)
         return
@@ -55,7 +56,7 @@ internal fun SystemsStage(state: LibraryState, modifier: Modifier) {
         ) {
             val width = maxWidth
             val height = maxHeight
-            TakeTurns(subject, Modifier.fillMaxSize(), grow = 0.95f) { Poster(it, state, width, height) }
+            TakeTurns(subject, Modifier.fillMaxSize(), grow = 0.95f) { Poster(it, state, launchScreen, width, height) }
         }
     }
 }
@@ -69,7 +70,7 @@ private fun subjectOf(state: LibraryState): Subject? {
 }
 
 @Composable
-private fun Poster(subject: Subject, state: LibraryState, width: Dp, height: Dp) {
+private fun Poster(subject: Subject, state: LibraryState, launchScreen: LaunchPreference, width: Dp, height: Dp) {
     val entry = state.entry(subject.systemId) ?: return
     val game = subject.gameId?.let { id -> entry.games.firstOrNull { it.id == id } }
     Row(Modifier.fillMaxSize(), Arrangement.spacedBy(Space.x6), Alignment.Bottom) {
@@ -87,7 +88,7 @@ private fun Poster(subject: Subject, state: LibraryState, width: Dp, height: Dp)
             LoftText(
                 game?.title ?: entry.system.name, Loft.type.display, maxLines = if (height >= notesNeed() * 1.5f) 2 else 1,
             )
-            LoftText(facts(entry, isGame = game != null, state), Loft.type.body, color = Loft.colors.textSecondary)
+            LoftText(facts(entry, isGame = game != null, state, launchScreen), Loft.type.body, color = Loft.colors.textSecondary)
             // On one shared screen the note is the first thing to give up its line.
             if (entry.isSample && height >= notesNeed()) {
                 LoftText(
@@ -123,13 +124,13 @@ internal fun posterCover(width: Dp, height: Dp, aspect: Float): DpSize {
 }
 
 @Composable
-private fun facts(entry: SystemEntry, isGame: Boolean, state: LibraryState): String {
+private fun facts(entry: SystemEntry, isGame: Boolean, state: LibraryState, launchScreen: LaunchPreference): String {
     if (isGame) {
         return stringResource(R.string.systems_facts, entry.system.name, stringResource(R.string.systems_not_played))
     }
     val games = pluralStringResource(R.plurals.systems_games, entry.games.size, entry.games.size)
     if (LocalSingleScreen.current) return games
-    val playOn = state.prefs.of(entry.system.id).playOn ?: entry.system.playOn
+    val playOn = effectivePlatformScreen(state.prefs.of(entry.system.id).playOn, entry.system.playOn, launchScreen)
     return stringResource(R.string.systems_facts, games, stringResource(playOn.fact))
 }
 

@@ -4,6 +4,7 @@ import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.core.launch.LaunchPreference
 import dev.cordless.loft.core.settings.ThemeChoice
 import dev.cordless.loft.core.settings.GlyphStyle
 import dev.cordless.loft.core.settings.HapticLevel
@@ -187,7 +188,7 @@ class SettingsModelTest {
         host.saved = LoftSettings(secondScreen = SecondScreen.Off)
         host.secondScreenRefused = true
         host.panels = host.panels.copy(usesBoth = false)
-        assertEquals(listOf(Rows.SECOND, Rows.SWAP), ids(Section.Screens))
+        assertEquals(listOf(Rows.SECOND, Rows.SWAP, Rows.LAUNCH_SCREEN), ids(Section.Screens))
         enter(Section.Screens)
         assertEquals(PadResult.Edge, press(PadAction.Down))
         choose(-1)
@@ -196,12 +197,24 @@ class SettingsModelTest {
     }
 
     @Test
+    fun `launch screen preference cycles between Ask, Top and Bottom on dual-screen devices`() {
+        enter(Section.Screens, Rows.LAUNCH_SCREEN)
+        assertEquals(LaunchPreference.Ask, host.saved.launchScreen)
+        choose(1)
+        assertEquals(LaunchPreference.Top, host.saved.launchScreen)
+        choose(1)
+        assertEquals(LaunchPreference.Bottom, host.saved.launchScreen)
+        choose(-2)
+        assertEquals(LaunchPreference.Ask, host.saved.launchScreen)
+    }
+
+    @Test
     fun `a refused second screen can be tried again`() {
         host.secondScreenRefused = true
         enter(Section.Screens, Rows.RETRY)
         assertEquals(PadResult.Selected, press(PadAction.Open))
         assertFalse(host.secondScreenRefused)
-        assertEquals(Rows.SWAP, model.focused?.id)
+        assertEquals(Rows.LAUNCH_SCREEN, model.focused?.id)
     }
 
     @Test

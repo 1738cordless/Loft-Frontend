@@ -29,13 +29,14 @@ import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.launch.AppRef
 import dev.cordless.loft.core.launch.InstalledApps
-import dev.cordless.loft.core.launch.LaunchScreen
+import dev.cordless.loft.core.launch.LaunchPreference
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.home.LaunchMoment
+import dev.cordless.loft.ui.screens.home.label
 import dev.cordless.loft.ui.screens.home.shelves.Tile
 import dev.cordless.loft.ui.screens.home.shelves.TileSize
 import dev.cordless.loft.ui.theme.Loft
@@ -52,7 +53,7 @@ class AppWidget(
     private val apps: InstalledApps,
     private val moment: LaunchMoment,
     private val launch: (Tile) -> PadResult,
-    private val chooseScreen: (Tile, LaunchScreen) -> Unit,
+    private val chooseScreen: (Tile, LaunchPreference?) -> Unit,
 ) : LoftWidget {
     override val id = ID
     override val title = R.string.home_app
@@ -142,7 +143,14 @@ class AppWidget(
             state is WidgetState.Error -> state.problem.resolve(app.context)
             !app.roles.isDual -> kindOf(tile) ?: stringResource(R.string.home_app_opens)
             else -> {
-                val where = stringResource(if (tile.opensOn == LaunchScreen.Top) R.string.home_opens_top else R.string.home_opens_bottom)
+                val effective = tile.opensOn ?: app.settings.value.launchScreen
+                val where = stringResource(
+                    when (effective) {
+                        LaunchPreference.Ask -> R.string.home_opens_ask
+                        LaunchPreference.Top -> R.string.home_opens_top
+                        LaunchPreference.Bottom -> R.string.home_opens_bottom
+                    },
+                )
                 kindOf(tile)?.let { stringResource(R.string.home_two_facts, it, where) } ?: where
             }
         }
@@ -177,14 +185,12 @@ class AppWidget(
     }
 }
 
-fun screenRow(chosen: LaunchScreen, onChoose: (LaunchScreen) -> Unit) = RowItem.Choice(
+fun screenRow(chosen: LaunchPreference?, onChoose: (LaunchPreference?) -> Unit) = RowItem.Choice(
     "screen", text(R.string.home_open_on), text(R.string.home_open_on_about), R.drawable.ic_monitor,
-    options = LaunchScreen.entries.map { text(it.label) },
-    selected = chosen.ordinal,
-    onSelect = { onChoose(LaunchScreen.entries[it]) },
+    options = listOf(text(R.string.launch_screen_default)) + LaunchPreference.entries.map { text(it.label) },
+    selected = chosen?.let { it.ordinal + 1 } ?: 0,
+    onSelect = { index -> onChoose(if (index == 0) null else LaunchPreference.entries[index - 1]) },
 )
-
-val LaunchScreen.label get() = if (this == LaunchScreen.Top) R.string.home_screen_top else R.string.home_screen_bottom
 
 /** An app's icon with Loft's corners. A quiet block holds its place while it is read. */
 @Composable

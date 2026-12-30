@@ -29,6 +29,7 @@ import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.RowListState
 import dev.cordless.loft.ui.components.TakeTurns
+import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.onTap
 import dev.cordless.loft.ui.components.puffyPanel
 import dev.cordless.loft.ui.shell.LocalHandsActive
@@ -49,12 +50,18 @@ internal const val SHELF = "shelf/"
 internal const val GAMES = "games/"
 
 @Composable
-internal fun SystemsHands(state: LibraryState, actions: LibraryActions, detailRows: RowListState, modifier: Modifier) {
+internal fun SystemsHands(
+    state: LibraryState,
+    actions: LibraryActions,
+    detailRows: RowListState,
+    launchNote: UiText?,
+    modifier: Modifier,
+) {
     when (state.loading) {
         // The list is read in a few milliseconds, so anything drawn here would only flash.
         Loading.Waiting -> Box(modifier)
         Loading.Failed -> Failed(modifier)
-        Loading.Ready -> Library(state, actions, detailRows, modifier)
+        Loading.Ready -> Library(state, actions, detailRows, launchNote, modifier)
     }
 }
 
@@ -68,7 +75,13 @@ private fun Failed(modifier: Modifier) = Column(
 }
 
 @Composable
-private fun Library(state: LibraryState, actions: LibraryActions, detailRows: RowListState, modifier: Modifier) {
+private fun Library(
+    state: LibraryState,
+    actions: LibraryActions,
+    detailRows: RowListState,
+    launchNote: UiText?,
+    modifier: Modifier,
+) {
     val active = LocalHandsActive.current
     val level = state.level
     Box(modifier) {
@@ -82,7 +95,7 @@ private fun Library(state: LibraryState, actions: LibraryActions, detailRows: Ro
                     Levels(state, actions, active)
                 }
             },
-            top = { GameDetailHands(state, detailRows, active && level == Level.Detail, actions::finish) },
+            top = { GameDetailHands(state, detailRows, launchNote, active && level == Level.Detail, actions::finish) },
         )
         PlaceBadge(state)
     }

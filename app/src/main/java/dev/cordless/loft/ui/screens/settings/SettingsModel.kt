@@ -11,6 +11,7 @@ import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadHandler
 import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.core.launch.LaunchPreference
 import dev.cordless.loft.core.settings.GlyphStyle
 import dev.cordless.loft.core.settings.HapticLevel
 import dev.cordless.loft.core.settings.LoftSettings
@@ -277,6 +278,18 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
                     enabled = panels.usesBoth,
                 ) { host.swapScreens() },
             )
+            add(
+                RowItem.Choice(
+                    Rows.LAUNCH_SCREEN, text(R.string.settings_launch_screen), text(R.string.settings_launch_screen_about),
+                    R.drawable.ic_play, enabled = panels.usesBoth,
+                    options = listOf(
+                        text(R.string.launch_screen_ask),
+                        text(R.string.home_screen_top),
+                        text(R.string.home_screen_bottom),
+                    ),
+                    selected = host.saved.launchScreen.ordinal,
+                ) { index -> host.change { it.copy(launchScreen = LaunchPreference.entries[index]) } },
+            )
             if (refused) {
                 add(
                     RowItem.Action(
@@ -386,6 +399,7 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
         const val NO_MOTOR = "no_motor"
         const val SECOND = "second"
         const val SWAP = "swap"
+        const val LAUNCH_SCREEN = "launch_screen"
         const val RETRY = "retry"
         const val ONE_SCREEN = "one_screen"
         const val UPDATE = "update"

@@ -3,6 +3,9 @@ package dev.cordless.loft.ui.screens.systems
 import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import dev.cordless.loft.AppContainer
@@ -12,6 +15,8 @@ import dev.cordless.loft.core.device.DebugLog
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.core.launch.LaunchDecision
+import dev.cordless.loft.core.launch.LaunchScreen
 import dev.cordless.loft.core.settings.JsonStore
 import dev.cordless.loft.data.catalog.CatalogParser
 import dev.cordless.loft.data.catalog.CatalogResult
@@ -23,7 +28,10 @@ import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.RowListState
 import dev.cordless.loft.ui.components.SheetFace
+import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.text
+import dev.cordless.loft.ui.screens.home.LaunchChooser
+import dev.cordless.loft.ui.screens.home.LaunchScreenPoster
 import dev.cordless.loft.ui.screens.home.widgets.PhotoPicker
 import dev.cordless.loft.ui.screens.home.widgets.PictureStore
 import dev.cordless.loft.ui.shell.LoftScreen
@@ -43,12 +51,25 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
     private val photoPicker = PhotoPicker(app) { systemId, uri ->
         pictures.bring(uri, systemId) { name -> state.editSystem(systemId) { it.copy(cover = name) } }
     }
-    private val menus = LibraryMenus(app, state, pictures, photoPicker::open)
+    private val menus = LibraryMenus(app, state, pictures, photoPicker::open, ::launchCurrentGame)
     private val actions = LibraryActions(app, state, places, menus, ::onPad)
+
+    /** Feedback shown on a game's page after picking a launch screen, keyed by game id. */
+    private var launchNote by mutableStateOf<Pair<String, UiText>?>(null)
 
     /** What can be done on a game's own page. */
     private val detailRows = RowListState {
+        val system = state.system?.system
+        val screenValue = if (app.roles.isDual && system != null) {
+            text(effectivePlatformScreen(state.prefs.of(system.id).playOn, system.playOn, app.settings.value.launchScreen).label)
+        } else {
+            null
+        }
         listOf(
+            RowItem.Action(
+                "play", text(R.string.systems_play), text(R.string.systems_play_about), R.drawable.ic_play,
+                value = screenValue,
+            ) { launchCurrentGame() },
             RowItem.Toggle(
                 "favourite", text(R.string.systems_favourite), icon = R.drawable.ic_star,
                 isOn = state.game?.let(state::isFavourite) == true,
@@ -83,7 +104,11 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
                 hint(PadButton.B, R.string.hint_back, PadAction.Back),
             )
             else -> listOf(
-                hint(PadButton.Y, R.string.systems_favourite, PadAction.Favourite),
+                hint(
+                    PadButton.A,
+                    if (detailRows.focused?.id == "play") R.string.systems_play else R.string.hint_change,
+                    PadAction.Open,
+                ),
                 hint(PadButton.Select, R.string.hint_customize, PadAction.Sort),
                 hint(PadButton.B, R.string.hint_back, PadAction.Back),
             )
@@ -97,7 +122,7 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
         val result = when (event.action) {
             PadAction.Up, PadAction.Down, PadAction.Left, PadAction.Right -> return onDirection(event)
             PadAction.Open -> open(event)
-            PadAction.Back -> state.back()
+            PadAction.Back -> { launchNote = null; state.back() }
             PadAction.Options -> openOptions()
             PadAction.Favourite -> state.toggleFavourite()
             PadAction.PrevPage -> stepSystem(-1)
@@ -119,9 +144,60 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
     }
 
     private fun open(event: PadEvent): PadResult = when (state.level) {
-        Level.Systems -> { state.openSystem(); PadResult.Opened }
-        Level.Games -> if (state.game == null) PadResult.Edge else { state.openDetail(); PadResult.Opened }
+        Level.Systems -> { launchNote = null; state.openSystem(); PadResult.Opened }
+        Level.Games -> if (state.game == null) PadResult.Edge else {
+            launchNote = null
+            state.openDetail()
+            detailRows.focusOn("play")
+            PadResult.Opened
+        }
         Level.Detail -> detailRows.onPad(event)
+    }
+
+    private fun launchCurrentGame(): PadResult {
+        val entry = state.system ?: return PadResult.Edge
+        val game = state.game ?: return PadResult.Edge
+        val system = entry.system
+        val decision = decidePlatformLaunch(
+            isDual = app.roles.isDual,
+            global = app.settings.value.launchScreen,
+            saved = state.prefs.of(system.id).playOn,
+            catalogDefault = system.playOn,
+        )
+        return when (decision) {
+            is LaunchDecision.Ask -> {
+                val hue = state.hueOf(system.id)
+                val face = SheetFace(
+                    title = text(game.title),
+                    kicker = text(R.string.launch_ask_kicker),
+                    hue = hue,
+                    art = { size -> GameThumb(hue, system.coverAspect, size) },
+                    poster = { rowId -> LaunchScreenPoster(rowId, hue) { size -> GameThumb(hue, system.coverAspect, size) } },
+                )
+                app.session.openMenu(
+                    LaunchChooser.menu(
+                        face = face,
+                        defaultScreen = decision.defaultScreen,
+                        close = app.session::closeMenu,
+                        onPick = { screen -> finishGameLaunch(game.id, screen) },
+                    ),
+                )
+                PadResult.Opened
+            }
+            is LaunchDecision.Direct -> finishGameLaunch(game.id, decision.screen)
+            LaunchDecision.SystemDefault -> finishGameLaunch(game.id, null)
+        }
+    }
+
+    private fun finishGameLaunch(gameId: String, screen: LaunchScreen?): PadResult {
+        val note = when {
+            !app.roles.isDual -> text(R.string.systems_start_note)
+            screen == LaunchScreen.Top -> text(R.string.systems_launch_ready_top)
+            screen == LaunchScreen.Bottom -> text(R.string.systems_launch_ready_bottom)
+            else -> text(R.string.systems_launch_ready_emulator)
+        }
+        launchNote = gameId to note
+        return PadResult.Selected
     }
 
     private fun openOptions(): PadResult {
@@ -133,6 +209,7 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
     override fun details(): MenuSpec? = menus.platformPage()
 
     override fun onEnter() = places.arrive()
+    override fun onLeave() { launchNote = null }
 
     private fun stepSystem(by: Int): PadResult = when {
         state.level == Level.Detail -> PadResult.Ignored
@@ -163,12 +240,13 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
     }
 
     @Composable
-    override fun Stage(modifier: Modifier) = WithPictures { SystemsStage(state, modifier) }
+    override fun Stage(modifier: Modifier) = WithPictures { SystemsStage(state, app.settings.value.launchScreen, modifier) }
 
     @Composable
     override fun Hands(modifier: Modifier) {
         photoPicker.Register()
-        WithPictures { SystemsHands(state, actions, detailRows, modifier) }
+        val note = launchNote?.takeIf { it.first == state.game?.id }?.second
+        WithPictures { SystemsHands(state, actions, detailRows, note, modifier) }
     }
 
     @Composable

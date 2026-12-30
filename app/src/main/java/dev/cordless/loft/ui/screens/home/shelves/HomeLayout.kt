@@ -3,7 +3,7 @@ package dev.cordless.loft.ui.screens.home.shelves
 import androidx.annotation.StringRes
 import dev.cordless.loft.R
 import dev.cordless.loft.core.launch.AppRef
-import dev.cordless.loft.core.launch.LaunchScreen
+import dev.cordless.loft.core.launch.LaunchPreference
 import java.util.UUID
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -66,7 +66,8 @@ data class Tile(
     val widget: String,
     val size: TileSize = TileSize.Small,
     val app: AppRef? = null,
-    val opensOn: LaunchScreen = LaunchScreen.Top,
+    /** Null follows Loft's launch-screen setting. */
+    val opensOn: LaunchPreference? = null,
     val picture: String? = null,
 )
 
@@ -79,9 +80,13 @@ data class Shelf(
 )
 
 @Serializable
-data class HomeLayout(val version: Int = 1, val shelves: List<Shelf> = emptyList()) {
+data class HomeLayout(val version: Int = CURRENT_VERSION, val shelves: List<Shelf> = emptyList()) {
     fun tile(id: String): Tile? = shelves.firstNotNullOfOrNull { shelf -> shelf.tiles.firstOrNull { it.id == id } }
     fun shelfOf(tileId: String): Shelf? = shelves.firstOrNull { shelf -> shelf.tiles.any { it.id == tileId } }
+
+    companion object {
+        const val CURRENT_VERSION = 2
+    }
 }
 
 /** Gives a tile a new size. A shelf that is too short for it grows, so every size can always be chosen. */
@@ -100,16 +105,27 @@ fun HomeLayout.resized(tileId: String, size: TileSize): HomeLayout = copy(
 
 fun newId(): String = UUID.randomUUID().toString()
 
-/** Repairs a saved layout: unknown widgets and repeated ids are dropped, and there is always a shelf. */
+/** Repairs a saved layout: unknown widgets and repeated ids are dropped, legacy v1 defaults migrate, and there is always a shelf. */
 fun HomeLayout.repaired(knows: (Tile) -> Boolean): HomeLayout {
     val seen = mutableSetOf<String>()
+    val migrateLegacyTop = version < HomeLayout.CURRENT_VERSION
     val kept = shelves.filter { seen.add(it.id) }.map { shelf ->
         shelf.copy(
             rows = shelf.rows.coerceIn(1, MAX_ROWS),
-            tiles = shelf.tiles.filter { it.id != ADD_TILE && knows(it) && seen.add(it.id) },
+            tiles = shelf.tiles
+                .filter { it.id != ADD_TILE && knows(it) && seen.add(it.id) }
+                .map { tile ->
+                    // In v1 (0.2.0), opensOn defaulted to Top and was always written to JSON.
+                    // Clear that legacy default on upgrade so existing tiles follow Ask every time,
+                    // while preserving explicit Bottom overrides.
+                    if (migrateLegacyTop && tile.opensOn == LaunchPreference.Top) tile.copy(opensOn = null) else tile
+                },
         )
     }
-    return copy(shelves = kept.ifEmpty { listOf(Shelf(newId(), ShelfName.MyApps)) })
+    return copy(
+        version = HomeLayout.CURRENT_VERSION,
+        shelves = kept.ifEmpty { listOf(Shelf(newId(), ShelfName.MyApps)) },
+    )
 }
 
 const val MAX_ROWS = 2

@@ -3,7 +3,6 @@ package dev.cordless.loft.ui.screens.systems
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
-import dev.cordless.loft.data.catalog.PlayOn
 import dev.cordless.loft.data.catalog.SystemMark
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.OptionMark
@@ -21,6 +20,7 @@ internal class LibraryMenus(
     private val pictures: PictureStore,
     /** Asks Android for a picture for this system. False when nothing here can pick one. */
     private val choosePicture: (systemId: String) -> Boolean,
+    private val playGame: () -> PadResult,
 ) {
     /** Drawn on the stage, so it keeps its own places and never disturbs the real covers. */
     private val preview = LibraryActions(app, state, CoverPlaces(), this) { PadResult.Quiet }
@@ -51,10 +51,18 @@ internal class LibraryMenus(
     private fun gameRows(): List<RowItem> {
         val game = state.game ?: return listOf(customize())
         return buildList {
+            add(
+                RowItem.Action(
+                    "play", text(R.string.systems_play), text(R.string.systems_play_about), R.drawable.ic_play, isFeature = true,
+                ) {
+                    app.session.closeMenu()
+                    playGame()
+                },
+            )
             if (state.level != Level.Detail) {
                 add(
                     RowItem.Action(
-                        "about", text(R.string.systems_about_game), text(R.string.systems_about_game_about), R.drawable.ic_info, isFeature = true,
+                        "about", text(R.string.systems_about_game), text(R.string.systems_about_game_about), R.drawable.ic_info,
                     ) { closing(state::openDetail) },
                 )
             }
@@ -156,8 +164,11 @@ internal class LibraryMenus(
             add(
                 RowItem.Choice(
                     "screen", text(R.string.systems_play_on), text(R.string.systems_play_on_about), R.drawable.ic_monitor,
-                    options = PlayOn.entries.map { text(it.label) }, selected = (saved.playOn ?: system.playOn).ordinal,
-                ) { index -> state.editSystem(id) { it.copy(playOn = PlayOn.entries[index]) } },
+                    options = listOf(text(R.string.systems_play_default)) + PlatformScreen.entries.map { text(it.label) },
+                    selected = saved.playOn?.let { it.ordinal + 1 } ?: 0,
+                ) { index ->
+                    state.editSystem(id) { it.copy(playOn = if (index == 0) null else PlatformScreen.entries[index - 1]) }
+                },
             )
 
             add(RowItem.Header("artwork", text(R.string.systems_artwork)))

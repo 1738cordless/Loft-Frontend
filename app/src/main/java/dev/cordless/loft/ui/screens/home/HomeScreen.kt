@@ -26,9 +26,13 @@ import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.launch.AppLauncher
+import dev.cordless.loft.core.launch.AppRef
 import dev.cordless.loft.core.launch.InstalledApp
 import dev.cordless.loft.core.launch.InstalledApps
+import dev.cordless.loft.core.launch.LaunchDecision
 import dev.cordless.loft.core.launch.LaunchOutcome
+import dev.cordless.loft.core.launch.LaunchScreen
+import dev.cordless.loft.core.launch.decideAppLaunch
 import dev.cordless.loft.core.settings.JsonStore
 import dev.cordless.loft.ui.components.CursorFollows
 import dev.cordless.loft.ui.components.Hint
@@ -131,7 +135,11 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         app.main.launch(Dispatchers.Main) {
             store.awaitLoaded()
             val saved = store.state.value
-            state.load(if (saved.shelves.isEmpty()) firstLayout() else saved.repaired(widgets::knows))
+            val loaded = if (saved.shelves.isEmpty()) firstLayout() else saved.repaired(widgets::knows)
+            state.load(loaded)
+            if (saved.shelves.isNotEmpty() && saved.version < HomeLayout.CURRENT_VERSION) {
+                store.update { loaded }
+            }
             val used = state.layout.shelves.flatMap { it.tiles }.mapNotNull { it.picture }.toSet()
             app.io.launch { pictures.sweep(used) }
             snapshotFlow { subjectNow() }.collectLatest {
@@ -374,12 +382,40 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         val ref = tile.app
         if (ref == null || apps.isInstalled(ref) == false) return PadResult.Failed
         if (moment.tileId != null) return PadResult.Quiet
+        return when (val decision = decideAppLaunch(app.roles.isDual, app.settings.value.launchScreen, tile.opensOn)) {
+            is LaunchDecision.Ask -> {
+                val widget = widgets.of(tile)
+                val hue = widget.tint(tile)
+                val face = SheetFace(
+                    title = widget.name(tile),
+                    kicker = text(R.string.launch_ask_kicker),
+                    hue = hue,
+                    art = { size -> widget.Art(tile, size) },
+                    poster = { rowId -> LaunchScreenPoster(rowId, hue) { size -> widget.Art(tile, size) } },
+                )
+                app.session.openMenu(
+                    LaunchChooser.menu(
+                        face = face,
+                        defaultScreen = decision.defaultScreen,
+                        close = app.session::closeMenu,
+                        onPick = { screen -> startApp(tile, ref, screen) },
+                    ),
+                )
+                PadResult.Opened
+            }
+            is LaunchDecision.Direct -> startApp(tile, ref, decision.screen)
+            LaunchDecision.SystemDefault -> startApp(tile, ref, null)
+        }
+    }
+
+    private fun startApp(tile: Tile, ref: AppRef, screen: LaunchScreen?): PadResult {
+        if (moment.tileId != null) return PadResult.Quiet
         moment.refused = null
         moment.tileId = tile.id
         app.main.launch {
             // Long enough to see the icon rise, short enough never to feel like waiting.
             if (!app.settings.state.value.reduceMotion) delay(Motion.BASE.toLong())
-            val outcome = launcher.launch(ref, tile.opensOn)
+            val outcome = launcher.launch(ref, screen)
             if (outcome == LaunchOutcome.Started) {
                 // On one screen Android pauses Loft itself.
                 isBehindApp = app.roles.isDual

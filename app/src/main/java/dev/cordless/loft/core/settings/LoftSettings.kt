@@ -1,5 +1,6 @@
 package dev.cordless.loft.core.settings
 
+import dev.cordless.loft.core.launch.LaunchPreference
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -27,6 +28,8 @@ data class LoftSettings(
     val secondScreen: SecondScreen = SecondScreen.Auto,
     /** True when the player has swapped the screens from Loft's first guess. */
     val screensSwapped: Boolean = false,
+    /** Where apps and games open on dual-screen devices unless overridden per item or platform. */
+    val launchScreen: LaunchPreference = LaunchPreference.Ask,
     val checkForUpdates: Boolean = true,
     val lastUpdateCheck: Long = 0,
 )
