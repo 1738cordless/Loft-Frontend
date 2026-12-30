@@ -90,7 +90,7 @@ private fun Drawing(preview: Preview, model: SettingsModel, compact: Boolean) {
     val saved = model.host.saved
     BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
         when (preview) {
-            Preview.Themes -> ThemesPreview(saved.theme)
+            Preview.Themes -> ThemesPreview(saved.theme, maxHeight)
             Preview.Buttons -> ButtonsPreview(saved.glyphs, maxWidth, maxHeight)
             Preview.Motion -> MotionPreview(saved.reduceMotion)
             Preview.Level -> LevelPreview(saved.soundVolume, saved.soundsOn)

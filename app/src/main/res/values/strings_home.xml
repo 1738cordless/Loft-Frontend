@@ -24,6 +24,7 @@
     <string name="home_place_here">Place here</string>
     <string name="home_cancel">Cancel</string>
     <string name="home_see_systems">See systems</string>
+    <string name="home_see_systems_about">Browse your systems and their games.</string>
 
     <!-- A tile's menu -->
     <string name="home_move">Move</string>

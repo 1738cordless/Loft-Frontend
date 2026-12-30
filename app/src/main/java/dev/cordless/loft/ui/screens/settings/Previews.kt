@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,6 +34,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.core.settings.HapticLevel
@@ -52,15 +54,18 @@ import dev.cordless.loft.ui.theme.SystemHues
 
 /** Shiro and Kuro side by side, each drawn in its own colours. The outline sits on the one in use. */
 @Composable
-fun ThemesPreview(chosen: ThemeChoice) = Row(
+fun ThemesPreview(chosen: ThemeChoice, height: Dp) = Row(
     Modifier.widthIn(max = 304.dp), Arrangement.spacedBy(Space.x4), Alignment.CenterVertically,
 ) {
+    // A low stage keeps one line of tiles, so the cards never outgrow it.
+    val isLow = height < 176.dp
+    val card = if (isLow) Modifier.height(height - Space.x2).aspectRatio(1.4f, matchHeightConstraintsFirst = true) else Modifier.weight(1f).aspectRatio(0.8f)
     AllThemes.forEach { theme ->
         val colors = theme.colors
         val ring = Loft.colors.focusRing
         val shown by animateFloatAsState(if (theme.id == chosen) 1f else 0f, Motion.fast(), label = "chosen theme")
         Column(
-            Modifier.weight(1f).aspectRatio(0.8f).drawBehind {
+            card.drawBehind {
                 val corner = Radius.lg.toPx()
                 val stroke = Size.focusStroke.toPx()
                 val away = Size.focusGap.toPx() + stroke / 2
@@ -69,10 +74,10 @@ fun ThemesPreview(chosen: ThemeChoice) = Row(
                     ring, Offset(-away, -away), DrawSize(size.width + away * 2, size.height + away * 2),
                     CornerRadius(corner + away), Stroke(stroke), shown,
                 )
-            }.padding(Space.x3),
+            }.padding(if (isLow) Space.x2 else Space.x3),
             Arrangement.SpaceBetween,
         ) {
-            repeat(2) { line ->
+            repeat(if (isLow) 1 else 2) { line ->
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Space.x2)) {
                     repeat(2) { Box(Modifier.weight(1f).aspectRatio(1f).puffy(SystemHues[THEME_HUES[line * 2 + it]], colors, Radius.sm)) }
                 }

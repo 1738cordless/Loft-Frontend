@@ -72,7 +72,7 @@ internal fun GameCover(title: String, shortName: String, hue: Color, size: DpSiz
     if (size.width >= 72.dp * fontScale) {
         BoxCard(hue, R.drawable.ic_controller, size, modifier) {
             val isLarge = size.height >= 144.dp * fontScale
-            LoftText(title, Loft.type.label, maxLines = if (isLarge) 2 else 1)
+            LoftText(title, if (isLarge) Loft.type.label else Loft.type.caption, maxLines = 2)
             if (isLarge) LoftText(shortName, Loft.type.caption, color = Loft.colors.textMuted)
         }
     } else {

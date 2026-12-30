@@ -102,22 +102,29 @@ fun Glyph(button: PadButton, modifier: Modifier = Modifier, color: Color = Loft.
 data class Hint(val button: PadButton, val verb: UiText, val onTap: (() -> Unit)? = null)
 
 @Composable
-fun HintRow(hints: List<Hint>, modifier: Modifier = Modifier, most: Int = 3) {
+fun HintRow(hints: List<Hint>, modifier: Modifier = Modifier, isTight: Boolean = false) {
     if (hints.isEmpty()) return
+    // Screens list the most useful first; on screen the buttons always stand in the same order.
+    var shown = hints.take(3).sortedBy { it.button }.map { it to it.verb.get() }
+    // On a narrow screen a hint is left out rather than cut short.
+    while (isTight && shown.size > 1 && shown.sumOf { HINT_ALONE + it.second.length } > TIGHT_ROOM) shown = shown.dropLast(1)
     Row(
         modifier.puffyPanel(Radius.full).height(Space.x8 + Space.x1).padding(horizontal = Space.x3),
         Arrangement.spacedBy(Space.x4), Alignment.CenterVertically,
     ) {
-        // Screens list the most useful first; on screen the buttons always stand in the same order.
-        hints.take(3).sortedBy { it.button }.take(most).forEach { hint ->
+        shown.forEach { (hint, verb) ->
             Row(
                 hint.onTap?.let { tap -> Modifier.onTap { tap() } } ?: Modifier,
                 Arrangement.spacedBy(Space.x2),
                 Alignment.CenterVertically,
             ) {
                 Glyph(hint.button, color = if (hint.button == PadButton.A) Loft.colors.focusRing else Loft.colors.textPrimary)
-                LoftText(hint.verb.get(), Loft.type.label)
+                LoftText(verb, Loft.type.label)
             }
         }
     }
 }
+
+/** Widths counted in letters: what a glyph and its gaps take, and what fits beside the dock. */
+private const val HINT_ALONE = 6
+private const val TIGHT_ROOM = 26

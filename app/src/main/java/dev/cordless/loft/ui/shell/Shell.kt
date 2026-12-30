@@ -62,6 +62,7 @@ import dev.cordless.loft.ui.components.focusTarget
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.onTap
 import dev.cordless.loft.ui.components.puffyPanel
+import dev.cordless.loft.ui.components.softBottom
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.LoftTheme
 import dev.cordless.loft.ui.theme.Motion
@@ -167,13 +168,12 @@ private fun SinglePane(app: AppContainer) {
             CompositionLocalProvider(LocalStageInsets provides PaddingValues(top = Size.statusRow)) {
                 PlaceContent(session, Modifier.weight(0.42f)) { place -> session.screenAt(place).Stage(Modifier.fillMaxSize()) }
             }
-            HandsContent(session, Modifier.weight(0.58f))
+            HandsContent(session, Modifier.weight(0.58f).softBottom())
             BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = Size.marginHands, vertical = Space.x2)) {
-                // An upright screen has room beside the dock for two hints, never for a third cut short.
-                val most = if (maxWidth < RoomForThree) 2 else 3
+                val isTight = maxWidth < RoomForThree
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Dock(app)
-                    HintRow(session.screen.hints, most = most)
+                    HintRow(session.screen.hints, isTight = isTight)
                 }
             }
         }

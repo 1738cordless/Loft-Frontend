@@ -132,6 +132,18 @@ fun Modifier.softTop(isScrolled: () -> Boolean): Modifier = this
         }
     }
 
+/** The same at the lower edge, for lists that run on behind the dock of a single screen. */
+fun Modifier.softBottom(): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val depth = Size.gap.toPx()
+        drawRect(
+            Brush.verticalGradient(listOf(Color.Black, Color.Transparent), size.height - depth, size.height),
+            Offset(0f, size.height - depth), androidx.compose.ui.geometry.Size(size.width, depth), blendMode = BlendMode.DstIn,
+        )
+    }
+
 /** Reports any finger on the screen, so focus outlines step aside while touch is in use. */
 val LocalOnTouch = staticCompositionLocalOf<() -> Unit> { {} }
 

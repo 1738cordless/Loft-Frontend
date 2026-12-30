@@ -57,16 +57,18 @@ class ClockWidget(private val status: DeviceStatus, private val openOptions: (Ti
         val muted = Loft.colors.textSecondary
         val large = if (box.isCompact) type.headline else type.title
         if (box.size == TileSize.Small) {
+            // The battery bar is the first to give up its line when the tile gets small.
+            val hasBar = box.height >= 72.dp * LocalDensity.current.fontScale
             Column(
-                Modifier.fillMaxSize().padding(horizontal = Space.x1, vertical = Space.x3),
-                Arrangement.SpaceBetween,
+                Modifier.fillMaxSize().padding(horizontal = Space.x1, vertical = if (hasBar) Space.x3 else Space.x1),
+                if (hasBar) Arrangement.SpaceBetween else Arrangement.Center,
                 Alignment.CenterHorizontally,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    LoftText(digits, large)
+                    LoftText(digits, if (hasBar) large else type.headline)
                     LoftText(shortDay(), type.caption, color = muted)
                 }
-                BatteryBar(Modifier.padding(horizontal = Space.x3))
+                if (hasBar) BatteryBar(Modifier.padding(horizontal = Space.x3))
             }
             return
         }

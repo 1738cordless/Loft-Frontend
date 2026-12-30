@@ -35,6 +35,7 @@ import dev.cordless.loft.ui.theme.SystemHues
 abstract class PlayWidget(@param:StringRes protected val invitation: Int, private val goToSystems: () -> PadResult) : LoftWidget {
     override fun state(tile: Tile) = WidgetState.Empty(text(invitation))
     override fun verb(tile: Tile) = text(R.string.home_see_systems)
+    override fun verbAbout(tile: Tile) = text(R.string.home_see_systems_about)
     override fun open(tile: Tile) = goToSystems()
 
     @Composable

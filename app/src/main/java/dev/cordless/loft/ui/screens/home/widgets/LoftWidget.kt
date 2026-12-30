@@ -58,6 +58,9 @@ interface LoftWidget {
 
     /** The verb for A, or null when the widget only has options. */
     fun verb(tile: Tile): UiText?
+
+    /** One line under the verb in the menu. A widget that is not ready has nothing true to say. */
+    fun verbAbout(tile: Tile): UiText? = text(about).takeIf { state(tile) == WidgetState.Ready }
     fun open(tile: Tile): PadResult
 
     /** Rows of its own in the tile's menu, between moving and removing. */

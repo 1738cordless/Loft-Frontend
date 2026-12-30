@@ -22,7 +22,6 @@ import dev.cordless.loft.ui.screens.home.shelves.withTile
 import dev.cordless.loft.ui.screens.home.shelves.withoutShelf
 import dev.cordless.loft.ui.screens.home.shelves.withoutTile
 import dev.cordless.loft.ui.screens.home.widgets.HomeWidgets
-import dev.cordless.loft.ui.screens.home.widgets.WidgetState
 
 /** The menus X opens. Rows are built from the layout as it is now, so every value is current. */
 class HomeMenus(
@@ -53,8 +52,7 @@ class HomeMenus(
         widget.verb(tile)?.let { verb ->
             // A picture that is already chosen has its own, clearer row for changing it.
             if (tile.picture == null) {
-                val about = text(widget.about).takeIf { widget.state(tile) == WidgetState.Ready }
-                add(RowItem.Action("open", verb, about, R.drawable.ic_external) { closing { widget.open(tile) } })
+                add(RowItem.Action("open", verb, widget.verbAbout(tile), R.drawable.ic_external) { closing { widget.open(tile) } })
             }
         }
         add(
