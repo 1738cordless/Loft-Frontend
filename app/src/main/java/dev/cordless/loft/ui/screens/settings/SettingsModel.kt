@@ -292,8 +292,9 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
 
     private fun updateRows() = listOf(
         RowItem.Action(
-            Rows.UPDATE, text(R.string.settings_update), text(R.string.settings_update_about), R.drawable.ic_download,
-            value = text(host.version), goesDeeper = true,
+            Rows.UPDATE, text(if (host.updateReady) R.string.settings_update_ready else R.string.settings_update),
+            text(R.string.settings_update_about), R.drawable.ic_download,
+            value = text(host.newVersion ?: host.version), goesDeeper = true,
         ) { visit(Place.Update) },
         RowItem.Toggle(
             Rows.AUTO_CHECK, text(R.string.settings_auto_check), text(R.string.settings_auto_check_about), R.drawable.ic_clock,

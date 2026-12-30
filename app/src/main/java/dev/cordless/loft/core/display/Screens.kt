@@ -49,16 +49,16 @@ data class ScreenRoles(val stageId: Int, val handsId: Int?) {
 
 /**
  * Picks the stage (top) and the hands (bottom). Display ids and "primary" say nothing about which
- * panel is on top, so this is only a first guess: the larger panel. [swapped] is the player's answer.
+ * panel is on top, so this is only a first guess: the larger panel, or Android's default one when they
+ * match. The guess never depends on which screen Loft was opened from. [swapped] is the player's answer.
  */
 fun assignRoles(screens: List<ScreenInfo>, mainId: Int, allowSecond: Boolean, swapped: Boolean): ScreenRoles {
     val main = screens.firstOrNull { it.id == mainId }
     val other = screens.firstOrNull { it.id != mainId && !it.isPrivate && !it.isExternal }
     if (!allowSecond || main == null || other == null) return ScreenRoles(mainId, null)
-    val otherIsLarger = other.areaInches > main.areaInches * 1.05f
-    val stage = if (otherIsLarger != swapped) other else main
-    val hands = if (stage === main) other else main
-    return ScreenRoles(stage.id, hands.id)
+    val (first, second) = listOf(main, other).sortedBy { it.id }
+    val secondIsLarger = second.areaInches > first.areaInches * 1.05f
+    return if (secondIsLarger != swapped) ScreenRoles(second.id, first.id) else ScreenRoles(first.id, second.id)
 }
 
 class Screens(context: Context) {

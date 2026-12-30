@@ -24,7 +24,7 @@ private class FakeHost : SettingsHost {
     override var saved = LoftSettings()
     override val version = "0.1.0 (3)"
     override val lastChecked: UiText = text("never")
-    override var updateReady = false
+    override var newVersion: String? = null
     override var showsDebug = true
     override var canVibrate = true
     override var panels = Panels(PanelShape(16f / 9, 5f), PanelShape(1.15f, 3f), usesBoth = true, stageOnTop = true)

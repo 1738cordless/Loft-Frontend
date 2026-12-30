@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shelves -->
+    <string name="home_shelf_right_now">Right now</string>
+    <string name="home_shelf_my_apps">My apps</string>
+    <string name="home_shelf_favourites">Favourites</string>
+    <string name="home_shelf_quick_picks">Quick picks</string>
+    <string name="home_shelf_tonight">Tonight</string>
+    <string name="home_shelf_widgets">Widgets</string>
+    <string name="home_shelf_watch_and_listen">Watch and listen</string>
+    <string name="home_shelf_tools">Tools</string>
+
+    <!-- Sizes -->
+    <string name="home_size_small">Small</string>
+    <string name="home_size_tall">Tall</string>
+    <string name="home_size_wide">Wide</string>
+    <string name="home_size_large">Large</string>
+    <string name="home_size_huge">Extra large</string>
+
+    <!-- Buttons -->
+    <string name="home_add">Add</string>
+    <string name="home_remove">Remove</string>
+    <string name="home_choose">Choose</string>
+    <string name="home_place_here">Place here</string>
+    <string name="home_cancel">Cancel</string>
+    <string name="home_see_systems">See systems</string>
+
+    <!-- A tile's menu -->
+    <string name="home_move">Move</string>
+    <string name="home_move_about">Pick it up and carry it along the shelf or to another one.</string>
+    <string name="home_size">Size</string>
+    <string name="home_size_about">Bigger tiles show more, not larger text. A short shelf only has room for some sizes.</string>
+    <string name="home_open_on">Open on</string>
+    <string name="home_open_on_about">Which screen this app opens on. The other one keeps showing Loft.</string>
+    <string name="home_screen_top">Top screen</string>
+    <string name="home_screen_bottom">Bottom screen</string>
+    <string name="home_change_picture">Change picture</string>
+    <string name="home_change_picture_about">Pick another picture or GIF, up to 8 MB.</string>
+    <string name="home_shelf_options">Shelf</string>
+    <string name="home_shelf_options_about">Name, height and place of the shelf this stands on.</string>
+    <string name="home_remove_about">Take this off the shelf. Press Y afterwards to bring it back.</string>
+
+    <!-- A shelf's menu -->
+    <string name="home_shelf_name">Name</string>
+    <string name="home_shelf_name_about">What this shelf is called.</string>
+    <string name="home_shelf_height">Height</string>
+    <string name="home_shelf_height_about">A tall shelf holds large tiles, with small ones stacked beside them.</string>
+    <string name="home_shelf_short">Short</string>
+    <string name="home_shelf_tall">Tall</string>
+    <string name="home_shelf_up">Move up</string>
+    <string name="home_shelf_up_about">Trade places with the shelf above.</string>
+    <string name="home_shelf_down">Move down</string>
+    <string name="home_shelf_down_about">Trade places with the shelf below.</string>
+    <string name="home_shelf_new">Add a shelf</string>
+    <string name="home_shelf_new_about">Put an empty shelf under this one.</string>
+    <string name="home_shelf_remove">Remove shelf</string>
+    <string name="home_shelf_remove_about">Take away this shelf and everything on it. Press Y afterwards to bring it back.</string>
+
+    <!-- Adding -->
+    <string name="home_add_to">Add to %1$s</string>
+    <string name="home_add_about">Widgets, pictures and the apps on this device.</string>
+    <string name="home_widgets">Widgets</string>
+    <string name="home_apps">Apps</string>
+    <string name="home_apps_about">Apps on this device that you can open from a shelf.</string>
+    <string name="home_no_apps">No other apps on this device yet. Install one and it shows up here.</string>
+    <string name="home_on_this_shelf">On this shelf</string>
+
+    <!-- Widgets -->
+    <string name="home_clock">Clock and battery</string>
+    <string name="home_clock_about">The time, the day and how much battery is left.</string>
+    <string name="home_percent">%1$d%%</string>
+    <string name="home_battery">%1$d%% battery</string>
+    <string name="home_battery_charging">%1$d%% battery, charging</string>
+    <string name="home_two_facts">%1$s · %2$s</string>
+
+    <string name="home_systems">Systems</string>
+    <string name="home_systems_about">Browse your games by the system they were made for.</string>
+    <string name="home_systems_short">Browse games</string>
+
+    <string name="home_continue">Continue playing</string>
+    <string name="home_continue_short">Continue</string>
+    <string name="home_continue_about">Your last game, one press away.</string>
+    <string name="home_continue_empty">Play something and it shows up here</string>
+
+    <string name="home_recent">Recently played</string>
+    <string name="home_recent_about">The last few games you played.</string>
+    <string name="home_recent_empty">Games you play line up here</string>
+
+    <string name="home_playtime">Playtime</string>
+    <string name="home_playtime_about">How long you have played this week, day by day.</string>
+    <string name="home_playtime_empty">No play time yet this week</string>
+    <string name="home_this_week">This week</string>
+
+    <string name="home_picture">Picture or GIF</string>
+    <string name="home_picture_short">Picture</string>
+    <string name="home_picture_about">One of your own pictures. GIFs move while you are here.</string>
+    <string name="home_picture_choose">Choose a picture</string>
+    <string name="home_picture_copying">Copying your picture…</string>
+    <string name="home_picture_problem_short">Try again</string>
+    <string name="home_picture_too_big">Over 8 MB. Choose a smaller one.</string>
+    <string name="home_picture_unreadable">Couldn\'t open it. Choose another picture.</string>
+    <string name="home_picture_no_picker">No app here can pick pictures.</string>
+
+    <string name="home_app">App</string>
+    <string name="home_app_about">Opens this app.</string>
+    <string name="home_app_opens">Ready to open.</string>
+    <string name="home_opens_top">Opens on the top screen</string>
+    <string name="home_opens_bottom">Opens on the bottom screen</string>
+    <string name="home_app_missing">This app isn\'t installed any more. Press X to take it off the shelf.</string>
+    <!-- One word: it has to fit a 60 dp tile. -->
+    <string name="home_app_missing_word">Missing</string>
+    <string name="home_app_missing_short">Not installed</string>
+    <string name="home_app_refused">Couldn\'t open this app. Try opening it from Android once.</string>
+</resources>

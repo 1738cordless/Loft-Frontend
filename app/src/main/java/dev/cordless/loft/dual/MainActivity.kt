@@ -3,6 +3,7 @@ package dev.cordless.loft.dual
 import android.app.ActivityOptions
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -12,6 +13,9 @@ import kotlinx.coroutines.launch
 
 /** Loft itself. On dual-screen devices it also opens [SecondScreenActivity] on the other display. */
 class MainActivity : LoftActivity() {
+    private var shownAt = 0L
+    private var isBehindApp = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         app.mainDisplayId = screenId
         super.onCreate(savedInstanceState)
@@ -28,6 +32,7 @@ class MainActivity : LoftActivity() {
 
     override fun onStart() {
         super.onStart()
+        shownAt = SystemClock.uptimeMillis()
         app.mainDisplayId = screenId
         app.feedback.sounds.hush()
         app.updater.checkIfDue()
@@ -35,8 +40,11 @@ class MainActivity : LoftActivity() {
 
     override fun onStop() {
         super.onStop()
+        // Some apps close one of their pages and open the next, and Loft shows for a moment in between.
+        val wasGlimpse = isBehindApp && SystemClock.uptimeMillis() - shownAt < GLIMPSE
+        isBehindApp = app.keepSecondScreen || wasGlimpse
         // Leaving Loft leaves both screens, unless Loft itself just opened something on this one.
-        if (!isChangingConfigurations && !app.keepSecondScreen) SecondScreenActivity.close()
+        if (!isChangingConfigurations && !isBehindApp) SecondScreenActivity.close()
         app.keepSecondScreen = false
     }
 
@@ -51,5 +59,9 @@ class MainActivity : LoftActivity() {
             DebugLog.add("Screens", "display $displayId refused Loft: ${e.message}")
             app.secondScreenRefused = true
         }
+    }
+
+    private companion object {
+        const val GLIMPSE = 1500L
     }
 }

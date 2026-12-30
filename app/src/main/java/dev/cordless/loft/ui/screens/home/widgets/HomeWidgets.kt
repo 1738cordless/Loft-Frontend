@@ -1,0 +1,38 @@
+package dev.cordless.loft.ui.screens.home.widgets
+
+import dev.cordless.loft.core.launch.AppRef
+import dev.cordless.loft.ui.screens.home.shelves.HomeLayout
+import dev.cordless.loft.ui.screens.home.shelves.Shelf
+import dev.cordless.loft.ui.screens.home.shelves.ShelfName
+import dev.cordless.loft.ui.screens.home.shelves.Tile
+import dev.cordless.loft.ui.screens.home.shelves.TileSize
+import dev.cordless.loft.ui.screens.home.shelves.newId
+
+/** Every kind of thing a shelf can hold. [gallery] is what the "Add" screen offers, in order. */
+class HomeWidgets(val gallery: List<LoftWidget>, private val appWidget: LoftWidget) {
+    private val byId = (gallery + appWidget).associateBy { it.id }
+
+    fun of(tile: Tile): LoftWidget = byId.getValue(tile.widget)
+    fun knows(tile: Tile): Boolean = tile.widget in byId && (tile.widget != appWidget.id || tile.app != null)
+    fun sizesOf(tile: Tile): List<TileSize> = of(tile).sizes
+
+    fun newTile(widget: LoftWidget) = Tile(newId(), widget.id, widget.firstSize)
+    fun newTile(app: AppRef) = Tile(newId(), appWidget.id, appWidget.firstSize, app = app)
+}
+
+/** What Home looks like before anyone has touched it. */
+fun firstLayout() = HomeLayout(
+    shelves = listOf(
+        Shelf(
+            newId(), ShelfName.RightNow, rows = 2,
+            tiles = listOf(
+                Tile(newId(), "continue_playing", TileSize.Large),
+                Tile(newId(), "clock", TileSize.Small),
+                Tile(newId(), "playtime", TileSize.Wide),
+                Tile(newId(), "systems", TileSize.Small),
+                Tile(newId(), "picture", TileSize.Large),
+            ),
+        ),
+        Shelf(newId(), ShelfName.MyApps),
+    ),
+)

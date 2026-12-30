@@ -52,7 +52,10 @@ class LoftSession(private val app: AppContainer) {
     var presses by mutableIntStateOf(0)
         private set
 
-    private var cameFrom: Place? = null
+    private var cameFrom by mutableStateOf<Place?>(null)
+
+    /** The dock item that is lit: this place, or the one it was opened from. */
+    val dockPlace: Place get() = if (place.inDock) place else cameFrom ?: Place.Home
     private var lastResult = PadResult.Quiet
 
     /** Set by the activity host: where the dock sits decides which way leads to it. */
@@ -115,7 +118,7 @@ class LoftSession(private val app: AppContainer) {
     }
 
     private fun stepPlace(by: Int): PadResult {
-        val here = Place.dock.indexOf(place).takeIf { it >= 0 } ?: Place.dock.indexOf(cameFrom ?: Place.Home)
+        val here = Place.dock.indexOf(dockPlace)
         val next = Place.dock.getOrNull(here + by) ?: return PadResult.Edge
         show(next)
         return PadResult.TabChanged

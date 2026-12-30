@@ -54,10 +54,12 @@
 
     <!-- Updates -->
     <string name="settings_update">Loft version</string>
+    <string name="settings_update_ready">New version</string>
     <string name="settings_update_about">See what is new, look for a newer version and install it.</string>
     <string name="settings_auto_check">Check automatically</string>
     <string name="settings_auto_check_about">Loft looks for a newer version when it opens. It never installs anything without asking you.</string>
     <string name="settings_last_checked">Last checked %1$s</string>
+    <string name="settings_last_checked_now">Last checked just now</string>
     <string name="settings_never_checked">Not checked yet</string>
     <string name="settings_build">Build %1$s</string>
 

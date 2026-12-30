@@ -33,7 +33,8 @@ interface SettingsHost {
     val saved: LoftSettings
     val version: String
     val lastChecked: UiText
-    val updateReady: Boolean
+    val newVersion: String?
+    val updateReady: Boolean get() = newVersion != null
     val showsDebug: Boolean
     val canVibrate: Boolean
     val panels: Panels
@@ -63,14 +64,16 @@ class AppSettingsHost(private val app: AppContainer) : SettingsHost {
     override val version: String = BuildConfig.VERSION_NAME
     override val showsDebug = BuildConfig.DEV_TOOLS
     override val canVibrate get() = app.feedback.haptics.isSupported
-    override val updateReady get() = app.updater.updateReady
+    override val newVersion get() = app.updater.newVersion
     override val secondScreenRefused get() = app.secondScreenRefused
 
     override val lastChecked: UiText
         get() {
             val at = saved.lastUpdateCheck
             if (at <= 0) return text(R.string.settings_never_checked)
-            val ago = DateUtils.getRelativeTimeSpanString(at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
+            val now = System.currentTimeMillis()
+            if (now - at < DateUtils.MINUTE_IN_MILLIS) return text(R.string.settings_last_checked_now)
+            val ago = DateUtils.getRelativeTimeSpanString(at, now, DateUtils.MINUTE_IN_MILLIS)
             return text(R.string.settings_last_checked, ago.toString())
         }
 

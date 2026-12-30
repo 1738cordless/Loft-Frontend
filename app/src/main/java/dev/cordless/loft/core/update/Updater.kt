@@ -40,6 +40,9 @@ class Updater internal constructor(private val main: CoroutineScope, parts: Upda
     var updateReady by mutableStateOf(false)
         private set
 
+    /** The newer version that is known, if any. */
+    val newVersion: String? get() = if (updateReady) store.memory.known?.versionName else null
+
     var publicCopy by mutableStateOf(PublicCopy.None)
         private set
 

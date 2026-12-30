@@ -36,8 +36,12 @@ class AssignRolesTest {
     }
 
     @Test
-    fun `equal panels keep the main screen as the stage`() {
-        assertEquals(ScreenRoles(1, 0), assignRoles(listOf(screen(0, 4f), screen(1, 4f)), 1, true, swapped = false))
+    fun `equal panels keep their roles whichever one Loft opened on`() {
+        val twins = listOf(screen(0, 4f), screen(1, 4f))
+        for (main in 0..1) {
+            assertEquals(ScreenRoles(0, 1), assignRoles(twins, main, true, swapped = false))
+            assertEquals(ScreenRoles(1, 0), assignRoles(twins, main, true, swapped = true))
+        }
     }
 
     @Test

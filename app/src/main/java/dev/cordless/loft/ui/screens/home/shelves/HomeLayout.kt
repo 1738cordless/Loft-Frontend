@@ -1,0 +1,90 @@
+package dev.cordless.loft.ui.screens.home.shelves
+
+import androidx.annotation.StringRes
+import dev.cordless.loft.R
+import dev.cordless.loft.core.launch.AppRef
+import dev.cordless.loft.core.launch.LaunchScreen
+import kotlinx.serialization.Serializable
+import java.util.UUID
+
+/** How many shelf cells a tile covers. */
+@Serializable
+enum class TileSize(val cols: Int, val rows: Int, @param:StringRes val label: Int) {
+    Small(1, 1, R.string.home_size_small),
+    Tall(1, 2, R.string.home_size_tall),
+    Wide(2, 1, R.string.home_size_wide),
+    Large(2, 2, R.string.home_size_large),
+    Huge(4, 2, R.string.home_size_huge),
+    ;
+
+    val cells get() = cols * rows
+
+    /** The largest of [supported] that stands on a shelf [rows] tall without being wider than this. */
+    fun fittedTo(rows: Int, supported: List<TileSize>): TileSize {
+        if (this in supported && this.rows <= rows) return this
+        val standing = supported.filter { it.rows <= rows }
+        return standing.filter { it.cols <= cols }.maxByOrNull { it.cells }
+            ?: standing.minByOrNull { it.cells }
+            ?: Small
+    }
+}
+
+/** Until Loft has its own keyboard, a shelf picks its name from these. */
+@Serializable
+enum class ShelfName(@param:StringRes val label: Int) {
+    RightNow(R.string.home_shelf_right_now),
+    MyApps(R.string.home_shelf_my_apps),
+    Favourites(R.string.home_shelf_favourites),
+    QuickPicks(R.string.home_shelf_quick_picks),
+    Tonight(R.string.home_shelf_tonight),
+    Widgets(R.string.home_shelf_widgets),
+    WatchAndListen(R.string.home_shelf_watch_and_listen),
+    Tools(R.string.home_shelf_tools),
+}
+
+/**
+ * One thing on a shelf. [size] is what the player asked for: on a short shelf a large tile is drawn
+ * smaller, and it is large again when the shelf grows back.
+ */
+@Serializable
+data class Tile(
+    val id: String,
+    val widget: String,
+    val size: TileSize = TileSize.Small,
+    val app: AppRef? = null,
+    val opensOn: LaunchScreen = LaunchScreen.Top,
+    val picture: String? = null,
+)
+
+@Serializable
+data class Shelf(
+    val id: String,
+    val name: ShelfName = ShelfName.QuickPicks,
+    val rows: Int = 1,
+    val tiles: List<Tile> = emptyList(),
+)
+
+@Serializable
+data class HomeLayout(val version: Int = 1, val shelves: List<Shelf> = emptyList()) {
+    fun tile(id: String): Tile? = shelves.firstNotNullOfOrNull { shelf -> shelf.tiles.firstOrNull { it.id == id } }
+    fun shelfOf(tileId: String): Shelf? = shelves.firstOrNull { shelf -> shelf.tiles.any { it.id == tileId } }
+}
+
+fun newId(): String = UUID.randomUUID().toString()
+
+/** Repairs a saved layout: unknown widgets and repeated ids are dropped, and there is always a shelf. */
+fun HomeLayout.repaired(knows: (Tile) -> Boolean): HomeLayout {
+    val seen = mutableSetOf<String>()
+    val kept = shelves.filter { seen.add(it.id) }.map { shelf ->
+        shelf.copy(
+            rows = shelf.rows.coerceIn(1, MAX_ROWS),
+            tiles = shelf.tiles.filter { it.id != ADD_TILE && knows(it) && seen.add(it.id) },
+        )
+    }
+    return copy(shelves = kept.ifEmpty { listOf(Shelf(newId(), ShelfName.MyApps)) })
+}
+
+const val MAX_ROWS = 2
+
+/** The "Add" tile at the end of every shelf. It is placed by the packer and never saved. */
+const val ADD_TILE = "add"

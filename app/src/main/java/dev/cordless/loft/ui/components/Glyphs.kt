@@ -102,7 +102,8 @@ data class Hint(val button: PadButton, val verb: UiText, val onTap: (() -> Unit)
 @Composable
 fun HintRow(hints: List<Hint>, modifier: Modifier = Modifier) {
     Row(modifier, Arrangement.spacedBy(Space.x4), Alignment.CenterVertically) {
-        hints.take(3).forEach { hint ->
+        // Screens list the most useful first; on screen the buttons always stand in the same order.
+        hints.take(3).sortedBy { it.button }.forEach { hint ->
             Row(
                 hint.onTap?.let { tap -> Modifier.onTap { tap() } } ?: Modifier,
                 Arrangement.spacedBy(Space.x2),

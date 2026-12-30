@@ -1,0 +1,179 @@
+package dev.cordless.loft.ui.screens.home.widgets
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import dev.cordless.loft.AppContainer
+import dev.cordless.loft.R
+import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.core.launch.AppRef
+import dev.cordless.loft.core.launch.InstalledApps
+import dev.cordless.loft.core.launch.LaunchScreen
+import dev.cordless.loft.ui.components.LoftIcon
+import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.RowItem
+import dev.cordless.loft.ui.components.UiText
+import dev.cordless.loft.ui.components.text
+import dev.cordless.loft.ui.screens.home.LaunchMoment
+import dev.cordless.loft.ui.screens.home.shelves.Tile
+import dev.cordless.loft.ui.screens.home.shelves.TileSize
+import dev.cordless.loft.ui.theme.Loft
+import dev.cordless.loft.ui.theme.Motion
+import dev.cordless.loft.ui.theme.Radius
+import dev.cordless.loft.ui.theme.Size
+import dev.cordless.loft.ui.theme.Space
+import dev.cordless.loft.ui.theme.SystemHues
+
+/** An installed app. */
+class AppWidget(
+    private val app: AppContainer,
+    private val apps: InstalledApps,
+    private val moment: LaunchMoment,
+    private val launch: (Tile) -> PadResult,
+    private val chooseScreen: (Tile, LaunchScreen) -> Unit,
+) : LoftWidget {
+    override val id = ID
+    override val title = R.string.home_app
+    override val about = R.string.home_app_about
+    override val icon = R.drawable.ic_app
+    override val sizes = listOf(TileSize.Small, TileSize.Wide)
+    override val firstSize = TileSize.Small
+    override val hue = SystemHues[0]
+
+    override fun state(tile: Tile): WidgetState {
+        val ref = tile.app ?: return WidgetState.Error(text(R.string.home_app_missing))
+        return when {
+            moment.refused == tile.id -> WidgetState.Error(text(R.string.home_app_refused))
+            apps.isInstalled(ref) == false -> WidgetState.Error(text(R.string.home_app_missing))
+            else -> WidgetState.Ready
+        }
+    }
+
+    override fun name(tile: Tile): UiText = text(labelOf(tile))
+    override fun tint(tile: Tile) = tile.app?.let(apps::tintOf)
+    override fun verb(tile: Tile) = text(R.string.hint_open)
+    override fun open(tile: Tile) = launch(tile)
+
+    override fun options(tile: Tile): List<RowItem> {
+        if (!app.roles.isDual) return emptyList()
+        return listOf(
+            RowItem.Choice(
+                "screen", text(R.string.home_open_on), text(R.string.home_open_on_about), R.drawable.ic_monitor,
+                options = LaunchScreen.entries.map { text(it.label) },
+                selected = tile.opensOn.ordinal,
+                onSelect = { chooseScreen(tile, LaunchScreen.entries[it]) },
+            ),
+        )
+    }
+
+    @Composable
+    override fun Content(tile: Tile, box: TileBox, live: Boolean) {
+        val type = Loft.type
+        val state = state(tile)
+        val name = labelOf(tile)
+        if (box.size == TileSize.Small) {
+            val art = minOf(Size.iconLg, box.innerHeight - Space.x1 - NameLine)
+            Column(
+                Modifier.fillMaxSize().padding(horizontal = Space.x1, vertical = box.padding),
+                Arrangement.spacedBy(Space.x1, Alignment.CenterVertically),
+                Alignment.CenterHorizontally,
+            ) {
+                Art(tile, state, art)
+                val isWell = state == WidgetState.Ready
+                LoftText(
+                    if (isWell) name else stringResource(R.string.home_app_missing_word), type.label,
+                    color = if (isWell) Loft.colors.textPrimary else Loft.colors.textSecondary, align = TextAlign.Center,
+                )
+            }
+        } else {
+            Row(
+                Modifier.fillMaxSize().padding(box.padding),
+                Arrangement.spacedBy(Space.x3),
+                Alignment.CenterVertically,
+            ) {
+                Art(tile, state, Size.iconLg)
+                Column(Modifier.weight(1f)) {
+                    LoftText(name, type.label, maxLines = 2)
+                    val fact = if (state == WidgetState.Ready) kindOf(tile) else stringResource(R.string.home_app_missing_short)
+                    if (fact != null) LoftText(fact, type.label, color = Loft.colors.textSecondary)
+                }
+            }
+        }
+    }
+
+    @Composable
+    override fun Poster(tile: Tile, live: Boolean) {
+        val state = state(tile)
+        val line = when {
+            state is WidgetState.Error -> state.problem.resolve(app.context)
+            !app.roles.isDual -> kindOf(tile) ?: stringResource(R.string.home_app_opens)
+            else -> {
+                val where = stringResource(if (tile.opensOn == LaunchScreen.Top) R.string.home_opens_top else R.string.home_opens_bottom)
+                kindOf(tile)?.let { stringResource(R.string.home_two_facts, it, where) } ?: where
+            }
+        }
+        Poster(labelOf(tile), line) { size -> Art(tile, state, size, Radius.lg) }
+    }
+
+    @Composable
+    private fun Art(tile: Tile, state: WidgetState, size: Dp, radius: Dp = Radius.md) {
+        val scale by animateFloatAsState(
+            if (moment.tileId == tile.id && !Loft.reduceMotion) LaunchMoment.GROWTH else 1f,
+            if (moment.tileId == tile.id) Motion.enter() else Motion.fast(),
+            label = "launch",
+        )
+        Box(Modifier.size(size).graphicsLayer { scaleX = scale; scaleY = scale }, Alignment.Center) {
+            val ref = tile.app
+            if (ref == null || (state is WidgetState.Error && apps.isInstalled(ref) != true)) {
+                LoftIcon(R.drawable.ic_app, size = minOf(size, Size.iconLg), tint = Loft.colors.textMuted)
+            } else {
+                AppIcon(apps, ref, size, radius)
+            }
+        }
+    }
+
+    private fun labelOf(tile: Tile): String = tile.app?.let { apps.find(it)?.ref ?: it }?.label.orEmpty()
+    private fun kindOf(tile: Tile): String? = tile.app?.let { apps.find(it)?.kind }
+
+    companion object {
+        const val ID = "app"
+        private val NameLine = Space.x4 + Space.x1 / 2
+    }
+}
+
+val LaunchScreen.label get() = if (this == LaunchScreen.Top) R.string.home_screen_top else R.string.home_screen_bottom
+
+/** An app's icon with Loft's corners. A quiet block holds its place while it is read. */
+@Composable
+fun AppIcon(apps: InstalledApps, ref: AppRef, size: Dp, radius: Dp = Radius.md) {
+    val px = with(LocalDensity.current) { size.roundToPx() }
+    key(ref.packageName, ref.activity, px) {
+        val known = apps.cachedIcon(ref, px)
+        val icon by produceState(known, apps.changes) { value = apps.icon(ref, px) ?: value }
+        val alpha by animateFloatAsState(if (icon == null) 0f else 1f, Motion.fast(), label = "icon")
+        Box(Modifier.size(size)) {
+            icon?.let {
+                Image(it, null, Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha }.clip(RoundedCornerShape(radius)))
+            } ?: Skeleton(radius, Modifier.fillMaxSize())
+        }
+    }
+}

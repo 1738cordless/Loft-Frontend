@@ -51,7 +51,7 @@ data class LoftMaterial(
 )
 
 val GlassMaterial = LoftMaterial(
-    panelAlpha = 0.98f,
+    panelAlpha = 1f,
     tileAlpha = 0.66f,
     tileFocusedAlpha = 0.86f,
     edgeTopAlpha = 0.16f,

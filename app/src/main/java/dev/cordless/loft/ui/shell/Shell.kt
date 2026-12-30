@@ -338,7 +338,7 @@ private fun Dock(app: AppContainer, modifier: Modifier = Modifier) {
     FocusOutlineHost(modifier, active = session.dockFocused && !session.menuOpen) {
         Row(Modifier.height(Size.dock), Arrangement.spacedBy(Space.x2)) {
             Place.dock.forEach { place ->
-                val here = session.place == place
+                val here = session.dockPlace == place
                 val tone by animateColorAsState(if (here) colors.textPrimary else colors.textMuted, Motion.fast(), label = "dock")
                 val pill by animateFloatAsState(if (here) 1f else 0f, Motion.focus(Loft.reduceMotion), label = "pill")
                 Box(
