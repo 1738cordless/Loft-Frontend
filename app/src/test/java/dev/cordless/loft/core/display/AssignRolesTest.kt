@@ -109,6 +109,24 @@ class AssignRolesTest {
                 connectionToSinkType = DeviceProductInfo.CONNECTION_TO_SINK_DIRECT,
             ),
         )
+        // 1080p handheld add-on when firmware falls back to 160 dpi (hypot(1920/160, 1080/160) = 13.77")
+        assertFalse(
+            isExternalDisplay(
+                displayId = 2,
+                name = "HDMI Screen",
+                diagonalInches = 13.77f,
+                connectionToSinkType = DeviceProductInfo.CONNECTION_TO_SINK_DIRECT,
+            ),
+        )
+        // Sizeless generic Snapdragon "HDMI Screen" (0 dpi / missing EDID on USB-C DP add-on)
+        assertFalse(
+            isExternalDisplay(
+                displayId = 2,
+                name = "HDMI Screen",
+                diagonalInches = null,
+                connectionToSinkType = DeviceProductInfo.CONNECTION_TO_SINK_DIRECT,
+            ),
+        )
         // Built-in secondary panel with missing DPI
         assertFalse(
             isExternalDisplay(
@@ -140,20 +158,20 @@ class AssignRolesTest {
                 connectionToSinkType = DeviceProductInfo.CONNECTION_TO_SINK_DIRECT,
             ),
         )
-        // 15.6" portable USB-C monitor
+        // 24" desktop monitor
         assertTrue(
             isExternalDisplay(
                 displayId = 2,
                 name = "USB-C Monitor",
-                diagonalInches = 15.6f,
+                diagonalInches = 24f,
                 connectionToSinkType = DeviceProductInfo.CONNECTION_TO_SINK_DIRECT,
             ),
         )
-        // Sizeless HDMI TV (missing EDID)
+        // Sizeless explicitly-named TV (missing EDID)
         assertTrue(
             isExternalDisplay(
                 displayId = 2,
-                name = "HDMI Screen",
+                name = "Living Room TV",
                 diagonalInches = null,
                 connectionToSinkType = DeviceProductInfo.CONNECTION_TO_SINK_DIRECT,
             ),

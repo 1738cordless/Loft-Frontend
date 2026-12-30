@@ -47,10 +47,29 @@ class SecondScreenPolicyTest {
     }
 
     @Test
-    fun `stopped second screen pushed behind another launcher is restored on its display`() {
+    fun `covered second screen does not steal focus from a running game unless explicitly relaunched`() {
+        // A game/app running on the bottom screen covers SecondScreenActivity; brief pause/resume
+        // on Top must never pull Loft back over the game.
+        assertEquals(
+            SecondScreenAction.None,
+            secondScreenAction(
+                dual,
+                mainDisplayId = 0,
+                currentSecondDisplayId = 4,
+                isSecondVisible = false,
+                restoreIfCovered = false,
+            ),
+        )
+        // Explicit re-launch (onNewIntent from iiSU/launcher) restores the covered second screen.
         assertEquals(
             SecondScreenAction.Launch(displayId = 4, closeExistingFirst = false),
-            secondScreenAction(dual, mainDisplayId = 0, currentSecondDisplayId = 4, isSecondVisible = false),
+            secondScreenAction(
+                dual,
+                mainDisplayId = 0,
+                currentSecondDisplayId = 4,
+                isSecondVisible = false,
+                restoreIfCovered = true,
+            ),
         )
     }
 

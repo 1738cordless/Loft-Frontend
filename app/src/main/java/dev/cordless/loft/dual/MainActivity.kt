@@ -5,6 +5,9 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.Display
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -25,11 +28,15 @@ internal fun secondScreenAction(
     mainDisplayId: Int,
     currentSecondDisplayId: Int?,
     isSecondVisible: Boolean,
+    restoreIfCovered: Boolean = false,
 ): SecondScreenAction {
     val target = roles.otherThan(mainDisplayId)
         ?: return if (currentSecondDisplayId != null) SecondScreenAction.Close else SecondScreenAction.None
-    if (isSecondVisible && currentSecondDisplayId == target) return SecondScreenAction.None
-    val closeFirst = currentSecondDisplayId != null && currentSecondDisplayId != target
+    if (currentSecondDisplayId == target) {
+        if (isSecondVisible || !restoreIfCovered) return SecondScreenAction.None
+        return SecondScreenAction.Launch(target, closeExistingFirst = false)
+    }
+    val closeFirst = currentSecondDisplayId != null
     return SecondScreenAction.Launch(target, closeExistingFirst = closeFirst)
 }
 
@@ -39,20 +46,29 @@ class MainActivity : LoftActivity() {
     private var isBehindApp = false
     private var launchingDisplayId = Display.INVALID_DISPLAY
     private var launchingAt = 0L
+    private var restoreSecondOnResume = false
+    private var relaunchTick by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         app.mainDisplayId = resolveDisplayId()
         super.onCreate(savedInstanceState)
         lifecycleScope.launch {
             // Wait until MainActivity is RESUMED so we never race a launcher (e.g. iiSU) transition
-            // on the opposite display, and so returning to Loft restores a covered second screen.
+            // on the opposite display, and so explicit re-launches restore a covered second screen
+            // without ever stealing focus from a game running on the opposite display.
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                snapshotFlow { Triple(app.isReady, app.roles, screenId) }.collect { (ready, roles, mainId) ->
+                snapshotFlow { SyncInput(app.isReady, app.roles, screenId, relaunchTick) }.collect { (ready, roles, mainId, _) ->
                     if (!ready) return@collect
                     syncSecondScreen(roles, mainId)
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        restoreSecondOnResume = true
+        super.onNewIntent(intent)
+        relaunchTick++
     }
 
     override fun onScreenIdChanged(newId: Int) {
@@ -72,6 +88,7 @@ class MainActivity : LoftActivity() {
     override fun onStop() {
         super.onStop()
         launchingDisplayId = Display.INVALID_DISPLAY
+        restoreSecondOnResume = false
         // Some apps close one of their pages and open the next, and Loft shows for a moment in between.
         val wasGlimpse = isBehindApp && SystemClock.uptimeMillis() - shownAt < GLIMPSE
         isBehindApp = app.keepSecondScreen || wasGlimpse
@@ -81,7 +98,17 @@ class MainActivity : LoftActivity() {
     }
 
     private fun syncSecondScreen(roles: ScreenRoles, mainId: Int) {
-        when (val action = secondScreenAction(roles, mainId, SecondScreenActivity.currentDisplayId(), SecondScreenActivity.isVisible())) {
+        val restoreIfCovered = restoreSecondOnResume
+        restoreSecondOnResume = false
+        when (
+            val action = secondScreenAction(
+                roles = roles,
+                mainDisplayId = mainId,
+                currentSecondDisplayId = SecondScreenActivity.currentDisplayId(),
+                isSecondVisible = SecondScreenActivity.isVisible(),
+                restoreIfCovered = restoreIfCovered,
+            )
+        ) {
             SecondScreenAction.None -> Unit
             SecondScreenAction.Close -> {
                 launchingDisplayId = Display.INVALID_DISPLAY
@@ -96,6 +123,8 @@ class MainActivity : LoftActivity() {
             }
         }
     }
+
+    private data class SyncInput(val ready: Boolean, val roles: ScreenRoles, val mainId: Int, val tick: Int)
 
     private fun openSecond(displayId: Int) {
         val now = SystemClock.uptimeMillis()

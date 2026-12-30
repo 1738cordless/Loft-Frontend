@@ -84,10 +84,11 @@ fun assignRoles(screens: List<ScreenInfo>, mainId: Int, allowSecond: Boolean, sw
  * dual-screen handheld.
  *
  * Handheld second screens (e.g. AYN Thor's DP-bridged bottom panel or the Retroid Dual Screen
- * USB-C add-on) often report [DeviceProductInfo.CONNECTION_TO_SINK_DIRECT] and sometimes carry
- * generic Snapdragon DisplayHAL names like "HDMI Screen". Treating monitor-sized (12"+) panels,
- * transitive dock/AVR links, wireless/virtual displays, and sizeless HDMI/TV links as external
- * keeps dual-screen handhelds working without mistaking a TV on a cable for a second handheld half.
+ * USB-C add-on) often report [DeviceProductInfo.CONNECTION_TO_SINK_DIRECT], carry generic
+ * Snapdragon DisplayHAL names like "HDMI Screen", and fall back to 160 dpi (13.8" at 1080p) or
+ * 0 dpi when EDID physical dimensions are absent. Filtering monitor/TV-sized panels (18"+),
+ * transitive dock/AVR links, wireless/virtual displays, and explicit TV names keeps handheld
+ * dual-screen attachments working without mistaking a TV or desktop monitor for a second half.
  */
 internal fun isExternalDisplay(
     displayId: Int,
@@ -99,7 +100,6 @@ internal fun isExternalDisplay(
     if (isVirtualOrWirelessName(name)) return true
     if (connectionToSinkType == DeviceProductInfo.CONNECTION_TO_SINK_TRANSITIVE) return true
     if (diagonalInches != null && diagonalInches >= EXTERNAL_MONITOR_INCHES) return true
-    // Direct DP/HDMI link with missing EDID that identifies as HDMI/TV is treated as an external TV.
     return diagonalInches == null && isTvLikeName(name)
 }
 
@@ -109,9 +109,10 @@ private fun isVirtualOrWirelessName(name: String): Boolean =
 private fun isTvLikeName(name: String): Boolean =
     TV_LIKE_NAMES.any { name.contains(it, ignoreCase = true) }
 
-private const val EXTERNAL_MONITOR_INCHES = 12f
+/** Safely above 1080p at Android's 160 dpi fallback (13.77"), while filtering 21"+ monitors and TVs. */
+private const val EXTERNAL_MONITOR_INCHES = 18f
 private val VIRTUAL_OR_WIRELESS_NAMES = listOf("Miracast", "Wireless", "Cast", "Virtual", "DisplayLink")
-private val TV_LIKE_NAMES = listOf("HDMI", "TV")
+private val TV_LIKE_NAMES = listOf("TV", "Television")
 
 class Screens(context: Context) {
     private val manager = context.getSystemService(DisplayManager::class.java)
@@ -128,9 +129,7 @@ class Screens(context: Context) {
             },
             Handler(Looper.getMainLooper()),
         )
-        all.forEach {
-            DebugLog.add("Screens", "${it.id} ${it.name} ${it.widthPx}x${it.heightPx} ${it.densityDpi}dpi external=${it.isExternal}")
-        }
+        logAll()
     }
 
     /** Re-reads the current displays from [DisplayManager]. Safe to call on resume or relaunch. */
@@ -139,6 +138,18 @@ class Screens(context: Context) {
     private fun refresh(what: String?) {
         what?.let { DebugLog.add("Screens", it) }
         all = read()
+    }
+
+    private fun logAll() {
+        manager.displays.forEach { display ->
+            val info = all.firstOrNull { it.id == display.displayId } ?: return@forEach
+            val conn = if (Build.VERSION.SDK_INT >= 31) display.deviceProductInfo?.connectionToSinkType else null
+            val diag = info.diagonalInches?.let { String.format(java.util.Locale.ROOT, "%.1f\"", it) } ?: "?"
+            DebugLog.add(
+                "Screens",
+                "${info.id} ${info.name} ${info.widthPx}x${info.heightPx} ${info.densityDpi}dpi diag=$diag conn=$conn external=${info.isExternal}",
+            )
+        }
     }
 
     private fun read(): List<ScreenInfo> = manager.displays.map { display ->
