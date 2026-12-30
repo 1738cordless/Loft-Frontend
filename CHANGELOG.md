@@ -2,6 +2,12 @@
 
 What changed for players, newest first.
 
+## 0.2.3
+
+- Launching Loft from the internal (top) screen now opens dual-screen mode on USB-C and bridged handheld bottom panels just as reliably as launching from the bottom screen.
+- Added a **Second screen → Always** option in Settings → Screens for handheld add-on panels that report unusual display info.
+- Added a single clean retry on launch if iiSU briefly covers the bottom screen while Loft is opening.
+
 ## 0.2.2
 
 - Opening Loft from iiSU now keeps both screens open reliably, fixing display tracking when Android moves a window between screens, brief stop transitions that used to close the bottom screen, and second-panel detection on dual-screen handhelds.
