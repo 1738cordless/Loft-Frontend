@@ -2,6 +2,11 @@
 
 What changed for players, newest first.
 
+## 0.2.2
+
+- Opening Loft from iiSU now keeps both screens open reliably, fixing display tracking when Android moves a window between screens, brief stop transitions that used to close the bottom screen, and second-panel detection on dual-screen handhelds.
+- Debug now records fuller screen and display diagnostics to make dual-screen troubleshooting easier.
+
 ## 0.2.1
 
 - Dual screen works across both panels again instead of mirroring, and launching Loft from iiSU opens cleanly without stalling or pulling focus from an app on the other screen.
