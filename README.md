@@ -9,9 +9,10 @@ displays, and updates. Finding your games and starting them in your emulators co
 ## What works today
 
 - **Two screens, one app.** Loft fills both displays and keeps them in step. Swap them at any time with L3 + R3 or from
-  the quick menu. On a single screen, both halves share it.
-- **Shelves.** Home is made of shelves you fill yourself with apps and widgets, in the sizes you like.
-- **Systems.** Browse as a carousel, a cross or a grid, with settings for each system. The games shown for now are samples.
+  the menu. On a single screen, both halves share it.
+- **Shelves.** Home is made of shelves you fill yourself with apps and widgets: small, tall, wide or big.
+- **Systems.** Browse as a carousel, a cross or a grid, and give each platform its own cover picture,
+  colour and icon. The games shown for now are samples.
 - **Shiro and Kuro.** A light and a dark theme, soft and clean, with one bright outline to follow.
 - **Controller first.** D-pad and both sticks everywhere, a steady scroll speed, and an outline that always shows where you are.
 - **Updates inside the app.** Loft checks each new version before Android installs it.
@@ -33,12 +34,12 @@ Loft needs Android 11 or newer. It installs beside your other apps and never cha
 | D-pad, sticks | Move |
 | A | Open |
 | B | Back |
-| X | Options for the selected item |
+| X | Same as Select; adds straight away in the list of apps |
 | Y | Favourite, or undo on the home screen |
-| L1 / R1 | Previous / next tab |
+| L1 / R1 | Previous / next tab, or platform on its page |
 | L2 / R2 | Previous / next system or page |
-| Start | Quick menu; on a system, that system's menu |
-| Select | View and sort |
+| Start | Menu for the selected item and for Loft |
+| Select | Customize the selected item |
 | L3 + R3 | Swap screens |
 
 ## Build it yourself

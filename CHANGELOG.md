@@ -2,6 +2,16 @@
 
 What changed for players, newest first.
 
+## 0.2.0
+
+- The outline is a little thicker, stretches as it travels and has two slowly turning colours. There is only ever one of it, and pages no longer show through each other.
+- Changing the theme opens a drop-down, and the new theme spreads across both screens from the hinge.
+- Settings: left always goes back to the tabs. A opens a list of choices, or takes hold of a slider.
+- Select opens a page about whatever has the outline. For a platform: its own cover picture, colour, icon, layout, sorting and the screen it plays on. L1 and R1 go to the next platform.
+- Start opens a page in the middle of the screen with the picture of the game, platform or tile, what you can do with it, and Loft's own settings below.
+- Adding an app: choose its size while the top screen shows the real tile, then watch it drop onto the shelf. X adds without the page.
+- Tiles come in four sizes: small, tall, wide and big. A short shelf grows when a tile needs the height.
+
 ## 0.1.0
 
 The first development preview.

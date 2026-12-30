@@ -38,5 +38,22 @@ Nunito for everything, from titles to small labels. Its rounded ends match the w
 ### The updater is the only thing that uses the network
 It asks GitHub for the list of releases, at most every 12 hours or when asked, and sends nothing about the player or device.
 
+### One cursor per screen
+The outline is a single object above everything else on its screen. Items only tell it where to go, so there can never be
+two, and it starts each trip from where it is on screen. Its four edges are separate springs, which is what stretches it.
+
+### Pages take turns
+The old page has faded out before the new one fades in. Nothing in Loft fades over something else.
+
+### Left and right never change a setting by accident
+Up and down move, A acts. Left goes back. Only a slider that A took hold of, and the row of tile sizes, use left and right.
+
+### Select is about the thing, Start is the menu
+Select opens everything that can be changed about the focused item. Start shows its picture and actions first and Loft's
+own settings after. Both are the same centred page, so there is one thing to learn.
+
+### Four tile sizes
+Small, tall, wide and big, for every tile. The extra large size of 0.1.0 becomes big when a saved home is read.
+
 ### Target API 36
 The newest Android version the build machine has installed. Library versions are pinned to match.
