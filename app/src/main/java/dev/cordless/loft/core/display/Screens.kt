@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.cordless.loft.core.device.DebugLog
+import kotlin.math.hypot
 
 /** Everything Android tells us about one display. */
 data class ScreenInfo(
@@ -30,6 +31,13 @@ data class ScreenInfo(
     val isExternal: Boolean,
 ) {
     val areaInches: Float get() = if (xDpi > 0 && yDpi > 0) (widthPx / xDpi) * (heightPx / yDpi) else 0f
+    val pixelArea: Float get() = widthPx.toFloat() * heightPx.toFloat()
+    val diagonalInches: Float?
+        get() = if (xDpi > 0f && yDpi > 0f && widthPx > 0 && heightPx > 0) {
+            hypot(widthPx / xDpi, heightPx / yDpi)
+        } else {
+            null
+        }
     val isPrivate get() = flags and Display.FLAG_PRIVATE != 0
 
     val flagNames: List<String>
@@ -45,7 +53,12 @@ data class ScreenInfo(
 /** Which display plays which part. [handsId] is null when one screen shows both. */
 data class ScreenRoles(val stageId: Int, val handsId: Int?) {
     val isDual get() = handsId != null
-    fun otherThan(id: Int): Int? = if (id == stageId) handsId else stageId.takeIf { isDual }
+    fun otherThan(id: Int): Int? = when {
+        !isDual -> null
+        id == stageId -> handsId
+        id == handsId -> stageId
+        else -> null
+    }
 }
 
 /**
@@ -58,9 +71,47 @@ fun assignRoles(screens: List<ScreenInfo>, mainId: Int, allowSecond: Boolean, sw
     val other = screens.firstOrNull { it.id != mainId && !it.isPrivate && !it.isExternal }
     if (!allowSecond || main == null || other == null) return ScreenRoles(mainId, null)
     val (first, second) = listOf(main, other).sortedBy { it.id }
-    val secondIsLarger = second.areaInches > first.areaInches * 1.05f
+    val secondIsLarger = if (first.areaInches > 0f && second.areaInches > 0f) {
+        second.areaInches > first.areaInches * 1.05f
+    } else {
+        second.pixelArea > first.pixelArea * 1.05f
+    }
     return if (secondIsLarger != swapped) ScreenRoles(second.id, first.id) else ScreenRoles(first.id, second.id)
 }
+
+/**
+ * Distinguishes an external TV, desktop monitor, or wireless cast from the second half of a
+ * dual-screen handheld.
+ *
+ * Handheld second screens (e.g. AYN Thor's DP-bridged bottom panel or the Retroid Dual Screen
+ * USB-C add-on) often report [DeviceProductInfo.CONNECTION_TO_SINK_DIRECT] and sometimes carry
+ * generic Snapdragon DisplayHAL names like "HDMI Screen". Treating monitor-sized (12"+) panels,
+ * transitive dock/AVR links, wireless/virtual displays, and sizeless HDMI/TV links as external
+ * keeps dual-screen handhelds working without mistaking a TV on a cable for a second handheld half.
+ */
+internal fun isExternalDisplay(
+    displayId: Int,
+    name: String,
+    diagonalInches: Float?,
+    connectionToSinkType: Int?,
+): Boolean {
+    if (displayId == Display.DEFAULT_DISPLAY) return false
+    if (isVirtualOrWirelessName(name)) return true
+    if (connectionToSinkType == DeviceProductInfo.CONNECTION_TO_SINK_TRANSITIVE) return true
+    if (diagonalInches != null && diagonalInches >= EXTERNAL_MONITOR_INCHES) return true
+    // Direct DP/HDMI link with missing EDID that identifies as HDMI/TV is treated as an external TV.
+    return diagonalInches == null && isTvLikeName(name)
+}
+
+private fun isVirtualOrWirelessName(name: String): Boolean =
+    VIRTUAL_OR_WIRELESS_NAMES.any { name.contains(it, ignoreCase = true) }
+
+private fun isTvLikeName(name: String): Boolean =
+    TV_LIKE_NAMES.any { name.contains(it, ignoreCase = true) }
+
+private const val EXTERNAL_MONITOR_INCHES = 12f
+private val VIRTUAL_OR_WIRELESS_NAMES = listOf("Miracast", "Wireless", "Cast", "Virtual", "DisplayLink")
+private val TV_LIKE_NAMES = listOf("HDMI", "TV")
 
 class Screens(context: Context) {
     private val manager = context.getSystemService(DisplayManager::class.java)
@@ -77,8 +128,13 @@ class Screens(context: Context) {
             },
             Handler(Looper.getMainLooper()),
         )
-        all.forEach { DebugLog.add("Screens", "${it.id} ${it.name} ${it.widthPx}x${it.heightPx} ${it.densityDpi}dpi") }
+        all.forEach {
+            DebugLog.add("Screens", "${it.id} ${it.name} ${it.widthPx}x${it.heightPx} ${it.densityDpi}dpi external=${it.isExternal}")
+        }
     }
+
+    /** Re-reads the current displays from [DisplayManager]. Safe to call on resume or relaunch. */
+    fun refresh() = refresh(null)
 
     private fun refresh(what: String?) {
         what?.let { DebugLog.add("Screens", it) }
@@ -93,11 +149,23 @@ class Screens(context: Context) {
         // panel itself, as it was built, so a turned one trades its sides.
         val mode = display.mode
         val isTurned = display.rotation == Surface.ROTATION_90 || display.rotation == Surface.ROTATION_270
+        val widthPx = if (isTurned) mode.physicalHeight else mode.physicalWidth
+        val heightPx = if (isTurned) mode.physicalWidth else mode.physicalHeight
+        val diagonal = if (metrics.xdpi > 0f && metrics.ydpi > 0f && widthPx > 0 && heightPx > 0) {
+            hypot(widthPx / metrics.xdpi, heightPx / metrics.ydpi)
+        } else {
+            null
+        }
+        val connectionType = if (Build.VERSION.SDK_INT >= 31) {
+            display.deviceProductInfo?.connectionToSinkType
+        } else {
+            null
+        }
         ScreenInfo(
             id = display.displayId,
             name = display.name,
-            widthPx = if (isTurned) mode.physicalHeight else mode.physicalWidth,
-            heightPx = if (isTurned) mode.physicalWidth else mode.physicalHeight,
+            widthPx = widthPx,
+            heightPx = heightPx,
             densityDpi = metrics.densityDpi,
             xDpi = metrics.xdpi,
             yDpi = metrics.ydpi,
@@ -105,18 +173,7 @@ class Screens(context: Context) {
             rotation = display.rotation * 90,
             flags = display.flags,
             state = display.state,
-            isExternal = isExternal(display),
+            isExternal = isExternalDisplay(display.displayId, display.name, diagonal, connectionType),
         )
-    }
-
-    /** A TV on a cable is not the second half of the handheld. */
-    private fun isExternal(display: Display): Boolean {
-        if (display.displayId == Display.DEFAULT_DISPLAY) return false
-        if (display.name.contains("HDMI", ignoreCase = true)) return true
-        if (Build.VERSION.SDK_INT < 31) return false
-        return when (display.deviceProductInfo?.connectionToSinkType) {
-            DeviceProductInfo.CONNECTION_TO_SINK_DIRECT, DeviceProductInfo.CONNECTION_TO_SINK_TRANSITIVE -> true
-            else -> false
-        }
     }
 }

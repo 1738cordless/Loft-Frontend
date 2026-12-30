@@ -1,6 +1,8 @@
 package dev.cordless.loft.dual
 
 import android.annotation.SuppressLint
+import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.Display
 import android.view.KeyEvent
@@ -8,6 +10,9 @@ import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -20,11 +25,31 @@ import dev.cordless.loft.ui.shell.LoftRoot
 abstract class LoftActivity : ComponentActivity() {
     protected val app: AppContainer by lazy { loft }
 
+    /** Reactive display id so Compose and role sync stay in step if Android moves this activity between displays. */
+    private var currentScreenId by mutableIntStateOf(Display.DEFAULT_DISPLAY)
+
     protected val screenId: Int
-        get() = display?.displayId ?: Display.DEFAULT_DISPLAY
+        get() = currentScreenId
+
+    protected fun resolveDisplayId(): Int =
+        window?.decorView?.display?.displayId
+            ?: display?.displayId
+            ?: Display.DEFAULT_DISPLAY
+
+    protected fun refreshScreenId(): Int {
+        val actual = resolveDisplayId()
+        if (actual != currentScreenId) {
+            currentScreenId = actual
+            onScreenIdChanged(actual)
+        }
+        return actual
+    }
+
+    protected open fun onScreenIdChanged(newId: Int) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        currentScreenId = resolveDisplayId()
         WindowCompat.setDecorFitsSystemWindows(window, false)
         onBackPressedDispatcher.addCallback(
             this,
@@ -32,12 +57,37 @@ abstract class LoftActivity : ComponentActivity() {
                 override fun handleOnBackPressed() = app.focus.press(PadAction.Back)
             },
         )
-        setContent { LoftRoot(app, screenId) }
-        window.decorView.post(::hideSystemBars)
+        setContent { LoftRoot(app, currentScreenId) }
+        window.decorView.post {
+            refreshScreenId()
+            hideSystemBars()
+        }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        refreshScreenId()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        refreshScreenId()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        refreshScreenId()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        refreshScreenId()
     }
 
     override fun onResume() {
         super.onResume()
+        refreshScreenId()
         app.host = this
         app.status.refresh()
         // Only one display has window focus at a time, so waiting for focus would leave bars on the other.
@@ -51,7 +101,12 @@ abstract class LoftActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) hideSystemBars() else app.focus.reset()
+        if (hasFocus) {
+            app.host = this
+            hideSystemBars()
+        } else {
+            app.focus.reset()
+        }
     }
 
     // Overriding this is the documented way to see every key; lint flags the androidx base class.

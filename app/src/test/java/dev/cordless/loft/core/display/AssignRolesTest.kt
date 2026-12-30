@@ -1,14 +1,25 @@
 package dev.cordless.loft.core.display
 
+import android.hardware.display.DeviceProductInfo
 import android.view.Display
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AssignRolesTest {
-    private fun screen(id: Int, inches: Float, flags: Int = 0, external: Boolean = false) = ScreenInfo(
-        id = id, name = "Screen $id", widthPx = (inches * 300).toInt(), heightPx = 900, densityDpi = 300, xDpi = 300f, yDpi = 300f,
+    private fun screen(
+        id: Int,
+        inches: Float,
+        flags: Int = 0,
+        external: Boolean = false,
+        widthPx: Int = (inches * 300).toInt(),
+        heightPx: Int = 900,
+        xDpi: Float = 300f,
+        yDpi: Float = 300f,
+    ) = ScreenInfo(
+        id = id, name = "Screen $id", widthPx = widthPx, heightPx = heightPx, densityDpi = 300, xDpi = xDpi, yDpi = yDpi,
         refreshRate = 60f, rotation = 0, flags = flags, state = Display.STATE_ON, isExternal = external,
     )
 
@@ -62,9 +73,108 @@ class AssignRolesTest {
     }
 
     @Test
-    fun `each role knows the other display`() {
+    fun `each role knows the other display and rejects unrelated ids`() {
         val roles = ScreenRoles(0, 4)
         assertEquals(4, roles.otherThan(0))
         assertEquals(0, roles.otherThan(4))
+        assertNull(roles.otherThan(9))
+    }
+
+    @Test
+    fun `missing dpi falls back to pixel area when picking stage`() {
+        val bigPx = screen(0, 0f, widthPx = 1920, heightPx = 1080, xDpi = 0f, yDpi = 0f)
+        val smallPx = screen(4, 0f, widthPx = 1240, heightPx = 1080, xDpi = 0f, yDpi = 0f)
+        assertEquals(ScreenRoles(0, 4), assignRoles(listOf(bigPx, smallPx), 0, true, swapped = false))
+        assertEquals(ScreenRoles(0, 4), assignRoles(listOf(bigPx, smallPx), 4, true, swapped = false))
+        assertEquals(ScreenRoles(4, 0), assignRoles(listOf(bigPx, smallPx), 4, true, swapped = true))
+    }
+
+    @Test
+    fun `handheld second panels over direct link are not misclassified as external monitors`() {
+        // AYN Thor built-in / DP-bridged 3.92" bottom screen
+        assertFalse(
+            isExternalDisplay(
+                displayId = 4,
+                name = "Built-in Screen",
+                diagonalInches = 3.92f,
+                connectionToSinkType = DeviceProductInfo.CONNECTION_TO_SINK_DIRECT,
+            ),
+        )
+        // Retroid Dual Screen 5.5" USB-C DP add-on, even if Snapdragon HAL calls it "HDMI Screen"
+        assertFalse(
+            isExternalDisplay(
+                displayId = 2,
+                name = "HDMI Screen",
+                diagonalInches = 5.5f,
+                connectionToSinkType = DeviceProductInfo.CONNECTION_TO_SINK_DIRECT,
+            ),
+        )
+        // Built-in secondary panel with missing DPI
+        assertFalse(
+            isExternalDisplay(
+                displayId = 1,
+                name = "Built-in Screen",
+                diagonalInches = null,
+                connectionToSinkType = DeviceProductInfo.CONNECTION_TO_SINK_BUILT_IN,
+            ),
+        )
+        // Primary display is never external
+        assertFalse(
+            isExternalDisplay(
+                displayId = Display.DEFAULT_DISPLAY,
+                name = "HDMI Screen",
+                diagonalInches = 55f,
+                connectionToSinkType = DeviceProductInfo.CONNECTION_TO_SINK_TRANSITIVE,
+            ),
+        )
+    }
+
+    @Test
+    fun `televisions, desktop monitors, docks and wireless casts are classified as external`() {
+        // 55" HDMI TV
+        assertTrue(
+            isExternalDisplay(
+                displayId = 2,
+                name = "HDMI Screen",
+                diagonalInches = 55f,
+                connectionToSinkType = DeviceProductInfo.CONNECTION_TO_SINK_DIRECT,
+            ),
+        )
+        // 15.6" portable USB-C monitor
+        assertTrue(
+            isExternalDisplay(
+                displayId = 2,
+                name = "USB-C Monitor",
+                diagonalInches = 15.6f,
+                connectionToSinkType = DeviceProductInfo.CONNECTION_TO_SINK_DIRECT,
+            ),
+        )
+        // Sizeless HDMI TV (missing EDID)
+        assertTrue(
+            isExternalDisplay(
+                displayId = 2,
+                name = "HDMI Screen",
+                diagonalInches = null,
+                connectionToSinkType = DeviceProductInfo.CONNECTION_TO_SINK_DIRECT,
+            ),
+        )
+        // Dock / AVR transitive link
+        assertTrue(
+            isExternalDisplay(
+                displayId = 3,
+                name = "Display",
+                diagonalInches = 6f,
+                connectionToSinkType = DeviceProductInfo.CONNECTION_TO_SINK_TRANSITIVE,
+            ),
+        )
+        // Wireless cast / virtual display
+        assertTrue(
+            isExternalDisplay(
+                displayId = 5,
+                name = "Wireless Display",
+                diagonalInches = 5f,
+                connectionToSinkType = null,
+            ),
+        )
     }
 }

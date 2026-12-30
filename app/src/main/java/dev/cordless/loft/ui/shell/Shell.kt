@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
 import dev.cordless.loft.core.device.DeviceStatus
+import dev.cordless.loft.core.display.ScreenRoles
 import dev.cordless.loft.core.settings.GlyphStyle
 import dev.cordless.loft.ui.components.CursorFollows
 import dev.cordless.loft.ui.components.CursorHost
@@ -81,7 +82,15 @@ val LocalStageInsets = compositionLocalOf { PaddingValues() }
 
 private val RoomForThree = 520.dp
 
-private enum class Pane { Stage, Hands, Both }
+internal enum class Pane { Stage, Hands, Both }
+
+/** Picks which half this display draws so the two screens never mirror each other. */
+internal fun paneFor(roles: ScreenRoles, displayId: Int): Pane = when {
+    !roles.isDual -> Pane.Both
+    displayId == roles.stageId -> Pane.Stage
+    displayId == roles.handsId -> Pane.Hands
+    else -> Pane.Both
+}
 
 @Composable
 fun LoftRoot(app: AppContainer, displayId: Int) {
@@ -92,20 +101,16 @@ fun LoftRoot(app: AppContainer, displayId: Int) {
         }
     }
     if (!app.isReady) return
-    ThemeReveal(settings.theme, settings.reduceMotion, hingeBelow = !app.roles.isDual || displayId == app.roles.stageId) { theme ->
-        LoftTheme(settings.reduceMotion, theme) { Panes(app, settings.glyphs, displayId) }
+    val pane = paneFor(app.roles, displayId)
+    ThemeReveal(settings.theme, settings.reduceMotion, hingeBelow = pane != Pane.Hands) { theme ->
+        LoftTheme(settings.reduceMotion, theme) { Panes(app, settings.glyphs, pane) }
     }
 }
 
 @Composable
-private fun Panes(app: AppContainer, glyphs: GlyphStyle, displayId: Int) {
+private fun Panes(app: AppContainer, glyphs: GlyphStyle, pane: Pane) {
     val session = app.session
     val roles = app.roles
-    val pane = when {
-        !roles.isDual -> Pane.Both
-        displayId == roles.stageId -> Pane.Stage
-        else -> Pane.Hands
-    }
     SideEffect { session.dockIsAbove = roles.isDual }
     CompositionLocalProvider(
         LocalGlyphStyle provides glyphs,

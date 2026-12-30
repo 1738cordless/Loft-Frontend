@@ -34,22 +34,33 @@ import dev.cordless.loft.ui.theme.Motion
 fun ThemeReveal(theme: ThemeChoice, reduced: Boolean, hingeBelow: Boolean, content: @Composable (ThemeChoice) -> Unit) {
     val now = rememberGraphicsLayer()
     var shown by remember { mutableStateOf(theme) }
+    var capturing by remember { mutableStateOf(false) }
     var before by remember { mutableStateOf<ImageBitmap?>(null) }
     val spread = remember { Animatable(1f) }
     LaunchedEffect(theme) {
         if (theme == shown) return@LaunchedEffect
-        spread.snapTo(0f)
-        before = now.toImageBitmap()
-        shown = theme
-        // The new look gets a frame to draw itself behind the photograph before any of it shows.
+        capturing = true
+        // Record one steady frame into the layer before taking a photograph of the old theme.
         repeat(2) { withFrameNanos { } }
-        spread.animateTo(1f, tween(if (reduced) Motion.BASE else Motion.REVEAL, easing = Motion.Standard))
-        before = null
+        spread.snapTo(0f)
+        before = runCatching { now.toImageBitmap() }.getOrNull()
+        capturing = false
+        shown = theme
+        if (before != null) {
+            // The new look gets a frame to draw itself behind the photograph before any of it shows.
+            repeat(2) { withFrameNanos { } }
+            spread.animateTo(1f, tween(if (reduced) Motion.BASE else Motion.REVEAL, easing = Motion.Standard))
+            before = null
+        }
     }
     Box(
         Modifier.fillMaxSize().drawWithContent {
-            now.record { this@drawWithContent.drawContent() }
             val old = before
+            if (!capturing && old == null) {
+                drawContent()
+                return@drawWithContent
+            }
+            now.record { this@drawWithContent.drawContent() }
             if (old == null) {
                 drawLayer(now)
                 return@drawWithContent
