@@ -15,13 +15,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import dev.cordless.loft.R
-import dev.cordless.loft.ui.components.FocusOutlineHost
+import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
@@ -43,6 +44,8 @@ internal class ShelfItems(
     val onTap: (Int) -> Unit,
     val onHold: (Int) -> Unit,
     val onColumns: (Int) -> Unit,
+    /** The colour of the platform a cover belongs to. The cursor takes it on. */
+    val hueOf: (Int) -> Color,
     val cover: @Composable BoxScope.(Int, DpSize) -> Unit,
 )
 
@@ -82,7 +85,7 @@ private fun CarouselShelf(items: ShelfItems, look: ShelfLook, places: CoverPlace
     }
     val cover = DpSize(metrics.coverHeight * items.aspect, metrics.coverHeight)
     val titleWidth = width - metrics.anchor + cover.width / 2 - Size.marginHands
-    FocusOutlineHost(Modifier.fillMaxSize(), active) {
+    FocusArea(Modifier.fillMaxSize(), active) {
         CoverField(plan, items.focus, items.name + "/row", places, items.idOf, items.onFocus) { index ->
             val focused = index == items.focus
             ShelfTile(items, index, places, Resting.Behind, cover)
@@ -125,7 +128,7 @@ private fun GridShelf(items: ShelfItems, look: ShelfLook, places: CoverPlaces, a
         }
     }
     val cover = DpSize(metrics.coverWidth, metrics.coverHeight)
-    FocusOutlineHost(Modifier.fillMaxSize(), active) {
+    FocusArea(Modifier.fillMaxSize(), active) {
         CoverField(
             plan, items.focus, items.name + "/grid", places, items.idOf, items.onFocus, Modifier.clipToBounds(),
         ) { index ->
@@ -148,7 +151,7 @@ private fun ShelfTile(items: ShelfItems, index: Int, places: CoverPlaces, restin
     val focused = index == items.focus
     CoverTile(
         items.group + items.idOf(index), places, current = focused, focused = focused, resting = resting,
-        radius = coverRadius(cover), onTap = { items.onTap(index) }, onLongPress = { items.onHold(index) },
+        radius = coverRadius(cover), onTap = { items.onTap(index) }, onLongPress = { items.onHold(index) }, hue = items.hueOf(index),
     ) { items.cover(this, index, cover) }
 }
 

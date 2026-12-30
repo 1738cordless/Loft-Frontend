@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.min
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
@@ -35,7 +36,6 @@ class PictureWidget(private val store: PictureStore, private val choose: (Tile) 
     override val title = R.string.home_picture
     override val about = R.string.home_picture_about
     override val icon = R.drawable.ic_image
-    override val sizes = listOf(TileSize.Small, TileSize.Tall, TileSize.Wide, TileSize.Large, TileSize.Huge)
     override val firstSize = TileSize.Large
     override val hue = SystemHues[6]
 
@@ -87,6 +87,16 @@ class PictureWidget(private val store: PictureStore, private val choose: (Tile) 
                 )
             }
         }
+    }
+
+    @Composable
+    override fun Art(tile: Tile, size: Dp) {
+        val name = tile.picture ?: return super.Art(tile, size)
+        val px = with(LocalDensity.current) { size.roundToPx() }
+        PictureView(
+            rememberPicture(store, name, px, px, fill = true) { }, playing = false,
+            Modifier.size(size).lifted(Radius.sm).clip(RoundedCornerShape(Radius.sm)),
+        )
     }
 
     /** The picture itself, whole and as large as it can be without going soft. */

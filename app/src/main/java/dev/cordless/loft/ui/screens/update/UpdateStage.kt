@@ -1,7 +1,6 @@
 package dev.cordless.loft.ui.screens.update
 
 import android.text.format.DateUtils
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,6 +35,7 @@ import dev.cordless.loft.core.update.Updater
 import dev.cordless.loft.core.update.megabytes
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.shell.LocalSingleScreen
@@ -78,12 +78,12 @@ fun UpdateStage(updater: Updater, time: String, about: UiText?, onFirstRow: Bool
                     Words(words, Loft.type.title, Loft.type.body, headlineLines = 2, detailLines = 3)
                     Foot(state, checked, oneLine = false)
                 }
-                Crossfade(about, Modifier.heightIn(min = Space.x8 + Space.x1), Motion.fast(), "about") {
+                TakeTurns(about, Modifier.heightIn(min = Space.x8 + Space.x1)) {
                     LoftText(it?.get().orEmpty(), Loft.type.label, color = Loft.colors.textMuted, maxLines = 2)
                 }
             }
         }
-        Crossfade(notes.take(MOST_NOTES), Modifier.weight(0.45f).fillMaxHeight(), Motion.base(), "notes") {
+        TakeTurns(notes.take(MOST_NOTES), Modifier.weight(0.45f).fillMaxHeight()) {
             if (it.isEmpty()) {
                 Box(Modifier.fillMaxSize(), Alignment.Center) {
                     LoftIcon(R.drawable.loft_wordmark, size = WordmarkSize, tint = Loft.colors.textPrimary)
@@ -119,7 +119,7 @@ private fun Words(
     detailLines: Int,
 ) {
     val room = with(LocalDensity.current) { (detail.lineHeight * detailLines).toDp() }
-    Crossfade(words, animationSpec = Motion.fast(), label = "words") {
+    TakeTurns(words) {
         Column(verticalArrangement = Arrangement.spacedBy(Space.x1)) {
             LoftText(it.headline.get(), headline, maxLines = headlineLines)
             // The room for every line is always there, so nothing below moves when the words change.

@@ -6,9 +6,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,6 +20,7 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -47,20 +45,26 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
-import dev.cordless.loft.ui.components.FocusOutlineHost
+import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.LocalOnTouch
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.LoftTile
+import dev.cordless.loft.ui.components.domino
+import dev.cordless.loft.ui.components.rememberEntrance
 import dev.cordless.loft.ui.components.softTop
+import dev.cordless.loft.ui.components.takeTurns
 import dev.cordless.loft.ui.screens.home.widgets.TileBox
 import dev.cordless.loft.ui.shell.LocalHandsActive
+import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** What a tap does and what a tile contains. The shelves themselves know nothing about widgets. */
 class ShelfActions(
@@ -79,7 +83,8 @@ class ShelfActions(
 private class Standing(val key: String, val shelfId: String, val slot: Slot, val tile: Tile?, val place: Rect)
 
 @Composable
-fun ShelvesView(state: HomeState, actions: ShelfActions, live: Boolean, modifier: Modifier = Modifier) {
+fun ShelvesView(state: HomeState, actions: ShelfActions, live: Boolean, arrivingId: String?, modifier: Modifier = Modifier) {
+    val isEntering = rememberEntrance(isWanted = arrivingId == null)
     BoxWithConstraints(modifier) {
         val metrics = remember(maxWidth, maxHeight) { ShelfMetrics(maxWidth.value, maxHeight.value) }
         SideEffect { state.onViewport(metrics) }
@@ -94,7 +99,7 @@ fun ShelvesView(state: HomeState, actions: ShelfActions, live: Boolean, modifier
         val shelves = state.shelves
         val standing = standingTiles(state, metrics)
         val playing = actions.playing(standing.mapNotNull { it.tile })
-        FocusOutlineHost(
+        FocusArea(
             Modifier.fillMaxSize().softTop { scroll.down.value > 0.5f }.clipToBounds().dragShelves(scroll, metrics, scope, touch),
             active = LocalHandsActive.current,
         ) {
@@ -119,11 +124,19 @@ fun ShelvesView(state: HomeState, actions: ShelfActions, live: Boolean, modifier
                         isHeld = held == item.slot.id,
                         isAside = held != null && held != item.slot.id,
                         isLive = live && item.slot.id in playing,
+                        isArriving = item.slot.id == arrivingId,
+                        order = if (isEntering) entranceOf(item, state) else null,
                     )
                 }
             }
         }
     }
+}
+
+/** Left to right along each shelf, one shelf after the other. */
+private fun entranceOf(item: Standing, state: HomeState): Int {
+    val shelf = state.shelves.indexOfFirst { it.id == item.shelfId }
+    return shelf * 2 + ((item.slot.col - state.scrollOf(item.shelfId)).toInt().coerceAtLeast(0)) + item.slot.row
 }
 
 /** Everything on a shelf within a screen's width of view. The rest is not composed at all. */
@@ -173,6 +186,8 @@ private fun StandingTile(
     isHeld: Boolean,
     isAside: Boolean,
     isLive: Boolean,
+    isArriving: Boolean,
+    order: Int?,
 ) {
     val reduced = Loft.reduceMotion
     val stand = remember { Animatable(place, Rect.VectorConverter) }
@@ -187,10 +202,26 @@ private fun StandingTile(
         if (reduced) stand.snapTo(place) else stand.animateTo(place, Motion.focus())
     }
     val aside by animateFloatAsState(if (isAside) Motion.EDIT_SCALE else 1f, Motion.base(), label = "aside")
-    val appear = remember { Animatable(0f) }
+    val appear = remember { Animatable(if (order != null || isArriving) 1f else 0f) }
+    val single = LocalSingleScreen.current
+    val drop = remember { Animatable(if (isArriving) 1f else 0f) }
+    val pulse = remember { Animatable(1f) }
+    LaunchedEffect(Unit) {
+        if (!isArriving) return@LaunchedEffect
+        delay(if (single) Motion.BASE.toLong() else Motion.DROP.toLong())
+        launch {
+            delay(Motion.BASE.toLong())
+            pulse.snapTo(0f)
+            pulse.animateTo(1f, tween(Motion.REVEAL, easing = Motion.Decelerate))
+        }
+        drop.animateTo(0f, Motion.land())
+    }
+    val ring = Loft.colors.ringFor(tile?.let(actions.hue))
     LaunchedEffect(Unit) { appear.animateTo(1f, Motion.fast()) }
 
-    val focused = isFocused && LocalHandsActive.current
+    // The cursor waits until there is something to hold.
+    val isAway by remember { derivedStateOf { drop.value == 1f } }
+    val focused = isFocused && !isAway && LocalHandsActive.current
     val coords = remember { arrayOfNulls<LayoutCoordinates>(1) }
     LaunchedEffect(isFocused) { if (isFocused) coords[0]?.let(actions.onFocusPlaced) }
 
@@ -224,12 +255,24 @@ private fun StandingTile(
             .graphicsLayer {
                 scaleX = aside
                 scaleY = aside
-                alpha = appear.value
-            },
+                alpha = if (drop.value == 1f) 0f else appear.value
+                // From above the upper edge, as if it had just left the other screen.
+                translationY = -drop.value * (place.bottom.dp.toPx() + Size.touch.toPx())
+            }
+            .drawBehind {
+                val p = pulse.value
+                if (p >= 1f) return@drawBehind
+                val out = Space.x6.toPx() * p
+                drawRoundRect(
+                    ring, Offset(-out, -out), androidx.compose.ui.geometry.Size(size.width + out * 2, size.height + out * 2),
+                    CornerRadius(Radius.lg.toPx() + out), Stroke(Size.focusStroke.toPx()), alpha = 1f - p,
+                )
+            }
+            .domino(order),
     ) {
         AnimatedContent(
             slot.size, Modifier.fillMaxSize(),
-            transitionSpec = { (fadeIn(tween(Motion.BASE)) togetherWith fadeOut(tween(Motion.FAST))).using(null) },
+            transitionSpec = { takeTurns() },
             contentAlignment = Alignment.TopStart,
             label = "tile size",
         ) { size ->

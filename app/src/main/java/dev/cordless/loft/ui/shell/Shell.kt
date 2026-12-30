@@ -1,12 +1,9 @@
 package dev.cordless.loft.ui.shell
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -45,12 +42,15 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
 import dev.cordless.loft.core.device.DeviceStatus
-import dev.cordless.loft.ui.components.BeamMenu
-import dev.cordless.loft.ui.components.FocusOutlineHost
+import dev.cordless.loft.core.settings.GlyphStyle
+import dev.cordless.loft.ui.components.CursorFollows
+import dev.cordless.loft.ui.components.CursorHost
+import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.HintRow
 import dev.cordless.loft.ui.components.LocalGlyphStyle
 import dev.cordless.loft.ui.components.LocalPadInUse
@@ -58,11 +58,16 @@ import dev.cordless.loft.ui.components.LocalPressCount
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.ProvideTouch
+import dev.cordless.loft.ui.components.Sheet
+import dev.cordless.loft.ui.components.TakeTurns
+import dev.cordless.loft.ui.components.arrive
 import dev.cordless.loft.ui.components.focusTarget
 import dev.cordless.loft.ui.components.get
+import dev.cordless.loft.ui.components.leave
 import dev.cordless.loft.ui.components.onTap
 import dev.cordless.loft.ui.components.puffyPanel
 import dev.cordless.loft.ui.components.softBottom
+import dev.cordless.loft.ui.components.takeTurns
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.LoftTheme
 import dev.cordless.loft.ui.theme.Motion
@@ -84,31 +89,38 @@ fun LoftRoot(app: AppContainer, displayId: Int) {
     LoftTheme(settings.reduceMotion, settings.theme) {
         if (!app.isReady) {
             Box(Modifier.fillMaxSize().background(Loft.colors.bgBase))
-            return@LoftTheme
         }
-        val session = app.session
-        val roles = app.roles
-        val pane = when {
-            !roles.isDual -> Pane.Both
-            displayId == roles.stageId -> Pane.Stage
-            else -> Pane.Hands
-        }
-        SideEffect { session.dockIsAbove = roles.isDual }
-        CompositionLocalProvider(
-            LocalGlyphStyle provides settings.glyphs,
-            LocalPadInUse provides app.focus.padInUse,
-            LocalPressCount provides session.presses,
-            LocalSingleScreen provides !roles.isDual,
-        ) {
-            ProvideTouch(app.focus::onTouch) {
-                AnimatedContent(
-                    pane,
-                    Modifier.fillMaxSize().background(Loft.colors.bgBase),
-                    transitionSpec = {
-                        fadeIn(tween(Motion.BASE, delayMillis = Motion.FAST)) togetherWith fadeOut(tween(Motion.FAST))
-                    },
-                    label = "swap screens",
-                ) {
+    }
+    if (!app.isReady) return
+    ThemeReveal(settings.theme, settings.reduceMotion, hingeBelow = !app.roles.isDual || displayId == app.roles.stageId) { theme ->
+        LoftTheme(settings.reduceMotion, theme) { Panes(app, settings.glyphs, displayId) }
+    }
+}
+
+@Composable
+private fun Panes(app: AppContainer, glyphs: GlyphStyle, displayId: Int) {
+    val session = app.session
+    val roles = app.roles
+    val pane = when {
+        !roles.isDual -> Pane.Both
+        displayId == roles.stageId -> Pane.Stage
+        else -> Pane.Hands
+    }
+    SideEffect { session.dockIsAbove = roles.isDual }
+    CompositionLocalProvider(
+        LocalGlyphStyle provides glyphs,
+        LocalPadInUse provides app.focus.padInUse,
+        LocalPressCount provides session.presses,
+        LocalSingleScreen provides !roles.isDual,
+    ) {
+        ProvideTouch(app.focus::onTouch) {
+            AnimatedContent(
+                pane,
+                Modifier.fillMaxSize().background(Loft.colors.bgBase),
+                transitionSpec = { takeTurns() },
+                label = "swap screens",
+            ) {
+                CursorFollows {
                     when (it) {
                         Pane.Stage -> StagePane(app)
                         Pane.Hands -> HandsPane(app)
@@ -127,17 +139,16 @@ private fun StagePane(app: AppContainer) {
     Box(Modifier.fillMaxSize()) {
         Backdrop(session.screen.tint, hingeBelow = true)
         CompositionLocalProvider(LocalStageInsets provides PaddingValues(top = Size.statusRow, bottom = Size.hintRow)) {
-            PlaceContent(session, Modifier.graphicsLayer { alpha = 1f - explaining.value }) { place ->
+            PlaceContent(session, Modifier.graphicsLayer { alpha = (1f - explaining.value * 2).coerceAtLeast(0f) }) { place ->
                 session.screenAt(place).Stage(Modifier.fillMaxSize())
             }
         }
-        MenuExplanation(session, explaining)
+        SheetStage(session, explaining)
         StatusRow(app.status, Modifier.align(Alignment.TopCenter), Size.marginStage)
         HintRow(
-            session.screen.hints,
+            session.hints,
             Modifier
                 .align(Alignment.BottomEnd)
-                .graphicsLayer { alpha = 1f - explaining.value }
                 .padding(horizontal = Size.marginStage)
                 .height(Size.hintRow)
                 .wrapContentHeight(),
@@ -148,7 +159,7 @@ private fun StagePane(app: AppContainer) {
 @Composable
 private fun HandsPane(app: AppContainer) {
     val session = app.session
-    Box(Modifier.fillMaxSize()) {
+    CursorHost(Modifier.fillMaxSize()) {
         Backdrop(session.screen.tint, hingeBelow = false)
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxWidth().padding(vertical = Space.x2), Alignment.Center) { Dock(app) }
@@ -162,7 +173,7 @@ private fun HandsPane(app: AppContainer) {
 @Composable
 private fun SinglePane(app: AppContainer) {
     val session = app.session
-    Box(Modifier.fillMaxSize()) {
+    CursorHost(Modifier.fillMaxSize()) {
         Backdrop(session.screen.tint, hingeBelow = true)
         Column(Modifier.fillMaxSize()) {
             CompositionLocalProvider(LocalStageInsets provides PaddingValues(top = Size.statusRow)) {
@@ -173,7 +184,7 @@ private fun SinglePane(app: AppContainer) {
                 val isTight = maxWidth < RoomForThree
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Dock(app)
-                    HintRow(session.screen.hints, isTight = isTight)
+                    HintRow(session.hints, isTight = isTight)
                 }
             }
         }
@@ -198,21 +209,21 @@ private fun PlaceContent(session: LoftSession, modifier: Modifier = Modifier, co
         session.place, modifier.fillMaxSize(),
         transitionSpec = {
             if (reduced) {
-                ContentTransform(fadeIn(tween(Motion.FAST)), fadeOut(tween(Motion.FAST)))
+                takeTurns()
             } else {
                 val way = session.slide * distance
-                (slideInHorizontally(tween(Motion.BASE, easing = Motion.Standard)) { way } + fadeIn(tween(Motion.BASE))) togetherWith
-                    (slideOutHorizontally(tween(Motion.BASE, easing = Motion.Standard)) { -way } + fadeOut(tween(Motion.FAST)))
+                (slideInHorizontally(tween(Motion.BASE, easing = Motion.Standard)) { way } + arrive()) togetherWith
+                    (slideOutHorizontally(tween(Motion.BASE, easing = Motion.Standard)) { -way } + leave())
             }
         },
         label = "place",
-    ) { content(it) }
+    ) { CursorFollows { content(it) } }
 }
 
 @Composable
 private fun MenuLayer(session: LoftSession) {
     val spec = session.menu ?: return
-    BeamMenu(
+    Sheet(
         spec, session.menuClosing,
         onGone = session::onMenuGone,
         onResult = session::finish,
@@ -223,23 +234,32 @@ private fun MenuLayer(session: LoftSession) {
     )
 }
 
-/** While a menu is open on the hands, the stage says what the focused row does. */
+/** While a page is open on the hands, the stage shows what it is about and says what the focused row does. */
 @Composable
-private fun MenuExplanation(session: LoftSession, shown: State<Float>) {
-    val row = session.menu?.list?.focused ?: return
+private fun SheetStage(session: LoftSession, shown: State<Float>) {
+    val spec = session.menu ?: return
+    val face = spec.faceNow()
+    val row = spec.list.focused
     Column(
         Modifier
             .fillMaxSize()
-            .graphicsLayer { alpha = shown.value }
-            .padding(horizontal = Size.marginStage),
-        Arrangement.spacedBy(Space.x2, Alignment.CenterVertically),
+            // It waits for the page behind to be gone, so two texts never cross.
+            .graphicsLayer { alpha = (shown.value * 2 - 1).coerceAtLeast(0f) }
+            .padding(horizontal = Size.marginStage)
+            .padding(top = Size.statusRow, bottom = Size.hintRow),
+        Arrangement.spacedBy(Space.x3, Alignment.CenterVertically),
         Alignment.CenterHorizontally,
     ) {
-        LoftText(row.label.get(), Loft.type.title)
-        LoftText(
-            row.about?.get().orEmpty(), Loft.type.body, Modifier.widthIn(max = 420.dp),
-            Loft.colors.textSecondary, maxLines = 3, align = androidx.compose.ui.text.style.TextAlign.Center,
-        )
+        face.poster?.let { poster -> Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) { poster(row?.id) } }
+        TakeTurns(row, alignment = Alignment.TopCenter, contentKey = { it?.id }) { said ->
+            Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(Space.x1), Alignment.CenterHorizontally) {
+                LoftText(said?.label?.get().orEmpty(), Loft.type.title)
+                LoftText(
+                    said?.about?.get().orEmpty(), Loft.type.body, Modifier.widthIn(max = 460.dp),
+                    Loft.colors.textSecondary, maxLines = 3, align = TextAlign.Center,
+                )
+            }
+        }
     }
 }
 
@@ -339,15 +359,27 @@ fun Battery(status: DeviceStatus, modifier: Modifier = Modifier) {
 private fun Dock(app: AppContainer, modifier: Modifier = Modifier) {
     val session = app.session
     val colors = Loft.colors
-    FocusOutlineHost(modifier, active = session.dockFocused && !session.menuOpen) {
+    val at = Place.dock.indexOf(session.dockPlace).coerceAtLeast(0)
+    val plateAt = animateFloatAsState(at.toFloat(), Motion.settle(Loft.reduceMotion), label = "dock plate")
+    val plateHue = animateColorAsState(SystemHues[DockHues[at % DockHues.size]], Motion.base(), label = "dock hue")
+    FocusArea(modifier, active = session.dockFocused && !session.menuOpen) {
         Row(
-            Modifier.puffyPanel(Radius.full).height(Size.dock).padding(horizontal = Space.x2),
+            Modifier.puffyPanel(Radius.full).height(Size.dock).padding(horizontal = Space.x2).drawBehind {
+                // One plate slides along under the icons, stretching a little on its way.
+                val side = DockButton.toPx()
+                val step = Size.touch.toPx() + Space.x1.toPx()
+                val left = plateAt.value * step + (Size.touch.toPx() - side) / 2
+                drawRoundRect(
+                    plateHue.value, Offset(left, (size.height - side) / 2), androidx.compose.ui.geometry.Size(side, side),
+                    CornerRadius(Radius.sm.toPx()), alpha = PLATE,
+                )
+            },
             Arrangement.spacedBy(Space.x1), Alignment.CenterVertically,
         ) {
             Place.dock.forEachIndexed { index, place ->
                 val here = session.dockPlace == place
                 val hue = SystemHues[DockHues[index % DockHues.size]]
-                val fill by animateFloatAsState(if (here) 1f else 0f, Motion.focus(Loft.reduceMotion), label = "button")
+                val lift by animateFloatAsState(if (here) 1.12f else 1f, Motion.settle(Loft.reduceMotion), label = "button")
                 Box(
                     Modifier
                         .size(Size.touch, Size.dock)
@@ -358,9 +390,7 @@ private fun Dock(app: AppContainer, modifier: Modifier = Modifier) {
                         Modifier
                             .size(DockButton)
                             .focusTarget(session.dockFocused && here, Radius.sm, scale = 1f, hue)
-                            .drawBehind {
-                                drawRoundRect(hue, cornerRadius = CornerRadius(Radius.sm.toPx()), alpha = PLATE * fill.coerceIn(0f, 1f))
-                            },
+                            .graphicsLayer { scaleX = lift; scaleY = lift },
                         Alignment.Center,
                     ) {
                         LoftIcon(place.icon, size = Size.iconMd, tint = hue, description = stringResource(place.label))

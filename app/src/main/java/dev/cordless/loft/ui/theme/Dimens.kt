@@ -47,9 +47,16 @@ object Size {
     val iconSm = 20.dp
     val iconMd = 24.dp
     val iconLg = 48.dp
-    val focusStroke = 3.dp
-    val focusGap = 1.dp
+    val focusStroke = 4.dp
+    val focusGap = 2.dp
+
+    /** How far the faint second line of the cursor reaches on both sides. */
+    val focusHalo = 3.dp
     val dot = 6.dp
     val pill = 3.dp
-    val menuWidth = 320.dp
+    val sheetWidth = 416.dp
+    val sheetMargin = 16.dp
+    val row = 52.dp
+    val option = 44.dp
+    val feature = 80.dp
 }

@@ -7,10 +7,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +32,9 @@ import dev.cordless.loft.data.catalog.SystemMark
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.puffy
+import dev.cordless.loft.ui.screens.home.widgets.PictureStore
+import dev.cordless.loft.ui.screens.home.widgets.PictureView
+import dev.cordless.loft.ui.screens.home.widgets.rememberPicture
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.LoftColors
 import dev.cordless.loft.ui.theme.Radius
@@ -46,19 +50,25 @@ internal fun paperFor(hue: Color, colors: LoftColors) = lerp(colors.skyNear, hue
 /** Small covers get the small corner, so the rounding never eats the words. */
 internal fun coverRadius(size: DpSize): Dp = if (minOf(size.width, size.height) < 80.dp) Radius.sm else Radius.md
 
+/** Everything about a cover that the player can change. */
+internal data class SystemDress(val hue: Color, val mark: SystemMark, val picture: String? = null)
+
+/** Where the player's own covers are kept. */
+internal val LocalCoverPictures = staticCompositionLocalOf<PictureStore?> { null }
+
 /**
  * A system's cover: a coloured plate with one white icon, and its short name on a white label
  * below, like the spine card of a real box. The stage says the full name.
  */
 @Composable
-internal fun SystemCover(system: SystemDef, lookIndex: Int, size: DpSize, modifier: Modifier = Modifier) {
-    BoxCard(hueAt(lookIndex), system.mark.icon, size, modifier) { room ->
+internal fun SystemCover(system: SystemDef, dress: SystemDress, size: DpSize, modifier: Modifier = Modifier) {
+    BoxCard(dress.hue, dress.mark.icon, size, modifier, dress.picture) { room ->
         val type = Loft.type
         LoftText(system.shortName, fittingStyle(system.shortName, room, type.title, type.headline, type.label))
     }
 }
 
-private val SystemMark.icon
+internal val SystemMark.icon
     get() = when (this) {
         SystemMark.Controller -> R.drawable.ic_controller
         SystemMark.Disc -> R.drawable.ic_disc
@@ -84,7 +94,7 @@ internal fun GameCover(title: String, shortName: String, hue: Color, size: DpSiz
 }
 
 @Composable
-private fun BoxCard(hue: Color, icon: Int, size: DpSize, modifier: Modifier, label: @Composable (room: Dp) -> Unit) {
+private fun BoxCard(hue: Color, icon: Int, size: DpSize, modifier: Modifier, picture: String? = null, label: @Composable (room: Dp) -> Unit) {
     val colors = Loft.colors
     val radius = coverRadius(size)
     val inner = radius - Size.rim
@@ -95,7 +105,20 @@ private fun BoxCard(hue: Color, icon: Int, size: DpSize, modifier: Modifier, lab
             Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(inner))
                 .drawBehind { drawRect(Brush.verticalGradient(listOf(lerp(hue, Color.White, 0.2f), hue))) },
             Alignment.Center,
-        ) { LoftIcon(icon, size = minOf(size.width, size.height) * 0.42f, tint = Color.White) }
+        ) {
+            val pictures = LocalCoverPictures.current
+            if (picture == null || pictures == null) {
+                LoftIcon(icon, size = minOf(size.width, size.height) * 0.42f, tint = Color.White)
+            } else {
+                key(picture) {
+                    val density = LocalDensity.current
+                    val loaded = rememberPicture(
+                        pictures, picture, with(density) { size.width.roundToPx() }, with(density) { size.height.roundToPx() }, fill = true,
+                    ) { }
+                    PictureView(loaded, playing = false, Modifier.fillMaxSize())
+                }
+            }
+        }
         Column(Modifier.fillMaxWidth().padding(horizontal = padding, vertical = Space.x1 + Space.x1 / 2)) {
             label(size.width - (padding + Size.rim) * 2)
         }

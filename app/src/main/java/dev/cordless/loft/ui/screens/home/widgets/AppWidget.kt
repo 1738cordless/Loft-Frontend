@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
@@ -57,7 +58,6 @@ class AppWidget(
     override val title = R.string.home_app
     override val about = R.string.home_app_about
     override val icon = R.drawable.ic_app
-    override val sizes = listOf(TileSize.Small, TileSize.Wide)
     override val firstSize = TileSize.Small
     override val hue = SystemHues[0]
 
@@ -78,15 +78,11 @@ class AppWidget(
 
     override fun options(tile: Tile): List<RowItem> {
         if (!app.roles.isDual) return emptyList()
-        return listOf(
-            RowItem.Choice(
-                "screen", text(R.string.home_open_on), text(R.string.home_open_on_about), R.drawable.ic_monitor,
-                options = LaunchScreen.entries.map { text(it.label) },
-                selected = tile.opensOn.ordinal,
-                onSelect = { chooseScreen(tile, LaunchScreen.entries[it]) },
-            ),
-        )
+        return listOf(screenRow(tile.opensOn) { chooseScreen(tile, it) })
     }
+
+    @Composable
+    override fun Art(tile: Tile, size: Dp) = Art(tile, state(tile), size)
 
     @Composable
     override fun Content(tile: Tile, box: TileBox, live: Boolean) {
@@ -109,13 +105,27 @@ class AppWidget(
                     color = Loft.colors.textSecondary, align = TextAlign.Center,
                 )
             }
+        } else if (box.size.rows == 2) {
+            // Tall and big show the icon as large as they can, with the name standing under it.
+            val art = minOf(box.width - box.padding * 2, box.innerHeight - NamesBelow)
+            Column(
+                Modifier.fillMaxSize().padding(box.padding), Arrangement.SpaceBetween,
+                if (box.size == TileSize.Tall) Alignment.CenterHorizontally else Alignment.Start,
+            ) {
+                Art(tile, state, art)
+                Column(horizontalAlignment = if (box.size == TileSize.Tall) Alignment.CenterHorizontally else Alignment.Start) {
+                    LoftText(name, if (box.size == TileSize.Large) type.headline else type.label, maxLines = if (box.size == TileSize.Tall) 2 else 1)
+                    val fact = if (state == WidgetState.Ready) kindOf(tile) else stringResource(R.string.home_app_missing_short)
+                    if (fact != null) LoftText(fact, type.caption, color = Loft.colors.textSecondary)
+                }
+            }
         } else {
             Row(
                 Modifier.fillMaxSize().padding(box.padding),
                 Arrangement.spacedBy(Space.x3),
                 Alignment.CenterVertically,
             ) {
-                Art(tile, state, Size.iconLg)
+                Art(tile, state, minOf(box.innerHeight, WideArt))
                 Column(Modifier.weight(1f)) {
                     LoftText(name, type.label, maxLines = 2)
                     val fact = if (state == WidgetState.Ready) kindOf(tile) else stringResource(R.string.home_app_missing_short)
@@ -162,8 +172,17 @@ class AppWidget(
     companion object {
         const val ID = "app"
         private val NameLine = Space.x4 + Space.x1 / 2
+        private val NamesBelow = Space.x12 + Space.x2
+        private val WideArt = 64.dp
     }
 }
+
+fun screenRow(chosen: LaunchScreen, onChoose: (LaunchScreen) -> Unit) = RowItem.Choice(
+    "screen", text(R.string.home_open_on), text(R.string.home_open_on_about), R.drawable.ic_monitor,
+    options = LaunchScreen.entries.map { text(it.label) },
+    selected = chosen.ordinal,
+    onSelect = { onChoose(LaunchScreen.entries[it]) },
+)
 
 val LaunchScreen.label get() = if (this == LaunchScreen.Top) R.string.home_screen_top else R.string.home_screen_bottom
 

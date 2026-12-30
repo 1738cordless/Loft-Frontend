@@ -1,209 +1,260 @@
 package dev.cordless.loft.ui.screens.systems
 
-import androidx.compose.ui.geometry.Rect
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
-import dev.cordless.loft.data.catalog.Game
 import dev.cordless.loft.data.catalog.PlayOn
+import dev.cordless.loft.data.catalog.SystemMark
 import dev.cordless.loft.ui.components.MenuSpec
+import dev.cordless.loft.ui.components.OptionMark
 import dev.cordless.loft.ui.components.RowItem
+import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.text
+import dev.cordless.loft.ui.screens.home.widgets.PictureProblem
+import dev.cordless.loft.ui.screens.home.widgets.PictureStore
+import dev.cordless.loft.ui.theme.SystemHues
 
-/** The pop-up menus of the Systems screen. Closing a follow-up menu always leads back to its parent. */
+/** The pages of the Systems screen: one for a platform, with everything about it, and one for a game. */
 internal class LibraryMenus(
     private val app: AppContainer,
     private val state: LibraryState,
-    private val places: CoverPlaces,
+    private val pictures: PictureStore,
+    /** Asks Android for a picture for this system. False when nothing here can pick one. */
+    private val choosePicture: (systemId: String) -> Boolean,
 ) {
-    fun openSystemMenu(systemId: String): PadResult {
-        val system = state.entry(systemId)?.system ?: return PadResult.Edge
-        systemMenu(systemId, system.name, places.boundsOf(SHELF + systemId, CROSS + systemId))
-        return PadResult.Opened
+    /** Drawn on the stage, so it keeps its own places and never disturbs the real covers. */
+    private val preview = LibraryActions(app, state, CoverPlaces(), this) { PadResult.Quiet }
+
+    // Start: what has focus
+
+    fun subject(): SheetFace? {
+        val system = state.system?.system ?: return null
+        val game = state.game?.takeIf { state.level != Level.Systems } ?: return platformFace()
+        val hue = state.hueOf(system.id)
+        return SheetFace(
+            text(game.title), text(system.name), hue,
+            art = { size -> GameThumb(hue, system.coverAspect, size) },
+            poster = { LargeGame(game, system, hue, state.isFavourite(game)) },
+        )
     }
 
-    private fun systemMenu(systemId: String, name: String, anchor: Rect?, focus: String? = null) {
-        fun returningTo(row: String) = { systemMenu(systemId, name, anchor, row) }
-        open(MenuSpec(text(name), anchor) {
-            listOf(
-                deeper("artwork", R.string.systems_artwork, R.string.systems_artwork_about, R.drawable.ic_art) {
-                    artworkMenu(systemId, anchor, returningTo("artwork"))
-                },
-                deeper("look", R.string.systems_look, R.string.systems_look_about, R.drawable.ic_palette) {
-                    lookMenu(systemId, returningTo("look"))
-                },
-                deeper("starting", R.string.systems_starting, R.string.systems_starting_about, R.drawable.ic_play) {
-                    startingMenu(systemId, anchor, returningTo("starting"))
-                },
-                deeper("quick", R.string.quick_menu, R.string.systems_quick_about, R.drawable.ic_list) {
-                    app.session.closeMenu()
-                    app.session.openQuickMenu()
-                },
-            )
-        }, focus)
+    fun subjectRows(): List<RowItem> = when (state.level) {
+        Level.Systems -> listOf(
+            RowItem.Action(
+                "open", text(R.string.hint_open), text(R.string.systems_open_about), R.drawable.ic_external, isFeature = true,
+            ) { closing { state.openSystem() } },
+            customize(),
+        )
+        else -> gameRows()
     }
 
-    private fun artworkMenu(systemId: String, anchor: Rect?, back: () -> Unit) {
-        open(MenuSpec(text(R.string.systems_artwork), anchor, back) {
-            val choice = state.prefs.of(systemId).artwork
-            buildList {
-                ArtKind.entries.forEach { kind ->
-                    add(
-                        RowItem.Toggle(
-                            kind.name, text(kind.label), text(kind.about), isOn = kind in choice.kinds,
-                        ) { on ->
-                            editArtwork(systemId) { it.copy(kinds = if (on) it.kinds + kind else it.kinds - kind) }
-                        },
-                    )
-                }
-                add(
-                    RowItem.Choice(
-                        "scope", text(R.string.systems_art_scope), text(R.string.systems_art_scope_about),
-                        options = listOf(text(R.string.systems_art_missing), text(R.string.systems_art_all)),
-                        selected = if (choice.missingOnly) 0 else 1,
-                    ) { index -> editArtwork(systemId) { it.copy(missingOnly = index == 0) } },
-                )
-                add(RowItem.Header("later", text(R.string.systems_art_later)))
+    private fun gameRows(): List<RowItem> {
+        val game = state.game ?: return listOf(customize())
+        return buildList {
+            if (state.level != Level.Detail) {
                 add(
                     RowItem.Action(
-                        "start", text(R.string.systems_art_start), text(R.string.systems_art_start_about),
-                        value = text(R.string.systems_later),
-                    ) { PadResult.Edge },
+                        "about", text(R.string.systems_about_game), text(R.string.systems_about_game_about), R.drawable.ic_info, isFeature = true,
+                    ) { closing(state::openDetail) },
                 )
             }
-        })
-    }
-
-    private fun startingMenu(systemId: String, anchor: Rect?, back: () -> Unit) {
-        open(MenuSpec(text(R.string.systems_starting), anchor, back) {
-            val suggested = state.entry(systemId)?.system?.playOn ?: PlayOn.Top
-            listOf(
-                RowItem.Choice(
-                    "screen", text(R.string.systems_play_on), text(R.string.systems_play_on_about),
-                    options = PlayOn.entries.map { text(it.label) },
-                    selected = (state.prefs.of(systemId).playOn ?: suggested).ordinal,
-                ) { index -> state.editSystem(systemId) { it.copy(playOn = PlayOn.entries[index]) } },
-                RowItem.Action(
-                    "emulator", text(R.string.systems_emulator), text(R.string.systems_emulator_about),
-                    value = text(R.string.systems_later),
-                ) { PadResult.Edge },
-            )
-        })
-    }
-
-    /**
-     * How covers look, for one system or, with null, for the row of systems. A system's own covers
-     * are inside it, so from the row it opens first and every change shows at once behind the menu.
-     */
-    private fun lookMenu(systemId: String?, back: () -> Unit) {
-        val opensForPreview = systemId != null && state.level == Level.Systems
-        if (opensForPreview) state.openSystem()
-        val closed = {
-            if (opensForPreview) state.back()
-            back()
-        }
-        open(MenuSpec(text(R.string.systems_look), places.sideAnchor, closed) {
-            val look = lookOf(systemId)
-            val view = viewOf(systemId)
-            listOf(
-                viewRow(systemId),
-                RowItem.Slider(
-                    "size", text(R.string.systems_size), text(R.string.systems_size_about),
-                    steps = ShelfLook.SIZE_STEPS, value = look.size.coerceIn(0, ShelfLook.SIZE_STEPS),
-                ) { size -> editLook(systemId) { it.copy(size = size) } },
-                RowItem.Choice(
-                    "gap", text(R.string.systems_gap), text(R.string.systems_gap_about),
-                    options = CoverGap.entries.map { text(it.label) }, selected = look.gap.ordinal,
-                ) { index -> editLook(systemId) { it.copy(gap = CoverGap.entries[index]) } },
+            add(
                 RowItem.Toggle(
-                    "titles", text(R.string.systems_titles), text(R.string.systems_titles_about),
-                    enabled = view != LibraryView.Cross, isOn = look.titles,
-                ) { on -> editLook(systemId) { it.copy(titles = on) } },
+                    "favourite", text(R.string.systems_favourite), text(R.string.systems_favourite_about),
+                    R.drawable.ic_star, isOn = state.isFavourite(game),
+                ) { state.toggleFavourite() },
             )
-        })
+            add(customize())
+        }
     }
 
-    /** View and order for whichever level is open. */
-    fun openViewMenu(focus: String? = null): PadResult {
-        val systemId = if (state.level == Level.Systems) null else state.openSystemId
-        open(MenuSpec(text(R.string.systems_view_order), places.sideAnchor) {
-            listOf(
-                viewRow(systemId),
-                if (systemId == null) systemSortRow() else gameSortRow(systemId),
-                deeper("look", R.string.systems_look, R.string.systems_look_about, null) {
-                    lookMenu(systemId) { openViewMenu("look") }
-                },
-            )
-        }, focus)
+    /** Leads on to the platform's page; closing that one comes back here. */
+    private fun customize() = RowItem.Action(
+        "customize", text(R.string.systems_customize), text(R.string.systems_customize_about), R.drawable.ic_palette, goesDeeper = true,
+    ) {
+        app.session.openMenu(platformPage(onClosed = app.session::openStartMenu) ?: return@Action PadResult.Edge)
+        PadResult.Opened
+    }
+
+    fun openGame(): PadResult {
+        if (state.game == null) return PadResult.Edge
+        app.session.openMenu(MenuSpec({ subject() ?: SheetFace(text(R.string.place_systems)) }) { gameRows() })
         return PadResult.Opened
     }
 
-    fun openGameMenu(game: Game): PadResult {
-        val anchor = places.boundsOf(GAMES + game.id, CROSS + game.id)
-        open(MenuSpec(text(game.title), anchor) {
-            buildList {
+    fun openPlatform(): PadResult {
+        app.session.openMenu(platformPage() ?: return PadResult.Edge)
+        return PadResult.Opened
+    }
+
+    // Select: one platform and everything about it
+
+    /** L1 and R1 go on to the next platform without leaving the page. */
+    fun platformPage(onClosed: () -> Unit = {}): MenuSpec? {
+        if (state.system == null) return null
+        return MenuSpec(
+            face = { platformFace() ?: SheetFace(text(R.string.place_systems)) },
+            step = { by -> if (state.stepSystem(by)) PadResult.TabChanged else PadResult.Edge },
+            onClosed = onClosed,
+        ) { state.system?.system?.id?.let(::platformRows).orEmpty() }
+    }
+
+    private fun platformFace(): SheetFace? {
+        val system = state.system?.system ?: return null
+        val dress = state.dressOf(system)
+        return SheetFace(
+            text(system.name), text(R.string.systems_platform), dress.hue,
+            art = { size -> WithCoverPictures(pictures) { SystemThumb(dress, size) } },
+            poster = { row -> WithCoverPictures(pictures) { PlatformPoster(row, state, preview) } },
+        )
+    }
+
+    private fun platformRows(id: String): List<RowItem> {
+        val saved = state.prefs.of(id)
+        val system = state.entry(id)?.system ?: return emptyList()
+        val dress = state.dressOf(system)
+        return buildList {
+            add(
+                RowItem.Action(
+                    "picture", text(if (saved.cover == null) R.string.systems_cover_choose else R.string.systems_cover_change),
+                    text(R.string.systems_cover_about), R.drawable.ic_image, value = pictureNote(id), isFeature = true,
+                ) { if (choosePicture(id)) PadResult.Opened else noPicker(id) },
+            )
+            if (saved.cover != null) {
                 add(
-                    RowItem.Toggle(
-                        "favourite", text(R.string.systems_favourite), text(R.string.systems_favourite_about),
-                        R.drawable.ic_star, isOn = state.isFavourite(game),
-                    ) { state.toggleFavourite() },
-                )
-                if (state.level != Level.Detail) {
-                    add(
-                        deeper("about", R.string.systems_about_game, R.string.systems_about_game_about, R.drawable.ic_info) {
-                            app.session.closeMenu()
-                            state.openDetail()
-                        },
-                    )
-                }
-                add(
-                    deeper("quick", R.string.quick_menu, R.string.systems_quick_about, R.drawable.ic_list) {
-                        app.session.closeMenu()
-                        app.session.openQuickMenu()
+                    RowItem.Action("plain", text(R.string.systems_cover_plain), text(R.string.systems_cover_plain_about), R.drawable.ic_reset) {
+                        state.editSystem(id) { it.copy(cover = null) }
+                        PadResult.Selected
                     },
                 )
             }
-        })
-        return PadResult.Opened
+            add(
+                RowItem.Choice(
+                    "hue", text(R.string.systems_colour), text(R.string.systems_colour_about), R.drawable.ic_palette,
+                    options = HueNames.map { text(it) }, marks = SystemHues.map { OptionMark.Dot(it) },
+                    selected = SystemHues.indexOf(dress.hue),
+                ) { index -> state.editSystem(id) { it.copy(hue = index) } },
+            )
+            add(
+                RowItem.Choice(
+                    "mark", text(R.string.systems_mark), text(R.string.systems_mark_about), dress.mark.icon,
+                    options = SystemMark.entries.map { text(it.label) }, marks = SystemMark.entries.map { OptionMark.Icon(it.icon) },
+                    selected = dress.mark.ordinal,
+                ) { index -> state.editSystem(id) { it.copy(mark = SystemMark.entries[index]) } },
+            )
+
+            add(RowItem.Header("games", text(R.string.systems_its_games)))
+            addAll(lookRows(id))
+            add(
+                RowItem.Choice(
+                    "sort", text(R.string.systems_sort), text(R.string.systems_sort_about), R.drawable.ic_list,
+                    options = GameSort.entries.map { text(it.label) }, selected = saved.sort.ordinal,
+                ) { index -> state.editSystem(id) { it.copy(sort = GameSort.entries[index]) } },
+            )
+
+            add(RowItem.Header("starting", text(R.string.systems_starting)))
+            add(
+                RowItem.Choice(
+                    "screen", text(R.string.systems_play_on), text(R.string.systems_play_on_about), R.drawable.ic_monitor,
+                    options = PlayOn.entries.map { text(it.label) }, selected = (saved.playOn ?: system.playOn).ordinal,
+                ) { index -> state.editSystem(id) { it.copy(playOn = PlayOn.entries[index]) } },
+            )
+
+            add(RowItem.Header("artwork", text(R.string.systems_artwork)))
+            ArtKind.entries.forEach { kind ->
+                add(
+                    RowItem.Toggle("art ${kind.name}", text(kind.label), text(kind.about), kind.icon, isOn = kind in saved.artwork.kinds) { on ->
+                        editArtwork(id) { it.copy(kinds = if (on) it.kinds + kind else it.kinds - kind) }
+                    },
+                )
+            }
+            add(
+                RowItem.Choice(
+                    "scope", text(R.string.systems_art_scope), text(R.string.systems_art_scope_about), R.drawable.ic_download,
+                    options = listOf(text(R.string.systems_art_missing), text(R.string.systems_art_all)),
+                    selected = if (saved.artwork.missingOnly) 0 else 1,
+                ) { index -> editArtwork(id) { it.copy(missingOnly = index == 0) } },
+            )
+
+            add(RowItem.Header("shelf", text(R.string.systems_all)))
+            addAll(lookRows(null))
+            add(
+                RowItem.Choice(
+                    ALL + "sort", text(R.string.systems_sort), text(R.string.systems_sort_about), R.drawable.ic_list,
+                    options = SystemSort.entries.map { text(it.label) }, selected = state.prefs.sort.ordinal,
+                ) { index -> state.edit { it.copy(sort = SystemSort.entries[index]) } },
+            )
+
+            add(RowItem.Gap("end"))
+            add(
+                RowItem.Action("reset", text(R.string.systems_reset), text(R.string.systems_reset_about), R.drawable.ic_reset, isDanger = true) {
+                    state.editSystem(id) { SystemPrefs(favourites = it.favourites) }
+                    PadResult.Selected
+                },
+            )
+        }
     }
 
-    private fun viewRow(systemId: String?) = RowItem.Choice(
-        "view", text(R.string.systems_view), text(R.string.systems_view_about),
-        options = LibraryView.entries.map { text(it.label) }, selected = viewOf(systemId).ordinal,
-    ) { index -> state.chooseView(systemId, LibraryView.entries[index]) }
-
-    private fun systemSortRow() = RowItem.Choice(
-        "sort", text(R.string.systems_sort), text(R.string.systems_sort_about),
-        options = SystemSort.entries.map { text(it.label) }, selected = state.prefs.sort.ordinal,
-    ) { index -> state.edit { it.copy(sort = SystemSort.entries[index]) } }
-
-    private fun gameSortRow(systemId: String) = RowItem.Choice(
-        "sort", text(R.string.systems_sort), text(R.string.systems_sort_about),
-        options = GameSort.entries.map { text(it.label) }, selected = state.prefs.of(systemId).sort.ordinal,
-    ) { index -> state.editSystem(systemId) { it.copy(sort = GameSort.entries[index]) } }
-
-    private fun viewOf(systemId: String?) = if (systemId == null) state.shelfView else state.gamesView(systemId)
-    private fun lookOf(systemId: String?) = if (systemId == null) state.prefs.shelf else state.prefs.of(systemId).look
-
-    private fun editLook(systemId: String?, change: (ShelfLook) -> ShelfLook) {
-        if (systemId == null) {
-            state.edit { it.copy(shelf = change(it.shelf)) }
-        } else {
-            state.editSystem(systemId) { it.copy(look = change(it.look)) }
+    private fun pictureNote(id: String) = when {
+        pictures.isBusy(id) -> text(R.string.home_picture_copying)
+        else -> when (pictures.problemOf(id)) {
+            PictureProblem.TooBig -> text(R.string.home_picture_too_big)
+            PictureProblem.Unreadable -> text(R.string.home_picture_unreadable)
+            PictureProblem.NoPicker -> text(R.string.home_picture_no_picker)
+            null -> text(R.string.systems_cover_note)
         }
+    }
+
+    private fun noPicker(id: String): PadResult {
+        pictures.report(id, PictureProblem.NoPicker)
+        return PadResult.Failed
+    }
+
+    /** How covers are laid out: a system's games or, with null, the systems themselves. */
+    private fun lookRows(systemId: String?): List<RowItem> {
+        val start = if (systemId == null) ALL else ""
+        val look = if (systemId == null) state.prefs.shelf else state.prefs.of(systemId).look
+        val view = if (systemId == null) state.shelfView else state.gamesView(systemId)
+        fun change(edit: (ShelfLook) -> ShelfLook) =
+            if (systemId == null) state.edit { it.copy(shelf = edit(it.shelf)) } else state.editSystem(systemId) { it.copy(look = edit(it.look)) }
+        return listOf(
+            RowItem.Choice(
+                start + "view", text(R.string.systems_view), text(R.string.systems_view_about), view.icon,
+                options = LibraryView.entries.map { text(it.label) }, marks = LibraryView.entries.map { OptionMark.Icon(it.icon) },
+                selected = view.ordinal,
+            ) { index -> state.chooseView(systemId, LibraryView.entries[index]) },
+            RowItem.Slider(
+                start + "size", text(R.string.systems_size), text(R.string.systems_size_about), R.drawable.ic_resize,
+                steps = ShelfLook.SIZE_STEPS, value = look.size.coerceIn(0, ShelfLook.SIZE_STEPS),
+            ) { size -> change { it.copy(size = size) } },
+            RowItem.Choice(
+                start + "gap", text(R.string.systems_gap), text(R.string.systems_gap_about), R.drawable.ic_move,
+                options = CoverGap.entries.map { text(it.label) }, selected = look.gap.ordinal,
+            ) { index -> change { it.copy(gap = CoverGap.entries[index]) } },
+            RowItem.Toggle(
+                start + "titles", text(R.string.systems_titles), text(R.string.systems_titles_about), R.drawable.ic_rename,
+                enabled = view != LibraryView.Cross, isOn = look.titles,
+            ) { on -> change { it.copy(titles = on) } },
+        )
     }
 
     private fun editArtwork(systemId: String, change: (ArtworkChoice) -> ArtworkChoice) =
         state.editSystem(systemId) { it.copy(artwork = change(it.artwork)) }
 
-    private fun open(spec: MenuSpec, focus: String? = null) {
-        focus?.let(spec.list::focusOn)
-        app.session.openMenu(spec)
+    private fun closing(action: () -> Unit): PadResult {
+        app.session.closeMenu()
+        action()
+        return PadResult.Opened
     }
 
-    private fun deeper(id: String, label: Int, about: Int, icon: Int?, onOpen: () -> Unit) =
-        RowItem.Action(id, text(label), text(about), icon, goesDeeper = true) {
-            onOpen()
-            PadResult.Opened
-        }
+    companion object {
+        /** Starts the ids of rows about the shelf of all systems. */
+        const val ALL = "all "
+    }
 }
+
+/** In the order of [SystemHues]. */
+private val HueNames = listOf(
+    R.string.colour_blue, R.string.colour_red, R.string.colour_green, R.string.colour_violet,
+    R.string.colour_orange, R.string.colour_teal, R.string.colour_pink, R.string.colour_slate,
+)

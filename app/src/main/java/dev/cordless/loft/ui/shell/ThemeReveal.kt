@@ -1,0 +1,82 @@
+package dev.cordless.loft.ui.shell
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import dev.cordless.loft.core.settings.ThemeChoice
+import dev.cordless.loft.ui.theme.Motion
+
+/**
+ * Changes theme like a light being switched on at the hinge: a photograph of the old look stays put
+ * while the new one spreads over both screens from where they meet. Nothing is ever half changed.
+ */
+@Composable
+fun ThemeReveal(theme: ThemeChoice, reduced: Boolean, hingeBelow: Boolean, content: @Composable (ThemeChoice) -> Unit) {
+    val now = rememberGraphicsLayer()
+    var shown by remember { mutableStateOf(theme) }
+    var before by remember { mutableStateOf<ImageBitmap?>(null) }
+    val spread = remember { Animatable(1f) }
+    LaunchedEffect(theme) {
+        if (theme == shown) return@LaunchedEffect
+        spread.snapTo(0f)
+        before = now.toImageBitmap()
+        shown = theme
+        // The new look gets a frame to draw itself behind the photograph before any of it shows.
+        repeat(2) { withFrameNanos { } }
+        spread.animateTo(1f, tween(if (reduced) Motion.BASE else Motion.REVEAL, easing = Motion.Standard))
+        before = null
+    }
+    Box(
+        Modifier.fillMaxSize().drawWithContent {
+            now.record { this@drawWithContent.drawContent() }
+            val old = before
+            if (old == null) {
+                drawLayer(now)
+                return@drawWithContent
+            }
+            drawImage(old)
+            val p = spread.value
+            if (p <= 0f) return@drawWithContent
+            if (reduced) {
+                drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, size), Paint().apply { alpha = p }) }
+                drawLayer(now)
+            } else {
+                drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, size), Paint()) }
+                drawLayer(now)
+                val hinge = Offset(size.width / 2, if (hingeBelow) size.height else 0f)
+                val reach = Offset(size.width / 2, size.height).getDistance() * (1 + SOFT) * p
+                drawRect(
+                    Brush.radialGradient(
+                        0f to Color.Black, 1 - SOFT to Color.Black, 1f to Color.Transparent,
+                        center = hinge, radius = reach.coerceAtLeast(1f),
+                    ),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
+            drawIntoCanvas { it.restore() }
+        },
+    ) { content(shown) }
+}
+
+/** The share of the circle over which old and new melt into each other. */
+private const val SOFT = 0.22f

@@ -14,8 +14,7 @@
     <string name="home_size_small">Small</string>
     <string name="home_size_tall">Tall</string>
     <string name="home_size_wide">Wide</string>
-    <string name="home_size_large">Large</string>
-    <string name="home_size_huge">Extra large</string>
+    <string name="home_size_large">Big</string>
 
     <!-- Buttons -->
     <string name="home_add">Add</string>
@@ -30,7 +29,7 @@
     <string name="home_move">Move</string>
     <string name="home_move_about">Pick it up and carry it along the shelf or to another one.</string>
     <string name="home_size">Size</string>
-    <string name="home_size_about">Bigger tiles show more, not larger text. A short shelf only has room for some sizes.</string>
+    <string name="home_size_about">Small, tall, wide or big. A short shelf grows when a tile needs the height.</string>
     <string name="home_open_on">Open on</string>
     <string name="home_open_on_about">Which screen this app opens on. The other one keeps showing Loft.</string>
     <string name="home_screen_top">Top screen</string>
@@ -38,7 +37,6 @@
     <string name="home_change_picture">Change picture</string>
     <string name="home_change_picture_about">Pick another picture or GIF, up to 8 MB.</string>
     <string name="home_shelf_options">Shelf</string>
-    <string name="home_shelf_options_about">Name, height and place of the shelf this stands on.</string>
     <string name="home_remove_about">Take this off the shelf. Press Y afterwards to bring it back.</string>
 
     <!-- A shelf's menu -->
@@ -107,9 +105,14 @@
     <string name="home_app_opens">Ready to open.</string>
     <string name="home_opens_top">Opens on the top screen</string>
     <string name="home_opens_bottom">Opens on the bottom screen</string>
-    <string name="home_app_missing">This app isn\'t installed any more. Press X to take it off the shelf.</string>
+    <string name="home_app_missing">This app isn\'t installed any more. Press Select to take it off the shelf.</string>
     <!-- One word: it has to fit a 60 dp tile. -->
     <string name="home_app_missing_word">Missing</string>
     <string name="home_app_missing_short">Not installed</string>
     <string name="home_app_refused">Couldn\'t open this app. Try opening it from Android once.</string>
+    <string name="home_customize_about">Size, place and everything else about this.</string>
+    <string name="home_show">Show</string>
+    <string name="home_add_quickly">Quick add</string>
+    <string name="home_place">Put it on the shelf</string>
+    <string name="home_place_about">It lands at the end of the shelf. You can move it afterwards.</string>
 </resources>

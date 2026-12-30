@@ -1,8 +1,10 @@
 package dev.cordless.loft.ui.screens.systems
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import dev.cordless.loft.R
 import dev.cordless.loft.data.catalog.PlayOn
+import dev.cordless.loft.data.catalog.SystemMark
 
 /** The words for every choice, kept apart so the choices themselves stay free of Android. */
 @get:StringRes
@@ -77,4 +79,19 @@ internal val PlayOn.fact: Int
         PlayOn.Top -> R.string.systems_fact_top
         PlayOn.Bottom -> R.string.systems_fact_bottom
         PlayOn.Emulator -> R.string.systems_fact_emulator
+    }
+
+internal val SystemMark.label: Int
+    @StringRes get() = when (this) {
+        SystemMark.Controller -> R.string.systems_mark_controller
+        SystemMark.Disc -> R.string.systems_mark_disc
+        SystemMark.Handheld -> R.string.systems_mark_handheld
+    }
+
+internal val ArtKind.icon: Int
+    @DrawableRes get() = when (this) {
+        ArtKind.Cover -> R.drawable.ic_art
+        ArtKind.Background -> R.drawable.ic_image
+        ArtKind.Logo -> R.drawable.ic_rename
+        ArtKind.Screenshot -> R.drawable.ic_monitor
     }

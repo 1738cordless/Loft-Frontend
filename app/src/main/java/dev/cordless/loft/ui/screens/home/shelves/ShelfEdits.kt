@@ -14,7 +14,8 @@ fun HomeLayout.withoutTile(id: String): HomeLayout =
 fun HomeLayout.withShelf(id: String, change: (Shelf) -> Shelf): HomeLayout =
     copy(shelves = shelves.map { if (it.id == id) change(it) else it })
 
-fun HomeLayout.withNewTile(shelfId: String, tile: Tile): HomeLayout = withShelf(shelfId) { it.copy(tiles = it.tiles + tile) }
+fun HomeLayout.withNewTile(shelfId: String, tile: Tile): HomeLayout = 
+    withShelf(shelfId) { it.copy(rows = maxOf(it.rows, tile.size.rows), tiles = it.tiles + tile) }
 
 fun HomeLayout.withNewShelfAfter(id: String, shelf: Shelf): HomeLayout {
     val at = shelves.indexOfFirst { it.id == id } + 1

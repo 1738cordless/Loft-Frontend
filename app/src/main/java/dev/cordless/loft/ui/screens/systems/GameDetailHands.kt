@@ -34,7 +34,7 @@ internal fun GameDetailHands(state: LibraryState, rows: RowListState, active: Bo
         val cover = detailCover(maxWidth, maxHeight, entry.system.coverAspect)
         Row(Modifier.fillMaxSize(), Arrangement.spacedBy(Space.x6), Alignment.CenterVertically) {
             Box {
-                GameCover(game.title, entry.system.shortName, hueAt(state.lookIndexOf(entry.system.id)), cover)
+                GameCover(game.title, entry.system.shortName, state.hueOf(entry.system.id), cover)
                 if (state.isFavourite(game)) FavouriteBadge()
             }
             Column(Modifier.weight(1f), Arrangement.spacedBy(Space.x2)) {

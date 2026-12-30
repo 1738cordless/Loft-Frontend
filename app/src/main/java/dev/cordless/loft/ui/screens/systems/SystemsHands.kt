@@ -1,6 +1,5 @@
 package dev.cordless.loft.ui.screens.systems
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -29,8 +28,9 @@ import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.RowListState
-import dev.cordless.loft.ui.components.puffyPanel
+import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.onTap
+import dev.cordless.loft.ui.components.puffyPanel
 import dev.cordless.loft.ui.shell.LocalHandsActive
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
@@ -98,11 +98,11 @@ private fun Levels(state: LibraryState, actions: LibraryActions, active: Boolean
     ExpandingLayers(
         open = !onShelf && !state.gamesInShelfCross,
         cover = { places.find(SHELF + openId) ?: places.find(CROSS + openId) },
-        paper = paperFor(hueAt(state.lookIndexOf(openId)), colors),
+        paper = paperFor(state.hueOf(openId), colors),
         modifier = Modifier.filedIn(places, CoverPlaces.AREA),
         base = {
             val view = state.shelfView
-            Crossfade(view, animationSpec = Motion.fast(), label = "shelf view") {
+            TakeTurns(view, Modifier.fillMaxSize()) {
                 if (it == LibraryView.Cross) {
                     CrossView(state, actions, active && (onShelf || state.level == Level.Games && state.gamesInShelfCross))
                 } else {
@@ -114,7 +114,7 @@ private fun Levels(state: LibraryState, actions: LibraryActions, active: Boolean
             val gamesView = state.gamesView(openId)
             // The cross moves between systems by itself; the other views fade from one system to the next.
             val showing = if (gamesView == LibraryView.Cross) null else openId
-            Crossfade(showing to gamesView, animationSpec = Motion.fast(), label = "games view") { (shownId, view) ->
+            TakeTurns(showing to gamesView, Modifier.fillMaxSize()) { (shownId, view) ->
                 val id = shownId ?: openId
                 val look = state.prefs.of(id).look
                 val here = active && state.level == Level.Games && id == openId
@@ -128,7 +128,11 @@ private fun Levels(state: LibraryState, actions: LibraryActions, active: Boolean
     )
 }
 
-private fun systemItems(state: LibraryState, actions: LibraryActions): ShelfItems {
+internal fun systemItems(
+    state: LibraryState,
+    actions: LibraryActions,
+    onColumns: (Int) -> Unit = { state.systemColumns = it },
+): ShelfItems {
     val systems = state.systems
     return ShelfItems(
         name = "systems",
@@ -141,17 +145,23 @@ private fun systemItems(state: LibraryState, actions: LibraryActions): ShelfItem
         onFocus = { actions.dragToSystem(systems[it].system.id) },
         onTap = { actions.tapSystem(systems[it].system.id) },
         onHold = { actions.holdSystem(systems[it].system.id) },
-        onColumns = { state.systemColumns = it },
+        onColumns = onColumns,
+        hueOf = { state.hueOf(systems[it].system.id) },
     ) { index, size ->
         val system = systems[index].system
-        SystemCover(system, state.lookIndexOf(system.id), size)
+        SystemCover(system, state.dressOf(system), size)
     }
 }
 
-private fun gameItems(systemId: String, state: LibraryState, actions: LibraryActions): ShelfItems {
+internal fun gameItems(
+    systemId: String,
+    state: LibraryState,
+    actions: LibraryActions,
+    onColumns: (Int) -> Unit = { state.gameColumns = it },
+): ShelfItems {
     val games = state.games(systemId)
     val system = state.entry(systemId)?.system
-    val hue = hueAt(state.lookIndexOf(systemId))
+    val hue = state.hueOf(systemId)
     return ShelfItems(
         name = "games/$systemId",
         group = GAMES,
@@ -163,7 +173,8 @@ private fun gameItems(systemId: String, state: LibraryState, actions: LibraryAct
         onFocus = { actions.dragToGame(systemId, games[it].id) },
         onTap = { actions.tapGame(games[it]) },
         onHold = { actions.holdGame(games[it]) },
-        onColumns = { state.gameColumns = it },
+        onColumns = onColumns,
+        hueOf = { hue },
     ) { index, size ->
         val game = games[index]
         GameCover(game.title, system?.shortName.orEmpty(), hue, size)
@@ -183,7 +194,7 @@ private fun Header(state: LibraryState, actions: LibraryActions) {
         Arrangement.spacedBy(Space.x3), Alignment.CenterVertically,
     ) {
         Row(Modifier.weight(1f), Arrangement.spacedBy(Space.x3), Alignment.CenterVertically) {
-            Crossfade(name to onShelf, Modifier.weight(1f, fill = false), Motion.fast(), "place") { (title, isRoot) ->
+            TakeTurns(name to onShelf, Modifier.weight(1f, fill = false), Alignment.CenterStart) { (title, isRoot) ->
                 Row(
                     if (isRoot) Modifier else Modifier.onTap { actions.press(PadAction.Back) },
                     Arrangement.spacedBy(Space.x2), Alignment.CenterVertically,
@@ -197,7 +208,7 @@ private fun Header(state: LibraryState, actions: LibraryActions) {
             }
         }
         Box(Modifier.size(Size.touch, HandsHeader).onTap { actions.press(PadAction.Sort) }, Alignment.Center) {
-            LoftIcon(view.icon, tint = colors.textSecondary, description = stringResource(R.string.systems_view_order))
+            LoftIcon(view.icon, tint = colors.textSecondary, description = stringResource(R.string.hint_customize))
         }
     }
 }

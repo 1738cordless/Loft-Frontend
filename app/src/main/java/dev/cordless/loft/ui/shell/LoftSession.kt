@@ -10,14 +10,20 @@ import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.ui.components.Hint
+import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.MenuSpec
+import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.RowItem
+import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.text
+import dev.cordless.loft.ui.components.themeRow
 import dev.cordless.loft.ui.screens.debug.DebugScreen
 import dev.cordless.loft.ui.screens.home.HomeScreen
 import dev.cordless.loft.ui.screens.settings.SettingsScreen
 import dev.cordless.loft.ui.screens.systems.SystemsScreen
 import dev.cordless.loft.ui.screens.update.UpdateScreen
+import dev.cordless.loft.ui.theme.SystemHues
 
 /**
  * The single source of truth for what Loft is showing. Both activities draw it and neither owns it,
@@ -88,7 +94,8 @@ class LoftSession(private val app: AppContainer) {
         }
         if (result != PadResult.Ignored) return result
         return when (event.action) {
-            PadAction.Menu -> { openQuickMenu(); PadResult.Opened }
+            PadAction.Menu -> { openStartMenu(); PadResult.Opened }
+            PadAction.Sort -> openDetails()
             PadAction.PrevTab -> stepPlace(-1)
             PadAction.NextTab -> stepPlace(1)
             PadAction.Back -> back()
@@ -103,7 +110,9 @@ class LoftSession(private val app: AppContainer) {
         val result = spec.list.onPad(event)
         if (result != PadResult.Ignored) return result
         return when (event.action) {
-            PadAction.Back, PadAction.Menu -> { closeMenu(); PadResult.Closed }
+            PadAction.Back, PadAction.Menu, PadAction.Sort -> { closeMenu(); PadResult.Closed }
+            PadAction.PrevTab -> spec.step?.invoke(-1) ?: PadResult.Quiet
+            PadAction.NextTab -> spec.step?.invoke(1) ?: PadResult.Quiet
             else -> PadResult.Quiet
         }
     }
@@ -112,7 +121,7 @@ class LoftSession(private val app: AppContainer) {
         PadAction.Left, PadAction.PrevTab -> stepPlace(-1)
         PadAction.Right, PadAction.NextTab -> stepPlace(1)
         awayFromDock, PadAction.Open, PadAction.Back -> { dockFocused = false; PadResult.Moved }
-        PadAction.Menu -> { openQuickMenu(); PadResult.Opened }
+        PadAction.Menu -> { openStartMenu(); PadResult.Opened }
         towardsDock -> PadResult.Edge
         else -> PadResult.Quiet
     }
@@ -161,6 +170,7 @@ class LoftSession(private val app: AppContainer) {
 
     fun closeMenu() {
         val open = menu?.takeIf { menuOpen } ?: return
+        open.freeze()
         menuClosing = true
         open.onClosed()
     }
@@ -178,50 +188,77 @@ class LoftSession(private val app: AppContainer) {
         return PadResult.Swapped
     }
 
-    fun openQuickMenu() = openMenu(
-        MenuSpec(text(R.string.quick_menu)) {
-            val settings = app.settings.value
-            buildList {
-                if (app.updater.updateReady) {
-                    add(
-                        RowItem.Action(
-                            "update", text(R.string.update_title), text(R.string.update_about), R.drawable.ic_update,
-                            goesDeeper = true,
-                        ) { openFromMenu(Place.Update) },
-                    )
-                }
-                add(
-                    RowItem.Action(
-                        "settings", text(R.string.place_settings), text(R.string.quick_settings_about),
-                        R.drawable.ic_settings, goesDeeper = true,
-                    ) { openFromMenu(Place.Settings) },
-                )
-                add(
-                    RowItem.Toggle(
-                        "sounds", text(R.string.quick_sounds), text(R.string.quick_sounds_about),
-                        if (settings.soundsOn) R.drawable.ic_speaker else R.drawable.ic_speaker_off,
-                        isOn = settings.soundsOn,
-                    ) { on -> app.settings.update { it.copy(soundsOn = on) } },
-                )
-                if (app.roles.isDual) {
-                    add(
-                        RowItem.Action("swap", text(R.string.quick_swap), text(R.string.quick_swap_about), R.drawable.ic_swap) {
-                            closeMenu()
-                            swap()
-                        },
-                    )
-                }
-                if (BuildConfig.DEV_TOOLS) {
-                    add(
-                        RowItem.Action(
-                            "debug", text(R.string.place_debug), text(R.string.quick_debug_about), R.drawable.ic_bug,
-                            goesDeeper = true,
-                        ) { openFromMenu(Place.Debug) },
-                    )
-                }
-            }
-        },
+    /** What the buttons do now, for whichever layer has them. */
+    val hints: List<Hint> get() = menu?.takeIf { menuOpen }?.let(::sheetHints) ?: screen.hints
+
+    private fun sheetHints(spec: MenuSpec): List<Hint> = buildList {
+        val list = spec.list
+        val verb = when {
+            list.open != null -> R.string.hint_choose
+            list.held != null -> R.string.hint_done
+            list.focused is RowItem.Action || list.focused is RowItem.Cards -> R.string.hint_select
+            else -> R.string.hint_change
+        }
+        add(Hint(PadButton.A, text(verb)) { app.focus.press(PadAction.Open) })
+        add(Hint(PadButton.B, text(if (list.isBusy) R.string.hint_back else R.string.hint_close)) { app.focus.press(PadAction.Back) })
+        if (spec.step != null && !list.isBusy) add(Hint(PadButton.R1, text(R.string.hint_next)) { app.focus.press(PadAction.NextTab) })
+    }
+
+    /** Select: everything that can be changed about what has focus. */
+    fun openDetails(): PadResult {
+        openMenu(screen.details() ?: return PadResult.Quiet)
+        return PadResult.Opened
+    }
+
+    /** Start: what has focus and what can be done with it, then Loft itself. */
+    fun openStartMenu() = openMenu(MenuSpec(::startFace) { screen.subjectRows() + loftRows() })
+
+    private fun startFace(): SheetFace = screen.subject() ?: SheetFace(
+        text(place.label), text(R.string.app_name), SystemHues[0],
+        art = { size -> IconPlate(place.icon, SystemHues[0], size) },
     )
+
+    private fun loftRows(): List<RowItem> = buildList {
+        val settings = app.settings.value
+        if (app.updater.updateReady) {
+            add(
+                RowItem.Action(
+                    "update", text(R.string.update_title), text(R.string.update_about), R.drawable.ic_update, isFeature = true,
+                ) { openFromMenu(Place.Update) },
+            )
+        }
+        add(RowItem.Header("loft", text(R.string.app_name)))
+        add(themeRow(settings.theme) { theme -> app.settings.update { it.copy(theme = theme) } })
+        add(
+            RowItem.Toggle(
+                "sounds", text(R.string.quick_sounds), text(R.string.quick_sounds_about),
+                if (settings.soundsOn) R.drawable.ic_speaker else R.drawable.ic_speaker_off,
+                isOn = settings.soundsOn,
+            ) { on -> app.settings.update { it.copy(soundsOn = on) } },
+        )
+        if (app.roles.isDual) {
+            add(
+                RowItem.Action("swap", text(R.string.quick_swap), text(R.string.quick_swap_about), R.drawable.ic_swap) {
+                    closeMenu()
+                    swap()
+                },
+            )
+        }
+        if (place != Place.Settings) {
+            add(
+                RowItem.Action(
+                    "settings", text(R.string.place_settings), text(R.string.quick_settings_about), R.drawable.ic_settings, goesDeeper = true,
+                ) { openFromMenu(Place.Settings) },
+            )
+        }
+        if (BuildConfig.DEV_TOOLS && place != Place.Debug) {
+            add(
+                RowItem.Action(
+                    "debug", text(R.string.place_debug), text(R.string.quick_debug_about), R.drawable.ic_bug, goesDeeper = true,
+                ) { openFromMenu(Place.Debug) },
+            )
+        }
+    }
 
     private fun openFromMenu(target: Place): PadResult {
         closeMenu()

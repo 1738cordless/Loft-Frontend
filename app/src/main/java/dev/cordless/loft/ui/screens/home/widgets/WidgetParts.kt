@@ -20,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.ui.components.IconPlate
@@ -51,8 +50,9 @@ fun Invitation(@DrawableRes icon: Int, hue: Color, name: String, line: String, b
         else -> Column(Modifier.fillMaxSize().padding(box.padding), Arrangement.SpaceBetween) {
             IconPlate(icon, hue, plate)
             Column {
-                LoftText(name, Loft.type.label, maxLines = 2)
-                LoftText(line, Loft.type.caption, color = colors.textMuted, maxLines = 3)
+                // One column is too narrow for most names, and half a word helps nobody.
+                if (box.size != TileSize.Tall) LoftText(name, Loft.type.label)
+                LoftText(line, Loft.type.caption, color = colors.textSecondary, maxLines = 4)
             }
         }
     }

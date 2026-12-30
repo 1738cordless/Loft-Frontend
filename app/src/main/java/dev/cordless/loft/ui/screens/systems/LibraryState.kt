@@ -7,11 +7,13 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.input.RepeatTimings
 import dev.cordless.loft.data.catalog.Game
 import dev.cordless.loft.data.catalog.NaturalOrder
+import dev.cordless.loft.data.catalog.SystemDef
 import dev.cordless.loft.data.catalog.SystemEntry
 
 internal enum class Level { Systems, Games, Detail }
@@ -76,6 +78,14 @@ internal class LibraryState(
 
     /** Steady while the player sorts and filters, so each system keeps its colour and its motif. */
     fun lookIndexOf(systemId: String): Int = entries.indexOfFirst { it.system.id == systemId }.coerceAtLeast(0)
+
+    /** How a system is dressed: its colour, its mark and, if the player chose one, its picture. */
+    fun dressOf(system: SystemDef): SystemDress {
+        val saved = prefs.of(system.id)
+        return SystemDress(hueAt(saved.hue ?: lookIndexOf(system.id)), saved.mark ?: system.mark, saved.cover)
+    }
+
+    fun hueOf(systemId: String): Color = hueAt(prefs.of(systemId).hue ?: lookIndexOf(systemId))
 
     fun games(systemId: String): List<Game> = shelf(systemId).games.value
     fun gameIndex(systemId: String): Int = shelf(systemId).focus.value

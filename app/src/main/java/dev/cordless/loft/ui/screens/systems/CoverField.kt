@@ -27,11 +27,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -39,6 +37,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.zIndex
 import dev.cordless.loft.ui.components.LocalOnTouch
 import dev.cordless.loft.ui.components.LocalPadInUse
+import dev.cordless.loft.ui.components.domino
 import dev.cordless.loft.ui.components.focusTarget
 import dev.cordless.loft.ui.components.lifted
 import dev.cordless.loft.ui.components.onTap
@@ -48,6 +47,7 @@ import dev.cordless.loft.ui.theme.Motion
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sign
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -58,9 +58,17 @@ internal class CoverPlaces {
     private val covers = HashMap<String, LayoutCoordinates>()
     val scrolls = HashMap<String, Float>()
 
-    /** Hangs a menu at the far side, so the covers it changes stay in sight. */
-    val sideAnchor: Rect?
-        get() = boundsOf(AREA)?.let { Rect(it.right, it.center.y, it.right, it.center.y) }
+    private var isArriving = false
+    private val opened = HashSet<String>()
+
+    /** The player has just come to this screen, so each shelf may make its entrance once more. */
+    fun arrive() {
+        isArriving = true
+        opened.clear()
+    }
+
+    /** True the first time a shelf is shown after arriving. */
+    fun makesEntrance(name: String): Boolean = isArriving && opened.add(name)
 
     fun put(key: String, coordinates: LayoutCoordinates) {
         covers[key] = coordinates
@@ -72,7 +80,6 @@ internal class CoverPlaces {
     }
 
     fun find(key: String): LayoutCoordinates? = covers[key]?.takeIf { it.isAttached }
-    fun boundsOf(vararg keys: String): Rect? = keys.firstNotNullOfOrNull(::find)?.boundsInRoot()
 
     companion object {
         /** Files the whole hands area below the header. */
@@ -108,6 +115,11 @@ internal fun CoverField(
     val currentFocus by rememberUpdatedState(focus)
     var held by remember { mutableStateOf(false) }
     val landing = remember { arrayOfNulls<Float>(1) }
+    var isEntering by remember(name) { mutableStateOf(places.makesEntrance(name)) }
+    LaunchedEffect(name) {
+        delay((Motion.DOMINO_LAST + Motion.SLOW).toLong())
+        isEntering = false
+    }
 
     DisposableEffect(position) { onDispose { places.scrolls[name] = position.targetValue } }
 
@@ -168,7 +180,8 @@ internal fun CoverField(
                             )
                         }
                         .requiredSize(with(density) { plan.width(index).toDp() }, with(density) { plan.height(index).toDp() })
-                        .then(if (plan.vertical) Modifier.fadeAtTop(plan, index) { position.value } else Modifier),
+                        .then(if (plan.vertical) Modifier.fadeAtTop(plan, index) { position.value } else Modifier)
+                        .domino(if (isEntering) abs(index - focus) * 2 else null),
                 ) { cover(index) }
             }
         }

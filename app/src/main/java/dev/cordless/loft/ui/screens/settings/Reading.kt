@@ -28,7 +28,7 @@ import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadHandler
 import dev.cordless.loft.core.input.PadResult
-import dev.cordless.loft.ui.components.FocusOutlineHost
+import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.focusTarget
 import dev.cordless.loft.ui.components.puffyPanel
 import dev.cordless.loft.ui.theme.Loft
@@ -94,7 +94,7 @@ fun ReadingPane(
         }
     }
     val thumb = Loft.colors.textMuted
-    FocusOutlineHost(modifier.padding(Space.x2), active) {
+    FocusArea(modifier.padding(Space.x2), active) {
         Box(
             Modifier
                 .fillMaxSize()

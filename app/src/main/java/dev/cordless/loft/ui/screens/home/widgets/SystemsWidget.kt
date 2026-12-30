@@ -13,7 +13,6 @@ import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.ui.components.IconPlate
-import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.home.shelves.Tile
@@ -28,7 +27,6 @@ class SystemsWidget(private val goToSystems: () -> PadResult) : LoftWidget {
     override val title = R.string.home_systems
     override val about = R.string.home_systems_about
     override val icon = R.drawable.ic_controller
-    override val sizes = listOf(TileSize.Small, TileSize.Wide)
     override val firstSize = TileSize.Small
     override val hue = SystemHues[4]
 
@@ -39,6 +37,7 @@ class SystemsWidget(private val goToSystems: () -> PadResult) : LoftWidget {
     @Composable
     override fun Content(tile: Tile, box: TileBox, live: Boolean) {
         if (box.size == TileSize.Small) return TileIcon(icon, box)
+        if (box.size.rows == 2) return Invitation(icon, hue, stringResource(title), stringResource(R.string.home_systems_short), box)
         Row(
             Modifier.fillMaxSize().padding(box.padding),
             Arrangement.spacedBy(Space.x3),

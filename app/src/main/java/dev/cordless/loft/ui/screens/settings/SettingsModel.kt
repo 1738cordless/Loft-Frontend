@@ -6,7 +6,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.geometry.Rect
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadEvent
@@ -16,11 +15,11 @@ import dev.cordless.loft.core.settings.GlyphStyle
 import dev.cordless.loft.core.settings.HapticLevel
 import dev.cordless.loft.core.settings.LoftSettings
 import dev.cordless.loft.core.settings.SecondScreen
-import dev.cordless.loft.core.settings.ThemeChoice
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.RowListState
 import dev.cordless.loft.ui.components.text
+import dev.cordless.loft.ui.components.themeRow
 import dev.cordless.loft.ui.shell.Place
 
 enum class Section(@param:StringRes val label: Int, @param:StringRes val about: Int, @param:DrawableRes val icon: Int) {
@@ -51,9 +50,6 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
         private set
     var pulse by mutableStateOf(Pulse())
         private set
-
-    /** Where the rows are on the hands screen, so the confirm menu grows from them. */
-    var rowsBounds: Rect? = null
 
     /**
      * Which way round the screens diagram last came to rest. Swapping rebuilds the stage on the
@@ -105,6 +101,7 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
     val verb: Int?
         get() {
             if (level == Level.Reading) return null
+            if (listOf(section).open != null && level == Level.Rows) return R.string.hint_choose
             return when (val row = focused) {
                 is RowItem.Toggle, is RowItem.Choice, is RowItem.Slider -> R.string.hint_change
                 is RowItem.Action -> when (row.id) {
@@ -123,15 +120,19 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
         Level.Sections ->
             if (event.action == PadAction.Right && !event.isRepeat) open(shown) else sections.onPad(event)
         Level.Rows ->
-            if (event.action == PadAction.Back) {
+            if (event.action == PadAction.Back && !listOf(section).isBusy) {
                 leaveRows()
             } else {
                 val result = listOf(section).onPad(event)
-                // Left only means "back" on rows that have no value to change.
-                if (result == PadResult.Ignored && event.action == PadAction.Left && !event.isRepeat) leaveRows() else result
+                // Left always leads back to the sections. Only a slider being held keeps it for itself.
+                if (result == PadResult.Ignored && event.action == PadAction.Left) {
+                    if (event.isRepeat) PadResult.Quiet else leaveRows()
+                } else {
+                    result
+                }
             }
         Level.Reading ->
-            if (event.action == PadAction.Back) closePage() else readingOf(page).onPad(event)
+            if (event.action == PadAction.Back || (event.action == PadAction.Left && !event.isRepeat)) closePage() else readingOf(page).onPad(event)
     }
 
     fun open(section: Section): PadResult {
@@ -156,6 +157,7 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
     }
 
     private fun leaveRows(): PadResult {
+        listOf(section).settle()
         sections.focusOn(section.name)
         level = Level.Sections
         return PadResult.WentBack
@@ -182,11 +184,7 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
     }
 
     private fun lookRows() = listOf(
-        RowItem.Choice(
-            Rows.THEME, text(R.string.settings_theme), text(R.string.settings_theme_about), R.drawable.ic_palette,
-            options = listOf(text(R.string.settings_theme_shiro), text(R.string.settings_theme_kuro)),
-            selected = host.saved.theme.ordinal,
-        ) { index -> host.change { it.copy(theme = ThemeChoice.entries[index]) } },
+        themeRow(host.saved.theme) { theme -> host.change { it.copy(theme = theme) } },
         RowItem.Choice(
             Rows.BUTTONS, text(R.string.settings_buttons), text(R.string.settings_buttons_about), R.drawable.ic_controller,
             options = listOf(text(R.string.settings_buttons_nintendo), text(R.string.settings_buttons_xbox)),
@@ -350,7 +348,7 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
 
     private fun confirmReset(): PadResult {
         host.openMenu(
-            MenuSpec(text(R.string.settings_reset_ask), rowsBounds) {
+            MenuSpec(text(R.string.settings_reset_ask)) {
                 listOf(
                     // The safe answer comes first, so a stray A changes nothing.
                     RowItem.Action(Rows.KEEP, text(R.string.settings_keep), text(R.string.settings_keep_about), R.drawable.ic_check) {

@@ -2,10 +2,8 @@ package dev.cordless.loft.ui.screens.home
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -15,11 +13,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
@@ -33,8 +30,15 @@ import dev.cordless.loft.core.launch.InstalledApp
 import dev.cordless.loft.core.launch.InstalledApps
 import dev.cordless.loft.core.launch.LaunchOutcome
 import dev.cordless.loft.core.settings.JsonStore
+import dev.cordless.loft.ui.components.CursorFollows
 import dev.cordless.loft.ui.components.Hint
+import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.PadButton
+import dev.cordless.loft.ui.components.RowItem
+import dev.cordless.loft.ui.components.SheetFace
+import dev.cordless.loft.ui.components.arrive
+import dev.cordless.loft.ui.components.leave
+import dev.cordless.loft.ui.components.takeTurns
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.home.picker.PickerActions
 import dev.cordless.loft.ui.screens.home.picker.PickerSection
@@ -64,6 +68,7 @@ import dev.cordless.loft.ui.screens.home.widgets.RecentWidget
 import dev.cordless.loft.ui.screens.home.widgets.SystemsWidget
 import dev.cordless.loft.ui.screens.home.widgets.choosePlaying
 import dev.cordless.loft.ui.screens.home.widgets.firstLayout
+import dev.cordless.loft.ui.screens.home.widgets.screenRow
 import dev.cordless.loft.ui.shell.LoftScreen
 import dev.cordless.loft.ui.shell.Place
 import dev.cordless.loft.ui.theme.Loft
@@ -91,7 +96,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
                 ContinueWidget(goToSystems),
                 RecentWidget(goToSystems),
                 PlaytimeWidget(goToSystems),
-                ClockWidget(app.status) { openMenuFor(it.id) },
+                ClockWidget(app.status) { menus.open() },
                 SystemsWidget(goToSystems),
                 PictureWidget(pictures, ::choosePicture),
             ),
@@ -102,9 +107,17 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
     }
     private val state = HomeState(widgets::sizesOf) { layout -> store.update { layout } }
     private val picker = PickerState(widgets.gallery) { apps.all }
-    private val menus = HomeMenus(app, state, widgets, ::anchor)
+    private val menus = HomeMenus(app, state, widgets, ::openPicker)
 
+    /** Where the focused tile and the hands are, so the "Add" screen can grow out of the tile. */
     private var focusedCoords: LayoutCoordinates? = null
+    private var handsCoords: LayoutCoordinates? = null
+
+    /** The tile being put together on the "Add" page, before it is on any shelf. */
+    private var draft by mutableStateOf<Tile?>(null)
+
+    /** The tile falling from the stage onto its shelf. */
+    private var arriving by mutableStateOf<Tile?>(null)
 
     /** True from opening an app until the next press reaches Loft, so nothing animates behind it. */
     private var isBehindApp by mutableStateOf(false)
@@ -160,16 +173,23 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
     private fun shelfHints(): List<Hint> = buildList {
         val tile = state.focusedTile
         val verb = if (tile == null) text(R.string.home_add) else widgets.of(tile).verb(tile)
-        if (state.canUndo) add(Hint(PadButton.Y, text(R.string.hint_undo)) { press(PadAction.Favourite) })
-        add(Hint(PadButton.X, text(R.string.hint_options)) { press(PadAction.Options) })
         verb?.let { add(Hint(PadButton.A, it) { press(PadAction.Open) }) }
+        add(Hint(PadButton.Select, text(R.string.hint_customize)) { press(PadAction.Sort) })
+        if (state.canUndo) {
+            add(Hint(PadButton.Y, text(R.string.hint_undo)) { press(PadAction.Favourite) })
+        } else {
+            add(Hint(PadButton.Start, text(R.string.hint_menu)) { press(PadAction.Menu) })
+        }
     }
 
     private fun pickerHints(): List<Hint> = buildList {
         add(Hint(PadButton.B, text(R.string.hint_done)) { press(PadAction.Back) })
         if (picker.count > 0) {
             val isAdded = picker.focusedApp?.let(::isOnShelf) == true
-            add(Hint(PadButton.A, text(if (isAdded) R.string.home_remove else R.string.home_add)) { press(PadAction.Open) })
+            add(Hint(PadButton.A, text(if (isAdded) R.string.home_show else R.string.home_add)) { press(PadAction.Open) })
+            if (picker.focusedApp != null) {
+                add(Hint(PadButton.X, text(if (isAdded) R.string.home_remove else R.string.home_add_quickly)) { press(PadAction.Options) })
+            }
         }
     }
 
@@ -195,7 +215,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         PadAction.Up, PadAction.Down, PadAction.Left, PadAction.Right ->
             if (moveFocus { state.move(event.action) }) PadResult.Moved else PadResult.Edge
         PadAction.Open -> activate()
-        PadAction.Options -> openOptions()
+        PadAction.Options -> menus.open()
         PadAction.Favourite -> if (state.undo()) PadResult.Selected else PadResult.Ignored
         else -> PadResult.Ignored
     }
@@ -219,7 +239,8 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         PadAction.NextPage -> if (picker.page(1)) PadResult.Moved else PadResult.Edge
         PadAction.PrevTab -> if (picker.show(PickerSection.Widgets)) PadResult.TabChanged else PadResult.Edge
         PadAction.NextTab -> if (picker.show(PickerSection.Apps)) PadResult.TabChanged else PadResult.Edge
-        PadAction.Open -> addFocused()
+        PadAction.Open -> chooseFocused()
+        PadAction.Options -> addQuickly()
         PadAction.Back -> { picker.close(); PadResult.WentBack }
         PadAction.Menu -> PadResult.Ignored
         else -> PadResult.Quiet
@@ -245,14 +266,17 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         return widgets.of(tile).open(tile)
     }
 
-    private fun openOptions(): PadResult {
-        val tile = state.focusedTile
-        return if (tile != null) openMenuFor(tile.id) else state.focusedShelf?.let { menus.openForShelf(it.id) } ?: PadResult.Quiet
+    override fun subject(): SheetFace? = if (picker.isOpen) null else menus.subject()
+    override fun subjectRows(): List<RowItem> = if (picker.isOpen || state.heldId != null) emptyList() else menus.subjectRows()
+    override fun details(): MenuSpec? = if (picker.isOpen || state.heldId != null) null else menus.details()
+
+    /** The middle of the focused tile, as a share of the hands. */
+    private fun growsFrom(): TransformOrigin {
+        val hands = handsCoords?.takeIf { it.isAttached } ?: return TransformOrigin.Center
+        val tile = focusedCoords?.takeIf { it.isAttached } ?: return TransformOrigin.Center
+        val at = hands.localBoundingBoxOf(tile, clipBounds = false).center
+        return TransformOrigin((at.x / hands.size.width).coerceIn(0f, 1f), (at.y / hands.size.height).coerceIn(0f, 1f))
     }
-
-    private fun openMenuFor(tileId: String): PadResult = menus.openForTile(tileId)
-
-    private fun anchor(): Rect? = focusedCoords?.takeIf { it.isAttached }?.boundsInRoot()
 
     // Adding
 
@@ -263,12 +287,64 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         return PadResult.Opened
     }
 
-    /** Apps are often added several at a time, so the list stays open. A widget goes straight to its shelf. */
-    private fun addFocused(): PadResult {
+    /** A opens the page for putting it on the shelf. Something that is there already is shown instead. */
+    private fun chooseFocused(): PadResult {
         val shelfId = picker.shelfId ?: return PadResult.Quiet
-        picker.focusedApp?.let { return toggle(it, shelfId) }
-        val widget = picker.focusedWidget ?: return PadResult.Edge
-        val tile = widgets.newTile(widget)
+        val app = picker.focusedApp
+        app?.let(::tileFor)?.let { there ->
+            state.focusOn(shelfId, there.id)
+            picker.close()
+            return PadResult.Selected
+        }
+        val tile = app?.let { widgets.newTile(it.ref) } ?: picker.focusedWidget?.let(widgets::newTile) ?: return PadResult.Edge
+        draft = tile
+        this.app.session.openMenu(addPage(tile))
+        return PadResult.Opened
+    }
+
+    /** X is for adding many: it goes onto the shelf as it is, and the list stays open. */
+    private fun addQuickly(): PadResult {
+        val shelfId = picker.shelfId ?: return PadResult.Quiet
+        return picker.focusedApp?.let { toggle(it, shelfId) } ?: chooseFocused()
+    }
+
+    private fun addPage(first: Tile): MenuSpec {
+        val widget = widgets.of(first)
+        val shelfName = state.layout.shelves.firstOrNull { it.id == picker.shelfId }?.name ?: ShelfName.MyApps
+        fun now() = draft ?: first
+        return MenuSpec({
+            SheetFace(
+                widget.name(first), text(shelfName.label), widget.tint(first),
+                art = { size -> widget.Art(first, size) },
+                poster = { TilePoster(widget, now(), now().size, showsTile = true) },
+            )
+        }) {
+            buildList {
+                add(sizeCards(now().size, ::placeDraft) { size -> draft = now().copy(size = size) })
+                if (first.app != null && app.roles.isDual) add(screenRow(now().opensOn) { draft = now().copy(opensOn = it) })
+                add(
+                    RowItem.Action(
+                        "place", text(R.string.home_place), text(R.string.home_place_about), R.drawable.ic_plus, isFeature = true, onOpen = ::placeDraft,
+                    ),
+                )
+            }
+        }
+    }
+
+    /** The tile drops off the stage and lands on the shelf below. */
+    private fun placeDraft(): PadResult {
+        val shelfId = picker.shelfId ?: return PadResult.Quiet
+        val tile = draft ?: return PadResult.Quiet
+        app.session.closeMenu()
+        if (!app.settings.state.value.reduceMotion) {
+            arriving = tile
+            app.main.launch {
+                delay(((if (app.roles.isDual) Motion.DROP else Motion.BASE) + Motion.BASE).toLong())
+                app.session.finish(PadResult.EditOff)
+                delay(Motion.SLOW.toLong())
+                if (arriving?.id == tile.id) arriving = null
+            }
+        }
         state.change { it.withNewTile(shelfId, tile) }
         state.focusOn(shelfId, tile.id)
         picker.close()
@@ -343,7 +419,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         onLongPress = { shelfId, tileId ->
             if (state.heldId == null) {
                 moveFocus { state.focusOn(shelfId, tileId); true }
-                app.session.finish(openOptions())
+                app.session.finish(menus.open())
             }
         },
         onFocusPlaced = { focusedCoords = it },
@@ -357,7 +433,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         onSection = { section -> if (picker.show(section)) app.session.finish(PadResult.TabChanged) },
         onChoose = { index ->
             picker.focusOn(index)
-            app.session.finish(addFocused())
+            app.session.finish(chooseFocused())
         },
         isAdded = ::isOnShelf,
     )
@@ -380,30 +456,36 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
     }
 
     @Composable
-    override fun Stage(modifier: Modifier) = HomeStage(subject, widgets, apps, mayAnimate(), modifier)
+    override fun Stage(modifier: Modifier) = HomeStage(subject, arriving, widgets, apps, mayAnimate(), modifier)
 
     @Composable
     override fun Hands(modifier: Modifier) {
         photoPicker.Register()
-        val rise = with(LocalDensity.current) { Motion.SheetRise.roundToPx() }
         val reduced = Loft.reduceMotion
         val live = mayAnimate()
         AnimatedContent(
-            picker.isOpen, modifier,
+            picker.isOpen, modifier.onGloballyPositioned { handsCoords = it },
             transitionSpec = {
-                val way = if (reduced) 0 else rise
-                if (targetState) {
-                    (fadeIn(Motion.sheetIn()) + slideInVertically(Motion.sheetIn()) { way }) togetherWith fadeOut(tween(Motion.FAST))
-                } else {
-                    fadeIn(tween(Motion.BASE)) togetherWith (fadeOut(Motion.exit()) + slideOutVertically(Motion.exit()) { way })
+                val origin = growsFrom()
+                when {
+                    reduced -> takeTurns()
+                    // The "Add" screen opens out of the tile that was pressed, and folds back into it.
+                    targetState ->
+                        (arrive() + scaleIn(Motion.settle(), OPENS_FROM, origin)) togetherWith
+                            (leave() + scaleOut(tween(Motion.BASE), PUSHED_TO, origin))
+                    else ->
+                        (arrive() + scaleIn(Motion.settle(), PUSHED_TO, origin)) togetherWith
+                            (leave() + scaleOut(tween(Motion.BASE, easing = Motion.Accelerate), OPENS_FROM, origin))
                 }
             },
             label = "add",
         ) { adding ->
-            if (adding) {
-                PickerView(picker, apps, active = picker.isOpen, pickerActions, Modifier.fillMaxSize())
-            } else {
-                ShelvesView(state, shelfActions, live, Modifier.fillMaxSize())
+            CursorFollows {
+                if (adding) {
+                    PickerView(picker, apps, active = picker.isOpen, pickerActions, Modifier.fillMaxSize())
+                } else {
+                    ShelvesView(state, shelfActions, live, arriving?.id, Modifier.fillMaxSize())
+                }
             }
         }
     }
@@ -411,5 +493,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
     private companion object {
         const val MOST_PLAYING = 2
         const val LOW_BATTERY = 15
+        const val OPENS_FROM = 0.3f
+        const val PUSHED_TO = 1.12f
     }
 }

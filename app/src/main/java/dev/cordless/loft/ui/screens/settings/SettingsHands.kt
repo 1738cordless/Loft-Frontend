@@ -1,10 +1,7 @@
 package dev.cordless.loft.ui.screens.settings
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
@@ -22,16 +19,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.ui.components.CursorFollows
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.RowList
+import dev.cordless.loft.ui.components.arrive
+import dev.cordless.loft.ui.components.leave
 import dev.cordless.loft.ui.components.onTap
+import dev.cordless.loft.ui.components.takeTurns
 import dev.cordless.loft.ui.shell.LocalHandsActive
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
@@ -94,17 +93,16 @@ private fun Panes(pane: Pane, model: SettingsModel, modifier: Modifier, content:
             val rows = if (maxOf(targetState.depth, initialState.depth) == 2) model.listOf(model.section) else model.sections
             val origin = TransformOrigin(0.5f, (rows.focus + 0.5f) / rows.items.size.coerceAtLeast(1))
             when {
-                reduced || deeper == 0 -> ContentTransform(fadeIn(tween(Motion.FAST)), fadeOut(tween(Motion.FAST)))
+                reduced || deeper == 0 -> takeTurns()
                 deeper > 0 ->
-                    (fadeIn(tween(Motion.BASE)) + scaleIn(tween(Motion.SLOW, easing = Motion.Decelerate), OPENS_FROM, origin)) togetherWith
-                        fadeOut(tween(Motion.FAST))
+                    (arrive() + scaleIn(tween(Motion.SLOW, Motion.LEAVE, Motion.Decelerate), OPENS_FROM, origin)) togetherWith leave()
                 else ->
-                    fadeIn(tween(Motion.BASE)) togetherWith
-                        (fadeOut(tween(Motion.EXIT)) + scaleOut(tween(Motion.BACK, easing = Motion.Accelerate), OPENS_FROM, origin))
+                    arrive() togetherWith
+                        (leave() + scaleOut(tween(Motion.BACK, easing = Motion.Accelerate), OPENS_FROM, origin))
             }
         },
         label = "settings pane",
-    ) { content(it) }
+    ) { CursorFollows { content(it) } }
 }
 
 @Composable
@@ -120,7 +118,7 @@ private fun PaneContent(pane: Pane, model: SettingsModel, onResult: (PadResult) 
                 model.onRowTouched(section)
                 onResult(result)
             },
-            modifier = modifier.onGloballyPositioned { model.rowsBounds = it.boundsInRoot() },
+            modifier = modifier,
             active = hasFocus && model.level == Level.Rows,
         )
     }

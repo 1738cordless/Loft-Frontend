@@ -1,6 +1,5 @@
 package dev.cordless.loft.ui.screens.systems
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -8,8 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,10 +24,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import dev.cordless.loft.R
 import dev.cordless.loft.data.catalog.Game
-import dev.cordless.loft.ui.components.FocusOutlineHost
+import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.LocalPadInUse
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.focusTarget
 import dev.cordless.loft.ui.components.onTap
 import dev.cordless.loft.ui.theme.Loft
@@ -61,7 +61,7 @@ internal fun CrossView(state: LibraryState, actions: LibraryActions, active: Boo
             }
         }
         val plate = DpSize(metrics.plate, metrics.plate)
-        FocusOutlineHost(Modifier.fillMaxSize(), active) {
+        FocusArea(Modifier.fillMaxSize(), active) {
             Beam(metrics)
             Box(Modifier.fillMaxWidth().height(metrics.beam)) {
                 CoverField(
@@ -74,12 +74,12 @@ internal fun CrossView(state: LibraryState, actions: LibraryActions, active: Boo
                     CoverTile(
                         CROSS + def.id, actions.places, current, focused = current && onSystems, Resting.Behind,
                         coverRadius(plate), onTap = { actions.tapSystem(def.id) }, onLongPress = { actions.holdSystem(def.id) },
-                        hue = hueAt(state.lookIndexOf(def.id)),
-                    ) { SystemCover(def, state.lookIndexOf(def.id), plate) }
+                        hue = state.hueOf(def.id),
+                    ) { SystemCover(def, state.dressOf(def), plate) }
                 }
             }
             Box(Modifier.padding(top = metrics.beam).fillMaxSize().clipToBounds()) {
-                Crossfade(system.system.id, animationSpec = Motion.fast(), label = "hanging games") { id ->
+                TakeTurns(system.system.id, Modifier.fillMaxSize()) { id ->
                     HangingGames(id, state, actions, metrics, this@BoxWithConstraints.maxWidth, onGames = !onSystems)
                 }
             }
@@ -118,7 +118,7 @@ private fun HangingGames(
     val games = state.games(systemId)
     if (games.isEmpty()) return
     val focus = state.gameIndex(systemId)
-    val hue = hueAt(state.lookIndexOf(systemId))
+    val hue = state.hueOf(systemId)
     val gap = state.prefs.of(systemId).look.gap
     val density = LocalDensity.current
     val rowWidth = width - metrics.listStart - Size.marginHands

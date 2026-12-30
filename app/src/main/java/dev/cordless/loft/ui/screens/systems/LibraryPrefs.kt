@@ -1,6 +1,7 @@
 package dev.cordless.loft.ui.screens.systems
 
 import dev.cordless.loft.data.catalog.PlayOn
+import dev.cordless.loft.data.catalog.SystemMark
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -51,6 +52,11 @@ data class SystemPrefs(
     val artwork: ArtworkChoice = ArtworkChoice(),
     /** Null while the player is happy with what the system suggests. */
     val playOn: PlayOn? = null,
+    /** The player's own picture for this system, by its name in Loft's folder. */
+    val cover: String? = null,
+    /** One of the eight colours, or null for the one Loft gave it. */
+    val hue: Int? = null,
+    val mark: SystemMark? = null,
 )
 
 /** Everything the Systems screen remembers, saved as systems_look.json. */

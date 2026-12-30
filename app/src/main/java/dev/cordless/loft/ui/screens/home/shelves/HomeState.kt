@@ -93,14 +93,14 @@ class HomeState(
         return step(held, layout.nudged(held.tileId, direction, sizesOf, ::scrollAt) ?: return false)
     }
 
-    /** Goes to the next size the shelf has room for, round and round. */
+    /** Goes to the next size, round and round. */
     fun cycleSize(by: Int): Boolean {
         val held = holding ?: return false
         val tile = layout.tile(held.tileId) ?: return false
         val choices = sizesFor(tile)
         if (choices.size < 2) return false
         val next = choices[Math.floorMod(choices.indexOf(sizeOf(tile)) + by, choices.size)]
-        return step(held, layout.withTile(tile.id) { it.copy(size = next) })
+        return step(held, layout.resized(tile.id, next))
     }
 
     fun stepBack(): Boolean {
@@ -133,11 +133,10 @@ class HomeState(
 
     // Finished changes
 
-    /** The sizes [tile] can have on the shelf it stands on. */
-    fun sizesFor(tile: Tile): List<TileSize> {
-        val rows = layout.shelfOf(tile.id)?.rows ?: MAX_ROWS
-        return sizesOf(tile).filter { it.rows <= rows }
-    }
+    /** The sizes [tile] can have. Its shelf grows when one of them needs more height. */
+    fun sizesFor(tile: Tile): List<TileSize> = sizesOf(tile)
+
+    fun resize(tileId: String, size: TileSize) = change { it.resized(tileId, size) }
 
     /** The size [tile] is drawn at. */
     fun sizeOf(tile: Tile): TileSize = tile.size.fittedTo(layout.shelfOf(tile.id)?.rows ?: MAX_ROWS, sizesOf(tile))

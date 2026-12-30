@@ -4,6 +4,8 @@ import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.data.catalog.SampleLibrary
 import dev.cordless.loft.data.catalog.SystemDef
+import dev.cordless.loft.data.catalog.SystemMark
+import dev.cordless.loft.ui.theme.SystemHues
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -93,6 +95,20 @@ class LibraryStateTest {
         state.edit { it.copy(sort = SystemSort.MostGames) }
         assertEquals("long-list", state.systems.first().system.id)
         assertEquals("a system keeps its colour whatever the order", 3, state.lookIndexOf("long-list"))
+    }
+
+    @Test
+    fun `a platform wears what the player gave it, everywhere`() {
+        val state = library()
+        val system = state.systems.first { it.system.id == "a" }.system
+        val own = state.hueOf("a")
+        assertEquals(own, state.dressOf(system).hue)
+        assertNull(state.dressOf(system).picture)
+        state.editSystem("a") { it.copy(hue = 4, mark = SystemMark.Disc, cover = "a.png") }
+        assertEquals(SystemHues[4], state.hueOf("a"))
+        assertEquals(SystemDress(SystemHues[4], SystemMark.Disc, "a.png"), state.dressOf(system))
+        state.editSystem("a") { SystemPrefs() }
+        assertEquals(own, state.hueOf("a"))
     }
 
     @Test

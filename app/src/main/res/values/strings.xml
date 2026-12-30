@@ -7,12 +7,16 @@
 
     <string name="hint_open">Open</string>
     <string name="hint_back">Back</string>
-    <string name="hint_options">Options</string>
+    <string name="hint_customize">Customize</string>
+    <string name="hint_menu">Menu</string>
+    <string name="hint_select">Select</string>
+    <string name="hint_choose">Choose</string>
+    <string name="hint_close">Close</string>
+    <string name="hint_next">Next</string>
     <string name="hint_change">Change</string>
     <string name="hint_undo">Undo</string>
     <string name="hint_done">Done</string>
 
-    <string name="quick_menu">Quick menu</string>
     <string name="quick_settings_about">Theme, sounds, vibration, screens and updates.</string>
     <string name="quick_debug_about">Screens, controllers and timing, for testing Loft on your device.</string>
     <string name="quick_swap">Swap screens</string>
@@ -26,4 +30,12 @@
     <string name="battery_charging">Battery %1$d percent, charging</string>
     <string name="wifi_on">Wi-Fi connected</string>
     <string name="wifi_none">Wi-Fi not connected</string>
+    <string name="colour_blue">Blue</string>
+    <string name="colour_red">Red</string>
+    <string name="colour_green">Green</string>
+    <string name="colour_violet">Violet</string>
+    <string name="colour_orange">Orange</string>
+    <string name="colour_teal">Teal</string>
+    <string name="colour_pink">Pink</string>
+    <string name="colour_slate">Slate</string>
 </resources>

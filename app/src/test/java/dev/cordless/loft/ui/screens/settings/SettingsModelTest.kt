@@ -56,6 +56,13 @@ class SettingsModelTest {
         row?.let { model.listOf(section).focusOn(it) }
     }
 
+    /** Opens the focused drop-down, moves by this many choices and takes it. */
+    private fun choose(by: Int) {
+        press(PadAction.Open)
+        repeat(kotlin.math.abs(by)) { press(if (by > 0) PadAction.Down else PadAction.Up) }
+        press(PadAction.Open)
+    }
+
     @Test
     fun `A opens a section, B returns to it, and B again is left to the shell`() {
         press(PadAction.Down)
@@ -81,29 +88,52 @@ class SettingsModelTest {
     }
 
     @Test
-    fun `right opens a section and left leaves rows that have no value`() {
-        assertEquals(PadResult.Opened, press(PadAction.Right))
-        assertEquals(PadResult.Edge, press(PadAction.Left))
+    fun `left leads back to the sections from every row, and changes nothing`() {
+        Section.entries.forEach { section ->
+            model.listOf(section).items.filter { it.enabled }.forEach { row ->
+                val before = host.saved
+                enter(section, row.id)
+                assertEquals(PadResult.Quiet, press(PadAction.Left, isRepeat = true))
+                assertEquals("${row.id}", PadResult.WentBack, press(PadAction.Left))
+                assertEquals(Level.Sections, model.level)
+                assertEquals("${row.id}", before, host.saved)
+            }
+        }
+    }
+
+    @Test
+    fun `left closes a drop-down first and the section after that`() {
+        enter(Section.Look, Rows.THEME)
+        press(PadAction.Open)
+        assertEquals(PadResult.Closed, press(PadAction.Left))
         assertEquals(Level.Rows, model.level)
-        enter(Section.About)
-        assertEquals(PadResult.Ignored, press(PadAction.Left, isRepeat = true))
         assertEquals(PadResult.WentBack, press(PadAction.Left))
-        assertEquals(Level.Sections, model.level)
+        press(PadAction.Right)
+        press(PadAction.Open)
+        assertEquals(PadResult.Closed, press(PadAction.Back))
+        assertEquals(Level.Rows, model.level)
+    }
+
+    @Test
+    fun `right opens a section`() {
+        assertEquals(PadResult.Opened, press(PadAction.Right))
+        assertEquals(PadResult.WentBack, press(PadAction.Left))
         assertEquals(PadResult.Ignored, press(PadAction.Right, isRepeat = true))
     }
 
     @Test
     fun `changes apply at once`() {
         enter(Section.Look, Rows.THEME)
-        press(PadAction.Right)
+        choose(1)
         assertEquals(ThemeChoice.Kuro, host.saved.theme)
         enter(Section.Look, Rows.BUTTONS)
-        press(PadAction.Right)
+        choose(1)
         assertEquals(GlyphStyle.Xbox, host.saved.glyphs)
         enter(Section.Look, Rows.MOTION)
         press(PadAction.Open)
         assertTrue(host.saved.reduceMotion)
         enter(Section.Sound, Rows.VOLUME)
+        press(PadAction.Open)
         press(PadAction.Left)
         assertEquals(6, host.saved.soundVolume)
         enter(Section.Updates, Rows.AUTO_CHECK)
@@ -123,6 +153,7 @@ class SettingsModelTest {
     fun `a volume outside the scale can still be turned down`() {
         host.saved = LoftSettings(soundVolume = 99)
         enter(Section.Sound, Rows.VOLUME)
+        press(PadAction.Open)
         press(PadAction.Left)
         assertEquals(9, host.saved.soundVolume)
     }
@@ -130,13 +161,13 @@ class SettingsModelTest {
     @Test
     fun `choosing a strength is felt, and Full adds the ticks`() {
         enter(Section.Vibration)
-        press(PadAction.Right)
+        choose(1)
         assertEquals(HapticLevel.Full, host.saved.haptics)
         assertEquals(2, host.ticks)
         assertEquals(3, model.pulse.count)
-        press(PadAction.Left)
+        choose(-1)
         assertEquals(4, model.pulse.count)
-        press(PadAction.Left)
+        choose(-1)
         assertEquals(HapticLevel.Off, host.saved.haptics)
         assertEquals(4, model.pulse.count)
         assertEquals(PadResult.Edge, press(PadAction.Down))
@@ -159,7 +190,7 @@ class SettingsModelTest {
         assertEquals(listOf(Rows.SECOND, Rows.SWAP), ids(Section.Screens))
         enter(Section.Screens)
         assertEquals(PadResult.Edge, press(PadAction.Down))
-        press(PadAction.Left)
+        choose(-1)
         assertEquals(SecondScreen.Auto, host.saved.secondScreen)
         assertFalse(host.secondScreenRefused)
     }

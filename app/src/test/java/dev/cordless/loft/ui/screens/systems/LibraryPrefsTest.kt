@@ -2,6 +2,7 @@ package dev.cordless.loft.ui.screens.systems
 
 import dev.cordless.loft.core.settings.LoftJson
 import dev.cordless.loft.data.catalog.PlayOn
+import dev.cordless.loft.data.catalog.SystemMark
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -14,6 +15,7 @@ class LibraryPrefsTest {
             SystemPrefs(
                 ShelfLook(LibraryView.Grid, size = 2, gap = CoverGap.Wide, titles = false),
                 GameSort.FavouritesFirst, setOf("psx/1"), ArtworkChoice(setOf(ArtKind.Logo), missingOnly = false), PlayOn.Bottom,
+                cover = "a.png", hue = 3, mark = SystemMark.Handheld,
             )
         }
         assertEquals(prefs, read(LoftJson.encodeToString(LibraryPrefs.serializer(), prefs)))

@@ -4,17 +4,21 @@ import androidx.annotation.StringRes
 import dev.cordless.loft.R
 import dev.cordless.loft.core.launch.AppRef
 import dev.cordless.loft.core.launch.LaunchScreen
-import kotlinx.serialization.Serializable
 import java.util.UUID
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
-/** How many shelf cells a tile covers. */
-@Serializable
+/** How many shelf cells a tile covers. The same four for every app and widget. */
+@Serializable(TileSizeSerializer::class)
 enum class TileSize(val cols: Int, val rows: Int, @param:StringRes val label: Int) {
     Small(1, 1, R.string.home_size_small),
     Tall(1, 2, R.string.home_size_tall),
     Wide(2, 1, R.string.home_size_wide),
     Large(2, 2, R.string.home_size_large),
-    Huge(4, 2, R.string.home_size_huge),
     ;
 
     val cells get() = cols * rows
@@ -26,6 +30,16 @@ enum class TileSize(val cols: Int, val rows: Int, @param:StringRes val label: In
         return standing.filter { it.cols <= cols }.maxByOrNull { it.cells }
             ?: standing.minByOrNull { it.cells }
             ?: Small
+    }
+}
+
+/** Loft 0.1 had one size more, which is a big tile now. Anything else unknown becomes a small one. */
+object TileSizeSerializer : KSerializer<TileSize> {
+    override val descriptor = PrimitiveSerialDescriptor("TileSize", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: TileSize) = encoder.encodeString(value.name)
+    override fun deserialize(decoder: Decoder): TileSize {
+        val name = decoder.decodeString()
+        return TileSize.entries.firstOrNull { it.name == name } ?: if (name == "Huge") TileSize.Large else TileSize.Small
     }
 }
 
@@ -69,6 +83,20 @@ data class HomeLayout(val version: Int = 1, val shelves: List<Shelf> = emptyList
     fun tile(id: String): Tile? = shelves.firstNotNullOfOrNull { shelf -> shelf.tiles.firstOrNull { it.id == id } }
     fun shelfOf(tileId: String): Shelf? = shelves.firstOrNull { shelf -> shelf.tiles.any { it.id == tileId } }
 }
+
+/** Gives a tile a new size. A shelf that is too short for it grows, so every size can always be chosen. */
+fun HomeLayout.resized(tileId: String, size: TileSize): HomeLayout = copy(
+    shelves = shelves.map { shelf ->
+        if (shelf.tiles.none { it.id == tileId }) {
+            shelf
+        } else {
+            shelf.copy(
+                rows = maxOf(shelf.rows, size.rows),
+                tiles = shelf.tiles.map { if (it.id == tileId) it.copy(size = size) else it },
+            )
+        }
+    },
+)
 
 fun newId(): String = UUID.randomUUID().toString()
 

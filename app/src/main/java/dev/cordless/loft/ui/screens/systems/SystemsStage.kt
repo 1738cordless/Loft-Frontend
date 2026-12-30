@@ -1,9 +1,6 @@
 package dev.cordless.loft.ui.screens.systems
 
 import android.os.SystemClock
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,9 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -33,6 +27,7 @@ import androidx.compose.ui.unit.min
 import dev.cordless.loft.R
 import dev.cordless.loft.data.catalog.SystemEntry
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.lifted
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.shell.LocalStageInsets
@@ -53,7 +48,6 @@ internal fun SystemsStage(state: LibraryState, modifier: Modifier) {
         return
     }
     val subject = rested(subjectOf(state) ?: return Box(modifier))
-    val fade: FiniteAnimationSpec<Float> = tween(if (Loft.reduceMotion) Motion.FAST else Motion.SLOW, easing = Motion.Standard)
     Box(modifier) {
         BoxWithConstraints(
             Modifier.fillMaxSize().padding(LocalStageInsets.current)
@@ -61,7 +55,7 @@ internal fun SystemsStage(state: LibraryState, modifier: Modifier) {
         ) {
             val width = maxWidth
             val height = maxHeight
-            Crossfade(subject, Modifier.fillMaxSize(), fade, "poster") { Poster(it, state, width, height) }
+            TakeTurns(subject, Modifier.fillMaxSize(), grow = 0.95f) { Poster(it, state, width, height) }
         }
     }
 }
@@ -105,9 +99,9 @@ private fun Poster(subject: Subject, state: LibraryState, width: Dp, height: Dp)
         val size = posterCover(width, height, if (game == null) SYSTEM_ASPECT else entry.system.coverAspect)
         Box(Modifier.align(Alignment.CenterVertically).lifted(coverRadius(size))) {
             if (game == null) {
-                SystemCover(entry.system, state.lookIndexOf(entry.system.id), size)
+                SystemCover(entry.system, state.dressOf(entry.system), size)
             } else {
-                GameCover(game.title, entry.system.shortName, hueAt(state.lookIndexOf(entry.system.id)), size)
+                GameCover(game.title, entry.system.shortName, state.hueOf(entry.system.id), size)
                 if (state.isFavourite(game)) FavouriteBadge()
             }
         }

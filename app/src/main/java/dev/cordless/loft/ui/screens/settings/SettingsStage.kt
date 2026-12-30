@@ -1,12 +1,6 @@
 package dev.cordless.loft.ui.screens.settings
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +15,7 @@ import dev.cordless.loft.R
 import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.RowItem
+import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.text
@@ -40,21 +35,14 @@ fun SettingsStage(model: SettingsModel, modifier: Modifier) {
         Arrangement.spacedBy(Space.x6),
         Alignment.CenterVertically,
     ) {
-        AnimatedContent(
-            model.focused?.id, Modifier.weight(WORDS),
-            transitionSpec = { ContentTransform(fadeIn(tween(Motion.FAST)), fadeOut(tween(Motion.FAST)), sizeTransform = null) },
-            contentAlignment = Alignment.CenterStart,
-            label = "setting words",
-        ) { id ->
+        TakeTurns(model.focused?.id, Modifier.weight(WORDS), Alignment.CenterStart) { id ->
             // The leaving words belong to a row that may be on another level, so look it up by its own id.
             model.rowById(id)?.let { Words(it, compact = single) }
         }
-        AnimatedContent(
+        TakeTurns(
             model.preview,
             Modifier.weight(1f - WORDS).fillMaxHeight().padding(vertical = if (single) Space.x2 else Space.x6),
-            transitionSpec = { ContentTransform(fadeIn(tween(Motion.FAST)), fadeOut(tween(Motion.FAST)), sizeTransform = null) },
-            contentAlignment = Alignment.Center,
-            label = "setting preview",
+            Alignment.Center, grow = 0.94f,
         ) { Drawing(it, model, compact = single) }
     }
 }
@@ -82,7 +70,8 @@ private fun valueOf(row: RowItem): UiText? = when (row) {
     is RowItem.Choice -> row.options.getOrNull(row.selected)
     is RowItem.Slider -> text(R.string.settings_of_steps, row.value, row.steps)
     is RowItem.Action -> row.value
-    is RowItem.Header -> null
+    is RowItem.Cards -> row.options.getOrNull(row.selected)
+    is RowItem.Header, is RowItem.Gap -> null
 }
 
 @Composable

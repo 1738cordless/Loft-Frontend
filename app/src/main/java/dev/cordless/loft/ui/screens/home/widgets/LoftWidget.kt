@@ -7,6 +7,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.text
@@ -26,7 +27,7 @@ sealed interface WidgetState {
 @Immutable
 data class TileBox(val size: TileSize, val width: Dp, val height: Dp, val isCompact: Boolean) {
     val padding: Dp = when {
-        size == TileSize.Large || size == TileSize.Huge -> Space.x4
+        size == TileSize.Large -> Space.x4
         isCompact -> Space.x2
         else -> Space.x3
     }
@@ -42,8 +43,8 @@ interface LoftWidget {
     @get:StringRes val about: Int
     @get:DrawableRes val icon: Int
 
-    /** Smallest first. Always includes one that is a single cell tall. */
-    val sizes: List<TileSize>
+    /** Smallest first: every widget is designed for all four. */
+    val sizes: List<TileSize> get() = TileSize.entries
     val firstSize: TileSize
 
     /** The widget's mood, washed faintly over the backdrop while it is focused. */
@@ -65,6 +66,10 @@ interface LoftWidget {
 
     /** Rows of its own in the tile's menu, between moving and removing. */
     fun options(tile: Tile): List<RowItem> = emptyList()
+
+    /** What it looks like at the size of an icon, beside its name. */
+    @Composable
+    fun Art(tile: Tile, size: Dp) = IconPlate(icon, tint(tile) ?: hue, size)
 
     /** [live] is true while the widget may animate. */
     @Composable

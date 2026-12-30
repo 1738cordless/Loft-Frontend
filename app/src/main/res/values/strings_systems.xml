@@ -20,17 +20,13 @@
     <string name="systems_not_played">Not played yet</string>
     <string name="systems_start_note">Starting games comes in a later version of Loft.</string>
 
-    <string name="systems_hint_view">View</string>
     <string name="systems_favourite">Favourite</string>
     <string name="systems_favourite_about">Marks this game with a star. The Y button does the same.</string>
     <string name="systems_about_game">About this game</string>
     <string name="systems_about_game_about">See its cover and what Loft knows about it.</string>
-    <string name="systems_quick_about">Settings, sounds and screens.</string>
 
-    <string name="systems_later">Later</string>
 
-    <string name="systems_artwork">Get artwork</string>
-    <string name="systems_artwork_about">Choose which pictures Loft should look for.</string>
+    <string name="systems_artwork">Artwork to look for, once downloads arrive</string>
     <string name="systems_art_cover">Covers</string>
     <string name="systems_art_cover_about">The front of the box, used in every view.</string>
     <string name="systems_art_background">Backgrounds</string>
@@ -43,20 +39,14 @@
     <string name="systems_art_scope_about">Look only where a picture is missing, or for every game again.</string>
     <string name="systems_art_missing">Missing only</string>
     <string name="systems_art_all">All games</string>
-    <string name="systems_art_later">Downloads come in a later version</string>
-    <string name="systems_art_start">Start</string>
-    <string name="systems_art_start_about">Loft can\'t download artwork yet. That comes in a later version, and your choices are kept for it.</string>
 
-    <string name="systems_look">Look</string>
-    <string name="systems_look_about">Cover size, spacing and titles.</string>
-    <string name="systems_view_order">View and order</string>
     <string name="systems_view">View</string>
     <string name="systems_view_about">A row of large covers, a cross of systems and games, or a grid.</string>
     <string name="systems_view_carousel">Carousel</string>
     <string name="systems_view_cross">Cross</string>
     <string name="systems_view_grid">Grid</string>
     <string name="systems_size">Cover size</string>
-    <string name="systems_size_about">Left makes covers smaller, right makes them larger.</string>
+    <string name="systems_size_about">Press A, then left for smaller covers and right for larger ones.</string>
     <string name="systems_gap">Spacing</string>
     <string name="systems_gap_about">How much room is left between covers.</string>
     <string name="systems_gap_close">Close</string>
@@ -73,12 +63,30 @@
     <string name="systems_sort_favourites">Favourites first</string>
 
     <string name="systems_starting">Starting games</string>
-    <string name="systems_starting_about">Which screen games open on, and what starts them.</string>
     <string name="systems_play_on">Screen</string>
     <string name="systems_play_on_about">Where games open once Loft can start them. Systems with two screens usually let the emulator decide.</string>
     <string name="systems_play_top">Top screen</string>
     <string name="systems_play_bottom">Bottom screen</string>
     <string name="systems_play_emulator">Emulator decides</string>
-    <string name="systems_emulator">Emulator</string>
-    <string name="systems_emulator_about">Choosing an emulator isn\'t available yet. It comes with starting games, in a later version.</string>
+    <string name="systems_platform">Platform</string>
+    <string name="systems_open_about">See the games in this system.</string>
+    <string name="systems_customize">Customize platform</string>
+    <string name="systems_customize_about">Its cover, colour, icon, layout and the screen its games open on.</string>
+    <string name="systems_cover_choose">Choose a cover picture</string>
+    <string name="systems_cover_change">Change the cover picture</string>
+    <string name="systems_cover_about">Put a picture of your own on this platform\'s cover.</string>
+    <string name="systems_cover_note">From your pictures, up to 8 MB</string>
+    <string name="systems_cover_plain">Use Loft\'s own cover</string>
+    <string name="systems_cover_plain_about">Go back to the coloured cover with its icon.</string>
+    <string name="systems_colour">Colour</string>
+    <string name="systems_colour_about">Used for the cover, the outline and the light behind everything.</string>
+    <string name="systems_mark">Icon</string>
+    <string name="systems_mark_about">The mark on the cover while there is no picture on it.</string>
+    <string name="systems_mark_controller">Controller</string>
+    <string name="systems_mark_disc">Disc</string>
+    <string name="systems_mark_handheld">Handheld</string>
+    <string name="systems_its_games">Its games</string>
+    <string name="systems_all">All platforms</string>
+    <string name="systems_reset">Reset this platform</string>
+    <string name="systems_reset_about">Its look and choices go back to how they came. Your favourites stay.</string>
 </resources>

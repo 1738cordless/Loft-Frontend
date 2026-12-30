@@ -9,6 +9,9 @@ import androidx.compose.ui.graphics.Color
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadHandler
 import dev.cordless.loft.ui.components.Hint
+import dev.cordless.loft.ui.components.MenuSpec
+import dev.cordless.loft.ui.components.RowItem
+import dev.cordless.loft.ui.components.SheetFace
 
 /** Everywhere you can be. The first three live in the dock; the others are opened from somewhere. */
 enum class Place(@param:StringRes val label: Int, @param:DrawableRes val icon: Int, val inDock: Boolean) {
@@ -40,6 +43,15 @@ interface LoftScreen : PadHandler {
 
     /** True while a long list may scroll faster than the steady pace. */
     val mayGoFast: Boolean get() = false
+
+    /** What has focus, for the top of the page that Start opens. Null for nothing in particular. */
+    fun subject(): SheetFace? = null
+
+    /** What can be done with it straight away. */
+    fun subjectRows(): List<RowItem> = emptyList()
+
+    /** The page Select opens: everything that can be changed about what has focus. */
+    fun details(): MenuSpec? = null
 
     @Composable
     fun Stage(modifier: Modifier)

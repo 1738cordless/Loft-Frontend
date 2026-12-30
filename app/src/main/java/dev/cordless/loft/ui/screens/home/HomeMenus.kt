@@ -1,11 +1,13 @@
 package dev.cordless.loft.ui.screens.home
 
-import androidx.compose.ui.geometry.Rect
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.MenuSpec
+import dev.cordless.loft.ui.components.OptionMark
 import dev.cordless.loft.ui.components.RowItem
+import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.home.shelves.ADD_TILE
 import dev.cordless.loft.ui.screens.home.shelves.HomeLayout
@@ -14,81 +16,124 @@ import dev.cordless.loft.ui.screens.home.shelves.MAX_ROWS
 import dev.cordless.loft.ui.screens.home.shelves.Shelf
 import dev.cordless.loft.ui.screens.home.shelves.ShelfName
 import dev.cordless.loft.ui.screens.home.shelves.Tile
+import dev.cordless.loft.ui.screens.home.shelves.TileSize
 import dev.cordless.loft.ui.screens.home.shelves.newId
 import dev.cordless.loft.ui.screens.home.shelves.withNewShelfAfter
 import dev.cordless.loft.ui.screens.home.shelves.withShelf
 import dev.cordless.loft.ui.screens.home.shelves.withShelfMoved
-import dev.cordless.loft.ui.screens.home.shelves.withTile
 import dev.cordless.loft.ui.screens.home.shelves.withoutShelf
 import dev.cordless.loft.ui.screens.home.shelves.withoutTile
 import dev.cordless.loft.ui.screens.home.widgets.HomeWidgets
+import dev.cordless.loft.ui.theme.SystemHues
 
-/** The menus X opens. Rows are built from the layout as it is now, so every value is current. */
+/** The four sizes, side by side, each drawn as the shape it takes on a shelf. */
+fun sizeCards(chosen: TileSize, onOpen: (() -> PadResult)? = null, onSelect: (TileSize) -> Unit) = RowItem.Cards(
+    "size", text(R.string.home_size), text(R.string.home_size_about),
+    options = TileSize.entries.map { text(it.label) },
+    marks = TileSize.entries.map { OptionMark.Shape(it.cols, it.rows) },
+    selected = chosen.ordinal,
+    onSelect = { onSelect(TileSize.entries[it]) },
+    onOpen = onOpen,
+)
+
+/** The pages of Home. Rows are built from the layout as it is now, so every value is current. */
 class HomeMenus(
     private val app: AppContainer,
     private val state: HomeState,
     private val widgets: HomeWidgets,
-    /** Where the menu grows from: the focused tile. */
-    private val anchor: () -> Rect?,
+    private val openPicker: () -> PadResult,
 ) {
-    fun openForTile(tileId: String): PadResult {
-        val tile = state.layout.tile(tileId) ?: return PadResult.Edge
-        app.session.openMenu(
-            MenuSpec(widgets.of(tile).name(tile), anchor()) { state.layout.tile(tileId)?.let(::tileRows).orEmpty() },
-        )
+    // Start: what has focus
+
+    fun subject(): SheetFace? {
+        val tile = state.focusedTile ?: return state.focusedShelf?.let { shelfFace(it) }
+        return tileFace(tile)
+    }
+
+    fun subjectRows(): List<RowItem> {
+        val tile = state.focusedTile
+        return buildList {
+            val verb = if (tile == null) text(R.string.home_add) else widgets.of(tile).verb(tile)
+            if (verb != null) {
+                add(
+                    RowItem.Action(
+                        "open", verb, tile?.let { widgets.of(it).verbAbout(it) } ?: text(R.string.home_add_about),
+                        if (tile == null) R.drawable.ic_plus else R.drawable.ic_external, isFeature = true,
+                    ) { closing { if (tile == null) openPicker() else widgets.of(tile).open(tile) } },
+                )
+            }
+            add(
+                RowItem.Action(
+                    "customize", text(R.string.hint_customize), text(R.string.home_customize_about), R.drawable.ic_palette, goesDeeper = true,
+                ) {
+                    app.session.openMenu(details(onClosed = app.session::openStartMenu) ?: return@Action PadResult.Edge)
+                    PadResult.Opened
+                },
+            )
+            if (tile != null) add(moveRow(tile))
+        }
+    }
+
+    // Select: everything about it
+
+    fun details(onClosed: () -> Unit = {}): MenuSpec? {
+        val tileId = state.focusedTile?.id
+        val shelfId = state.focusedShelf?.id ?: return null
+        if (tileId == null) return MenuSpec({ shelf(shelfId)?.let(::shelfFace) ?: Gone }, null, onClosed) { shelfRows(shelfId) }
+        return MenuSpec({ state.layout.tile(tileId)?.let(::tileFace) ?: Gone }, null, onClosed) {
+            state.layout.tile(tileId)?.let { tileRows(it) + shelfRows(shelfId) + removeRow(it) }.orEmpty()
+        }
+    }
+
+    fun open(): PadResult {
+        app.session.openMenu(details() ?: return PadResult.Edge)
         return PadResult.Opened
     }
 
-    fun openForShelf(shelfId: String): PadResult {
-        val shelf = shelf(shelfId) ?: return PadResult.Edge
-        app.session.openMenu(MenuSpec(text(shelf.name.label), anchor()) { shelf(shelfId)?.let(::shelfRows).orEmpty() })
-        return PadResult.Opened
+    private fun tileFace(tile: Tile): SheetFace {
+        val widget = widgets.of(tile)
+        return SheetFace(
+            widget.name(tile), state.layout.shelfOf(tile.id)?.let { text(it.name.label) }, widget.tint(tile),
+            art = { size -> widget.Art(tile, size) },
+            poster = { row ->
+                val now = state.layout.tile(tile.id) ?: tile
+                TilePoster(widget, now, state.sizeOf(now), showsTile = row == "size")
+            },
+        )
     }
+
+    private fun shelfFace(shelf: Shelf) = SheetFace(
+        text(shelf.name.label), text(R.string.home_shelf_options), SystemHues[0],
+        art = { size -> IconPlate(R.drawable.ic_shelf, SystemHues[0], size) },
+        poster = { IconPlate(R.drawable.ic_shelf, SystemHues[0], PosterMark) },
+    )
 
     private fun shelf(id: String) = state.layout.shelves.firstOrNull { it.id == id }
 
     private fun tileRows(tile: Tile): List<RowItem> = buildList {
         val widget = widgets.of(tile)
-        widget.verb(tile)?.let { verb ->
-            // A picture that is already chosen has its own, clearer row for changing it.
-            if (tile.picture == null) {
-                add(RowItem.Action("open", verb, widget.verbAbout(tile), R.drawable.ic_external) { closing { widget.open(tile) } })
-            }
-        }
-        add(
-            RowItem.Action("move", text(R.string.home_move), text(R.string.home_move_about), R.drawable.ic_move) {
-                closing { if (state.pickUp(tile.id)) PadResult.EditOn else PadResult.Edge }
-            },
-        )
-        val sizes = state.sizesFor(tile)
-        if (sizes.size > 1) {
-            add(
-                RowItem.Choice(
-                    "size", text(R.string.home_size), text(R.string.home_size_about), R.drawable.ic_resize,
-                    options = sizes.map { text(it.label) },
-                    selected = sizes.indexOf(state.sizeOf(tile)),
-                    onSelect = { index -> state.change { it.withTile(tile.id) { old -> old.copy(size = sizes[index]) } } },
-                ),
-            )
-        }
+        add(sizeCards(state.sizeOf(tile)) { size -> state.resize(tile.id, size) })
+        // A photo picker covers Loft, so the page steps aside for it. Anything else stays on the page.
         addAll(widget.options(tile).map { row -> if (row is RowItem.Action) row.copy(onOpen = { closing(row.onOpen) }) else row })
-        state.layout.shelfOf(tile.id)?.let { shelf ->
-            add(
-                RowItem.Action(
-                    "shelf", text(R.string.home_shelf_options), text(R.string.home_shelf_options_about), R.drawable.ic_shelf,
-                    value = text(shelf.name.label), goesDeeper = true,
-                ) { openForShelf(shelf.id) },
-            )
-        }
-        add(
-            RowItem.Action("remove", text(R.string.home_remove), text(R.string.home_remove_about), R.drawable.ic_trash, isDanger = true) {
-                closing { change { it.withoutTile(tile.id) } }
-            },
-        )
+        add(moveRow(tile))
     }
 
-    private fun shelfRows(shelf: Shelf): List<RowItem> = buildList {
+    private fun moveRow(tile: Tile) =
+        RowItem.Action("move", text(R.string.home_move), text(R.string.home_move_about), R.drawable.ic_move) {
+            closing { if (state.pickUp(tile.id)) PadResult.EditOn else PadResult.Edge }
+        }
+
+    private fun removeRow(tile: Tile) = listOf(
+        RowItem.Gap("end"),
+        RowItem.Action("remove", text(R.string.home_remove), text(R.string.home_remove_about), R.drawable.ic_trash, isDanger = true) {
+            closing { change { it.withoutTile(tile.id) } }
+        },
+    )
+
+    private fun shelfRows(shelfId: String): List<RowItem> = buildList {
+        val shelf = shelf(shelfId) ?: return@buildList
         val at = state.layout.shelves.indexOf(shelf)
+        add(RowItem.Header("shelf", text(R.string.home_shelf_options)))
         add(
             RowItem.Choice(
                 "name", text(R.string.home_shelf_name), text(R.string.home_shelf_name_about), R.drawable.ic_rename,
@@ -108,14 +153,14 @@ class HomeMenus(
         if (at > 0) {
             add(
                 RowItem.Action("up", text(R.string.home_shelf_up), text(R.string.home_shelf_up_about), R.drawable.ic_caret_up) {
-                    closing { change { it.withShelfMoved(shelf.id, -1) } }
+                    change { it.withShelfMoved(shelf.id, -1) }
                 },
             )
         }
         if (at < state.layout.shelves.lastIndex) {
             add(
                 RowItem.Action("down", text(R.string.home_shelf_down), text(R.string.home_shelf_down_about), R.drawable.ic_caret_down) {
-                    closing { change { it.withShelfMoved(shelf.id, 1) } }
+                    change { it.withShelfMoved(shelf.id, 1) }
                 },
             )
         }
@@ -127,7 +172,7 @@ class HomeMenus(
         if (state.layout.shelves.size > 1) {
             add(
                 RowItem.Action(
-                    "remove", text(R.string.home_shelf_remove), text(R.string.home_shelf_remove_about), R.drawable.ic_trash, isDanger = true,
+                    "remove shelf", text(R.string.home_shelf_remove), text(R.string.home_shelf_remove_about), R.drawable.ic_trash, isDanger = true,
                 ) { closing { change { it.withoutShelf(shelf.id) } } },
             )
         }
@@ -150,5 +195,10 @@ class HomeMenus(
     private fun closing(action: () -> PadResult): PadResult {
         app.session.closeMenu()
         return action()
+    }
+
+    private companion object {
+        /** For the moment between something being removed and its page being gone. */
+        val Gone = SheetFace(text(""))
     }
 }

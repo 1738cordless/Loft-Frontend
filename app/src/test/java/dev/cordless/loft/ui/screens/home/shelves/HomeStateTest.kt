@@ -124,16 +124,20 @@ class HomeStateTest {
     }
 
     @Test
-    fun `sizes go round and only offer what fits`() {
+    fun `sizes go round, and the shelf grows for a big one`() {
         val state = stateOf(shelf("s", 1, tile("a", TileSize.Small, "SWL")))
         state.pickUp("a")
-        assertEquals(listOf(TileSize.Small, TileSize.Wide), state.sizesFor(state.focusedTile!!))
+        assertEquals(listOf(TileSize.Small, TileSize.Wide, TileSize.Large), state.sizesFor(state.focusedTile!!))
         state.cycleSize(1)
         assertEquals(TileSize.Wide, state.shelves[0].slot("a")?.size)
+        assertEquals(1, state.shelves[0].rows)
+        state.cycleSize(1)
+        assertEquals(TileSize.Large, state.shelves[0].slot("a")?.size)
+        assertEquals(2, state.shelves[0].rows)
         state.cycleSize(1)
         assertEquals(TileSize.Small, state.shelves[0].slot("a")?.size)
         state.cycleSize(-1)
-        assertEquals(TileSize.Wide, state.shelves[0].slot("a")?.size)
+        assertEquals(TileSize.Large, state.shelves[0].slot("a")?.size)
     }
 
     @Test

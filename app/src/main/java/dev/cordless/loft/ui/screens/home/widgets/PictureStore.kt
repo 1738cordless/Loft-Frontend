@@ -20,8 +20,8 @@ import java.util.UUID
 enum class PictureProblem { TooBig, Unreadable, NoPicker }
 
 /** Pictures the player has put on a shelf. Loft keeps its own copy, so moving the original breaks nothing. */
-class PictureStore(private val context: Context, private val main: CoroutineScope) {
-    private val folder = context.filesDir.resolve("home")
+class PictureStore(private val context: Context, private val main: CoroutineScope, folderName: String = "home") {
+    private val folder = context.filesDir.resolve(folderName)
     private val progress = mutableStateMapOf<String, Boolean>()
     private val problems = mutableStateMapOf<String, PictureProblem>()
     private val moving = mutableStateMapOf<String, Boolean>()

@@ -29,7 +29,7 @@ internal class LibraryActions(
 
     fun holdSystem(systemId: String) {
         state.focusSystem(systemId)
-        finish(menus.openSystemMenu(systemId))
+        finish(menus.openPlatform())
     }
 
     fun tapGame(game: Game) {
@@ -40,7 +40,7 @@ internal class LibraryActions(
 
     fun holdGame(game: Game) {
         state.enterGame(game.systemId, game.id)
-        finish(menus.openGameMenu(game))
+        finish(menus.openGame())
     }
 
     fun dragToSystem(systemId: String) {

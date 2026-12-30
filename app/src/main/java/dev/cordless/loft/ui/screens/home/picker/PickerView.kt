@@ -1,12 +1,7 @@
 package dev.cordless.loft.ui.screens.home.picker
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +35,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -47,14 +43,17 @@ import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.core.launch.InstalledApp
 import dev.cordless.loft.core.launch.InstalledApps
-import dev.cordless.loft.ui.components.FocusOutlineHost
+import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.Glyph
 import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.LoftTile
 import dev.cordless.loft.ui.components.PadButton
+import dev.cordless.loft.ui.components.TakeTurns
+import dev.cordless.loft.ui.components.domino
 import dev.cordless.loft.ui.components.onTap
+import dev.cordless.loft.ui.components.rememberEntrance
 import dev.cordless.loft.ui.screens.home.widgets.AppIcon
 import dev.cordless.loft.ui.screens.home.widgets.LoftWidget
 import dev.cordless.loft.ui.screens.home.widgets.Skeleton
@@ -83,16 +82,10 @@ class PickerActions(
 /** The "Add" screen: everything that can stand on a shelf, in two sections. */
 @Composable
 fun PickerView(state: PickerState, apps: InstalledApps, active: Boolean, actions: PickerActions, modifier: Modifier = Modifier) {
+    val isEntering = rememberEntrance()
     Column(modifier) {
         SectionTabs(state.section, actions.onSection)
-        val reduced = Loft.reduceMotion
-        AnimatedContent(
-            state.section, Modifier.weight(1f).fillMaxWidth(),
-            transitionSpec = {
-                fadeIn(tween(if (reduced) Motion.FAST else Motion.BASE)) togetherWith fadeOut(tween(Motion.FAST))
-            },
-            label = "section",
-        ) { section ->
+        TakeTurns(state.section, Modifier.weight(1f).fillMaxWidth()) { section ->
             val isCurrent = active && section == state.section
             when (section) {
                 PickerSection.Widgets -> Grid(state, isCurrent, state.widgets.size, WidgetTileWidth, WidgetTileHeight) { grid, columns, focus ->
@@ -101,11 +94,11 @@ fun PickerView(state: PickerState, apps: InstalledApps, active: Boolean, actions
                         verticalArrangement = Arrangement.spacedBy(Size.gap), horizontalArrangement = Arrangement.spacedBy(Size.gap),
                     ) {
                         itemsIndexed(state.widgets, key = { _, widget -> widget.id }) { index, widget ->
-                            WidgetTile(widget, index == focus) { actions.onChoose(index) }
+                            WidgetTile(widget, index == focus, if (isEntering) index else null) { actions.onChoose(index) }
                         }
                     }
                 }
-                PickerSection.Apps -> AppSection(state, apps, isCurrent, actions)
+                PickerSection.Apps -> AppSection(state, apps, isCurrent, isEntering, actions)
             }
         }
     }
@@ -151,7 +144,7 @@ private fun SectionTabs(section: PickerSection, onSection: (PickerSection) -> Un
 }
 
 @Composable
-private fun AppSection(state: PickerState, apps: InstalledApps, active: Boolean, actions: PickerActions) {
+private fun AppSection(state: PickerState, apps: InstalledApps, active: Boolean, isEntering: Boolean, actions: PickerActions) {
     val list = state.apps
     when {
         list == null -> LoadingApps()
@@ -172,7 +165,7 @@ private fun AppSection(state: PickerState, apps: InstalledApps, active: Boolean,
                 verticalArrangement = Arrangement.spacedBy(Size.gap), horizontalArrangement = Arrangement.spacedBy(Size.gap),
             ) {
                 itemsIndexed(list, key = { _, app -> app.key }) { index, app ->
-                    AppTile(app, apps, index == focus, actions.isAdded(app)) { actions.onChoose(index) }
+                    AppTile(app, apps, index == focus, actions.isAdded(app), if (isEntering) index else null) { actions.onChoose(index) }
                 }
             }
         }
@@ -203,7 +196,7 @@ private fun Grid(
         val focus = if (active) state.focus else -1
         val reduced = Loft.reduceMotion
         LaunchedEffect(focus, count, columns) { if (focus >= 0) grid.keepInView(focus, columns, reduced) }
-        FocusOutlineHost(Modifier.fillMaxSize().clipToBounds(), active && LocalHandsActive.current) { content(grid, columns, focus) }
+        FocusArea(Modifier.fillMaxSize().clipToBounds(), active && LocalHandsActive.current) { content(grid, columns, focus) }
     }
 }
 
@@ -226,8 +219,8 @@ private suspend fun LazyGridState.keepInView(index: Int, columns: Int, jump: Boo
 }
 
 @Composable
-private fun WidgetTile(widget: LoftWidget, focused: Boolean, onTap: () -> Unit) {
-    LoftTile(focused && LocalHandsActive.current, onTap, Modifier.fillMaxWidth().height(WidgetTileHeight), focusScale = WideFocusScale, hue = widget.hue) {
+private fun WidgetTile(widget: LoftWidget, focused: Boolean, order: Int?, onTap: () -> Unit) {
+    LoftTile(focused && LocalHandsActive.current, onTap, Modifier.domino(order).fillMaxWidth().height(WidgetTileHeight), focusScale = WideFocusScale, hue = widget.hue) {
         Row(
             Modifier.fillMaxSize().padding(horizontal = Space.x4),
             Arrangement.spacedBy(Space.x3),
@@ -243,8 +236,8 @@ private fun WidgetTile(widget: LoftWidget, focused: Boolean, onTap: () -> Unit) 
 private const val WideFocusScale = 1.03f
 
 @Composable
-private fun AppTile(app: InstalledApp, apps: InstalledApps, focused: Boolean, added: Boolean, onTap: () -> Unit) {
-    LoftTile(focused && LocalHandsActive.current, onTap, Modifier.fillMaxWidth().height(AppTileHeight), hue = apps.tintOf(app.ref)?.asAccent()) {
+private fun AppTile(app: InstalledApp, apps: InstalledApps, focused: Boolean, added: Boolean, order: Int?, onTap: () -> Unit) {
+    LoftTile(focused && LocalHandsActive.current, onTap, Modifier.domino(order).fillMaxWidth().height(AppTileHeight), hue = apps.tintOf(app.ref)?.asAccent()) {
         Column(
             Modifier.fillMaxSize().padding(horizontal = Space.x2),
             Arrangement.spacedBy(Space.x1, Alignment.CenterVertically),
@@ -253,10 +246,11 @@ private fun AppTile(app: InstalledApp, apps: InstalledApps, focused: Boolean, ad
             AppIcon(apps, app.ref, Size.iconLg)
             LoftText(app.ref.label, Loft.type.label, align = TextAlign.Center)
         }
-        if (added) {
+        val tick by animateFloatAsState(if (added) 1f else 0f, Motion.settle(Loft.reduceMotion), label = "added")
+        if (added || tick > 0f) {
             val lamp = Loft.colors.accent
             Box(
-                Modifier.align(Alignment.TopEnd).padding(Space.x2).size(Size.iconSm).drawBehind { drawCircle(lamp) },
+                Modifier.align(Alignment.TopEnd).padding(Space.x2).graphicsLayer { scaleX = tick; scaleY = tick }.size(Size.iconSm).drawBehind { drawCircle(lamp) },
                 Alignment.Center,
             ) {
                 LoftIcon(

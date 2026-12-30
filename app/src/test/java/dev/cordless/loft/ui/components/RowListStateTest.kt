@@ -43,35 +43,99 @@ class RowListStateTest {
     }
 
     @Test
-    fun `a toggle changes with A and with the way that means the other state`() {
+    fun `a toggle changes with A, and left and right are left alone`() {
         list.focusOn("toggle")
         assertEquals(PadResult.ToggledOn, press(PadAction.Open))
-        assertEquals(PadResult.Edge, press(PadAction.Right))
-        assertEquals(PadResult.ToggledOff, press(PadAction.Left))
-        assertEquals(PadResult.Edge, press(PadAction.Left))
-        assertEquals(false, isOn)
+        assertEquals(PadResult.Ignored, press(PadAction.Left))
+        assertEquals(PadResult.Ignored, press(PadAction.Right))
+        assertEquals(true, isOn)
+        assertEquals(PadResult.ToggledOff, press(PadAction.Open))
     }
 
     @Test
-    fun `a choice wraps with A but not with left and right`() {
+    fun `left and right never change a choice that is closed`() {
         list.focusOn("choice")
-        assertEquals(PadResult.Edge, press(PadAction.Left))
-        repeat(2) { assertEquals(PadResult.Selected, press(PadAction.Right)) }
-        assertEquals(PadResult.Edge, press(PadAction.Right))
-        assertEquals(2, choice)
-        assertEquals(PadResult.Selected, press(PadAction.Open))
+        assertEquals(PadResult.Ignored, press(PadAction.Left))
+        assertEquals(PadResult.Ignored, press(PadAction.Right))
         assertEquals(0, choice)
     }
 
     @Test
-    fun `a slider stops at its ends and A wraps it to zero`() {
+    fun `A opens a drop-down, up and down look and A chooses`() {
+        list.focusOn("choice")
+        assertEquals(PadResult.Opened, press(PadAction.Open))
+        assertEquals("choice", list.open?.id)
+        assertEquals(PadResult.Edge, press(PadAction.Up))
+        repeat(2) { assertEquals(PadResult.Moved, press(PadAction.Down)) }
+        assertEquals(PadResult.Edge, press(PadAction.Down))
+        assertEquals("nothing changes while looking", 0, choice)
+        assertEquals(PadResult.Selected, press(PadAction.Open))
+        assertEquals(2, choice)
+        assertNull(list.open)
+        assertEquals("choice", list.focused?.id)
+    }
+
+    @Test
+    fun `B and left close a drop-down and change nothing`() {
+        list.focusOn("choice")
+        listOf(PadAction.Back, PadAction.Left).forEach { button ->
+            press(PadAction.Open)
+            press(PadAction.Down)
+            assertEquals(PadResult.Closed, press(button))
+            assertNull(list.open)
+            assertEquals(0, choice)
+        }
+    }
+
+    @Test
+    fun `a drop-down opens on the choice in use`() {
+        choice = 1
+        list.focusOn("choice")
+        press(PadAction.Open)
+        assertEquals(1, list.shownOption(list.open!!))
+    }
+
+    @Test
+    fun `a slider only moves while it is held`() {
         list.focusOn("slider")
+        assertEquals(PadResult.Ignored, press(PadAction.Left))
+        assertEquals(9, volume)
+        assertEquals(PadResult.Opened, press(PadAction.Open))
         assertEquals(PadResult.Moved, press(PadAction.Right))
         assertEquals(PadResult.Edge, press(PadAction.Right))
         assertEquals(10, volume)
+        assertEquals(PadResult.Closed, press(PadAction.Back))
+        assertNull(list.held)
+        assertEquals(PadResult.Ignored, press(PadAction.Left))
+    }
+
+    @Test
+    fun `moving on lets go of a held slider`() {
+        list.focusOn("slider")
         press(PadAction.Open)
-        assertEquals(0, volume)
+        assertEquals(PadResult.Moved, press(PadAction.Up))
+        assertEquals("choice", list.focused?.id)
+        assertEquals(false, list.isBusy)
+    }
+
+    @Test
+    fun `cards are chosen with left and right and run with A`() {
+        var size = 0
+        var added = 0
+        rows = {
+            listOf(
+                RowItem.Cards("size", text("Size"), options = listOf(text("S"), text("T")), marks = emptyList(), selected = size, onSelect = { size = it }) {
+                    added++
+                    PadResult.Selected
+                },
+            )
+        }
         assertEquals(PadResult.Edge, press(PadAction.Left))
+        assertEquals(PadResult.Moved, press(PadAction.Right))
+        assertEquals(1, size)
+        assertEquals(PadResult.Edge, press(PadAction.Right))
+        assertEquals(PadResult.Selected, press(PadAction.Open))
+        assertEquals(1, added)
     }
 
     @Test

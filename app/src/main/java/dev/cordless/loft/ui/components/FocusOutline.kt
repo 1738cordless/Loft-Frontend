@@ -1,175 +1,259 @@
 package dev.cordless.loft.ui.components
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
+import android.graphics.Matrix
+import android.graphics.SweepGradient
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.neighbour
-import kotlin.math.abs
+import kotlin.math.exp
 import kotlinx.coroutines.flow.collectLatest
 
-/** True while a controller is in use. Touch hides every outline until the next button press. */
+/** True while a controller is in use. Touch hides the cursor until the next button press. */
 val LocalPadInUse = compositionLocalOf { true }
 
-private val LocalOutline = compositionLocalOf<OutlineState?> { null }
+private val LocalCursor = staticCompositionLocalOf<Cursor?> { null }
 
-@Stable
-private class OutlineState {
+/** False inside anything that does not have focus now, or is on its way out. */
+private val LocalMayHold = compositionLocalOf { true }
+
+/**
+ * The cursor of one display. There is exactly one, whatever is on screen: it travels between the
+ * dock, a page and a menu instead of fading out in one place and in at another.
+ */
+private class Cursor {
     var host: LayoutCoordinates? = null
-    var owner by mutableStateOf<Any?>(null)
-    var target by mutableStateOf(Rect.Zero)
-    var radius by mutableStateOf(0f)
-    var scale by mutableStateOf(1f)
-    var hue by mutableStateOf<Color?>(null)
+    var reduced = false
+    var wanted = false
+        set(value) {
+            field = value
+            isAwake = true
+        }
 
-    /** Where the outline was when focus moved, relative to where it is going. */
-    private var fromRect = Rect.Zero
-    private var fromRadius = 0f
-    val travel = Animatable(0f)
-    var direction = Offset.Zero
+    /** False only when nothing about the cursor can change until something happens. */
+    var isAwake by mutableStateOf(false)
         private set
 
-    fun report(owner: Any, coords: LayoutCoordinates, radiusPx: Float, itemScale: Float, itemHue: Color?) {
-        val host = host?.takeIf { it.isAttached } ?: return
-        if (!coords.isAttached) return
-        val rect = host.localBoundingBoxOf(coords, clipBounds = false)
-        val grown = Rect(
-            rect.left - rect.width * (itemScale - 1) / 2,
-            rect.top - rect.height * (itemScale - 1) / 2,
-            rect.right + rect.width * (itemScale - 1) / 2,
-            rect.bottom + rect.height * (itemScale - 1) / 2,
-        )
-        if (this.owner !== owner) {
-            val now = drawnRect()
-            val isFirst = this.owner == null || now == Rect.Zero
-            fromRect = if (isFirst) Rect.Zero else now minus grown
-            fromRadius = if (isFirst) 0f else drawnRadius() - radiusPx
-            direction = if (isFirst) Offset.Zero else grown.center - now.center
-            this.owner = owner
+    /** Rises with every change. Only drawing reads it, so a moving cursor recomposes nothing. */
+    private var picture by mutableIntStateOf(0)
+
+    private val motion = CursorMotion()
+    private var owner: Any? = null
+    private var coords: LayoutCoordinates? = null
+    private var target = Rect.Zero
+    private var radius = 0f
+    private var scale = 1f
+    private var inset = 0f
+    private var ring = Color.Unspecified
+    private var wantedRing = Color.Unspecified
+    private var alpha = 0f
+    private var angle = 0f
+
+    /** Spins the two colours faster for a moment after each move, then lets them drift and rest. */
+    private var spin = 0f
+    private var drift = 0f
+
+    /** Where the cursor was when it changed hands, until its new place has been measured for good. */
+    private var leaving: Pair<Rect, Float>? = null
+
+    fun hold(by: Any, at: LayoutCoordinates, radiusPx: Float, itemScale: Float, insetPx: Float, color: Color) {
+        val place = placeOf(at, itemScale, insetPx) ?: return
+        val isNew = owner !== by
+        if (isNew) {
+            leaving = if (alpha > SEEN && !reduced) motion.rectFor(target) to motion.radiusFor(radius * scale) else null
+            if (leaving == null) motion.stop()
+            if (reduced || alpha <= SEEN) alpha = 0f
+            owner = by
+            spin = SPIN_KICK
+            drift = DRIFT_TIME
         }
-        target = grown
+        coords = at
+        target = place
         radius = radiusPx
         scale = itemScale
-        hue = itemHue
+        inset = insetPx
+        wantedRing = color
+        if (ring == Color.Unspecified || alpha <= SEEN) ring = color
+        // Both the change of hands and the layout that follows it start from the same picture.
+        leaving?.let { (from, corner) -> motion.travel(from, corner, target, radius * scale) }
+        isAwake = true
+        picture++
     }
 
-    fun release(owner: Any) {
-        if (this.owner === owner) this.owner = null
+    fun letGo(by: Any) {
+        if (owner !== by) return
+        owner = null
+        coords = null
+        isAwake = true
     }
 
-    // The offset fades out while the target itself may be scrolling, so the two never fight.
-    fun drawnRect() = target plus (fromRect times travel.value)
-    fun drawnRadius() = radius + fromRadius * travel.value
-}
+    private fun placeOf(at: LayoutCoordinates, grow: Float, inset: Float): Rect? {
+        val host = host?.takeIf { it.isAttached } ?: return null
+        if (!at.isAttached) return null
+        val box = host.localBoundingBoxOf(at, clipBounds = false)
+        val dx = box.width * (grow - 1) / 2 - inset
+        val dy = box.height * (grow - 1) / 2 - inset
+        return Rect(box.left - dx, box.top - dy, box.right + dx, box.bottom + dy)
+    }
 
-private infix fun Rect.minus(o: Rect) = Rect(left - o.left, top - o.top, right - o.right, bottom - o.bottom)
-private infix fun Rect.plus(o: Rect) = Rect(left + o.left, top + o.top, right + o.right, bottom + o.bottom)
-private infix fun Rect.times(f: Float) = Rect(left * f, top * f, right * f, bottom * f)
-
-/**
- * Draws the one focus outline for everything inside it. The outline glides from item to item and
- * reshapes on the way, and takes the colour of whatever it holds. Its two colours slide along it as it lands.
- */
-@Composable
-fun FocusOutlineHost(
-    modifier: Modifier = Modifier,
-    active: Boolean = true,
-    content: @Composable BoxScope.() -> Unit,
-) {
-    val state = remember { OutlineState() }
-    val reduced = Loft.reduceMotion
-    val ring by animateColorAsState(Loft.colors.ringFor(state.hue), Motion.base(), label = "outline colour")
-    val visible = active && LocalPadInUse.current && state.owner != null
-    val alpha by animateFloatAsState(if (visible) 1f else 0f, Motion.fast(), label = "outline alpha")
-
-    LaunchedEffect(state, reduced) {
-        snapshotFlow { state.owner }.collectLatest { owner ->
-            if (owner == null) return@collectLatest
-            state.travel.snapTo(if (reduced) 0f else 1f)
-            state.travel.animateTo(0f, Motion.focus(reduced))
+    fun step(seconds: Float) {
+        leaving = null
+        // A page that is still growing or sliding moves its items without telling them.
+        coords?.let { at -> placeOf(at, scale, inset)?.let { target = it } }
+        motion.step(seconds)
+        val shows = wanted && owner != null
+        val fade = if (shows) FADE_IN else FADE_OUT
+        alpha = (alpha + (if (shows) 1 else -1) * seconds / fade).coerceIn(0f, 1f)
+        ring = lerp(ring, wantedRing, 1 - exp(-seconds * COLOUR_SPEED))
+        spin *= exp(-seconds * SPIN_FADES)
+        drift = (drift - seconds).coerceAtLeast(0f)
+        if (!reduced) angle = (angle + (spin + DRIFT * drift.coerceAtMost(1f)) * seconds) % 360f
+        picture++
+        val isResting = !motion.isMoving && (alpha == 0f || alpha == 1f) && (drift == 0f || reduced)
+        if (isResting) {
+            ring = wantedRing
+            isAwake = false
         }
     }
 
-    CompositionLocalProvider(LocalOutline provides state) {
+    fun DrawScope.draw() {
+        picture
+        if (alpha <= 0f || target.isEmpty) return
+        val stroke = Size.focusStroke.toPx()
+        val gap = Size.focusGap.toPx() + stroke / 2
+        val rect = motion.rectFor(target).inflate(gap)
+        val corner = CornerRadius((motion.radiusFor(radius * scale) + gap).coerceAtMost(rect.minDimension / 2))
+        val brush = sweep(rect)
+        // The same line once more, wide and faint: it lifts the cursor off covers of its own colour.
+        drawRoundRect(brush, rect.topLeft, rect.size, corner, alpha * HALO, Stroke(stroke + Size.focusHalo.toPx() * 2))
+        drawRoundRect(brush, rect.topLeft, rect.size, corner, alpha, Stroke(stroke))
+    }
+
+    private fun sweep(rect: Rect): ShaderBrush {
+        val near = ring.toArgb()
+        val far = ring.neighbour().toArgb()
+        val shader = SweepGradient(rect.center.x, rect.center.y, intArrayOf(near, far, near), null)
+        shader.setLocalMatrix(Matrix().apply { setRotate(angle, rect.center.x, rect.center.y) })
+        return object : ShaderBrush() {
+            override fun createShader(size: androidx.compose.ui.geometry.Size) = shader
+        }
+    }
+
+    private companion object {
+        const val SEEN = 0.05f
+        const val FADE_IN = 0.09f
+        const val FADE_OUT = 0.12f
+        const val COLOUR_SPEED = 14f
+        const val SPIN_KICK = 520f
+        const val SPIN_FADES = 5f
+        const val DRIFT = 46f
+        const val DRIFT_TIME = 6f
+        const val HALO = 0.18f
+    }
+}
+
+/** Gives everything inside one shared cursor, drawn above all of it. */
+@Composable
+fun CursorHost(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    val cursor = remember { Cursor() }
+    val reduced = Loft.reduceMotion
+    val padInUse = LocalPadInUse.current
+    SideEffect { cursor.reduced = reduced }
+    LaunchedEffect(padInUse) { cursor.wanted = padInUse }
+    LaunchedEffect(cursor) {
+        snapshotFlow { cursor.isAwake }.collectLatest { awake ->
+            var last = 0L
+            while (awake) {
+                withFrameNanos { now ->
+                    cursor.step(if (last == 0L) FIRST_FRAME else (now - last) / 1e9f)
+                    last = now
+                }
+            }
+        }
+    }
+    Box(modifier) {
+        CompositionLocalProvider(LocalCursor provides cursor) { content() }
         Box(
-            modifier
-                .onGloballyPositioned { state.host = it }
-                .drawWithContent {
-                    drawContent()
-                    if (alpha > 0f) drawOutline(state, ring, ring.neighbour(), alpha)
-                },
-            content = content,
+            Modifier.fillMaxSize()
+                .onGloballyPositioned { cursor.host = it }
+                .graphicsLayer {}
+                .drawBehind { with(cursor) { draw() } },
         )
     }
 }
 
-private fun ContentDrawScope.drawOutline(state: OutlineState, ring: Color, tail: Color, alpha: Float) {
-    val rect = state.drawnRect()
-    if (rect.width <= 0f || rect.height <= 0f) return
-    val stroke = Size.focusStroke.toPx()
-    val gap = Size.focusGap.toPx() + stroke / 2
-    val outer = rect.inflate(gap)
-    val moving = abs(state.travel.value).coerceIn(0f, 1f)
-    // Two neighbouring colours meet along the diagonal. On the way they slide across each other.
-    val slide = Offset(outer.width, outer.height) * moving
-    val brush = Brush.linearGradient(listOf(ring, ring, tail, tail), outer.topLeft + slide, outer.bottomRight + slide)
-    drawRoundRect(
-        brush = brush,
-        topLeft = outer.topLeft,
-        size = outer.size,
-        cornerRadius = CornerRadius(state.drawnRadius() * state.scale + gap),
-        style = Stroke(stroke),
-        alpha = alpha,
-    )
+private const val FIRST_FRAME = 1 / 60f
+
+/** A part of the screen. The cursor can only be inside it while it is [active]. */
+@Composable
+fun FocusArea(modifier: Modifier = Modifier, active: Boolean = true, content: @Composable BoxScope.() -> Unit) {
+    CompositionLocalProvider(LocalMayHold provides (LocalMayHold.current && active)) { Box(modifier, content = content) }
+}
+
+/** Wrap what an AnimatedContent shows: a page that is leaving lets go of the cursor at once. */
+@Composable
+fun AnimatedVisibilityScope.CursorFollows(content: @Composable () -> Unit) {
+    val stays = transition.targetState == EnterExitState.Visible
+    CompositionLocalProvider(LocalMayHold provides (LocalMayHold.current && stays), content = content)
 }
 
 /**
- * Marks an item the outline can land on. Put it before any scaling, so the outline follows the
- * item's place in the layout. [scale] is the size the item grows to when focused.
+ * Marks an item the cursor can land on. Put it before any scaling of the item itself. [scale] is the
+ * size the item grows to when focused. A [snug] cursor lies on the edge of the item instead of around
+ * it, for rows that stand close together.
  */
 @Composable
-fun Modifier.focusTarget(focused: Boolean, radius: Dp, scale: Float = Motion.FOCUS_SCALE, hue: Color? = null): Modifier {
-    val outline = LocalOutline.current ?: return this
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val radiusPx = with(density) { radius.toPx() }
+fun Modifier.focusTarget(focused: Boolean, radius: Dp, scale: Float = Motion.FOCUS_SCALE, hue: Color? = null, snug: Boolean = false): Modifier {
+    val cursor = LocalCursor.current ?: return this
+    val insetPx = if (snug) with(LocalDensity.current) { (Size.focusGap + Size.focusStroke / 2).toPx() } else 0f
+    val radiusPx = with(LocalDensity.current) { radius.toPx() } - insetPx
+    val color = Loft.colors.ringFor(hue)
+    val grow = if (Loft.reduceMotion) 1f else scale
+    val holds = focused && LocalMayHold.current
     val key = remember { Any() }
     val coords = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    val grow = if (Loft.reduceMotion) 1f else scale
 
-    LaunchedEffect(focused, radiusPx, grow, hue) {
-        if (focused) coords[0]?.let { outline.report(key, it, radiusPx, grow, hue) }
+    DisposableEffect(cursor, holds) { onDispose { if (holds) cursor.letGo(key) } }
+    DisposableEffect(cursor, holds, radiusPx, grow, insetPx, color) {
+        if (holds) coords[0]?.let { cursor.hold(key, it, radiusPx, grow, insetPx, color) }
+        onDispose { }
     }
-    DisposableEffect(outline) { onDispose { outline.release(key) } }
-
     return onGloballyPositioned {
         coords[0] = it
-        if (focused) outline.report(key, it, radiusPx, grow, hue)
+        if (holds) cursor.hold(key, it, radiusPx, grow, insetPx, color)
     }
 }

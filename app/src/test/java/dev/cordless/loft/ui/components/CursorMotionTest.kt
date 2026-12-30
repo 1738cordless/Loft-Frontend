@@ -1,0 +1,69 @@
+package dev.cordless.loft.ui.components
+
+import androidx.compose.ui.geometry.Rect
+import kotlin.math.abs
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CursorMotionTest {
+    private val motion = CursorMotion()
+    private val left = Rect(0f, 0f, 100f, 100f)
+    private val right = Rect(200f, 0f, 300f, 100f)
+
+    private fun assertClose(expected: Rect, actual: Rect) {
+        listOf(expected.left to actual.left, expected.top to actual.top, expected.right to actual.right, expected.bottom to actual.bottom)
+            .forEach { (a, b) -> assertTrue("$expected but was $actual", abs(a - b) < 0.5f) }
+    }
+
+    @Test
+    fun `a move begins exactly where the cursor was, so it never flashes at its destination`() {
+        motion.travel(left, 10f, right, 20f)
+        assertClose(left, motion.rectFor(right))
+        assertEquals(10f, motion.radiusFor(20f), 0.01f)
+    }
+
+    @Test
+    fun `it stretches towards where it is going`() {
+        motion.travel(left, 10f, right, 10f)
+        motion.step(1 / 60f)
+        motion.step(1 / 60f)
+        val now = motion.rectFor(right)
+        assertTrue("the front edge leads", now.right - left.right > now.left - left.left)
+        assertTrue(now.width > left.width)
+    }
+
+    @Test
+    fun `it arrives within half a second and then rests`() {
+        motion.travel(left, 10f, right, 10f)
+        repeat(30) { motion.step(1 / 60f) }
+        assertClose(right, motion.rectFor(right))
+        repeat(30) { motion.step(1 / 60f) }
+        assertFalse(motion.isMoving)
+    }
+
+    @Test
+    fun `when its target scrolls away the cursor goes with it`() {
+        val scrolled = right.translate(0f, -500f)
+        assertClose(scrolled, motion.rectFor(scrolled))
+    }
+
+    @Test
+    fun `turning round half way carries on from where it is`() {
+        motion.travel(left, 10f, right, 10f)
+        repeat(5) { motion.step(1 / 60f) }
+        val now = motion.rectFor(right)
+        motion.travel(now, 10f, left, 10f)
+        assertClose(now, motion.rectFor(left))
+    }
+
+    @Test
+    fun `a very slow frame does not throw it off the screen`() {
+        motion.travel(left, 10f, right, 10f)
+        motion.step(3f)
+        val now = motion.rectFor(right)
+        assertTrue("$now", now.left in -50f..350f && now.right in -50f..350f)
+        assertTrue(now.width >= 0f)
+    }
+}

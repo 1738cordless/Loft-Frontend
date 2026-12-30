@@ -1,11 +1,10 @@
 package dev.cordless.loft.ui.screens.settings
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -18,7 +17,7 @@ import dev.cordless.loft.core.settings.GlyphStyle
 import dev.cordless.loft.ui.components.Glyph
 import dev.cordless.loft.ui.components.LocalGlyphStyle
 import dev.cordless.loft.ui.components.PadButton
-import dev.cordless.loft.ui.theme.Motion
+import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 
@@ -39,7 +38,7 @@ fun ButtonsPreview(style: GlyphStyle, width: Dp, height: Dp) {
     val density = LocalDensity.current
     // Enlarging the density, not the picture, keeps every edge sharp.
     val enlarged = Density(density.density * scale.coerceAtMost(MAX_SCALE), fontScale = 1f)
-    Crossfade(style, animationSpec = Motion.base(), label = "button style") { shown ->
+    TakeTurns(style) { shown ->
         CompositionLocalProvider(LocalGlyphStyle provides shown, LocalDensity provides enlarged) {
             if (isTall) TallButtons(shown) else WideButtons(shown)
         }

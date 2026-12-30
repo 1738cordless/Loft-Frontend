@@ -2,6 +2,7 @@ package dev.cordless.loft.ui.screens.systems
 
 import android.os.SystemClock
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import dev.cordless.loft.AppContainer
@@ -17,15 +18,19 @@ import dev.cordless.loft.data.catalog.CatalogResult
 import dev.cordless.loft.data.catalog.SampleLibrary
 import dev.cordless.loft.data.catalog.SystemEntry
 import dev.cordless.loft.ui.components.Hint
+import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.RowListState
+import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.text
+import dev.cordless.loft.ui.screens.home.widgets.PhotoPicker
+import dev.cordless.loft.ui.screens.home.widgets.PictureStore
 import dev.cordless.loft.ui.shell.LoftScreen
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.IOException
 
 /** Systems, and the games inside each one, in whichever view the player likes. */
 class SystemsScreen(private val app: AppContainer) : LoftScreen {
@@ -34,7 +39,11 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
     )
     private val state = LibraryState(SystemClock::uptimeMillis, store::update)
     private val places = CoverPlaces()
-    private val menus = LibraryMenus(app, state, places)
+    private val pictures = PictureStore(app.context, app.main, "systems")
+    private val photoPicker = PhotoPicker(app) { systemId, uri ->
+        pictures.bring(uri, systemId) { name -> state.editSystem(systemId) { it.copy(cover = name) } }
+    }
+    private val menus = LibraryMenus(app, state, pictures, photoPicker::open)
     private val actions = LibraryActions(app, state, places, menus, ::onPad)
 
     /** What can be done on a game's own page. */
@@ -55,6 +64,8 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
             val entries = withContext(Dispatchers.IO) { readEntries() }
             store.awaitLoaded()
             state.load(entries, store.state.value)
+            val used = store.state.value.perSystem.values.mapNotNull { it.cover }.toSet()
+            app.io.launch { pictures.sweep(used) }
         }
     }
 
@@ -63,22 +74,22 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
             state.loading != Loading.Ready -> emptyList()
             state.level == Level.Systems -> listOf(
                 hint(PadButton.A, R.string.hint_open, PadAction.Open),
-                hint(PadButton.Start, R.string.hint_options, PadAction.Menu),
-                hint(PadButton.Select, R.string.systems_hint_view, PadAction.Sort),
+                hint(PadButton.Select, R.string.hint_customize, PadAction.Sort),
+                hint(PadButton.Start, R.string.hint_menu, PadAction.Menu),
             )
             state.level == Level.Games -> listOf(
                 hint(PadButton.A, R.string.hint_open, PadAction.Open),
-                hint(PadButton.X, R.string.hint_options, PadAction.Options),
-                hint(PadButton.Select, R.string.systems_hint_view, PadAction.Sort),
+                hint(PadButton.Select, R.string.hint_customize, PadAction.Sort),
+                hint(PadButton.B, R.string.hint_back, PadAction.Back),
             )
             else -> listOf(
                 hint(PadButton.Y, R.string.systems_favourite, PadAction.Favourite),
-                hint(PadButton.X, R.string.hint_options, PadAction.Options),
+                hint(PadButton.Select, R.string.hint_customize, PadAction.Sort),
                 hint(PadButton.B, R.string.hint_back, PadAction.Back),
             )
         }
 
-    override val tint: Color? get() = state.system?.let { hueAt(state.lookIndexOf(it.system.id)) }
+    override val tint: Color? get() = state.system?.let { state.hueOf(it.system.id) }
     override val mayGoFast: Boolean get() = state.hasLongList
 
     override fun onPad(event: PadEvent): PadResult {
@@ -88,12 +99,9 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
             PadAction.Open -> open(event)
             PadAction.Back -> state.back()
             PadAction.Options -> openOptions()
-            // On a system's cover Start belongs to that system; its menu leads on to the quick menu.
-            PadAction.Menu -> if (state.level == Level.Systems) openOptions() else PadResult.Ignored
             PadAction.Favourite -> state.toggleFavourite()
             PadAction.PrevPage -> stepSystem(-1)
             PadAction.NextPage -> stepSystem(1)
-            PadAction.Sort -> if (state.level == Level.Detail) PadResult.Ignored else menus.openViewMenu()
             else -> PadResult.Ignored
         }
         return result
@@ -117,9 +125,14 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
     }
 
     private fun openOptions(): PadResult {
-        if (state.level == Level.Systems) return state.system?.let { menus.openSystemMenu(it.system.id) } ?: PadResult.Edge
-        return state.game?.let(menus::openGameMenu) ?: PadResult.Edge
+        return if (state.level == Level.Systems) menus.openPlatform() else menus.openGame()
     }
+
+    override fun subject(): SheetFace? = menus.subject()
+    override fun subjectRows(): List<RowItem> = menus.subjectRows()
+    override fun details(): MenuSpec? = menus.platformPage()
+
+    override fun onEnter() = places.arrive()
 
     private fun stepSystem(by: Int): PadResult = when {
         state.level == Level.Detail -> PadResult.Ignored
@@ -150,10 +163,17 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
     }
 
     @Composable
-    override fun Stage(modifier: Modifier) = SystemsStage(state, modifier)
+    override fun Stage(modifier: Modifier) = WithPictures { SystemsStage(state, modifier) }
 
     @Composable
-    override fun Hands(modifier: Modifier) = SystemsHands(state, actions, detailRows, modifier)
+    override fun Hands(modifier: Modifier) {
+        photoPicker.Register()
+        WithPictures { SystemsHands(state, actions, detailRows, modifier) }
+    }
+
+    @Composable
+    private fun WithPictures(content: @Composable () -> Unit) =
+        CompositionLocalProvider(LocalCoverPictures provides pictures, content = content)
 
     private companion object {
         const val CATALOG = "catalog/systems.json"

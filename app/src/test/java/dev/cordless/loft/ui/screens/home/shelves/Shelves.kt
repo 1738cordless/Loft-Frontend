@@ -8,12 +8,11 @@ fun testSizes(tile: Tile): List<TileSize> = tile.widget.map { letter ->
         'S' -> TileSize.Small
         'T' -> TileSize.Tall
         'W' -> TileSize.Wide
-        'L' -> TileSize.Large
-        else -> TileSize.Huge
+        else -> TileSize.Large
     }
 }
 
-fun tile(id: String, size: TileSize, sizes: String = "STWLH") = Tile(id, sizes, size)
+fun tile(id: String, size: TileSize, sizes: String = "STWL") = Tile(id, sizes, size)
 fun shelf(id: String, rows: Int, vararg tiles: Tile) = Shelf(id, ShelfName.QuickPicks, rows, tiles.toList())
 fun small(id: String) = tile(id, TileSize.Small)
 fun wide(id: String) = tile(id, TileSize.Wide)

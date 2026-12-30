@@ -17,14 +17,12 @@ import androidx.compose.ui.res.stringResource
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.ui.components.IconPlate
-import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.home.shelves.Tile
 import dev.cordless.loft.ui.screens.home.shelves.TileSize
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Shapes
-import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 import dev.cordless.loft.ui.theme.SystemHues
 
@@ -51,7 +49,6 @@ class ContinueWidget(goToSystems: () -> PadResult) : PlayWidget(R.string.home_co
     override val title = R.string.home_continue
     override val about = R.string.home_continue_about
     override val icon = R.drawable.ic_play
-    override val sizes = listOf(TileSize.Small, TileSize.Wide, TileSize.Large)
     override val firstSize = TileSize.Large
     override val hue = SystemHues[0]
 
@@ -71,25 +68,27 @@ class RecentWidget(goToSystems: () -> PadResult) : PlayWidget(R.string.home_rece
     override val title = R.string.home_recent
     override val about = R.string.home_recent_about
     override val icon = R.drawable.ic_carousel
-    override val sizes = listOf(TileSize.Wide, TileSize.Huge)
     override val firstSize = TileSize.Wide
     override val hue = SystemHues[5]
 
     @Composable
     override fun Content(tile: Tile, box: TileBox, live: Boolean) {
-        if (box.size != TileSize.Huge) return super.Content(tile, box, live)
+        if (box.size != TileSize.Large) return super.Content(tile, box, live)
         Column(Modifier.fillMaxSize().padding(box.padding), Arrangement.spacedBy(Space.x3)) {
             Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(Space.x2)) {
                 repeat(PLACES) {
                     Box(Modifier.weight(1f).fillMaxHeight().background(Loft.colors.surface, Shapes.sm))
                 }
             }
-            LoftText(stringResource(invitation), Loft.type.label, color = Loft.colors.textSecondary)
+            Column {
+                LoftText(stringResource(title), Loft.type.label)
+                LoftText(stringResource(invitation), Loft.type.caption, color = Loft.colors.textSecondary, maxLines = 2)
+            }
         }
     }
 
     private companion object {
-        const val PLACES = 5
+        const val PLACES = 3
     }
 }
 
@@ -98,7 +97,6 @@ class PlaytimeWidget(goToSystems: () -> PadResult) : PlayWidget(R.string.home_pl
     override val title = R.string.home_playtime
     override val about = R.string.home_playtime_about
     override val icon = R.drawable.ic_gauge
-    override val sizes = listOf(TileSize.Wide, TileSize.Large)
     override val firstSize = TileSize.Wide
     override val hue = SystemHues[2]
 
@@ -106,12 +104,17 @@ class PlaytimeWidget(goToSystems: () -> PadResult) : PlayWidget(R.string.home_pl
     override fun Content(tile: Tile, box: TileBox, live: Boolean) {
         val type = Loft.type
         val colors = Loft.colors
-        Column(Modifier.fillMaxSize().padding(box.padding), Arrangement.SpaceBetween) {
-            if (box.size == TileSize.Large) {
+        Column(Modifier.fillMaxSize().padding(if (box.size == TileSize.Small) Space.x1 * 0 else box.padding), Arrangement.SpaceBetween) {
+            if (box.size == TileSize.Small) {
+                TileIcon(icon, box)
+            } else if (box.size.rows == 2) {
                 IconPlate(icon, hue, Space.x8)
                 Column(verticalArrangement = Arrangement.spacedBy(Space.x1)) {
-                    LoftText(stringResource(R.string.home_this_week), type.label, color = colors.textMuted)
-                    LoftText(stringResource(invitation), type.body, color = colors.textSecondary, maxLines = 2)
+                    if (box.size != TileSize.Tall) LoftText(stringResource(R.string.home_this_week), type.label, color = colors.textMuted)
+                    LoftText(
+                        stringResource(invitation), if (box.size == TileSize.Tall) type.caption else type.body,
+                        color = colors.textSecondary, maxLines = 4,
+                    )
                     RestingWeek(Modifier.fillMaxWidth().padding(top = Space.x2))
                 }
             } else {

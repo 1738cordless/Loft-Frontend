@@ -41,7 +41,6 @@ class ClockWidget(private val status: DeviceStatus, private val openOptions: (Ti
     override val title = R.string.home_clock
     override val about = R.string.home_clock_about
     override val icon = R.drawable.ic_clock
-    override val sizes = listOf(TileSize.Small, TileSize.Wide)
     override val firstSize = TileSize.Wide
     override val hue = SystemHues[3]
 
@@ -72,11 +71,12 @@ class ClockWidget(private val status: DeviceStatus, private val openOptions: (Ti
             }
             return
         }
+        if (box.size.rows == 2) return TallFace(box)
         Column(Modifier.fillMaxSize().padding(box.padding), Arrangement.SpaceBetween) {
             Column {
                 Row(Modifier.fillMaxWidth()) {
                     LoftText(digits, large, Modifier.alignByBaseline())
-                    LoftText(half, type.label, Modifier.alignByBaseline().padding(start = Space.x1).weight(1f), muted)
+                    LoftText(half.takeIf { box.width >= RoomForHalf }.orEmpty(), type.label, Modifier.alignByBaseline().padding(start = Space.x1).weight(1f), muted)
                     if (status.isCharging) {
                         LoftIcon(R.drawable.ic_bolt, Modifier.align(Alignment.CenterVertically), Size.iconXs, muted)
                     }
@@ -88,6 +88,31 @@ class ClockWidget(private val status: DeviceStatus, private val openOptions: (Ti
                 LoftText(status.date, type.label, color = muted)
             }
             BatteryBar()
+        }
+    }
+
+    /** Two rows of height: the hours stand over the minutes, or side by side when there is width as well. */
+    @Composable
+    private fun TallFace(box: TileBox) {
+        val type = Loft.type
+        val muted = Loft.colors.textSecondary
+        val isTall = box.size == TileSize.Tall
+        val figures = with(LocalDensity.current) { (box.width * if (isTall) 0.46f else 0.3f).toSp() }
+        val face = type.display.copy(fontSize = figures, lineHeight = figures)
+        Column(Modifier.fillMaxSize().padding(box.padding), Arrangement.SpaceBetween) {
+            Column {
+                if (isTall) {
+                    LoftText(digits.substringBefore(':'), face)
+                    LoftText(digits.substringAfter(':'), face, color = hue)
+                } else {
+                    LoftText(digits, face)
+                }
+                LoftText(if (isTall) shortDay() else status.date, type.label, Modifier.padding(top = Space.x1), muted)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(Space.x1)) {
+                LoftText(stringResource(R.string.home_percent, status.batteryPercent), type.label, color = muted)
+                BatteryBar()
+            }
         }
     }
 
@@ -124,6 +149,11 @@ class ClockWidget(private val status: DeviceStatus, private val openOptions: (Ti
 
     /** AM or PM, when the device uses them. */
     private val half get() = status.time.substringAfter(' ', "")
+
+    private companion object {
+        /** Below this width the battery needs the room more than AM or PM does. */
+        val RoomForHalf = 200.dp
+    }
 
     /** "Tue 29", short enough for the smallest tile. */
     @Composable

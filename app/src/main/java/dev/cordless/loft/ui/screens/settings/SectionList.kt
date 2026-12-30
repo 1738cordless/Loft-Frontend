@@ -28,7 +28,7 @@ import androidx.compose.ui.geometry.Size as DrawSize
 import androidx.compose.ui.res.stringResource
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
-import dev.cordless.loft.ui.components.FocusOutlineHost
+import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.LocalPadInUse
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
@@ -56,7 +56,7 @@ fun SectionList(
     val focus = Section.entries.indexOf(model.shown)
     val reduced = Loft.reduceMotion
     LaunchedEffect(focus) { list.keepInView(focus, reduced) }
-    FocusOutlineHost(modifier, active) {
+    FocusArea(modifier, active) {
         LazyColumn(state = list, contentPadding = PaddingValues(Space.x2), verticalArrangement = Arrangement.spacedBy(Space.x2)) {
             itemsIndexed(Section.entries, key = { _, section -> section.name }) { index, section ->
                 SectionRow(
@@ -92,7 +92,7 @@ private fun SectionRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .focusTarget(focused, Radius.md, scale = 1f)
+            .focusTarget(focused, Radius.md, scale = 1f, snug = true)
             .drawBehind {
                 drawRoundRect(fill, cornerRadius = CornerRadius(Radius.md.toPx()))
                 val width = Size.pill.toPx()

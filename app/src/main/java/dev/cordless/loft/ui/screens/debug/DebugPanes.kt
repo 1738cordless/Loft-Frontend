@@ -1,10 +1,6 @@
 package dev.cordless.loft.ui.screens.debug
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,11 +20,11 @@ import dev.cordless.loft.AppContainer
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.RowList
+import dev.cordless.loft.ui.components.takeTurns
 import dev.cordless.loft.ui.shell.LocalHandsActive
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.shell.LocalStageInsets
 import dev.cordless.loft.ui.theme.Loft
-import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 
@@ -81,7 +77,7 @@ fun DebugHands(app: AppContainer, model: DebugModel, tools: DebugTools, modifier
 private fun DebugDetail(app: AppContainer, model: DebugModel, tools: DebugTools, hasFocus: Boolean, modifier: Modifier) {
     AnimatedContent(
         model.item, modifier,
-        transitionSpec = { ContentTransform(fadeIn(tween(Motion.FAST)), fadeOut(tween(Motion.FAST)), sizeTransform = null) },
+        transitionSpec = { takeTurns() },
         label = "debug detail",
     ) { item ->
         Box(Modifier.fillMaxSize()) {

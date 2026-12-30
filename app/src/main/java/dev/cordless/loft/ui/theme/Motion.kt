@@ -16,6 +16,20 @@ object Motion {
     const val SLOW = 320
     const val SHIMMER = 1200
 
+    /** How long something takes to step aside before the next thing arrives. */
+    const val LEAVE = 90
+
+    /** A new theme flows over the screens this slowly. */
+    const val REVEAL = 620
+
+    /** From one domino to the next, and the longest any of them waits. */
+    const val DOMINO = 22
+    const val DOMINO_LAST = 240
+    const val DOMINO_FROM = 0.94f
+
+    /** A new tile hangs over the stage this long before it reaches the shelf below. */
+    const val DROP = 420
+
     /** The stage waits this long after the last move before it changes its art. */
     const val REST = 150L
 
@@ -32,6 +46,7 @@ object Motion {
 
     val TabSlide = 24.dp
     val SheetRise = 16.dp
+    val DominoRise = 18.dp
 
     private const val FOCUS_DAMPING = 0.82f
     private const val FOCUS_STIFFNESS = 500f
@@ -39,6 +54,13 @@ object Motion {
     /** The one focus spring; with Reduce motion on, a short plain change instead. */
     fun <T> focus(reduced: Boolean = false): FiniteAnimationSpec<T> =
         if (reduced) tween(FAST, easing = Standard) else spring(FOCUS_DAMPING, FOCUS_STIFFNESS)
+
+    /** For things with some weight: a page that opens, a tile that lands. */
+    fun <T> settle(reduced: Boolean = false): FiniteAnimationSpec<T> =
+        if (reduced) tween(FAST, easing = Standard) else spring(0.74f, 330f)
+
+    /** Something dropped: it bounces once and is still. */
+    fun <T> land(): FiniteAnimationSpec<T> = spring(0.7f, 260f)
 
     fun <T> fast(): FiniteAnimationSpec<T> = tween(FAST, easing = Standard)
     fun <T> base(): FiniteAnimationSpec<T> = tween(BASE, easing = Standard)
