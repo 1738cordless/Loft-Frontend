@@ -241,6 +241,25 @@ class HomeStateTest {
     }
 
     @Test
+    fun `v1 layout migration clears legacy default Top while preserving Bottom, and v2 preserves explicit Top`() {
+        val v1Json = """{"version":1,"shelves":[{"id":"s","tiles":[
+            {"id":"a","widget":"app","opensOn":"Top"},
+            {"id":"b","widget":"app","opensOn":"Bottom"},
+            {"id":"c","widget":"app","opensOn":"Ask"}
+        ]}]}"""
+        val migrated = LoftJson.decodeFromString(HomeLayout.serializer(), v1Json).repaired { true }
+        assertEquals(HomeLayout.CURRENT_VERSION, migrated.version)
+        assertNull(migrated.tile("a")?.opensOn)
+        assertEquals(LaunchPreference.Bottom, migrated.tile("b")?.opensOn)
+        assertEquals(LaunchPreference.Ask, migrated.tile("c")?.opensOn)
+
+        val v2ExplicitTop = migrated.withTile("a") { it.copy(opensOn = LaunchPreference.Top) }.repaired { true }
+        assertEquals(HomeLayout.CURRENT_VERSION, v2ExplicitTop.version)
+        assertEquals(LaunchPreference.Top, v2ExplicitTop.tile("a")?.opensOn)
+        assertEquals(LaunchPreference.Bottom, v2ExplicitTop.tile("b")?.opensOn)
+    }
+
+    @Test
     fun `a damaged layout is repaired`() {
         val broken = HomeLayout(
             shelves = listOf(

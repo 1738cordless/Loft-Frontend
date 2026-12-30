@@ -135,7 +135,11 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         app.main.launch(Dispatchers.Main) {
             store.awaitLoaded()
             val saved = store.state.value
-            state.load(if (saved.shelves.isEmpty()) firstLayout() else saved.repaired(widgets::knows))
+            val loaded = if (saved.shelves.isEmpty()) firstLayout() else saved.repaired(widgets::knows)
+            state.load(loaded)
+            if (saved.shelves.isNotEmpty() && saved.version < HomeLayout.CURRENT_VERSION) {
+                store.update { loaded }
+            }
             val used = state.layout.shelves.flatMap { it.tiles }.mapNotNull { it.picture }.toSet()
             app.io.launch { pictures.sweep(used) }
             snapshotFlow { subjectNow() }.collectLatest {
