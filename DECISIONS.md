@@ -57,8 +57,11 @@ once. Tests check that text and icons have enough contrast in both.
 ### One typeface
 Nunito for everything, from titles to small labels. Its rounded ends match the wordmark, and size and weight do the rest.
 
-### The updater is the only thing that uses the network
-It asks GitHub for the list of releases, at most every 12 hours or when asked, and sends nothing about the player or device.
+### Updates and optional game art use separate connections
+The updater checks GitHub at most every 12 hours or when asked. SteamGridDB is the only online art source.
+The player supplies a key, not a separate enable switch. Save and Check send a fixed search, never the library.
+No key, no request. No automatic check on startup. Removing it cancels an active check. The encrypted account
+file stays in no-backup storage, separate from settings, and the editor never shows the saved value.
 
 ### One cursor per screen
 The outline is a single object above everything else on its screen. Items only tell it where to go, so there can never be

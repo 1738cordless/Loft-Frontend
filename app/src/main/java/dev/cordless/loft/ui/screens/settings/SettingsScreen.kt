@@ -1,21 +1,35 @@
 package dev.cordless.loft.ui.screens.settings
 
+import android.view.Display
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.ui.components.Hint
+import dev.cordless.loft.ui.components.HintRow
+import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.shell.LoftScreen
+import dev.cordless.loft.ui.theme.Loft
+import dev.cordless.loft.ui.theme.Space
+
+/** A secure window on an ordinary secondary panel would render as an opaque black rectangle. */
+internal fun keyPanel(stage: Int, hands: Int?, secure: Set<Int>): Int? =
+    hands?.takeIf { it in secure } ?: stage.takeIf { it in secure }
 
 class SettingsScreen(private val app: AppContainer) : LoftScreen {
     private val model = SettingsModel(AppSettingsHost(app))
 
     override val hints: List<Hint>
-        get() = listOfNotNull(
+        get() = if (model.editingKey) emptyList() else listOfNotNull(
             model.verb?.let { Hint(PadButton.A, text(it)) { app.focus.press(PadAction.Open) } },
             Hint(PadButton.B, text(R.string.hint_back)) { app.focus.press(PadAction.Back) },
         )
@@ -25,8 +39,43 @@ class SettingsScreen(private val app: AppContainer) : LoftScreen {
     override fun onLeave() = model.onLeave()
 
     @Composable
-    override fun Stage(modifier: Modifier) = SettingsStage(model, modifier)
+    override fun Stage(modifier: Modifier) {
+        SettingsStage(model, modifier)
+        if (model.editingKey && app.roles.isDual && editorPanel() == app.roles.stageId) Editor()
+    }
+
+    private fun editorPanel() = keyPanel(
+        app.roles.stageId, app.roles.handsId,
+        app.screens.all.filter { it.flags and Display.FLAG_SECURE != 0 }.mapTo(mutableSetOf()) { it.id },
+    )
 
     @Composable
-    override fun Hands(modifier: Modifier) = SettingsHands(model, app.session::finish, modifier)
+    override fun Hands(modifier: Modifier) {
+        if (!model.editingKey) {
+            SettingsHands(model, app.session::finish, modifier)
+            return
+        }
+        val panel = editorPanel()
+        if (panel != null && panel == (app.roles.handsId ?: app.roles.stageId)) {
+            SettingsHands(model, app.session::finish, modifier)
+            Editor()
+        } else {
+            Column(
+                modifier.padding(Space.x4), Arrangement.spacedBy(Space.x4, Alignment.CenterVertically), Alignment.CenterHorizontally,
+            ) {
+                LoftText(stringResource(if (panel == null) R.string.art_no_panel else R.string.art_other), Loft.type.body, maxLines = 3)
+                HintRow(listOf(Hint(PadButton.B, text(R.string.art_cancel), model::closeKey)))
+            }
+        }
+    }
+
+    @Composable
+    private fun Editor() {
+        KeyEditor(model) { key ->
+            if (model.editingKey) {
+                model.closeKey()
+                app.artAccount.save(key)
+            }
+        }
+    }
 }

@@ -28,12 +28,13 @@ enum class Section(@param:StringRes val label: Int, @param:StringRes val about: 
     Sound(R.string.settings_sound, R.string.settings_sound_about, R.drawable.ic_speaker),
     Vibration(R.string.settings_vibration, R.string.settings_vibration_about, R.drawable.ic_haptics),
     Screens(R.string.settings_screens, R.string.settings_screens_about, R.drawable.ic_monitor),
+    Art(R.string.art_settings, R.string.art_about, R.drawable.ic_art),
     Updates(R.string.settings_updates, R.string.settings_updates_about, R.drawable.ic_update),
     About(R.string.settings_about, R.string.settings_about_about, R.drawable.ic_info),
 }
 
 /** What the stage draws beside the words. */
-enum class Preview { Themes, Buttons, Motion, Level, Pulse, Panels, Version, Wordmark, Privacy, Debug, Reset }
+enum class Preview { Themes, Buttons, Motion, Level, Pulse, Panels, Art, Version, Wordmark, Privacy, Debug, Reset }
 
 /** How deep the player is: the list of sections, one section's rows, or a page of text. */
 enum class Level { Sections, Rows, Reading }
@@ -92,6 +93,7 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
                 Section.Sound -> Preview.Level
                 Section.Vibration -> Preview.Pulse
                 Section.Screens -> Preview.Panels
+                Section.Art -> Preview.Art
                 Section.Updates -> Preview.Version
                 Section.About -> Preview.Wordmark
             }
@@ -117,7 +119,28 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
             }
         }
 
-    override fun onPad(event: PadEvent): PadResult = when (level) {
+    var editingKey by mutableStateOf(false)
+        private set
+
+    var editorCommand: ((PadAction) -> Unit)? = null
+
+    fun closeKey() {
+        editingKey = false
+        editorCommand = null
+    }
+
+    // A controller on the other display must not operate the list behind the secure window.
+    override fun onPad(event: PadEvent): PadResult {
+        if (!editingKey) return navigate(event)
+        if (event.action != PadAction.Back) {
+            if (!event.isRepeat) editorCommand?.invoke(event.action)
+            return PadResult.Quiet
+        }
+        closeKey()
+        return PadResult.Closed
+    }
+
+    private fun navigate(event: PadEvent): PadResult = when (level) {
         Level.Sections ->
             if (event.action == PadAction.Right && !event.isRepeat) open(shown) else sections.onPad(event)
         Level.Rows ->
@@ -154,6 +177,7 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
 
     /** Called when the player leaves Settings: the next visit starts with the diagram already at rest. */
     fun onLeave() {
+        closeKey()
         settledSwap = null
     }
 
@@ -180,6 +204,7 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
         Section.Sound -> soundRows()
         Section.Vibration -> vibrationRows()
         Section.Screens -> screenRows()
+        Section.Art -> artRows()
         Section.Updates -> updateRows()
         Section.About -> aboutRows()
     }
@@ -313,6 +338,11 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
         host.change { it.copy(secondScreen = choice) }
     }
 
+    internal fun editKey(): PadResult {
+        editingKey = true
+        return PadResult.Opened
+    }
+
     private fun updateRows() = listOf(
         RowItem.Action(
             Rows.UPDATE, text(if (host.updateReady) R.string.settings_update_ready else R.string.settings_update),
@@ -406,6 +436,10 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
         const val LAUNCH_SCREEN = "launch_screen"
         const val RETRY = "retry"
         const val ONE_SCREEN = "one_screen"
+        const val KEY = "art_key"
+        const val REMOVE_KEY = "art_remove"
+        const val CHECK_KEY = "art_check"
+        const val GET_KEY = "art_get"
         const val UPDATE = "update"
         const val AUTO_CHECK = "auto_check"
         const val VERSION = "version"

@@ -85,6 +85,7 @@ private fun Drawing(preview: Preview, model: SettingsModel, compact: Boolean) {
             Preview.Level -> LevelPreview(saved.soundVolume, saved.soundsOn)
             Preview.Pulse -> PulsePreview(saved.haptics, model.host.canVibrate, model.pulse)
             Preview.Panels -> PanelsPreview(model, maxWidth, maxHeight)
+            Preview.Art -> Mark(R.drawable.ic_art)
             Preview.Version -> VersionPreview(model.host.version, model.host.lastChecked)
             Preview.Wordmark -> WordmarkPreview(model.host.version, compact)
             Preview.Privacy -> Mark(R.drawable.ic_shield)

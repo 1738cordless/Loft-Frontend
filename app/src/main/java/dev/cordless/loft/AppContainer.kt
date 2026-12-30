@@ -20,6 +20,7 @@ import dev.cordless.loft.core.settings.JsonStore
 import dev.cordless.loft.core.settings.LoftSettings
 import dev.cordless.loft.core.settings.SecondScreen
 import dev.cordless.loft.core.update.Updater
+import dev.cordless.loft.data.scrape.ArtAccount
 import dev.cordless.loft.ui.shell.LoftSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +48,7 @@ class AppContainer(val context: Context) {
         Haptics(context) { settings.state.value },
     )
     val updater = Updater(context, main, io, settings)
+    val artAccount by lazy { ArtAccount.on(context, main) }
 
     /** False for the few milliseconds it takes to read the saved settings. */
     var isReady by mutableStateOf(false)

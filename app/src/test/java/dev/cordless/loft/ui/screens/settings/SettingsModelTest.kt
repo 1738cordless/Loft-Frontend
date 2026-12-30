@@ -1,6 +1,8 @@
 package dev.cordless.loft.ui.screens.settings
 
 import dev.cordless.loft.R
+import dev.cordless.loft.data.scrape.KeyState
+import dev.cordless.loft.data.scrape.KeyStatus
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadResult
@@ -33,6 +35,11 @@ private class FakeHost : SettingsHost {
     override var secondScreenRefused = false
     var visited: Place? = null
     var menu: MenuSpec? = null
+    override var keyState = KeyState(KeyStatus.Empty)
+    var removed = false
+    override fun checkKey() = Unit
+    override fun removeKey() { removed = true }
+    override fun getKey() = PadResult.Opened
     var ticks = 0
     var swaps = 0
 
@@ -281,6 +288,45 @@ class SettingsModelTest {
         val rows = Section.entries.flatMap { model.listOf(it).items } + model.sections.items
         assertTrue(rows.all { it.about != null })
         assertEquals(rows.size, rows.map { it.id }.toSet().size)
+    }
+
+    @Test fun `the editor never opens on a display that blacks out secure windows`() {
+        assertEquals(2, keyPanel(0, 2, setOf(0, 2)))
+        assertEquals(0, keyPanel(0, 2, setOf(0)))
+        assertEquals(0, keyPanel(2, 0, setOf(0)))
+        assertEquals(0, keyPanel(0, null, setOf(0)))
+        assertNull(keyPanel(2, null, setOf(0)))
+    }
+
+    @Test fun `an unreadable stored key still offers retry and confirmed removal`() {
+        host.keyState = KeyState(KeyStatus.StorageUnavailable, true)
+        enter(Section.Art, Rows.CHECK_KEY)
+        assertEquals(PadResult.Selected, press(PadAction.Open))
+        enter(Section.Art, Rows.REMOVE_KEY)
+        assertEquals(PadResult.Opened, press(PadAction.Open))
+        host.menu!!.list.onPad(PadEvent(PadAction.Down))
+        host.menu!!.list.onPad(PadEvent(PadAction.Open))
+        assertTrue(host.removed)
+    }
+
+    @Test fun `a key needs a deliberate save and removal defaults to keeping it`() {
+        enter(Section.Art)
+        assertEquals(Rows.KEY, model.focused?.id)
+        assertEquals(PadResult.Opened, press(PadAction.Open))
+        assertTrue(model.editingKey)
+        press(PadAction.Back)
+        assertFalse(model.editingKey)
+        assertEquals(Section.Art, model.section)
+        assertFalse(Rows.REMOVE_KEY in ids(Section.Art))
+        host.keyState = KeyState(KeyStatus.Saved, true)
+        enter(Section.Art, Rows.REMOVE_KEY)
+        press(PadAction.Open)
+        host.menu!!.list.onPad(PadEvent(PadAction.Open))
+        assertFalse(host.removed)
+        press(PadAction.Open)
+        host.menu!!.list.onPad(PadEvent(PadAction.Down))
+        host.menu!!.list.onPad(PadEvent(PadAction.Open))
+        assertTrue(host.removed)
     }
 
     @Test

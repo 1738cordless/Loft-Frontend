@@ -30,6 +30,7 @@ enum class ReaderPage(@param:StringRes val title: Int, val passages: List<Passag
         listOf(
             Passage(R.string.privacy_none, R.string.privacy_none_body),
             Passage(R.string.privacy_network, R.string.privacy_network_body),
+            Passage(R.string.art_key, R.string.art_privacy_body),
             Passage(R.string.privacy_device, R.string.privacy_device_body),
         ),
     ),

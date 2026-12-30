@@ -2,6 +2,12 @@
 
 What changed for players, newest first.
 
+## 0.2.8
+
+- Open Settings → Game art → SteamGridDB to enter or paste your own key. Save checks it with a fixed test search on an unmetered connection.
+- Check it again or remove it without revealing it. Keys are encrypted here and excluded from backups.
+- This preview tests the connection only. It does not scan your games or download covers yet.
+
 ## 0.2.7
 
 - Home keeps three rows on either display. Swapping screens reveals more columns without moving your apps between rows.

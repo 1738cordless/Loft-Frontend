@@ -1,6 +1,9 @@
 package dev.cordless.loft.ui.screens.settings
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.text.format.DateUtils
+import androidx.core.net.toUri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,6 +15,8 @@ import dev.cordless.loft.core.display.assignRoles
 import dev.cordless.loft.core.feedback.HapticCue
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.settings.LoftSettings
+import dev.cordless.loft.data.scrape.KeyState
+import dev.cordless.loft.data.scrape.SteamGridDb
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.text
@@ -31,6 +36,10 @@ data class PanelShape(val aspect: Float, val inchesWide: Float)
 interface SettingsHost {
     /** Snapshot state, so rows redraw when a value changes. */
     val saved: LoftSettings
+    val keyState: KeyState
+    fun checkKey()
+    fun removeKey()
+    fun getKey(): PadResult
     val version: String
     val lastChecked: UiText
     val newVersion: String?
@@ -55,10 +64,28 @@ class AppSettingsHost(private val app: AppContainer) : SettingsHost {
     override var saved by mutableStateOf(app.settings.state.value)
         private set
 
+    override var keyState by mutableStateOf(app.artAccount.state.value)
+        private set
+    override fun checkKey() = app.artAccount.check()
+    override fun removeKey() = app.artAccount.remove()
+
+    override fun getKey(): PadResult {
+        val host = app.host ?: return PadResult.Failed
+        return try {
+            host.startActivity(Intent(Intent.ACTION_VIEW, SteamGridDb.KEY_PAGE.toUri()))
+            PadResult.Launched
+        } catch (_: ActivityNotFoundException) {
+            PadResult.Failed
+        } catch (_: SecurityException) {
+            PadResult.Failed
+        }
+    }
+
     private var ticks: Job? = null
 
     init {
         app.main.launch { app.settings.state.collect { saved = it } }
+        app.main.launch { app.artAccount.state.collect { keyState = it } }
     }
 
     override val version: String = BuildConfig.VERSION_NAME

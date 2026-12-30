@@ -78,7 +78,7 @@
     <string name="settings_privacy">Privacy</string>
     <string name="settings_privacy_about">Loft has no analytics, no tracking and no ads.</string>
     <string name="settings_reset">Reset settings</string>
-    <string name="settings_reset_about">Puts look, sound, vibration, screens and update settings back to how they started. Your home layout stays as it is.</string>
+    <string name="settings_reset_about">Puts look, sound, vibration, screens and update settings back to how they started. Your home layout and SteamGridDB key stay as they are.</string>
     <string name="settings_reset_ask">Reset every setting?</string>
     <string name="settings_keep">Keep them</string>
     <string name="settings_keep_about">Leaves every setting as it is.</string>
@@ -91,7 +91,7 @@
 
     <!-- Privacy page -->
     <string name="privacy_none">Nothing is collected</string>
-    <string name="privacy_none_body">Loft has no analytics, no tracking and no ads. It has no account and never asks for one.</string>
+    <string name="privacy_none_body">Loft has no analytics, no tracking and no ads. You never need an account to use Loft.</string>
     <string name="privacy_network">When Loft goes online</string>
     <string name="privacy_network_body">Loft contacts GitHub to look for a newer version and to download it when you ask. You can turn the automatic check off under Updates.</string>
     <string name="privacy_device">What stays on your handheld</string>

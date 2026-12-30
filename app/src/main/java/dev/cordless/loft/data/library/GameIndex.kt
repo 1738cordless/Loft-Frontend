@@ -1,0 +1,126 @@
+package dev.cordless.loft.data.library
+
+import dev.cordless.loft.data.catalog.Game
+import dev.cordless.loft.data.catalog.SystemDef
+import dev.cordless.loft.data.catalog.SystemEntry
+import kotlinx.serialization.Serializable
+import java.security.MessageDigest
+
+/** Everything the last good scan found. It is replaced as a whole and never changed. */
+@Serializable
+data class GameIndex(
+    val schemaVersion: Int,
+    val treeUri: String,
+    val folderName: String,
+    val scannedAt: Long,
+    /** False when a folder could not be opened. Its games are kept from the scan before, marked unconfirmed. */
+    val isFullScan: Boolean,
+    /** Only folders that hold a listed file, and the folders above them. */
+    val folders: List<IndexedFolder>,
+    /** In catalog order, and by title within a system. */
+    val games: List<LibraryGame>,
+    val unknownFolders: List<UnknownFolder>,
+    /** The first issues. [issueCount] is how many there were. */
+    val issues: List<ScanIssue>,
+    val issueCount: Int,
+) {
+    private val bySystem by lazy { games.groupBy { it.systemId } }
+    private val byId by lazy { games.associateBy { it.id } }
+
+    /** Games per system id. Systems without games are left out. */
+    val counts: Map<String, Int> by lazy { bySystem.mapValues { it.value.size } }
+
+    fun gamesOf(systemId: String): List<LibraryGame> = bySystem[systemId].orEmpty()
+    fun game(id: String): LibraryGame? = byId[id]
+
+    fun launchReference(gameId: String): LaunchReference? = game(gameId)?.let { game ->
+        LaunchReference(treeUri, game.file.documentId, game.file.name, game.parts.map { it.documentId }, game.isComplete)
+    }
+
+    /** The same shape the browser already draws, for systems that have games. */
+    fun entriesFor(systems: List<SystemDef>): List<SystemEntry> = systems.mapNotNull { system ->
+        val games = gamesOf(system.id).map { Game(it.id, it.systemId, it.title) }
+        if (games.isEmpty()) null else SystemEntry(system, games, isSample = false)
+    }
+
+    companion object {
+        const val SCHEMA_VERSION = 1
+    }
+}
+
+/** [parent] is a place in [GameIndex.folders]. The chosen folder has none. */
+@Serializable
+data class IndexedFolder(val documentId: String, val name: String, val parent: Int?)
+
+@Serializable
+data class LibraryGame(
+    /** Stays the same for as long as the file keeps its place. See [gameId]. */
+    val id: String,
+    val systemId: String,
+    /** The file's name without its ending, exactly as the player wrote it. */
+    val title: String,
+    /** What an emulator should open: the playlist, the cue sheet or the game itself. */
+    val file: GameFile,
+    /** The discs and tracks [file] points to. They are not listed as games of their own. */
+    val parts: List<GameFile> = emptyList(),
+    val missingParts: Int = 0,
+    /** True when [file] is a list that could not be read, so what belongs to it is not known. */
+    val partsUnknown: Boolean = false,
+    /** True when its folder could not be opened, so this is what the scan before knew. */
+    val isUnconfirmed: Boolean = false,
+) {
+    val isComplete get() = missingParts == 0 && !partsUnknown
+}
+
+/** [folder] is a place in [GameIndex.folders]. [size] and [modified] are -1 when unknown. */
+@Serializable
+data class GameFile(val documentId: String, val name: String, val folder: Int, val size: Long, val modified: Long)
+
+/** The highest folder with no system in or under it. [files] counts what is directly inside. */
+@Serializable
+data class UnknownFolder(val documentId: String, val name: String, val files: Int)
+
+@Serializable
+enum class IssueKind {
+    FolderUnreadable,
+    FolderRepeated,
+    FolderTooDeep,
+    PlaylistUnreadable,
+    PlaylistEmpty,
+    PlaylistNested,
+    PartMissing,
+    PartOutsideFolder,
+}
+
+/** Something to tell the player. [name] is the file or folder it is about, for the screen and never for the log. */
+@Serializable
+data class ScanIssue(val kind: IssueKind, val name: String, val systemId: String? = null)
+
+/**
+ * What the launcher needs. `documentUri(treeUri, documentId)` makes the address to open. Permission to
+ * read has to be given for [partIds] as well, or an emulator can open a list but not its discs.
+ */
+data class LaunchReference(
+    val treeUri: String,
+    val documentId: String,
+    val fileName: String,
+    val partIds: List<String>,
+    val isComplete: Boolean,
+)
+
+/**
+ * Made from what the provider calls the document, and the system. Titles, order and the folder that was
+ * picked play no part, so favourites and play time can hang on to it.
+ */
+fun gameId(authority: String, documentId: String, systemId: String): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    // Each part says how long it is, so "a" + "bc" can never equal "ab" + "c".
+    listOf(authority, documentId, systemId).forEach {
+        val bytes = it.toByteArray()
+        digest.update("${bytes.size}:".toByteArray())
+        digest.update(bytes)
+    }
+    return digest.digest().take(ID_BYTES).joinToString("") { "%02x".format(it) }
+}
+
+private const val ID_BYTES = 16
