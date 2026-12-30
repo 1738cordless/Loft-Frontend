@@ -30,14 +30,11 @@ data class ScreenInfo(
     val state: Int,
     val isExternal: Boolean,
 ) {
-    val areaInches: Float get() = if (xDpi > 0 && yDpi > 0) (widthPx / xDpi) * (heightPx / yDpi) else 0f
-    val pixelArea: Float get() = widthPx.toFloat() * heightPx.toFloat()
     val diagonalInches: Float?
-        get() = if (xDpi > 0f && yDpi > 0f && widthPx > 0 && heightPx > 0) {
-            hypot(widthPx / xDpi, heightPx / yDpi)
-        } else {
-            null
-        }
+        get() = trustedDiagonalInches(widthPx, heightPx, densityDpi, xDpi, yDpi)
+    val areaInches: Float
+        get() = if (diagonalInches != null) (widthPx / xDpi) * (heightPx / yDpi) else 0f
+    val pixelArea: Float get() = widthPx.toFloat() * heightPx.toFloat()
     val isPrivate get() = flags and Display.FLAG_PRIVATE != 0
 
     val flagNames: List<String>

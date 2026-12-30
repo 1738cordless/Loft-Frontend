@@ -250,4 +250,30 @@ class AssignRolesTest {
             assignRoles(listOf(large, offDisplay, onDisplay), mainId = 0, allowSecond = true, swapped = false),
         )
     }
+
+    @Test
+    fun `bogus low physical dpi on bottom panel falls back to pixel area so stage stays on top`() {
+        val top = ScreenInfo(
+            id = 0, name = "Top", widthPx = 1920, heightPx = 1080, densityDpi = 420,
+            xDpi = 368f, yDpi = 368f, refreshRate = 120f, rotation = 0, flags = 0,
+            state = Display.STATE_ON, isExternal = false,
+        )
+        // Bogus xDpi=72, yDpi=72 on 1240x1080 @ 420dpi would produce 258 sq in if untrusted,
+        // flipping Stage onto the smaller bottom screen.
+        val bottomWithBogusDpi = ScreenInfo(
+            id = 4, name = "Bottom", widthPx = 1240, heightPx = 1080, densityDpi = 420,
+            xDpi = 72f, yDpi = 72f, refreshRate = 60f, rotation = 0, flags = 0,
+            state = Display.STATE_ON, isExternal = false,
+        )
+        assertEquals(0f, bottomWithBogusDpi.areaInches)
+        assertNull(bottomWithBogusDpi.diagonalInches)
+        assertEquals(
+            ScreenRoles(stageId = 0, handsId = 4),
+            assignRoles(listOf(top, bottomWithBogusDpi), mainId = 0, allowSecond = true, swapped = false),
+        )
+        assertEquals(
+            ScreenRoles(stageId = 0, handsId = 4),
+            assignRoles(listOf(top, bottomWithBogusDpi), mainId = 4, allowSecond = true, swapped = false),
+        )
+    }
 }

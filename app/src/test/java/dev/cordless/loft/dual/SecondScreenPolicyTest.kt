@@ -156,4 +156,17 @@ class SecondScreenPolicyTest {
             ),
         )
     }
+
+    @Test
+    fun `launch token rejects superseded out-of-order launches and in-flight launches after close`() {
+        // Active launch matches its token.
+        assertTrue(isLaunchTokenCurrent(intentToken = 2L, activeToken = 2L))
+        // Older launch arriving out of order after a newer launch must not kill the newer instance.
+        assertFalse(isLaunchTokenCurrent(intentToken = 1L, activeToken = 2L))
+        // In-flight launch arriving after SecondScreenActivity.close() cleared activeToken (0) must finish.
+        assertFalse(isLaunchTokenCurrent(intentToken = 2L, activeToken = 0L))
+        // Missing/zero token is never current.
+        assertFalse(isLaunchTokenCurrent(intentToken = 0L, activeToken = 0L))
+        assertFalse(isLaunchTokenCurrent(intentToken = -1L, activeToken = 1L))
+    }
 }

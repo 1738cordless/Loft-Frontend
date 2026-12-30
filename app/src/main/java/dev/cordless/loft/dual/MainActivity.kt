@@ -224,8 +224,10 @@ class MainActivity : LoftActivity() {
         if (launchingDisplayId == displayId && now - launchingAt < LAUNCH_COOLDOWN) return
         launchingDisplayId = displayId
         launchingAt = now
+        val token = SecondScreenActivity.nextLaunchToken()
         val intent = Intent(this, SecondScreenActivity::class.java)
             .putExtra(SecondScreenActivity.EXTRA_TARGET_DISPLAY, displayId)
+            .putExtra(SecondScreenActivity.EXTRA_LAUNCH_TOKEN, token)
             // MULTIPLE_TASK with standard launchMode guarantees a clean task on the requested
             // display instead of pulling or reparenting an older task across displays.
             .addFlags(
@@ -237,12 +239,14 @@ class MainActivity : LoftActivity() {
             ?.isActivityStartAllowedOnDisplay(this, displayId, intent)
         try {
             startActivity(intent, ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle())
-            DebugLog.add("Screens", "opening second screen on $displayId from main=$screenId (allowed=$allowed)")
+            DebugLog.add("Screens", "opening second screen on $displayId from main=$screenId (token=$token, allowed=$allowed)")
         } catch (e: SecurityException) {
+            SecondScreenActivity.invalidateLaunchToken(token)
             launchingDisplayId = Display.INVALID_DISPLAY
             DebugLog.add("Screens", "display $displayId refused Loft: ${e.message}")
             app.secondScreenRefused = true
         } catch (e: IllegalArgumentException) {
+            SecondScreenActivity.invalidateLaunchToken(token)
             launchingDisplayId = Display.INVALID_DISPLAY
             DebugLog.add("Screens", "display $displayId unavailable for Loft: ${e.message}")
             app.screens.refresh()
