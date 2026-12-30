@@ -2,6 +2,12 @@
 
 What changed for players, newest first.
 
+## 0.2.5
+
+- Home starts with five blank pages. Choose any empty space to pin an installed Android app. Empty spaces stay where you left them.
+- Hold A or touch and hold to pick up an app. Place it with A or a tap, including on another app to swap. B cancels and Y undoes. L2 and R2 change pages.
+- Select opens tile options. Start switches between the grid and your saved shelves, including widgets and photos. Game library entries are still samples, not playable pins.
+
 ## 0.2.4
 
 - Auto pairs both screens from either launch screen, even if Android labels the other panel as a monitor or it is still waking up. This also includes a single wired monitor on a dock. Choose Off in Settings → Screens to use just one display.

@@ -12,7 +12,7 @@ enum class PadAction {
     val isDirection get() = this <= Right
 }
 
-data class PadEvent(val action: PadAction, val isRepeat: Boolean = false)
+data class PadEvent(val action: PadAction, val isRepeat: Boolean = false, val isHold: Boolean = false)
 
 /** What a press did. The shell turns this into exactly one sound and one haptic. */
 enum class PadResult {

@@ -16,6 +16,7 @@ import kotlin.math.abs
 class FocusController(
     scope: CoroutineScope,
     mayGoFast: () -> Boolean,
+    holdTarget: () -> String?,
     private val onEvent: (PadEvent) -> Unit,
 ) {
     /** Focus outlines show only while a controller is in use, not while touching. */
@@ -26,7 +27,9 @@ class FocusController(
     var lastPressUptime = 0L
         private set
 
+    private val open = OpenPress(scope, holdTarget, onEvent)
     private val repeater = DirectionRepeater(scope, mayGoFast = mayGoFast) { action, isRepeat ->
+        open.cancel()
         onEvent(PadEvent(action, isRepeat))
     }
     private val leftStick = StickInterpreter()
@@ -42,12 +45,24 @@ class FocusController(
         val action = padActionFor(event.keyCode) ?: return false
         when (event.action) {
             KeyEvent.ACTION_DOWN -> {
-                if (event.repeatCount > 0) return true
+                if (event.repeatCount > 0) {
+                    if (action == PadAction.Open && event.isLongPress) open.longPress(event.keyCode)
+                    return true
+                }
                 padInUse = true
                 lastPressUptime = event.eventTime
-                if (action.isDirection) repeater.press(action) else press(action)
+                when {
+                    action.isDirection -> repeater.press(action)
+                    action == PadAction.Open -> open.down(event.keyCode, event.eventTime)
+                    else -> press(action)
+                }
             }
-            KeyEvent.ACTION_UP -> if (action.isDirection) repeater.release(action)
+            KeyEvent.ACTION_UP -> {
+                if (action.isDirection) repeater.release(action)
+                if (action == PadAction.Open) {
+                    if (event.isCanceled) open.cancel() else open.up(event.keyCode, event.eventTime)
+                }
+            }
         }
         return true
     }
@@ -83,15 +98,20 @@ class FocusController(
     }
 
     /** For the system Back gesture and on-screen buttons. */
-    fun press(action: PadAction) = onEvent(PadEvent(action))
+    fun press(action: PadAction) {
+        open.cancel()
+        onEvent(PadEvent(action))
+    }
 
     fun onTouch() {
+        open.cancel()
         padInUse = false
         repeater.stop()
     }
 
     /** Forget everything held. Called when Loft loses focus, so nothing keeps scrolling behind a game. */
     fun reset() {
+        open.cancel()
         repeater.stop()
         leftStick.reset()
         rightStick.reset()

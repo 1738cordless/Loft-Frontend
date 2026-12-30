@@ -81,10 +81,19 @@ class PickerActions(
 
 /** The "Add" screen: everything that can stand on a shelf, in two sections. */
 @Composable
-fun PickerView(state: PickerState, apps: InstalledApps, active: Boolean, actions: PickerActions, modifier: Modifier = Modifier) {
+fun PickerView(
+    state: PickerState, apps: InstalledApps, active: Boolean, actions: PickerActions,
+    modifier: Modifier = Modifier, appsOnly: Boolean = false,
+) {
     val isEntering = rememberEntrance()
     Column(modifier) {
-        SectionTabs(state.section, actions.onSection)
+        if (appsOnly) {
+            Box(Modifier.fillMaxWidth().height(Size.touch), Alignment.Center) {
+                LoftText(stringResource(R.string.home_grid_add), Loft.type.headline)
+            }
+        } else {
+            SectionTabs(state.section, actions.onSection)
+        }
         TakeTurns(state.section, Modifier.weight(1f).fillMaxWidth()) { section ->
             val isCurrent = active && section == state.section
             when (section) {
@@ -98,7 +107,7 @@ fun PickerView(state: PickerState, apps: InstalledApps, active: Boolean, actions
                         }
                     }
                 }
-                PickerSection.Apps -> AppSection(state, apps, isCurrent, isEntering, actions)
+                PickerSection.Apps -> AppSection(state, apps, isCurrent, isEntering, actions, appsOnly)
             }
         }
     }
@@ -144,7 +153,10 @@ private fun SectionTabs(section: PickerSection, onSection: (PickerSection) -> Un
 }
 
 @Composable
-private fun AppSection(state: PickerState, apps: InstalledApps, active: Boolean, isEntering: Boolean, actions: PickerActions) {
+private fun AppSection(
+    state: PickerState, apps: InstalledApps, active: Boolean, isEntering: Boolean, actions: PickerActions, compact: Boolean,
+) {
+    val height = if (compact) Size.feature + Space.x1 else AppTileHeight
     val list = state.apps
     when {
         list == null -> LoadingApps()
@@ -159,13 +171,13 @@ private fun AppSection(state: PickerState, apps: InstalledApps, active: Boolean,
                 maxLines = 3, align = TextAlign.Center,
             )
         }
-        else -> Grid(state, active, list.size, AppTileWidth, AppTileHeight) { grid, columns, focus ->
+        else -> Grid(state, active, list.size, AppTileWidth, height) { grid, columns, focus ->
             LazyVerticalGrid(
                 GridCells.Fixed(columns), Modifier.fillMaxSize(), grid, GridPadding,
                 verticalArrangement = Arrangement.spacedBy(Size.gap), horizontalArrangement = Arrangement.spacedBy(Size.gap),
             ) {
                 itemsIndexed(list, key = { _, app -> app.key }) { index, app ->
-                    AppTile(app, apps, index == focus, actions.isAdded(app), if (isEntering) index else null) { actions.onChoose(index) }
+                    AppTile(app, apps, index == focus, actions.isAdded(app), if (isEntering) index else null, height) { actions.onChoose(index) }
                 }
             }
         }
@@ -236,8 +248,8 @@ private fun WidgetTile(widget: LoftWidget, focused: Boolean, order: Int?, onTap:
 private const val WideFocusScale = 1.03f
 
 @Composable
-private fun AppTile(app: InstalledApp, apps: InstalledApps, focused: Boolean, added: Boolean, order: Int?, onTap: () -> Unit) {
-    LoftTile(focused && LocalHandsActive.current, onTap, Modifier.domino(order).fillMaxWidth().height(AppTileHeight), hue = apps.tintOf(app.ref)?.asAccent()) {
+private fun AppTile(app: InstalledApp, apps: InstalledApps, focused: Boolean, added: Boolean, order: Int?, height: Dp, onTap: () -> Unit) {
+    LoftTile(focused && LocalHandsActive.current, onTap, Modifier.domino(order).fillMaxWidth().height(height), hue = apps.tintOf(app.ref)?.asAccent()) {
         Column(
             Modifier.fillMaxSize().padding(horizontal = Space.x2),
             Arrangement.spacedBy(Space.x1, Alignment.CenterVertically),

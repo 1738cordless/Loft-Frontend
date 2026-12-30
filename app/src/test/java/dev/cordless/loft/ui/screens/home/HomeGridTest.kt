@@ -1,0 +1,101 @@
+package dev.cordless.loft.ui.screens.home
+
+import dev.cordless.loft.core.input.PadAction
+import dev.cordless.loft.core.launch.AppRef
+import dev.cordless.loft.core.launch.LaunchPreference
+import dev.cordless.loft.core.settings.LoftJson
+import dev.cordless.loft.ui.screens.home.shelves.GridLayout
+import dev.cordless.loft.ui.screens.home.shelves.HomeLayout
+import dev.cordless.loft.ui.screens.home.shelves.Tile
+import dev.cordless.loft.ui.screens.home.shelves.repaired
+import kotlinx.serialization.json.jsonObject
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class HomeGridTest {
+    private val saves = mutableListOf<GridLayout>()
+    private val grid = HomeGrid { saves.add(it) }
+    private val a = Tile("a", "app", app = AppRef("pkg", "one", "App"))
+    private val b = Tile("b", "app", app = AppRef("pkg", "two", "App"))
+
+    @Test fun `gaps survive a round trip and removing the last pin leaves an empty grid`() {
+        grid.focus(59)
+        grid.pin(a)
+        val json = LoftJson.encodeToString(GridLayout.serializer(), saves.single())
+        grid.load(LoftJson.decodeFromString(GridLayout.serializer(), json))
+        assertEquals(a, grid.at(59))
+        assertEquals(null, grid.at(0))
+        grid.focus(59)
+        grid.remove()
+        assertEquals(GridLayout(), saves.last())
+        grid.undo()
+        assertEquals(a, grid.focused)
+    }
+
+    @Test fun `swap preview is reversible and never writes until drop`() {
+        grid.load(GridLayout(pins = mapOf(1 to a, 25 to b)))
+        grid.focus(1)
+        grid.lift()
+        grid.step(PadAction.NextPage, 4)
+        grid.step(PadAction.NextPage, 6)
+        assertEquals(true, grid.swapping)
+        assertEquals(b, grid.at(1))
+        assertEquals(a, grid.at(25))
+        grid.cancel()
+        assertEquals(1, grid.cursor)
+        assertEquals(b, grid.at(25))
+        assertEquals(0, saves.size)
+        grid.lift()
+        grid.focus(25)
+        grid.drop()
+        assertEquals(mapOf(1 to b, 25 to a), saves.single().pins)
+        grid.undo()
+        assertEquals(1, grid.cursor)
+        assertEquals(mapOf(1 to a, 25 to b), saves.last().pins)
+    }
+
+    @Test fun `moving across page boundaries respects row and leaves source vacant`() {
+        grid.focus(7)
+        grid.pin(a)
+        grid.lift()
+        grid.step(PadAction.Right, 4)
+        assertEquals(16, grid.cursor)
+        grid.drop()
+        assertEquals(mapOf(16 to a), saves.last().pins)
+        grid.focus(59)
+        assertEquals(false, grid.step(PadAction.Right, 6))
+        assertEquals(false, grid.step(PadAction.Down, 6))
+        assertEquals(false, grid.step(PadAction.NextPage, 6))
+    }
+
+    @Test fun `relocating from the picker keeps launch choice and component identity`() {
+        grid.pin(a)
+        grid.setScreen(LaunchPreference.Bottom)
+        grid.focus(34)
+        grid.pin(a.copy(id = "fresh", app = AppRef("pkg", "one", "Renamed")))
+        assertEquals(mapOf(34 to a.copy(opensOn = LaunchPreference.Bottom)), saves.last().pins)
+        grid.toggleLayout()
+        grid.toggleLayout()
+        grid.undo()
+        assertEquals(true, saves.last().enabled)
+        assertEquals(LaunchPreference.Bottom, grid.at(0)?.opensOn)
+    }
+
+    @Test fun `invalid pins cannot shadow a valid pin`() {
+        grid.load(GridLayout(pins = mapOf(-1 to a, 60 to b, 1 to a, 2 to a.copy(id = "other"), 3 to b.copy(app = null), 5 to b)))
+        grid.toggleLayout()
+        assertEquals(mapOf(1 to a, 5 to b), saves.single().pins)
+    }
+
+    @Test fun `legacy shelves survive with a separate blank grid as the default`() {
+        val old = """{"version":2,"shelves":[{"id":"favs","tiles":[
+            {"id":"one","widget":"picture","picture":"photo.webp"},
+            {"id":"two","widget":"app","opensOn":"Top"}]}]}"""
+        val upgraded = LoftJson.decodeFromString(HomeLayout.serializer(), old).repaired { true }
+        assertEquals("photo.webp", upgraded.tile("one")?.picture)
+        assertEquals(LaunchPreference.Top, upgraded.tile("two")?.opensOn)
+        val document = LoftJson.encodeToJsonElement(HomeLayout.serializer(), upgraded).jsonObject
+        assertEquals("{}", document["grid"]?.jsonObject?.get("pins").toString())
+        assertEquals("true", document["grid"]?.jsonObject?.get("enabled").toString())
+    }
+}

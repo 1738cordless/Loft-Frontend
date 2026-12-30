@@ -82,7 +82,12 @@ class AppContainer(val context: Context) {
 
     val session: LoftSession by lazy { LoftSession(this) }
     val focus: FocusController by lazy {
-        FocusController(main, mayGoFast = { session.screen.mayGoFast && !session.menuOpen }, onEvent = { session.onPad(it) })
+        FocusController(
+            main,
+            mayGoFast = { session.screen.mayGoFast && !session.menuOpen },
+            holdTarget = { if (session.menuOpen || session.dockFocused) null else session.screen.openHoldTarget },
+            onEvent = session::onPad,
+        )
     }
 
     init {

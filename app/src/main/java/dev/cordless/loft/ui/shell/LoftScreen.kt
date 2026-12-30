@@ -44,6 +44,9 @@ interface LoftScreen : PadHandler {
     /** True while a long list may scroll faster than the steady pace. */
     val mayGoFast: Boolean get() = false
 
+    /** Stable identity while a short Open and a held Open mean different things. */
+    val openHoldTarget: String? get() = null
+
     /** What has focus, for the top of the page that Start opens. Null for nothing in particular. */
     fun subject(): SheetFace? = null
 

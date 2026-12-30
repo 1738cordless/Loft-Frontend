@@ -56,7 +56,7 @@ private val LocalMayHold = compositionLocalOf { true }
  * dock, a page and a menu instead of fading out in one place and in at another.
  */
 private class Cursor {
-    var host: LayoutCoordinates? = null
+    var host by mutableStateOf<LayoutCoordinates?>(null)
     var reduced = false
     var wanted = false
         set(value) {
@@ -248,7 +248,8 @@ fun Modifier.focusTarget(focused: Boolean, radius: Dp, scale: Float = Motion.FOC
     val coords = remember { arrayOfNulls<LayoutCoordinates>(1) }
 
     DisposableEffect(cursor, holds) { onDispose { if (holds) cursor.letGo(key) } }
-    DisposableEffect(cursor, holds, radiusPx, grow, insetPx, color) {
+    // A static first tile can be positioned before the overlay. Claim it once the host exists.
+    DisposableEffect(cursor, holds, radiusPx, grow, insetPx, color, cursor.host != null) {
         if (holds) coords[0]?.let { cursor.hold(key, it, radiusPx, grow, insetPx, color) }
         onDispose { }
     }

@@ -2,6 +2,12 @@
 
 One short entry per decision that would be expensive to change later.
 
+### Keep Home grid positions separate from packed shelves
+The grid stores absolute slots rather than a packed list. Twelve slots stay on the same page when the display changes.
+Moving previews a swap without saving until drop. Only pinned apps defer controller Open until release, so holding A
+can pick up an app without launching it. The existing shelf layout, photos and launch overrides stay in the same
+document and are accessible through Start. Sample game IDs are not permanent library references.
+
 ### One permanent signing key for every build
 Android only updates an app when the new file has the same package name, the same signing key and a higher version
 number. All builds, debug and published, use one key that lives outside the repository. `version.properties` holds the

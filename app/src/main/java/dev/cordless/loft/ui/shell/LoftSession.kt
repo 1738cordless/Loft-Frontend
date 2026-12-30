@@ -82,6 +82,8 @@ class LoftSession(private val app: AppContainer) {
     /** For touch: runs the same feedback a button press would. */
     fun finish(result: PadResult) = app.feedback.play(result)
 
+    fun focusContent() { dockFocused = false }
+
     private fun handle(event: PadEvent): PadResult {
         if (event.action == PadAction.Swap) return if (event.isRepeat) PadResult.Quiet else swap()
         menu?.takeIf { menuOpen }?.let { return handleMenu(it, event) }

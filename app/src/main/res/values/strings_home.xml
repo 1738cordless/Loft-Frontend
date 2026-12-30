@@ -1,5 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="home_grid">Home grid</string>
+    <string name="home_grid_line">Pick any space to add an app.</string>
+    <string name="home_grid_add">Add an app</string>
+    <string name="home_grid_open">Open · Hold to move</string>
+    <string name="home_grid_cell">Empty space %1$d</string>
+    <string name="home_grid_page">Page %1$d of %2$d</string>
+    <string name="home_grid_swap">Swap</string>
+    <string name="home_grid_here">Move here</string>
+    <string name="home_grid_move">Choose a space or swap places with another app.</string>
+    <string name="home_grid_remove">Remove from Home</string>
+    <string name="home_grid_remove_about">The app stays installed. Press Y to undo.</string>
+    <string name="home_show_shelves">Show shelves</string>
+    <string name="home_show_grid">Show grid</string>
+    <string name="home_switch_about">Switch Home layouts. Both are saved separately.</string>
+
     <!-- Shelves -->
     <string name="home_shelf_right_now">Right now</string>
     <string name="home_shelf_my_apps">My apps</string>
@@ -67,7 +82,7 @@
     <string name="home_apps">Apps</string>
     <string name="home_apps_about">Apps on this device that you can open from a shelf.</string>
     <string name="home_no_apps">No other apps on this device yet. Install one and it shows up here.</string>
-    <string name="home_on_this_shelf">On this shelf</string>
+    <string name="home_on_this_shelf">Already added</string>
 
     <!-- Widgets -->
     <string name="home_clock">Clock and battery</string>

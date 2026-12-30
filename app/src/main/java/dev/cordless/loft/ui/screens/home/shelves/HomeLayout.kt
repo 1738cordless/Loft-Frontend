@@ -79,8 +79,16 @@ data class Shelf(
     val tiles: List<Tile> = emptyList(),
 )
 
+/** Absolute slot numbers preserve the gaps a player leaves between pins. */
 @Serializable
-data class HomeLayout(val version: Int = CURRENT_VERSION, val shelves: List<Shelf> = emptyList()) {
+data class GridLayout(val enabled: Boolean = true, val pins: Map<Int, Tile> = emptyMap())
+
+@Serializable
+data class HomeLayout(
+    val version: Int = CURRENT_VERSION,
+    val shelves: List<Shelf> = emptyList(),
+    val grid: GridLayout = GridLayout(),
+) {
     fun tile(id: String): Tile? = shelves.firstNotNullOfOrNull { shelf -> shelf.tiles.firstOrNull { it.id == id } }
     fun shelfOf(tileId: String): Shelf? = shelves.firstOrNull { shelf -> shelf.tiles.any { it.id == tileId } }
 

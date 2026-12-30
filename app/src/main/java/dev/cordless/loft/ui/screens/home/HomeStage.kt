@@ -42,6 +42,7 @@ import dev.cordless.loft.ui.screens.home.widgets.LoftWidget
 import dev.cordless.loft.ui.screens.home.widgets.Poster
 import dev.cordless.loft.ui.screens.home.widgets.StageArea
 import dev.cordless.loft.ui.screens.home.widgets.TileBox
+import dev.cordless.loft.ui.screens.home.widgets.WordmarkPoster
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
@@ -53,6 +54,10 @@ import dev.cordless.loft.ui.theme.Space
 /** What the stage is about. [key] decides when it changes: a tile that only changed size does not. */
 sealed interface Subject {
     val key: String
+
+    data object EmptySpace : Subject {
+        override val key = "empty space"
+    }
 
     data class OnShelf(val tile: Tile) : Subject {
         override val key get() = tile.id
@@ -87,6 +92,7 @@ fun HomeStage(subject: Subject?, arriving: Tile?, widgets: HomeWidgets, apps: In
         Box(Modifier.fillMaxSize()) {
             when (shown) {
                 null -> Unit
+                Subject.EmptySpace -> WordmarkPoster(stringResource(R.string.home_grid_line))
                 is Subject.OnShelf -> widgets.of(shown.tile).Poster(shown.tile, live)
                 is Subject.AddTo -> IconPoster(
                     R.drawable.ic_shelf, stringResource(R.string.home_add_to, stringResource(shown.shelfName)),
