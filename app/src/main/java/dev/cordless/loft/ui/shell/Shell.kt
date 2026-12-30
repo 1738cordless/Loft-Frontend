@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -113,19 +114,21 @@ fun LoftRoot(app: AppContainer, displayId: Int) {
 @Composable
 private fun StagePane(app: AppContainer) {
     val session = app.session
+    val explaining = animateFloatAsState(if (session.menuOpen) 1f else 0f, Motion.base(), label = "explain")
     Box(Modifier.fillMaxSize()) {
         Backdrop(session.screen.tint, hingeBelow = true)
         CompositionLocalProvider(LocalStageInsets provides PaddingValues(top = Size.statusRow, bottom = Size.hintRow)) {
-            PlaceContent(session) { place -> session.screenAt(place).Stage(Modifier.fillMaxSize()) }
+            PlaceContent(session, Modifier.graphicsLayer { alpha = 1f - explaining.value }) { place ->
+                session.screenAt(place).Stage(Modifier.fillMaxSize())
+            }
         }
-        MenuExplanation(session)
+        MenuExplanation(session, explaining)
         StatusRow(app.status, Modifier.align(Alignment.TopCenter), Size.marginStage)
-        val hintsAlpha by animateFloatAsState(if (session.menuOpen) 0f else 1f, Motion.fast(), label = "hints")
         HintRow(
             session.screen.hints,
             Modifier
                 .align(Alignment.BottomEnd)
-                .graphicsLayer { alpha = hintsAlpha }
+                .graphicsLayer { alpha = 1f - explaining.value }
                 .padding(horizontal = Size.marginStage)
                 .height(Size.hintRow),
         )
@@ -213,23 +216,19 @@ private fun MenuLayer(session: LoftSession) {
 
 /** While a menu is open on the hands, the stage says what the focused row does. */
 @Composable
-private fun MenuExplanation(session: LoftSession) {
-    val alpha by animateFloatAsState(if (session.menuOpen) 1f else 0f, Motion.base(), label = "explain")
-    if (alpha == 0f) return
-    val row = session.menu?.list?.focused
-    val scrim = Loft.colors.bgBase
+private fun MenuExplanation(session: LoftSession, shown: State<Float>) {
+    val row = session.menu?.list?.focused ?: return
     Column(
         Modifier
             .fillMaxSize()
-            .graphicsLayer { this.alpha = alpha }
-            .drawBehind { drawRect(scrim, alpha = 0.88f) }
+            .graphicsLayer { alpha = shown.value }
             .padding(horizontal = Size.marginStage),
         Arrangement.spacedBy(Space.x2, Alignment.CenterVertically),
         Alignment.CenterHorizontally,
     ) {
-        LoftText(row?.label?.get().orEmpty(), Loft.type.title)
+        LoftText(row.label.get(), Loft.type.title)
         LoftText(
-            row?.about?.get().orEmpty(), Loft.type.body, Modifier.widthIn(max = 420.dp),
+            row.about?.get().orEmpty(), Loft.type.body, Modifier.widthIn(max = 420.dp),
             Loft.colors.textSecondary, maxLines = 3, align = androidx.compose.ui.text.style.TextAlign.Center,
         )
     }

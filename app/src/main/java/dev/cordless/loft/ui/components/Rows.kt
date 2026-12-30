@@ -201,7 +201,7 @@ fun RowList(
         }
     }
     FocusOutlineHost(modifier, active) {
-        LazyColumn(state = list, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(Space.x1)) {
+        LazyColumn(state = list, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(Space.x2)) {
             itemsIndexed(state.items, key = { _, row -> row.id }) { index, row ->
                 RowView(row, active && index == focus) { onResult(state.activate(index)) }
             }

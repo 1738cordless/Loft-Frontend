@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,8 +21,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.dp
 import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Radius
@@ -120,16 +119,24 @@ fun BeamMenu(spec: MenuSpec, closing: Boolean, onGone: () -> Unit, onResult: (Pa
                     }
                     .clip(shape)
                     .background(colors.bgRaised.copy(alpha = Loft.material.panelAlpha))
-                    .padding(top = Space.x3),
+                    .padding(top = Space.x4),
             ) {
                 LoftText(
                     spec.title.get(), Loft.type.label,
-                    Modifier.padding(horizontal = Space.x3 + Space.x2), colors.textSecondary,
+                    Modifier.padding(horizontal = Space.x6), colors.textSecondary,
                 )
                 RowList(
-                    spec.list, onResult, Modifier.heightIn(max = 420.dp), active = !closing,
-                    padding = PaddingValues(start = Space.x2, end = Space.x2, top = Space.x2, bottom = Space.x3),
+                    spec.list, onResult, Modifier.weight(1f, fill = false), active = !closing,
+                    padding = PaddingValues(Space.x3),
                 )
+                // With two screens the stage explains the focused row; with one, the menu does it itself.
+                if (LocalSingleScreen.current) {
+                    LoftText(
+                        spec.list.focused?.about?.get().orEmpty(), Loft.type.label,
+                        Modifier.padding(start = Space.x6, end = Space.x6, bottom = Space.x4),
+                        colors.textSecondary, maxLines = 2,
+                    )
+                }
             }
         }
     }

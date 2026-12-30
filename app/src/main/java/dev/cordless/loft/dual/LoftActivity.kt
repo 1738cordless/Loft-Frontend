@@ -32,12 +32,15 @@ abstract class LoftActivity : ComponentActivity() {
             },
         )
         setContent { LoftRoot(app, screenId) }
+        window.decorView.post(::hideSystemBars)
     }
 
     override fun onResume() {
         super.onResume()
         app.host = this
         app.status.refresh()
+        // Only one display has window focus at a time, so waiting for focus would leave bars on the other.
+        hideSystemBars()
     }
 
     override fun onPause() {
