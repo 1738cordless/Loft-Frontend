@@ -78,12 +78,17 @@ fun assignRoles(
     swapped: Boolean,
     includeExternal: Boolean = false,
 ): ScreenRoles {
-    val main = screens.firstOrNull { it.id == mainId }
-    val candidates = screens.filter {
-        it.id != mainId && !it.isPrivate && !it.isVirtualOrWireless && (includeExternal || !it.isExternal)
-    }
-    val other = candidates.firstOrNull { it.state != Display.STATE_OFF } ?: candidates.firstOrNull()
-    if (!allowSecond || main == null || other == null) return ScreenRoles(mainId, null)
+    val single = ScreenRoles(mainId, null)
+    if (!allowSecond) return single
+    val panels = screens.filterNot { it.isPrivate || it.isVirtualOrWireless }
+    val main = panels.firstOrNull { it.id == mainId } ?: return single
+    val candidates = panels.filterNot { it.id == mainId }
+    // A bridged panel can report monitor-sized dimensions or still be waking up. When
+    // there is only one possible partner, pair it regardless of which screen opened Loft.
+    val eligible = if (includeExternal || candidates.size == 1) candidates else candidates.filterNot { it.isExternal }
+    val other = eligible.firstOrNull { it.state != Display.STATE_OFF }
+        ?: eligible.firstOrNull()
+        ?: return single
     val (first, second) = listOf(main, other).sortedBy { it.id }
     val secondIsLarger = if (first.areaInches > 0f && second.areaInches > 0f) {
         second.areaInches > first.areaInches * 1.05f

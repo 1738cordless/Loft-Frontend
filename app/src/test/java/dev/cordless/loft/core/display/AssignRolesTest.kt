@@ -64,10 +64,38 @@ class AssignRolesTest {
     }
 
     @Test
-    fun `televisions and private displays are never the other half`() {
-        val screens = listOf(large, screen(1, 30f, external = true), screen(2, 5f, flags = Display.FLAG_PRIVATE))
-        assertEquals(ScreenRoles(0, null), assignRoles(screens, 0, true, swapped = false))
-        assertEquals(ScreenRoles(0, 4), assignRoles(screens + small, 0, true, swapped = false))
+    fun `auto pairs the same two panels from either launcher even when firmware reports monitor size`() {
+        val panel = small.copy(
+            name = "HDMI Screen", densityDpi = 160, widthPx = 1240, heightPx = 1080,
+            xDpi = 72f, yDpi = 72f, flags = Display.FLAG_PRESENTATION,
+        )
+        val external = isExternalDisplay(4, panel.name, panel.diagonalInches, DeviceProductInfo.CONNECTION_TO_SINK_DIRECT)
+        assertTrue(external)
+        val pair = listOf(large, panel.copy(isExternal = external))
+        for (swapped in listOf(false, true)) {
+            val fromBottom = assignRoles(pair, 4, true, swapped)
+            assertEquals(0, fromBottom.otherThan(4))
+            assertEquals(fromBottom, assignRoles(pair.reversed(), 0, true, swapped))
+        }
+    }
+
+    @Test
+    fun `a sole wired partner waking during launch keeps its role`() {
+        val partner = small.copy(isExternal = true)
+        val waking = listOf(large, partner.copy(state = Display.STATE_OFF))
+        assertEquals(ScreenRoles(0, 4), assignRoles(waking, 0, true, swapped = false))
+        assertEquals(ScreenRoles(0, 4), assignRoles(waking, 4, true, swapped = false))
+        assertEquals(ScreenRoles(0, 4), assignRoles(listOf(large, partner), 0, true, swapped = false))
+    }
+
+    @Test
+    fun `auto counts only eligible screens and prefers the handheld pair when docked`() {
+        val excluded = listOf(screen(2, 5f, flags = Display.FLAG_PRIVATE), screen(3, 5f, virtualOrWireless = true))
+        val docked = excluded + large + screen(1, 30f, external = true)
+        assertEquals(ScreenRoles(0, null), assignRoles(excluded + large, 0, true, swapped = false))
+        assertEquals(1, assignRoles(docked, 0, true, swapped = false).otherThan(0))
+        assertEquals(ScreenRoles(0, null), assignRoles(docked, 0, false, swapped = false))
+        assertEquals(ScreenRoles(0, 4), assignRoles(docked + small, 0, true, swapped = false))
     }
 
     @Test
@@ -320,8 +348,10 @@ class AssignRolesTest {
         val privateDisplay = screen(6, 5f, flags = Display.FLAG_PRIVATE)
         val screens = listOf(internal, externalMonitor, wirelessCast, privateDisplay)
 
-        // Auto skips external monitor when launched from internal
-        assertEquals(ScreenRoles(0, null), assignRoles(screens, mainId = 0, allowSecond = true, swapped = false, includeExternal = false))
+        // With multiple external choices Auto avoids guessing; Always accepts the first active display.
+        val many = screens + screen(7, 27f, external = true)
+        assertEquals(ScreenRoles(0, null), assignRoles(many, mainId = 0, allowSecond = true, swapped = false, includeExternal = false))
+        assertEquals(2, assignRoles(many, 0, true, false, includeExternal = true).otherThan(0))
         // Always includes external physical display symmetrically from either screen
         val fromInternal = assignRoles(screens, mainId = 0, allowSecond = true, swapped = false, includeExternal = true)
         val fromExternal = assignRoles(screens, mainId = 2, allowSecond = true, swapped = false, includeExternal = true)

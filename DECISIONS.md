@@ -15,6 +15,11 @@ type has the same package as debug (`dev.cordless.loft.dev`) but is optimised li
 `MainActivity` opens on whichever display Android chose and `SecondScreenActivity` opens on the other. Which part each
 one draws comes from `ScreenRoles`, so swapping screens is a state change and nothing restarts.
 
+### Pair two eligible displays before guessing their size
+Android can describe a handheld panel as a large external monitor. With exactly two eligible displays,
+Auto pairs them even on a dock. Size still chooses the stage, never whether to pair. With more displays,
+Auto prefers handheld panels; Always allows external candidates too. Off and Android refusals take priority.
+
 ### Focus is Loft's own, not Compose's
 Compose focus belongs to one window. Loft's focus has to move across two displays, so every screen is a plain state
 object that receives `PadEvent`s and answers with a `PadResult`. The result picks the sound and the haptic.

@@ -2,6 +2,10 @@
 
 What changed for players, newest first.
 
+## 0.2.4
+
+- Auto pairs both screens from either launch screen, even if Android labels the other panel as a monitor or it is still waking up. This also includes a single wired monitor on a dock. Choose Off in Settings → Screens to use just one display.
+
 ## 0.2.3
 
 - Launching Loft from the internal (top) screen now opens dual-screen mode on USB-C and bridged handheld bottom panels just as reliably as launching from the bottom screen.
