@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The list -->
+    <string name="debug_screens">Screens</string>
+    <string name="debug_screens_about">Every display Android reports, and which part of Loft is on it.</string>
+    <string name="debug_controllers">Controllers</string>
+    <string name="debug_controllers_about">Every controller Android reports. Open this and press anything: Loft shows what it heard. B leaves.</string>
+    <string name="debug_timing">Timing</string>
+    <string name="debug_timing_about">Press A for a beep. Loft times the press, the sound and the picture.</string>
+    <string name="debug_frames">Frames</string>
+    <string name="debug_frames_about">How long each of the last 120 frames took. A starts the count again.</string>
+    <string name="debug_log">Log</string>
+    <string name="debug_log_about">The latest things Loft noted about this device. The newest comes first.</string>
+    <string name="debug_report">Copy report</string>
+    <string name="debug_report_about">Copies everything here as text, then lets you choose where to send it.</string>
+
+    <string name="debug_verb_read">Read</string>
+    <string name="debug_verb_try">Try it</string>
+    <string name="debug_verb_beep">Beep</string>
+    <string name="debug_verb_restart">Start again</string>
+    <string name="debug_verb_copy">Copy</string>
+
+    <!-- Screens -->
+    <string name="debug_role">Role</string>
+    <string name="debug_role_stage">Stage</string>
+    <string name="debug_role_hands">Hands</string>
+    <string name="debug_role_both">Stage and hands</string>
+    <string name="debug_role_none">Not used</string>
+    <string name="debug_drawn">Drawn here</string>
+    <string name="debug_drawn_nothing">Nothing</string>
+    <string name="debug_pixels">Pixels</string>
+    <string name="debug_dp">Size in dp</string>
+    <string name="debug_density">Density</string>
+    <string name="debug_xy_dpi">X and Y dpi</string>
+    <string name="debug_diagonal">Diagonal</string>
+    <string name="debug_inches">about %1$s inches</string>
+    <string name="debug_refresh">Refresh rate</string>
+    <string name="debug_rotation">Rotation</string>
+    <string name="debug_degrees">%1$d°</string>
+    <string name="debug_state">State</string>
+    <string name="debug_kind">Kind</string>
+    <string name="debug_external">External</string>
+    <string name="debug_built_in">Built in</string>
+    <string name="debug_flags">Flags</string>
+    <string name="debug_none">None</string>
+    <string name="debug_unknown">Unknown</string>
+
+    <!-- Controllers -->
+    <string name="debug_ids">Hardware id</string>
+    <string name="debug_sources">Sources</string>
+    <string name="debug_axes">Axes</string>
+    <string name="debug_vibrates">Vibrates</string>
+    <string name="debug_yes">Yes</string>
+    <string name="debug_no">No</string>
+    <string name="debug_no_controllers">Android reports no controller right now. Connect one and it appears here.</string>
+    <string name="debug_presses">Latest presses</string>
+    <string name="debug_no_presses">No presses yet</string>
+    <string name="debug_last_press">Last at %1$d ms</string>
+    <string name="debug_held">held</string>
+
+    <!-- Timing -->
+    <string name="debug_press_to_loft">Press to Loft</string>
+    <string name="debug_loft_to_sound">Loft to sound</string>
+    <string name="debug_press_to_frame">Press to picture</string>
+    <string name="debug_ms">%1$s ms</string>
+    <string name="debug_worst">Worst %1$s</string>
+    <string name="debug_spread">median %1$s ms, worst %2$s ms</string>
+    <string name="debug_dash">–</string>
+    <string name="debug_speaker_note">An app can\'t measure the speaker\'s own delay, so trust your ears for that.</string>
+    <string name="debug_no_tone">Android wouldn\'t give Loft a tone, so only the picture is timed.</string>
+    <string name="debug_not_measured">Not measured</string>
+
+    <!-- Frames -->
+    <string name="debug_fps">Frame rate</string>
+    <string name="debug_worst_frame">Worst frame</string>
+    <string name="debug_over_16">Over 16.7 ms</string>
+    <string name="debug_over_32">Over 32 ms</string>
+    <string name="debug_missed">Missed refreshes</string>
+    <string name="debug_refresh_missed">%1$s Hz screen · missed %2$d</string>
+    <string name="debug_frames_counted">Frames counted</string>
+    <string name="debug_memory">Memory use</string>
+    <string name="debug_memory_value">Memory %1$d MB · Java %2$d · native %3$d</string>
+
+    <!-- Report -->
+    <string name="debug_report_title">Loft debug report</string>
+    <string name="debug_section_device">Device</string>
+    <string name="debug_loft_version">Loft</string>
+    <string name="debug_model">Model</string>
+    <string name="debug_android">Android</string>
+    <string name="debug_second_screen">Second screen</string>
+    <string name="debug_sound_setting">Sounds</string>
+    <string name="debug_vibration_setting">Vibration</string>
+    <string name="debug_report_ready">Ready to copy</string>
+    <string name="debug_report_copied">Copied at %1$s</string>
+    <string name="debug_report_inside">Holds the screens, controllers, latest presses, timing, frames and log, with the device model, Android version and Loft version.</string>
+    <string name="debug_report_private">No names, accounts, serial numbers or networks. Loft sends nothing by itself.</string>
+</resources>

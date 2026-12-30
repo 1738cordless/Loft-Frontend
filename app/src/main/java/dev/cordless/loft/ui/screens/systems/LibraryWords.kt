@@ -1,0 +1,80 @@
+package dev.cordless.loft.ui.screens.systems
+
+import androidx.annotation.StringRes
+import dev.cordless.loft.R
+import dev.cordless.loft.data.catalog.PlayOn
+
+/** The words for every choice, kept apart so the choices themselves stay free of Android. */
+@get:StringRes
+internal val LibraryView.label: Int
+    get() = when (this) {
+        LibraryView.Carousel -> R.string.systems_view_carousel
+        LibraryView.Cross -> R.string.systems_view_cross
+        LibraryView.Grid -> R.string.systems_view_grid
+    }
+
+internal val LibraryView.icon: Int
+    get() = when (this) {
+        LibraryView.Carousel -> R.drawable.ic_carousel
+        LibraryView.Cross -> R.drawable.ic_xmb
+        LibraryView.Grid -> R.drawable.ic_grid
+    }
+
+@get:StringRes
+internal val CoverGap.label: Int
+    get() = when (this) {
+        CoverGap.Close -> R.string.systems_gap_close
+        CoverGap.Normal -> R.string.systems_gap_normal
+        CoverGap.Wide -> R.string.systems_gap_wide
+    }
+
+@get:StringRes
+internal val SystemSort.label: Int
+    get() = when (this) {
+        SystemSort.Maker -> R.string.systems_sort_maker
+        SystemSort.Name -> R.string.systems_sort_name
+        SystemSort.MostGames -> R.string.systems_sort_most
+    }
+
+@get:StringRes
+internal val GameSort.label: Int
+    get() = when (this) {
+        GameSort.Name -> R.string.systems_sort_name
+        GameSort.NameReversed -> R.string.systems_sort_name_reversed
+        GameSort.FavouritesFirst -> R.string.systems_sort_favourites
+    }
+
+@get:StringRes
+internal val ArtKind.label: Int
+    get() = when (this) {
+        ArtKind.Cover -> R.string.systems_art_cover
+        ArtKind.Background -> R.string.systems_art_background
+        ArtKind.Logo -> R.string.systems_art_logo
+        ArtKind.Screenshot -> R.string.systems_art_screenshot
+    }
+
+@get:StringRes
+internal val ArtKind.about: Int
+    get() = when (this) {
+        ArtKind.Cover -> R.string.systems_art_cover_about
+        ArtKind.Background -> R.string.systems_art_background_about
+        ArtKind.Logo -> R.string.systems_art_logo_about
+        ArtKind.Screenshot -> R.string.systems_art_screenshot_about
+    }
+
+@get:StringRes
+internal val PlayOn.label: Int
+    get() = when (this) {
+        PlayOn.Top -> R.string.systems_play_top
+        PlayOn.Bottom -> R.string.systems_play_bottom
+        PlayOn.Emulator -> R.string.systems_play_emulator
+    }
+
+/** The same choice as a fact, for the stage. */
+@get:StringRes
+internal val PlayOn.fact: Int
+    get() = when (this) {
+        PlayOn.Top -> R.string.systems_fact_top
+        PlayOn.Bottom -> R.string.systems_fact_bottom
+        PlayOn.Emulator -> R.string.systems_fact_emulator
+    }

@@ -1,5 +1,6 @@
 package dev.cordless.loft.dual
 
+import android.annotation.SuppressLint
 import android.os.Bundle
 import android.view.Display
 import android.view.KeyEvent
@@ -53,6 +54,8 @@ abstract class LoftActivity : ComponentActivity() {
         if (hasFocus) hideSystemBars() else app.focus.reset()
     }
 
+    // Overriding this is the documented way to see every key; lint flags the androidx base class.
+    @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
         app.focus.onKey(event) || super.dispatchKeyEvent(event)
 

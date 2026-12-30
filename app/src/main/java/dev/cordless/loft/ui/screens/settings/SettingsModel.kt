@@ -1,0 +1,398 @@
+package dev.cordless.loft.ui.screens.settings
+
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Rect
+import dev.cordless.loft.R
+import dev.cordless.loft.core.input.PadAction
+import dev.cordless.loft.core.input.PadEvent
+import dev.cordless.loft.core.input.PadHandler
+import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.core.settings.GlyphStyle
+import dev.cordless.loft.core.settings.HapticLevel
+import dev.cordless.loft.core.settings.LoftSettings
+import dev.cordless.loft.core.settings.SecondScreen
+import dev.cordless.loft.ui.components.MenuSpec
+import dev.cordless.loft.ui.components.RowItem
+import dev.cordless.loft.ui.components.RowListState
+import dev.cordless.loft.ui.components.text
+import dev.cordless.loft.ui.shell.Place
+
+enum class Section(@param:StringRes val label: Int, @param:StringRes val about: Int, @param:DrawableRes val icon: Int) {
+    Look(R.string.settings_look, R.string.settings_look_about, R.drawable.ic_palette),
+    Sound(R.string.settings_sound, R.string.settings_sound_about, R.drawable.ic_speaker),
+    Vibration(R.string.settings_vibration, R.string.settings_vibration_about, R.drawable.ic_haptics),
+    Screens(R.string.settings_screens, R.string.settings_screens_about, R.drawable.ic_monitor),
+    Updates(R.string.settings_updates, R.string.settings_updates_about, R.drawable.ic_update),
+    About(R.string.settings_about, R.string.settings_about_about, R.drawable.ic_info),
+}
+
+/** What the stage draws beside the words. */
+enum class Preview { Buttons, Motion, Level, Pulse, Panels, Version, Wordmark, Privacy, Debug, Reset }
+
+/** How deep the player is: the list of sections, one section's rows, or a page of text. */
+enum class Level { Sections, Rows, Reading }
+
+/** One buzz of the motor, for the stage to draw. [count] rises so equal buzzes still count as new. */
+data class Pulse(val count: Int = 0, val strength: Float = 0f)
+
+@Stable
+class SettingsModel(val host: SettingsHost) : PadHandler {
+    var level by mutableStateOf(Level.Sections)
+        private set
+    var section by mutableStateOf(Section.Look)
+        private set
+    var page by mutableStateOf(ReaderPage.Credits)
+        private set
+    var pulse by mutableStateOf(Pulse())
+        private set
+
+    /** Where the rows are on the hands screen, so the confirm menu grows from them. */
+    var rowsBounds: Rect? = null
+
+    /**
+     * Which way round the screens diagram last came to rest. Swapping rebuilds the stage on the
+     * other display, and the new one picks the movement up from here.
+     */
+    var settledSwap: Float? = null
+
+    val sections = RowListState {
+        Section.entries.map {
+            RowItem.Action(it.name, text(it.label), text(it.about), it.icon, goesDeeper = true) { open(it) }
+        }
+    }
+    private val lists = Section.entries.associateWith { section -> RowListState { rowsOf(section) } }
+    private val pages = ReaderPage.entries.associateWith { ReadingState() }
+
+    fun listOf(section: Section): RowListState = lists.getValue(section)
+    fun readingOf(page: ReaderPage): ReadingState = pages.getValue(page)
+
+    /** The section on show: the focused one while choosing, the open one afterwards. */
+    val shown: Section
+        get() = if (level == Level.Sections) Section.entries[sections.focus.coerceAtLeast(0)] else section
+
+    val focused: RowItem? get() = if (level == Level.Sections) sections.focused else listOf(section).focused
+
+    fun rowById(id: String?): RowItem? =
+        sections.items.firstOrNull { it.id == id } ?: lists.values.firstNotNullOfOrNull { list -> list.items.firstOrNull { it.id == id } }
+
+    val preview: Preview
+        get() = when (focused?.id.takeIf { level != Level.Sections }) {
+            Rows.MOTION -> Preview.Motion
+            Rows.VERSION -> Preview.Version
+            Rows.PRIVACY -> Preview.Privacy
+            Rows.DEBUG -> Preview.Debug
+            Rows.RESET -> Preview.Reset
+            else -> when (shown) {
+                Section.Look -> Preview.Buttons
+                Section.Sound -> Preview.Level
+                Section.Vibration -> Preview.Pulse
+                Section.Screens -> Preview.Panels
+                Section.Updates -> Preview.Version
+                Section.About -> Preview.Wordmark
+            }
+        }
+
+    /** The verb for A on the focused row, or null when A does nothing there. */
+    @get:StringRes
+    val verb: Int?
+        get() {
+            if (level == Level.Reading) return null
+            return when (val row = focused) {
+                is RowItem.Toggle, is RowItem.Choice, is RowItem.Slider -> R.string.hint_change
+                is RowItem.Action -> when (row.id) {
+                    Rows.TEST -> R.string.settings_verb_test
+                    Rows.SWAP -> R.string.settings_verb_swap
+                    Rows.RETRY -> R.string.settings_verb_retry
+                    Rows.RESET -> R.string.settings_verb_reset
+                    Rows.NO_MOTOR, Rows.ONE_SCREEN -> null
+                    else -> R.string.hint_open
+                }
+                else -> null
+            }
+        }
+
+    override fun onPad(event: PadEvent): PadResult = when (level) {
+        Level.Sections ->
+            if (event.action == PadAction.Right && !event.isRepeat) open(shown) else sections.onPad(event)
+        Level.Rows ->
+            if (event.action == PadAction.Back) {
+                leaveRows()
+            } else {
+                val result = listOf(section).onPad(event)
+                // Left only means "back" on rows that have no value to change.
+                if (result == PadResult.Ignored && event.action == PadAction.Left && !event.isRepeat) leaveRows() else result
+            }
+        Level.Reading ->
+            if (event.action == PadAction.Back) closePage() else readingOf(page).onPad(event)
+    }
+
+    fun open(section: Section): PadResult {
+        this.section = section
+        level = Level.Rows
+        return PadResult.Opened
+    }
+
+    fun goBack(): PadResult = if (level == Level.Reading) closePage() else leaveRows()
+
+    /** A finger may use the rows beside the section list without opening the section first. */
+    fun onRowTouched(section: Section) {
+        if (level == Level.Sections) {
+            this.section = section
+            level = Level.Rows
+        }
+    }
+
+    /** Called when the player leaves Settings: the next visit starts with the diagram already at rest. */
+    fun onLeave() {
+        settledSwap = null
+    }
+
+    private fun leaveRows(): PadResult {
+        sections.focusOn(section.name)
+        level = Level.Sections
+        return PadResult.WentBack
+    }
+
+    private fun closePage(): PadResult {
+        level = Level.Rows
+        return PadResult.WentBack
+    }
+
+    private fun read(page: ReaderPage): PadResult {
+        this.page = page
+        level = Level.Reading
+        return PadResult.Opened
+    }
+
+    private fun rowsOf(section: Section): List<RowItem> = when (section) {
+        Section.Look -> lookRows()
+        Section.Sound -> soundRows()
+        Section.Vibration -> vibrationRows()
+        Section.Screens -> screenRows()
+        Section.Updates -> updateRows()
+        Section.About -> aboutRows()
+    }
+
+    private fun lookRows() = listOf(
+        RowItem.Choice(
+            Rows.BUTTONS, text(R.string.settings_buttons), text(R.string.settings_buttons_about), R.drawable.ic_controller,
+            options = listOf(text(R.string.settings_buttons_nintendo), text(R.string.settings_buttons_xbox)),
+            selected = host.saved.glyphs.ordinal,
+        ) { index -> host.change { it.copy(glyphs = GlyphStyle.entries[index]) } },
+        RowItem.Toggle(
+            Rows.MOTION, text(R.string.settings_motion), text(R.string.settings_motion_about), R.drawable.ic_motion,
+            isOn = host.saved.reduceMotion,
+        ) { on -> host.change { it.copy(reduceMotion = on) } },
+    )
+
+    private fun soundRows() = listOf(
+        RowItem.Toggle(
+            Rows.SOUNDS, text(R.string.settings_sounds), text(R.string.settings_sounds_about),
+            if (host.saved.soundsOn) R.drawable.ic_speaker else R.drawable.ic_speaker_off,
+            isOn = host.saved.soundsOn,
+        ) { on -> host.change { it.copy(soundsOn = on) } },
+        RowItem.Slider(
+            Rows.VOLUME, text(R.string.settings_volume), text(R.string.settings_volume_about), R.drawable.ic_waveform,
+            enabled = host.saved.soundsOn, steps = VOLUME_STEPS, value = host.saved.soundVolume.coerceIn(0, VOLUME_STEPS),
+        ) { value -> host.change { it.copy(soundVolume = value) } },
+    )
+
+    private fun vibrationRows(): List<RowItem> {
+        if (!host.canVibrate) {
+            return listOf(
+                RowItem.Action(
+                    Rows.NO_MOTOR, text(R.string.settings_vibration), text(R.string.settings_no_motor_about),
+                    R.drawable.ic_haptics, value = text(R.string.settings_not_available),
+                ) { PadResult.Edge },
+            )
+        }
+        val current = host.saved.haptics
+        return listOf(
+            RowItem.Choice(
+                Rows.STRENGTH, text(R.string.settings_strength), text(R.string.settings_strength_about), R.drawable.ic_haptics,
+                options = listOf(
+                    text(R.string.value_off), text(R.string.settings_strength_light), text(R.string.settings_strength_full),
+                ),
+                selected = current.ordinal,
+            ) { index -> chooseStrength(HapticLevel.entries[index]) },
+            RowItem.Action(
+                Rows.TEST, text(R.string.settings_test), text(R.string.settings_test_about), R.drawable.ic_play,
+                enabled = current != HapticLevel.Off,
+            ) {
+                feel(current)
+                PadResult.Selected
+            },
+        )
+    }
+
+    private fun chooseStrength(level: HapticLevel) {
+        host.change { it.copy(haptics = level) }
+        if (level != HapticLevel.Off) feel(level)
+    }
+
+    /** The click itself comes from the Selected result; Full then adds the ticks that moving makes. */
+    private fun feel(level: HapticLevel) {
+        beat(CLICK_STRENGTH)
+        if (level == HapticLevel.Full) host.playTicks { beat(TICK_STRENGTH) }
+    }
+
+    private fun beat(strength: Float) {
+        pulse = Pulse(pulse.count + 1, strength)
+    }
+
+    private fun screenRows(): List<RowItem> {
+        val panels = host.panels
+        if (panels.bottom == null) {
+            return listOf(
+                RowItem.Action(
+                    Rows.ONE_SCREEN, text(R.string.settings_second), text(R.string.settings_one_screen_about),
+                    R.drawable.ic_monitor, value = text(R.string.settings_not_available),
+                ) { PadResult.Edge },
+            )
+        }
+        val refused = host.secondScreenRefused && host.saved.secondScreen == SecondScreen.Auto
+        return buildList {
+            add(
+                RowItem.Choice(
+                    Rows.SECOND, text(R.string.settings_second),
+                    text(if (refused) R.string.settings_refused_about else R.string.settings_second_about), R.drawable.ic_monitor,
+                    options = listOf(text(R.string.settings_second_auto), text(R.string.value_off)),
+                    selected = host.saved.secondScreen.ordinal,
+                ) { index -> chooseSecondScreen(SecondScreen.entries[index]) },
+            )
+            add(
+                RowItem.Action(
+                    Rows.SWAP, text(R.string.settings_swap), text(R.string.settings_swap_about), R.drawable.ic_swap,
+                    enabled = panels.usesBoth,
+                ) { host.swapScreens() },
+            )
+            if (refused) {
+                add(
+                    RowItem.Action(
+                        Rows.RETRY, text(R.string.settings_retry), text(R.string.settings_retry_about), R.drawable.ic_reset,
+                    ) {
+                        host.allowSecondScreen()
+                        PadResult.Selected
+                    },
+                )
+            }
+        }
+    }
+
+    private fun chooseSecondScreen(choice: SecondScreen) {
+        // Choosing Auto is also how the player asks Loft to try a screen Android once refused.
+        if (choice == SecondScreen.Auto) host.allowSecondScreen()
+        host.change { it.copy(secondScreen = choice) }
+    }
+
+    private fun updateRows() = listOf(
+        RowItem.Action(
+            Rows.UPDATE, text(R.string.settings_update), text(R.string.settings_update_about), R.drawable.ic_download,
+            value = text(host.version), goesDeeper = true,
+        ) { visit(Place.Update) },
+        RowItem.Toggle(
+            Rows.AUTO_CHECK, text(R.string.settings_auto_check), text(R.string.settings_auto_check_about), R.drawable.ic_clock,
+            isOn = host.saved.checkForUpdates,
+        ) { on -> host.change { it.copy(checkForUpdates = on) } },
+    )
+
+    private fun aboutRows() = buildList {
+        add(
+            RowItem.Action(
+                Rows.VERSION, text(R.string.settings_version), text(R.string.settings_version_about), R.drawable.ic_info,
+                value = text(host.version), goesDeeper = true,
+            ) { visit(Place.Update) },
+        )
+        add(
+            RowItem.Action(
+                Rows.CREDITS, text(R.string.settings_credits), text(R.string.settings_credits_about), R.drawable.ic_list,
+                goesDeeper = true,
+            ) { read(ReaderPage.Credits) },
+        )
+        add(
+            RowItem.Action(
+                Rows.PRIVACY, text(R.string.settings_privacy), text(R.string.settings_privacy_about), R.drawable.ic_shield,
+                goesDeeper = true,
+            ) { read(ReaderPage.Privacy) },
+        )
+        if (host.showsDebug) {
+            add(
+                RowItem.Action(
+                    Rows.DEBUG, text(R.string.place_debug), text(R.string.quick_debug_about), R.drawable.ic_bug, goesDeeper = true,
+                ) { visit(Place.Debug) },
+            )
+        }
+        add(
+            RowItem.Action(Rows.RESET, text(R.string.settings_reset), text(R.string.settings_reset_about), R.drawable.ic_reset) {
+                confirmReset()
+            },
+        )
+    }
+
+    private fun visit(place: Place): PadResult {
+        host.go(place)
+        return PadResult.Opened
+    }
+
+    private fun confirmReset(): PadResult {
+        host.openMenu(
+            MenuSpec(text(R.string.settings_reset_ask), rowsBounds) {
+                listOf(
+                    // The safe answer comes first, so a stray A changes nothing.
+                    RowItem.Action(Rows.KEEP, text(R.string.settings_keep), text(R.string.settings_keep_about), R.drawable.ic_check) {
+                        host.closeMenu()
+                        PadResult.Closed
+                    },
+                    RowItem.Action(
+                        Rows.RESET, text(R.string.settings_reset), text(R.string.settings_reset_about), R.drawable.ic_reset,
+                        isDanger = true,
+                    ) {
+                        host.closeMenu()
+                        reset()
+                        PadResult.Selected
+                    },
+                )
+            },
+        )
+        return PadResult.Opened
+    }
+
+    private fun reset() {
+        host.allowSecondScreen()
+        host.change { LoftSettings(lastUpdateCheck = it.lastUpdateCheck) }
+    }
+
+    /** Row ids. They double as list keys and as the way the stage knows what to draw. */
+    object Rows {
+        const val BUTTONS = "buttons"
+        const val MOTION = "motion"
+        const val SOUNDS = "sounds"
+        const val VOLUME = "volume"
+        const val STRENGTH = "strength"
+        const val TEST = "test"
+        const val NO_MOTOR = "no_motor"
+        const val SECOND = "second"
+        const val SWAP = "swap"
+        const val RETRY = "retry"
+        const val ONE_SCREEN = "one_screen"
+        const val UPDATE = "update"
+        const val AUTO_CHECK = "auto_check"
+        const val VERSION = "version"
+        const val CREDITS = "credits"
+        const val PRIVACY = "privacy"
+        const val DEBUG = "debug"
+        const val RESET = "reset"
+        const val KEEP = "keep"
+    }
+
+    private companion object {
+        const val VOLUME_STEPS = 10
+        const val CLICK_STRENGTH = 1f
+        const val TICK_STRENGTH = 0.5f
+    }
+}

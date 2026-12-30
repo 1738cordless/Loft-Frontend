@@ -344,6 +344,8 @@ private fun Dock(app: AppContainer, modifier: Modifier = Modifier) {
                 Box(
                     Modifier
                         .size(Size.touch, Size.dock)
+                        // Keeps the outline clear of the screen edge.
+                        .padding(vertical = Space.x1)
                         .focusTarget(session.dockFocused && here, Radius.sm, scale = 1f)
                         .onTap { session.onDockTap(place) }
                         .drawBehind {

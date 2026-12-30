@@ -53,6 +53,7 @@ class LoftSession(private val app: AppContainer) {
         private set
 
     private var cameFrom: Place? = null
+    private var lastResult = PadResult.Quiet
 
     /** Set by the activity host: where the dock sits decides which way leads to it. */
     var dockIsAbove = true
@@ -62,7 +63,11 @@ class LoftSession(private val app: AppContainer) {
 
     fun onPad(event: PadEvent) {
         if (event.action == PadAction.Open && !event.isRepeat) presses++
-        app.feedback.play(handle(event))
+        val result = handle(event)
+        // Holding a direction against the end of a list bumps once, not on every repeat.
+        val isSameBump = result == PadResult.Edge && event.isRepeat && lastResult == PadResult.Edge
+        lastResult = result
+        if (!isSameBump) app.feedback.play(result)
     }
 
     /** For touch: runs the same feedback a button press would. */
@@ -172,7 +177,7 @@ class LoftSession(private val app: AppContainer) {
 
     fun openQuickMenu() = openMenu(
         MenuSpec(text(R.string.quick_menu)) {
-            val settings = app.settings.state.value
+            val settings = app.settings.value
             buildList {
                 if (app.updater.updateReady) {
                     add(

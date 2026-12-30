@@ -52,6 +52,9 @@ fun BeamMenu(spec: MenuSpec, closing: Boolean, onGone: () -> Unit, onResult: (Pa
     val reduced = Loft.reduceMotion
     val beam = remember(spec) { Animatable(0f) }
     val drop = remember(spec) { Animatable(0f) }
+    // Outlives a single menu: when one menu leads to another, the room behind them stays dark.
+    val dim = remember { Animatable(0f) }
+    LaunchedEffect(closing) { dim.animateTo(if (closing) 0f else 1f, if (closing) Motion.exit() else Motion.fast()) }
     LaunchedEffect(spec, closing) {
         when {
             closing -> {
@@ -73,12 +76,12 @@ fun BeamMenu(spec: MenuSpec, closing: Boolean, onGone: () -> Unit, onResult: (Pa
     Box(
         Modifier
             .fillMaxSize()
-            .graphicsLayer { alpha = if (closing) drop.value else 1f }
-            .drawBehind { drawRect(colors.scrim, alpha = 0.5f * beam.value) }
+            .drawBehind { drawRect(colors.scrim, alpha = 0.5f * dim.value) }
             .onTap { onDismiss() },
     ) {
         Column(
             Modifier
+                .graphicsLayer { alpha = if (closing) drop.value else 1f }
                 .layout { measurable, constraints ->
                     val margin = Size.marginHands.roundToPx()
                     val panel = measurable.measure(

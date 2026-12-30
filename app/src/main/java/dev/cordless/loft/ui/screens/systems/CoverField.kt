@@ -1,0 +1,247 @@
+package dev.cordless.loft.ui.screens.systems
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.calculateTargetValue
+import androidx.compose.animation.rememberSplineBasedDecay
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.zIndex
+import dev.cordless.loft.ui.components.LocalOnTouch
+import dev.cordless.loft.ui.components.LocalPadInUse
+import dev.cordless.loft.ui.components.focusTarget
+import dev.cordless.loft.ui.components.onTap
+import dev.cordless.loft.ui.components.pressScale
+import dev.cordless.loft.ui.theme.Loft
+import dev.cordless.loft.ui.theme.Motion
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.sign
+
+/**
+ * Remembers where covers are on the hands, so menus and the opening animation can grow from the
+ * cover itself, and where each field was scrolled to when it was last on screen.
+ */
+internal class CoverPlaces {
+    private val covers = HashMap<String, LayoutCoordinates>()
+    val scrolls = HashMap<String, Float>()
+
+    /** Hangs a menu at the far side, so the covers it changes stay in sight. */
+    val sideAnchor: Rect?
+        get() = boundsOf(AREA)?.let { Rect(it.right, it.center.y, it.right, it.center.y) }
+
+    fun put(key: String, coordinates: LayoutCoordinates) {
+        covers[key] = coordinates
+    }
+
+    /** Forgets a cover that left, unless a newer copy of it has already taken its place. */
+    fun remove(key: String, coordinates: LayoutCoordinates?) {
+        if (covers[key] === coordinates) covers.remove(key)
+    }
+
+    fun find(key: String): LayoutCoordinates? = covers[key]?.takeIf { it.isAttached }
+    fun boundsOf(vararg keys: String): Rect? = keys.firstNotNullOfOrNull(::find)?.boundsInRoot()
+
+    companion object {
+        /** Files the whole hands area below the header. */
+        const val AREA = "area"
+    }
+}
+
+/** A jump further than this many covers skips the ones in between instead of racing past them all. */
+private const val FAR = 12f
+private const val FLING_LIMIT = 10f
+
+/**
+ * Draws any [FieldPlan]. Only covers in sight, plus a margin, are composed. The scroll position is
+ * read while placing, never while composing, so scrolling moves covers without rebuilding them.
+ */
+@Composable
+internal fun CoverField(
+    plan: FieldPlan,
+    focus: Int,
+    name: String,
+    places: CoverPlaces,
+    keyOf: (Int) -> String,
+    onFocus: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    cover: @Composable BoxScope.(Int) -> Unit,
+) {
+    val reduced = Loft.reduceMotion
+    val touch = LocalOnTouch.current
+    val scope = rememberCoroutineScope()
+    val decay = rememberSplineBasedDecay<Float>()
+    val position = remember(name) { Animatable(plan.rest(focus, places.scrolls[name] ?: 0f)) }
+    val currentPlan by rememberUpdatedState(plan)
+    val currentFocus by rememberUpdatedState(focus)
+    var held by remember { mutableStateOf(false) }
+    val landing = remember { arrayOfNulls<Float>(1) }
+
+    DisposableEffect(position) { onDispose { places.scrolls[name] = position.targetValue } }
+
+    LaunchedEffect(position, reduced) {
+        snapshotFlow { Triple(currentPlan, currentFocus, held) }.collect { (plan, focus, held) ->
+            if (held) return@collect
+            val target = plan.rest(focus, landing[0] ?: position.targetValue)
+            landing[0] = null
+            // A fresh coroutine each time: the running glide hands its speed over to the next one.
+            launch {
+                if (reduced) {
+                    position.snapTo(target)
+                } else {
+                    val way = target - position.value
+                    if (abs(way) > FAR) position.snapTo(target - sign(way) * FAR / 2)
+                    position.animateTo(target, Motion.focus())
+                }
+            }
+        }
+    }
+
+    val drag = rememberDraggableState { by ->
+        scope.launch {
+            position.snapTo(currentPlan.dragged(position.value, by))
+            val under = currentPlan.focusAt(position.value, currentFocus)
+            if (under != currentFocus) onFocus(under)
+        }
+    }
+    val window by remember(plan, position) { derivedStateOf { plan.window(position.value) } }
+    val density = LocalDensity.current
+    Box(
+        modifier.fillMaxSize().draggable(
+            drag, if (plan.vertical) Orientation.Vertical else Orientation.Horizontal,
+            onDragStarted = {
+                touch()
+                held = true
+            },
+            onDragStopped = { velocity ->
+                val at = position.value
+                val thrown = currentPlan.dragged(at, decay.calculateTargetValue(0f, velocity))
+                val rest = currentPlan.settle(thrown.coerceIn(at - FLING_LIMIT, at + FLING_LIMIT))
+                landing[0] = rest
+                val under = currentPlan.focusAt(rest, currentFocus)
+                if (under != currentFocus) onFocus(under)
+                held = false
+            },
+        ),
+    ) {
+        for (index in window) {
+            key(keyOf(index)) {
+                Box(
+                    Modifier
+                        .zIndex(if (index == focus) 1f else 0f)
+                        .offset {
+                            IntOffset(
+                                plan.left(index, position.value).roundToInt(),
+                                plan.top(index, position.value).roundToInt(),
+                            )
+                        }
+                        .requiredSize(with(density) { plan.width(index).toDp() }, with(density) { plan.height(index).toDp() })
+                        .then(if (plan.vertical) Modifier.fadeAtTop(plan, index) { position.value } else Modifier),
+                ) { cover(index) }
+            }
+        }
+    }
+}
+
+/** Covers leaving at the top fade away, so they never meet the header with a hard cut. */
+private fun Modifier.fadeAtTop(plan: FieldPlan, index: Int, at: () -> Float) = graphicsLayer {
+    val over = -plan.top(index, at())
+    alpha = (1f - over / (plan.height(index) * 0.7f)).coerceIn(0f, 1f)
+}
+
+/** How covers without focus step back. */
+internal enum class Resting(val scale: Float, val alpha: Float) {
+    /** Beside the one in front, as in a carousel. */
+    Behind(Motion.NEIGHBOUR_SCALE, Motion.NEIGHBOUR_ALPHA),
+
+    /** All equal, as in a grid. */
+    Level(1f, 1f),
+}
+
+/**
+ * The frame every cover sits in. [current] is the cover the field is resting on; [focused] is true
+ * when the outline belongs on it as well. They differ in the cross, which has two lines.
+ */
+@Composable
+internal fun CoverTile(
+    placeKey: String,
+    places: CoverPlaces,
+    current: Boolean,
+    focused: Boolean,
+    resting: Resting,
+    radius: Dp,
+    onTap: () -> Unit,
+    onLongPress: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val reduced = Loft.reduceMotion
+    // Under a finger a grid shows no focus, but a carousel keeps the front cover in front.
+    val raised = current && (LocalPadInUse.current || resting == Resting.Behind)
+    val scale by animateFloatAsState(
+        when {
+            reduced -> 1f
+            raised -> Motion.FOCUS_SCALE
+            else -> resting.scale
+        },
+        Motion.focus(reduced), label = "cover scale",
+    )
+    val alpha by animateFloatAsState(if (current) 1f else resting.alpha, Motion.fast(), label = "cover alpha")
+    val press = pressScale(focused)
+    Box(
+        modifier
+            .fillMaxSize()
+            .filedIn(places, placeKey)
+            .focusTarget(focused, radius)
+            .graphicsLayer {
+                val s = scale * press()
+                scaleX = s
+                scaleY = s
+                this.alpha = alpha
+            }
+            .clip(RoundedCornerShape(radius))
+            .onTap(onLongPress, onTap),
+        content = content,
+    )
+}
+
+/** Files this cover's position under [key] for as long as it is on screen. */
+@Composable
+internal fun Modifier.filedIn(places: CoverPlaces, key: String): Modifier {
+    val latest = remember(key) { arrayOfNulls<LayoutCoordinates>(1) }
+    DisposableEffect(places, key) { onDispose { places.remove(key, latest[0]) } }
+    return onGloballyPositioned {
+        latest[0] = it
+        places.put(key, it)
+    }
+}

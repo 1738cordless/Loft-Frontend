@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "systems": [
+    {
+      "id": "nes",
+      "name": "Nintendo Entertainment System",
+      "shortName": "NES",
+      "folders": ["nes", "famicom"],
+      "extensions": ["nes", "unf", "unif", "zip", "7z"],
+      "coverAspect": 0.72,
+      "playOn": "top",
+      "emulators": []
+    },
+    {
+      "id": "snes",
+      "name": "Super Nintendo",
+      "shortName": "SNES",
+      "folders": ["snes", "sfc"],
+      "extensions": ["sfc", "smc", "fig", "swc", "zip", "7z"],
+      "coverAspect": 1.38,
+      "playOn": "top",
+      "emulators": []
+    },
+    {
+      "id": "n64",
+      "name": "Nintendo 64",
+      "shortName": "N64",
+      "folders": ["n64"],
+      "extensions": ["z64", "n64", "v64", "zip", "7z"],
+      "coverAspect": 1.38,
+      "playOn": "top",
+      "emulators": []
+    },
+    {
+      "id": "gc",
+      "name": "GameCube",
+      "shortName": "GC",
+      "folders": ["gc"],
+      "extensions": ["rvz", "iso", "gcm", "gcz", "ciso", "wia", "m3u"],
+      "coverAspect": 0.71,
+      "playOn": "top",
+      "emulators": []
+    },
+    {
+      "id": "gb",
+      "name": "Game Boy",
+      "shortName": "GB",
+      "folders": ["gb"],
+      "extensions": ["gb", "zip", "7z"],
+      "coverAspect": 1.0,
+      "playOn": "top",
+      "emulators": []
+    },
+    {
+      "id": "gba",
+      "name": "Game Boy Advance",
+      "shortName": "GBA",
+      "folders": ["gba"],
+      "extensions": ["gba", "zip", "7z"],
+      "coverAspect": 1.0,
+      "playOn": "top",
+      "emulators": []
+    },
+    {
+      "id": "nds",
+      "name": "Nintendo DS",
+      "shortName": "DS",
+      "folders": ["nds"],
+      "extensions": ["nds", "zip", "7z"],
+      "coverAspect": 0.9,
+      "playOn": "emulator",
+      "emulators": []
+    },
+    {
+      "id": "n3ds",
+      "name": "Nintendo 3DS",
+      "shortName": "3DS",
+      "folders": ["n3ds"],
+      "extensions": ["3ds", "cci", "cxi", "3dsx", "app"],
+      "coverAspect": 0.9,
+      "playOn": "emulator",
+      "emulators": []
+    },
+    {
+      "id": "megadrive",
+      "name": "Mega Drive",
+      "shortName": "MD",
+      "folders": ["megadrive", "genesis"],
+      "extensions": ["md", "gen", "smd", "bin", "68k", "zip", "7z"],
+      "coverAspect": 0.71,
+      "playOn": "top",
+      "emulators": []
+    },
+    {
+      "id": "psx",
+      "name": "PlayStation",
+      "shortName": "PS1",
+      "folders": ["psx"],
+      "extensions": ["chd", "cue", "pbp", "m3u", "iso"],
+      "coverAspect": 0.98,
+      "playOn": "top",
+      "emulators": []
+    },
+    {
+      "id": "ps2",
+      "name": "PlayStation 2",
+      "shortName": "PS2",
+      "folders": ["ps2"],
+      "extensions": ["chd", "iso", "cso", "zso", "gz"],
+      "coverAspect": 0.71,
+      "playOn": "top",
+      "emulators": []
+    },
+    {
+      "id": "psp",
+      "name": "PlayStation Portable",
+      "shortName": "PSP",
+      "folders": ["psp"],
+      "extensions": ["iso", "cso", "chd", "pbp"],
+      "coverAspect": 0.58,
+      "playOn": "top",
+      "emulators": []
+    }
+  ]
+}

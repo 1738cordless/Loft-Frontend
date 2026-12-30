@@ -1,0 +1,308 @@
+package dev.cordless.loft.ui.screens.systems
+
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import dev.cordless.loft.core.input.PadAction
+import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.core.input.RepeatTimings
+import dev.cordless.loft.data.catalog.Game
+import dev.cordless.loft.data.catalog.NaturalOrder
+import dev.cordless.loft.data.catalog.SystemEntry
+
+internal enum class Level { Systems, Games, Detail }
+
+internal enum class Loading { Waiting, Ready, Failed }
+
+/**
+ * Everything the Systems screen knows: which level is open, what has focus on each, and how it is
+ * shown. The stage and the hands both draw this object. Focus is kept by id, not by position, so it
+ * stays on the same game when the view or the order changes.
+ */
+internal class LibraryState(
+    /** Milliseconds, for telling a long hold from a few quick presses. */
+    private val clock: () -> Long,
+    private val onSave: ((LibraryPrefs) -> LibraryPrefs) -> Unit = {},
+) {
+    var loading by mutableStateOf(Loading.Waiting)
+        private set
+    var prefs by mutableStateOf(LibraryPrefs())
+        private set
+    private var entries by mutableStateOf<List<SystemEntry>>(emptyList())
+
+    var level by mutableStateOf(Level.Systems)
+        private set
+    private var focusedSystemId by mutableStateOf("")
+    private val focusedGameIds = mutableStateMapOf<String, String>()
+
+    /** Kept after going back, so the closing animation still has something to show. */
+    var openSystemId by mutableStateOf("")
+        private set
+
+    /** True while the player travels along the cross, whatever view the next system prefers. */
+    private var stayInCross by mutableStateOf(false)
+
+    /** Reported by the layout, since only it knows how many covers fit side by side. */
+    var systemColumns by mutableIntStateOf(1)
+    var gameColumns by mutableIntStateOf(1)
+    private var column: Int? = null
+
+    /** The large letter or number shown while a direction is held for a while. */
+    var badge by mutableStateOf<String?>(null)
+        private set
+    private var pressedAt = 0L
+
+    val systems: List<SystemEntry> by derivedStateOf {
+        when (prefs.sort) {
+            SystemSort.Maker -> entries
+            SystemSort.Name -> entries.sortedWith(compareBy(NaturalOrder) { it.system.name })
+            SystemSort.MostGames -> entries.sortedByDescending { it.games.size }
+        }
+    }
+    val systemIndex: Int by derivedStateOf {
+        systems.indexOfFirst { it.system.id == focusedSystemId }.coerceAtLeast(0)
+    }
+    val system: SystemEntry? get() = systems.getOrNull(systemIndex)
+
+    private class Shelf(val games: State<List<Game>>, val focus: State<Int>)
+
+    private val shelves = HashMap<String, Shelf>()
+
+    fun entry(systemId: String): SystemEntry? = entries.firstOrNull { it.system.id == systemId }
+
+    /** Steady while the player sorts and filters, so each system keeps its colour and its motif. */
+    fun lookIndexOf(systemId: String): Int = entries.indexOfFirst { it.system.id == systemId }.coerceAtLeast(0)
+
+    fun games(systemId: String): List<Game> = shelf(systemId).games.value
+    fun gameIndex(systemId: String): Int = shelf(systemId).focus.value
+    fun game(systemId: String): Game? = games(systemId).getOrNull(gameIndex(systemId))
+    val game: Game? get() = system?.let { game(it.system.id) }
+
+    val shelfView: LibraryView get() = prefs.shelfView
+    fun gamesView(systemId: String): LibraryView = if (stayInCross) LibraryView.Cross else prefs.viewOf(systemId)
+
+    /** True when the open system is drawn inside the cross of systems rather than on its own. */
+    val gamesInShelfCross: Boolean
+        get() = shelfView == LibraryView.Cross && gamesView(openSystemId) == LibraryView.Cross
+
+    fun isFavourite(game: Game): Boolean = game.id in prefs.of(game.systemId).favourites
+
+    val hasLongList: Boolean
+        get() = when (level) {
+            Level.Systems -> systems.size
+            Level.Games -> system?.games?.size ?: 0
+            Level.Detail -> 0
+        } > LONG_LIST
+
+    fun load(entries: List<SystemEntry>, saved: LibraryPrefs) {
+        shelves.clear()
+        this.entries = entries
+        prefs = saved
+        focusedSystemId = systems.firstOrNull()?.system?.id.orEmpty()
+        openSystemId = focusedSystemId
+        loading = if (entries.isEmpty()) Loading.Failed else Loading.Ready
+    }
+
+    fun edit(change: (LibraryPrefs) -> LibraryPrefs) {
+        prefs = change(prefs)
+        onSave(change)
+    }
+
+    fun editSystem(systemId: String, change: (SystemPrefs) -> SystemPrefs) = edit { it.with(systemId, change) }
+
+    fun chooseView(systemId: String?, view: LibraryView) {
+        stayInCross = false
+        column = null
+        if (systemId == null) {
+            edit { it.copy(shelf = it.shelf.copy(view = view)) }
+        } else {
+            editSystem(systemId) { it.copy(look = it.look.copy(view = view)) }
+        }
+    }
+
+    fun move(action: PadAction, isRepeat: Boolean): PadResult {
+        if (!isRepeat) {
+            pressedAt = clock()
+            badge = null
+        }
+        val result = when (level) {
+            Level.Systems -> moveInSystems(action)
+            Level.Games -> moveInGames(action, isRepeat)
+            Level.Detail -> PadResult.Edge
+        }
+        if (isRepeat && result == PadResult.Moved) updateBadge()
+        return result
+    }
+
+    fun hideBadge() {
+        badge = null
+    }
+
+    private fun moveInSystems(action: PadAction): PadResult = when {
+        shelfView != LibraryView.Cross -> moveTo(step(shelfView, Cursor(systemIndex, column), systems.size, systemColumns, action))
+        action == PadAction.Left -> moveTo(stepLine(Cursor(systemIndex), systems.size, -1))
+        action == PadAction.Right -> moveTo(stepLine(Cursor(systemIndex), systems.size, 1))
+        action == PadAction.Down && !system?.games.isNullOrEmpty() -> {
+            enter()
+            stayInCross = true
+            PadResult.Moved
+        }
+        else -> PadResult.Edge
+    }
+
+    private fun moveInGames(action: PadAction, isRepeat: Boolean): PadResult {
+        val id = system?.system?.id ?: return PadResult.Edge
+        val view = gamesView(id)
+        if (view == LibraryView.Cross) {
+            if (action == PadAction.Left) return travel(-1)
+            if (action == PadAction.Right) return travel(1)
+        }
+        val next = step(view, Cursor(gameIndex(id), column), games(id).size, gameColumns, action)
+        if (next != null) {
+            focusGame(id, games(id)[next.index].id)
+            column = next.column
+            return PadResult.Moved
+        }
+        // Up from the first hanging game climbs back onto the line of systems. A held direction
+        // stops first, so nobody overshoots out of the list.
+        if (view == LibraryView.Cross && action == PadAction.Up && gamesInShelfCross && !isRepeat) {
+            level = Level.Systems
+            return PadResult.Moved
+        }
+        return PadResult.Edge
+    }
+
+    private fun moveTo(next: Cursor?): PadResult {
+        next ?: return PadResult.Edge
+        focusedSystemId = systems[next.index].system.id
+        column = next.column
+        return PadResult.Moved
+    }
+
+    private fun travel(by: Int): PadResult {
+        val moved = stepSystem(by)
+        if (moved) stayInCross = true
+        return if (moved) PadResult.Moved else PadResult.Edge
+    }
+
+    /** The system before or after this one, staying on the same level. */
+    fun stepSystem(by: Int): Boolean {
+        val wasCross = level == Level.Games && gamesView(openSystemId) == LibraryView.Cross
+        val next = systems.getOrNull(systemIndex + by) ?: return false
+        focusedSystemId = next.system.id
+        column = null
+        badge = null
+        if (level != Level.Systems) {
+            openSystemId = focusedSystemId
+            stayInCross = wasCross
+        }
+        return true
+    }
+
+    fun focusSystem(systemId: String) {
+        focusedSystemId = systemId
+        column = null
+        if (level != Level.Systems) openSystemId = systemId
+    }
+
+    fun focusGame(systemId: String, gameId: String) {
+        focusedGameIds[systemId] = gameId
+        column = null
+    }
+
+    /** Goes to one game, from wherever a finger found it. Only the cross shows games beside systems. */
+    fun enterGame(systemId: String, gameId: String) {
+        focusSystem(systemId)
+        if (level == Level.Systems) {
+            enter()
+            stayInCross = true
+        }
+        focusGame(systemId, gameId)
+    }
+
+    fun openSystem() {
+        if (system == null) return
+        stayInCross = false
+        enter()
+    }
+
+    private fun enter() {
+        openSystemId = focusedSystemId
+        column = null
+        badge = null
+        level = Level.Games
+    }
+
+    fun openDetail() {
+        if (game == null) return
+        badge = null
+        level = Level.Detail
+    }
+
+    fun back(): PadResult {
+        level = when (level) {
+            Level.Systems -> return PadResult.Ignored
+            Level.Games -> Level.Systems
+            Level.Detail -> Level.Games
+        }
+        column = null
+        badge = null
+        return PadResult.WentBack
+    }
+
+    fun toggleFavourite(): PadResult {
+        val game = game?.takeIf { level != Level.Systems } ?: return PadResult.Ignored
+        val add = !isFavourite(game)
+        // Pins focus to this game before the list may be put in a new order.
+        focusGame(game.systemId, game.id)
+        editSystem(game.systemId) { it.copy(favourites = if (add) it.favourites + game.id else it.favourites - game.id) }
+        return if (add) PadResult.ToggledOn else PadResult.ToggledOff
+    }
+
+    private fun updateBadge() {
+        if (clock() - pressedAt < holdBeforeBadge) return
+        badge = when (level) {
+            Level.Systems -> if (prefs.sort == SystemSort.Name) mark(systems, systemIndex) { it.system.name } else null
+            Level.Games -> system?.system?.id?.let { id ->
+                val byName = prefs.of(id).sort != GameSort.FavouritesFirst
+                if (byName) mark(games(id), gameIndex(id)) { it.title } else null
+            }
+            Level.Detail -> null
+        }
+    }
+
+    private fun <T> mark(items: List<T>, index: Int, name: (T) -> String) =
+        placeMark(name(items.first()) to name(items.last()), name(items[index]), index)
+
+    private fun shelf(systemId: String): Shelf = shelves.getOrPut(systemId) {
+        // The order only depends on these two, so changing a cover size never sorts 500 games again.
+        val order = derivedStateOf {
+            val saved = prefs.of(systemId)
+            saved.sort to if (saved.sort == GameSort.FavouritesFirst) saved.favourites else emptySet()
+        }
+        val games = derivedStateOf { sorted(entry(systemId)?.games.orEmpty(), order.value.first, order.value.second) }
+        val focus = derivedStateOf {
+            val wanted = focusedGameIds[systemId]
+            games.value.indexOfFirst { it.id == wanted }.coerceAtLeast(0)
+        }
+        Shelf(games, focus)
+    }
+
+    private fun sorted(games: List<Game>, sort: GameSort, favourites: Set<String>): List<Game> {
+        val byName = games.sortedWith(compareBy(NaturalOrder) { it.title })
+        return when (sort) {
+            GameSort.Name -> byName
+            GameSort.NameReversed -> byName.asReversed()
+            GameSort.FavouritesFirst -> byName.sortedByDescending { it.id in favourites }
+        }
+    }
+
+    companion object {
+        const val LONG_LIST = 40
+        private val holdBeforeBadge = RepeatTimings().fastAfter
+    }
+}

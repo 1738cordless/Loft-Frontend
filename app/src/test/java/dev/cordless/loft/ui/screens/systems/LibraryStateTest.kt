@@ -1,0 +1,221 @@
+package dev.cordless.loft.ui.screens.systems
+
+import dev.cordless.loft.core.input.PadAction
+import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.data.catalog.SampleLibrary
+import dev.cordless.loft.data.catalog.SystemDef
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LibraryStateTest {
+    private var now = 0L
+    private var saved = LibraryPrefs()
+
+    private fun def(id: String, name: String) = SystemDef(id, name, id, listOf(id), listOf(id), 1f)
+
+    private fun library(prefs: LibraryPrefs = LibraryPrefs()): LibraryState {
+        saved = prefs
+        val samples = SampleLibrary { "Sample game $it" }
+        val entries = samples.entriesFor(listOf(def("c", "Charlie"), def("a", "Alpha"), def("b", "Bravo")))
+        return LibraryState({ now }, { change -> saved = change(saved) }).apply {
+            load(entries + samples.longList("Long"), prefs)
+        }
+    }
+
+    private fun LibraryState.press(vararg actions: PadAction) = actions.map { move(it, isRepeat = false) }.last()
+
+    private fun cross() = LibraryPrefs(shelf = ShelfLook(view = LibraryView.Cross))
+
+    @Test
+    fun `A opens a system and B goes back up, then leaves B to the shell`() {
+        val state = library()
+        state.press(PadAction.Right)
+        state.openSystem()
+        assertEquals(Level.Games, state.level)
+        assertEquals("a", state.openSystemId)
+        state.openDetail()
+        assertEquals(Level.Detail, state.level)
+        assertEquals(PadResult.WentBack, state.back())
+        assertEquals(PadResult.WentBack, state.back())
+        assertEquals(1, state.systemIndex)
+        assertEquals(PadResult.Ignored, state.back())
+    }
+
+    @Test
+    fun `each system remembers its own focused game`() {
+        val state = library()
+        state.openSystem()
+        state.press(PadAction.Right, PadAction.Right, PadAction.Right)
+        assertTrue(state.stepSystem(1))
+        assertEquals(0, state.gameIndex("a"))
+        state.press(PadAction.Right)
+        state.stepSystem(-1)
+        assertEquals(3, state.gameIndex("c"))
+        assertEquals(1, state.gameIndex("a"))
+        assertFalse(state.stepSystem(-1))
+    }
+
+    @Test
+    fun `switching view keeps the same game in focus`() {
+        val state = library()
+        state.openSystem()
+        repeat(7) { state.press(PadAction.Right) }
+        val before = state.game
+        LibraryView.entries.forEach {
+            state.chooseView("c", it)
+            assertEquals(it, state.gamesView("c"))
+            assertEquals(before, state.game)
+        }
+        assertEquals("the other systems keep their own view", LibraryView.Carousel, state.gamesView("a"))
+        assertEquals(LibraryView.Grid, saved.of("c").look.view)
+    }
+
+    @Test
+    fun `changing the order keeps the same game in focus`() {
+        val state = library()
+        state.openSystem()
+        state.press(PadAction.Right)
+        state.editSystem("c") { it.copy(sort = GameSort.NameReversed) }
+        assertEquals("Sample game 2", state.game?.title)
+        assertEquals(18, state.gameIndex("c"))
+    }
+
+    @Test
+    fun `systems can be ordered by maker, name or number of games`() {
+        val state = library()
+        assertEquals(listOf("c", "a", "b", "long-list"), state.systems.map { it.system.id })
+        state.edit { it.copy(sort = SystemSort.Name) }
+        assertEquals(listOf("a", "b", "c", "long-list"), state.systems.map { it.system.id })
+        assertEquals("c", state.system?.system?.id)
+        state.edit { it.copy(sort = SystemSort.MostGames) }
+        assertEquals("long-list", state.systems.first().system.id)
+        assertEquals("a system keeps its colour whatever the order", 3, state.lookIndexOf("long-list"))
+    }
+
+    @Test
+    fun `in the cross, left and right change system and up and down move through games`() {
+        val state = library(cross())
+        assertEquals(PadResult.Moved, state.press(PadAction.Right))
+        assertEquals("a", state.system?.system?.id)
+        assertEquals(PadResult.Moved, state.press(PadAction.Down))
+        assertEquals(Level.Games, state.level)
+        assertEquals(0, state.gameIndex("a"))
+        state.press(PadAction.Down, PadAction.Down)
+        assertEquals(2, state.gameIndex("a"))
+        assertEquals(PadResult.Moved, state.press(PadAction.Right))
+        assertEquals("b", state.openSystemId)
+        assertEquals(0, state.gameIndex("b"))
+        state.press(PadAction.Left)
+        assertEquals(2, state.gameIndex("a"))
+    }
+
+    @Test
+    fun `up from the first hanging game climbs back to the systems, but not while held`() {
+        val state = library(cross())
+        state.press(PadAction.Down)
+        assertEquals(PadResult.Edge, state.move(PadAction.Up, isRepeat = true))
+        assertEquals(Level.Games, state.level)
+        assertEquals(PadResult.Moved, state.press(PadAction.Up))
+        assertEquals(Level.Systems, state.level)
+        assertEquals(PadResult.Edge, state.press(PadAction.Up))
+    }
+
+    @Test
+    fun `the cross stays a cross while travelling past a system that prefers another view`() {
+        val state = library(cross().with("a") { it.copy(look = it.look.copy(view = LibraryView.Grid)) })
+        state.press(PadAction.Down, PadAction.Right)
+        assertEquals(LibraryView.Cross, state.gamesView("a"))
+        assertTrue(state.gamesInShelfCross)
+        state.back()
+        state.openSystem()
+        assertEquals("A opens it the way the player set it", LibraryView.Grid, state.gamesView("a"))
+        assertFalse(state.gamesInShelfCross)
+    }
+
+    @Test
+    fun `a system shown as a cross on its own has no line of systems to climb to`() {
+        val state = library(LibraryPrefs().with("c") { it.copy(look = it.look.copy(view = LibraryView.Cross)) })
+        state.openSystem()
+        assertFalse(state.gamesInShelfCross)
+        assertEquals(PadResult.Edge, state.press(PadAction.Up))
+        assertEquals(PadResult.Edge, state.press(PadAction.Left))
+    }
+
+    @Test
+    fun `the grid uses the columns the layout reported`() {
+        val state = library(LibraryPrefs().with("c") { it.copy(look = it.look.copy(view = LibraryView.Grid)) })
+        state.openSystem()
+        state.gameColumns = 7
+        state.press(PadAction.Down)
+        assertEquals(7, state.gameIndex("c"))
+        repeat(5) { state.press(PadAction.Right) }
+        assertEquals("20 games leave 6 in the last row", PadResult.Moved, state.press(PadAction.Down))
+        assertEquals(19, state.gameIndex("c"))
+        assertEquals(PadResult.Edge, state.press(PadAction.Down))
+        state.press(PadAction.Up)
+        assertEquals(12, state.gameIndex("c"))
+    }
+
+    @Test
+    fun `favourites toggle, are saved, and can lead the list`() {
+        val state = library()
+        assertEquals("systems have no star", PadResult.Ignored, state.toggleFavourite())
+        state.openSystem()
+        state.press(PadAction.Right, PadAction.Right)
+        val game = state.game!!
+        assertEquals(PadResult.ToggledOn, state.toggleFavourite())
+        assertEquals(setOf(game.id), saved.of("c").favourites)
+        state.editSystem("c") { it.copy(sort = GameSort.FavouritesFirst) }
+        assertEquals(0, state.gameIndex("c"))
+        assertEquals(PadResult.ToggledOff, state.toggleFavourite())
+        assertEquals("focus follows the game back to its place", game, state.game)
+        assertEquals(2, state.gameIndex("c"))
+    }
+
+    @Test
+    fun `the badge appears after a long hold in name order and leaves with the next press`() {
+        val state = library()
+        repeat(3) { state.press(PadAction.Right) }
+        state.openSystem()
+        assertTrue(state.hasLongList)
+        state.press(PadAction.Right)
+        now += 500
+        state.move(PadAction.Right, isRepeat = true)
+        assertNull(state.badge)
+        now += 800
+        state.move(PadAction.Right, isRepeat = true)
+        assertEquals("every name starts with S, so the number helps more", "4", state.badge)
+        state.press(PadAction.Right)
+        assertNull(state.badge)
+    }
+
+    @Test
+    fun `the badge stays away when the list is not in name order`() {
+        val state = library(LibraryPrefs().with("c") { it.copy(sort = GameSort.FavouritesFirst) })
+        state.openSystem()
+        state.press(PadAction.Right)
+        now += 2000
+        state.move(PadAction.Right, isRepeat = true)
+        assertNull(state.badge)
+    }
+
+    @Test
+    fun `touching a game in the cross opens its system on the way`() {
+        val state = library(cross())
+        state.enterGame("c", state.games("c")[4].id)
+        assertEquals(Level.Games, state.level)
+        assertTrue(state.gamesInShelfCross)
+        assertEquals(4, state.gameIndex("c"))
+    }
+
+    @Test
+    fun `an unreadable catalogue leaves a calm, empty screen`() {
+        val state = LibraryState({ 0 })
+        state.load(emptyList(), LibraryPrefs())
+        assertEquals(Loading.Failed, state.loading)
+        assertEquals(PadResult.Edge, state.press(PadAction.Down))
+    }
+}

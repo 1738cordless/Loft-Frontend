@@ -1,0 +1,126 @@
+package dev.cordless.loft.ui.screens.settings
+
+import android.text.format.DateUtils
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import dev.cordless.loft.AppContainer
+import dev.cordless.loft.BuildConfig
+import dev.cordless.loft.R
+import dev.cordless.loft.core.display.ScreenInfo
+import dev.cordless.loft.core.display.assignRoles
+import dev.cordless.loft.core.feedback.HapticCue
+import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.core.settings.LoftSettings
+import dev.cordless.loft.ui.components.MenuSpec
+import dev.cordless.loft.ui.components.UiText
+import dev.cordless.loft.ui.components.text
+import dev.cordless.loft.ui.shell.Place
+import dev.cordless.loft.ui.theme.Motion
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** The panels of this device and what each one shows now. [bottom] is null when there is only one. */
+data class Panels(val top: PanelShape, val bottom: PanelShape?, val usesBoth: Boolean, val stageOnTop: Boolean)
+
+/** Width over height, and how wide the glass is in inches (0 when Android does not know). */
+data class PanelShape(val aspect: Float, val inchesWide: Float)
+
+/** What the settings rows can read and do. Kept apart from Android so the rows can be tested. */
+interface SettingsHost {
+    /** Snapshot state, so rows redraw when a value changes. */
+    val saved: LoftSettings
+    val version: String
+    val lastChecked: UiText
+    val updateReady: Boolean
+    val showsDebug: Boolean
+    val canVibrate: Boolean
+    val panels: Panels
+    val secondScreenRefused: Boolean
+
+    fun change(edit: (LoftSettings) -> LoftSettings)
+    fun allowSecondScreen()
+    fun swapScreens(): PadResult
+    fun go(place: Place)
+    fun openMenu(menu: MenuSpec)
+    fun closeMenu()
+
+    /** Two move ticks, spaced like a slow walk through a list. [onTick] runs with each. */
+    fun playTicks(onTick: () -> Unit)
+}
+
+class AppSettingsHost(private val app: AppContainer) : SettingsHost {
+    override var saved by mutableStateOf(app.settings.state.value)
+        private set
+
+    private var ticks: Job? = null
+
+    init {
+        app.main.launch { app.settings.state.collect { saved = it } }
+    }
+
+    override val version: String = BuildConfig.VERSION_NAME
+    override val showsDebug = BuildConfig.DEV_TOOLS
+    override val canVibrate get() = app.feedback.haptics.isSupported
+    override val updateReady get() = app.updater.updateReady
+    override val secondScreenRefused get() = app.secondScreenRefused
+
+    override val lastChecked: UiText
+        get() {
+            val at = saved.lastUpdateCheck
+            if (at <= 0) return text(R.string.settings_never_checked)
+            val ago = DateUtils.getRelativeTimeSpanString(at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
+            return text(R.string.settings_last_checked, ago.toString())
+        }
+
+    override val panels: Panels
+        get() {
+            val all = app.screens.all
+            // With swapping left out, the first guess puts the larger panel on top.
+            val guess = assignRoles(all, app.mainDisplayId, allowSecond = true, swapped = false)
+            return Panels(
+                top = shapeOf(all.firstOrNull { it.id == guess.stageId }),
+                bottom = guess.handsId?.let { id -> shapeOf(all.firstOrNull { it.id == id }) },
+                usesBoth = app.roles.isDual,
+                stageOnTop = !app.roles.isDual || app.roles.stageId == guess.stageId,
+            )
+        }
+
+    override fun change(edit: (LoftSettings) -> LoftSettings) {
+        app.settings.update(edit)
+        saved = app.settings.state.value
+    }
+
+    override fun allowSecondScreen() {
+        app.secondScreenRefused = false
+    }
+
+    override fun swapScreens() = app.session.swap()
+    override fun go(place: Place) = app.session.go(place)
+    override fun openMenu(menu: MenuSpec) = app.session.openMenu(menu)
+    override fun closeMenu() = app.session.closeMenu()
+
+    override fun playTicks(onTick: () -> Unit) {
+        ticks?.cancel()
+        ticks = app.main.launch {
+            repeat(2) {
+                delay(Motion.BASE.toLong())
+                app.feedback.haptics.play(HapticCue.Move)
+                onTick()
+            }
+        }
+    }
+
+    private fun shapeOf(screen: ScreenInfo?): PanelShape {
+        if (screen == null || screen.heightPx == 0) return PanelShape(WIDE_ASPECT, 0f)
+        return PanelShape(
+            aspect = screen.widthPx.toFloat() / screen.heightPx,
+            inchesWide = if (screen.xDpi > 0) screen.widthPx / screen.xDpi else 0f,
+        )
+    }
+
+    private companion object {
+        const val WIDE_ASPECT = 16f / 9
+    }
+}

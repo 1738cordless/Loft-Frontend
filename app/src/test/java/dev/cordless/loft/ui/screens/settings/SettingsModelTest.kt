@@ -1,0 +1,241 @@
+package dev.cordless.loft.ui.screens.settings
+
+import dev.cordless.loft.R
+import dev.cordless.loft.core.input.PadAction
+import dev.cordless.loft.core.input.PadEvent
+import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.core.settings.GlyphStyle
+import dev.cordless.loft.core.settings.HapticLevel
+import dev.cordless.loft.core.settings.LoftSettings
+import dev.cordless.loft.core.settings.SecondScreen
+import dev.cordless.loft.ui.components.MenuSpec
+import dev.cordless.loft.ui.components.UiText
+import dev.cordless.loft.ui.components.text
+import dev.cordless.loft.ui.screens.settings.SettingsModel.Rows
+import dev.cordless.loft.ui.shell.Place
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+private class FakeHost : SettingsHost {
+    override var saved = LoftSettings()
+    override val version = "0.1.0 (3)"
+    override val lastChecked: UiText = text("never")
+    override var updateReady = false
+    override var showsDebug = true
+    override var canVibrate = true
+    override var panels = Panels(PanelShape(16f / 9, 5f), PanelShape(1.15f, 3f), usesBoth = true, stageOnTop = true)
+    override var secondScreenRefused = false
+    var visited: Place? = null
+    var menu: MenuSpec? = null
+    var ticks = 0
+    var swaps = 0
+
+    override fun change(edit: (LoftSettings) -> LoftSettings) { saved = edit(saved) }
+    override fun allowSecondScreen() { secondScreenRefused = false }
+    override fun swapScreens(): PadResult { swaps++; return PadResult.Swapped }
+    override fun go(place: Place) { visited = place }
+    override fun openMenu(menu: MenuSpec) { this.menu = menu }
+    override fun closeMenu() { menu = null }
+    override fun playTicks(onTick: () -> Unit) = repeat(2) { ticks++; onTick() }
+}
+
+class SettingsModelTest {
+    private val host = FakeHost()
+    private val model = SettingsModel(host)
+
+    private fun press(action: PadAction, isRepeat: Boolean = false) = model.onPad(PadEvent(action, isRepeat))
+    private fun ids(section: Section) = model.listOf(section).items.map { it.id }
+
+    private fun enter(section: Section, row: String? = null) {
+        model.open(section)
+        row?.let { model.listOf(section).focusOn(it) }
+    }
+
+    @Test
+    fun `A opens a section, B returns to it, and B again is left to the shell`() {
+        press(PadAction.Down)
+        assertEquals(PadResult.Opened, press(PadAction.Open))
+        assertEquals(Section.Sound, model.section)
+        assertEquals(Level.Rows, model.level)
+        assertEquals(PadResult.WentBack, press(PadAction.Back))
+        assertEquals("Sound", model.focused?.id)
+        assertEquals(PadResult.Ignored, press(PadAction.Back))
+    }
+
+    @Test
+    fun `each section remembers its own row`() {
+        enter(Section.Look)
+        press(PadAction.Down)
+        press(PadAction.Back)
+        enter(Section.Sound)
+        assertEquals(Rows.SOUNDS, model.focused?.id)
+        press(PadAction.Back)
+        enter(Section.Look)
+        assertEquals(Rows.MOTION, model.focused?.id)
+    }
+
+    @Test
+    fun `right opens a section and left leaves rows that have no value`() {
+        assertEquals(PadResult.Opened, press(PadAction.Right))
+        assertEquals(PadResult.Edge, press(PadAction.Left))
+        assertEquals(Level.Rows, model.level)
+        enter(Section.About)
+        assertEquals(PadResult.Ignored, press(PadAction.Left, isRepeat = true))
+        assertEquals(PadResult.WentBack, press(PadAction.Left))
+        assertEquals(Level.Sections, model.level)
+        assertEquals(PadResult.Ignored, press(PadAction.Right, isRepeat = true))
+    }
+
+    @Test
+    fun `changes apply at once`() {
+        enter(Section.Look)
+        press(PadAction.Right)
+        assertEquals(GlyphStyle.Xbox, host.saved.glyphs)
+        enter(Section.Look, Rows.MOTION)
+        press(PadAction.Open)
+        assertTrue(host.saved.reduceMotion)
+        enter(Section.Sound, Rows.VOLUME)
+        press(PadAction.Left)
+        assertEquals(6, host.saved.soundVolume)
+        enter(Section.Updates, Rows.AUTO_CHECK)
+        press(PadAction.Open)
+        assertFalse(host.saved.checkForUpdates)
+    }
+
+    @Test
+    fun `volume cannot be used while sounds are off`() {
+        host.saved = LoftSettings(soundsOn = false)
+        enter(Section.Sound)
+        assertEquals(PadResult.Edge, press(PadAction.Down))
+        assertEquals(Rows.SOUNDS, model.focused?.id)
+    }
+
+    @Test
+    fun `a volume outside the scale can still be turned down`() {
+        host.saved = LoftSettings(soundVolume = 99)
+        enter(Section.Sound, Rows.VOLUME)
+        press(PadAction.Left)
+        assertEquals(9, host.saved.soundVolume)
+    }
+
+    @Test
+    fun `choosing a strength is felt, and Full adds the ticks`() {
+        enter(Section.Vibration)
+        press(PadAction.Right)
+        assertEquals(HapticLevel.Full, host.saved.haptics)
+        assertEquals(2, host.ticks)
+        assertEquals(3, model.pulse.count)
+        press(PadAction.Left)
+        assertEquals(4, model.pulse.count)
+        press(PadAction.Left)
+        assertEquals(HapticLevel.Off, host.saved.haptics)
+        assertEquals(4, model.pulse.count)
+        assertEquals(PadResult.Edge, press(PadAction.Down))
+    }
+
+    @Test
+    fun `a device without a motor says so instead of offering a choice`() {
+        host.canVibrate = false
+        enter(Section.Vibration)
+        assertEquals(listOf(Rows.NO_MOTOR), ids(Section.Vibration))
+        assertEquals(PadResult.Edge, press(PadAction.Open))
+        assertNull(model.verb)
+    }
+
+    @Test
+    fun `turning the second screen back on forgets that it was refused`() {
+        host.saved = LoftSettings(secondScreen = SecondScreen.Off)
+        host.secondScreenRefused = true
+        host.panels = host.panels.copy(usesBoth = false)
+        assertEquals(listOf(Rows.SECOND, Rows.SWAP), ids(Section.Screens))
+        enter(Section.Screens)
+        assertEquals(PadResult.Edge, press(PadAction.Down))
+        press(PadAction.Left)
+        assertEquals(SecondScreen.Auto, host.saved.secondScreen)
+        assertFalse(host.secondScreenRefused)
+    }
+
+    @Test
+    fun `a refused second screen can be tried again`() {
+        host.secondScreenRefused = true
+        enter(Section.Screens, Rows.RETRY)
+        assertEquals(PadResult.Selected, press(PadAction.Open))
+        assertFalse(host.secondScreenRefused)
+        assertEquals(Rows.SWAP, model.focused?.id)
+    }
+
+    @Test
+    fun `one screen is explained, two can be swapped`() {
+        enter(Section.Screens, Rows.SWAP)
+        assertEquals(PadResult.Swapped, press(PadAction.Open))
+        assertEquals(1, host.swaps)
+        host.panels = host.panels.copy(bottom = null, usesBoth = false)
+        assertEquals(listOf(Rows.ONE_SCREEN), ids(Section.Screens))
+    }
+
+    @Test
+    fun `updates and debug open their own places`() {
+        enter(Section.Updates)
+        assertEquals(PadResult.Opened, press(PadAction.Open))
+        assertEquals(Place.Update, host.visited)
+        enter(Section.About, Rows.DEBUG)
+        press(PadAction.Open)
+        assertEquals(Place.Debug, host.visited)
+        host.showsDebug = false
+        assertFalse(Rows.DEBUG in ids(Section.About))
+    }
+
+    @Test
+    fun `reset asks first, starts on the safe answer and keeps the update check time`() {
+        host.saved = LoftSettings(soundsOn = false, glyphs = GlyphStyle.Xbox, lastUpdateCheck = 42)
+        enter(Section.About, Rows.RESET)
+        assertEquals(PadResult.Opened, press(PadAction.Open))
+        val menu = host.menu
+        assertNotNull(menu)
+        assertEquals(Rows.KEEP, menu!!.list.focused?.id)
+        assertEquals(PadResult.Closed, menu.list.onPad(PadEvent(PadAction.Open)))
+        assertEquals(GlyphStyle.Xbox, host.saved.glyphs)
+        menu.list.focusOn(Rows.RESET)
+        assertEquals(PadResult.Selected, menu.list.onPad(PadEvent(PadAction.Open)))
+        assertEquals(LoftSettings(lastUpdateCheck = 42), host.saved)
+        assertNull(host.menu)
+    }
+
+    @Test
+    fun `a page opens over its row and B closes it`() {
+        enter(Section.About, Rows.PRIVACY)
+        press(PadAction.Open)
+        assertEquals(Level.Reading, model.level)
+        assertEquals(ReaderPage.Privacy, model.page)
+        assertNull(model.verb)
+        assertEquals(PadResult.WentBack, press(PadAction.Back))
+        assertEquals(Rows.PRIVACY, model.focused?.id)
+    }
+
+    @Test
+    fun `touching a row beside the sections opens its section`() {
+        model.onRowTouched(Section.Sound)
+        assertEquals(Level.Rows, model.level)
+        assertEquals(Section.Sound, model.section)
+    }
+
+    @Test
+    fun `every row has words for the stage and a unique id`() {
+        val rows = Section.entries.flatMap { model.listOf(it).items } + model.sections.items
+        assertTrue(rows.all { it.about != null })
+        assertEquals(rows.size, rows.map { it.id }.toSet().size)
+    }
+
+    @Test
+    fun `the verb matches what A does`() {
+        assertEquals(R.string.hint_open, model.verb)
+        enter(Section.Look)
+        assertEquals(R.string.hint_change, model.verb)
+        enter(Section.Screens, Rows.SWAP)
+        assertEquals(R.string.settings_verb_swap, model.verb)
+    }
+}

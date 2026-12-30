@@ -1,5 +1,8 @@
 package dev.cordless.loft.core.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.Serializer
@@ -10,7 +13,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
@@ -59,17 +61,39 @@ class JsonStore<T>(
     private val ready = CompletableDeferred<Unit>()
     val state: StateFlow<T> = current.asStateFlow()
 
+    /** The same value as Compose state, so anything drawn from it redraws when it changes. */
+    var value by mutableStateOf(default)
+        private set
+
+    private val lock = Any()
+    private var isLoaded = false
+    private val early = mutableListOf<(T) -> T>()
+
     init {
         scope.launch {
-            current.value = store.data.first()
+            val saved = store.data.first()
+            synchronized(lock) {
+                // Changes made before the file was read are applied on top of it, not lost to it.
+                show(early.fold(saved) { value, change -> change(value) })
+                early.clear()
+                isLoaded = true
+            }
             ready.complete(Unit)
         }
+    }
+
+    private fun show(next: T) {
+        current.value = next
+        value = next
     }
 
     suspend fun awaitLoaded() = ready.await()
 
     fun update(change: (T) -> T) {
-        current.update(change)
+        synchronized(lock) {
+            if (!isLoaded) early += change
+            show(change(current.value))
+        }
         scope.launch {
             ready.await()
             store.updateData { current.value }

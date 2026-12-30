@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sections -->
+    <string name="settings_look">Look</string>
+    <string name="settings_look_about">How Loft draws its buttons and how it moves.</string>
+    <string name="settings_sound">Sound</string>
+    <string name="settings_sound_about">Interface sounds and how loud they are.</string>
+    <string name="settings_vibration">Vibration</string>
+    <string name="settings_vibration_about">How much you feel when you press a button.</string>
+    <string name="settings_screens">Screens</string>
+    <string name="settings_screens_about">What each screen of your handheld shows.</string>
+    <string name="settings_updates">Updates</string>
+    <string name="settings_updates_about">The version you have, and how Loft looks for a newer one.</string>
+    <string name="settings_about">About</string>
+    <string name="settings_about_about">Version, credits, privacy and starting over.</string>
+
+    <!-- Look -->
+    <string name="settings_buttons">Button style</string>
+    <string name="settings_buttons_about">How buttons are drawn across Loft. What they do stays the same.</string>
+    <string name="settings_buttons_nintendo">Nintendo</string>
+    <string name="settings_buttons_xbox">Xbox</string>
+    <string name="settings_motion">Reduce motion</string>
+    <string name="settings_motion_about">Replaces movement with short fades. The outline here moves the way focus moves everywhere.</string>
+
+    <!-- Sound -->
+    <string name="settings_sounds">Sounds</string>
+    <string name="settings_sounds_about">Loft\'s own sounds arrive in a later version. This switch and the volume are ready for them.</string>
+    <string name="settings_volume">Volume</string>
+    <string name="settings_volume_about">Only Loft\'s own sounds. Your handheld\'s volume buttons still set the overall level.</string>
+    <string name="settings_of_steps">%1$d of %2$d</string>
+
+    <!-- Vibration -->
+    <string name="settings_strength">Strength</string>
+    <string name="settings_strength_about">Light answers when you choose something. Full also adds a small tick each time you move.</string>
+    <string name="settings_strength_light">Light</string>
+    <string name="settings_strength_full">Full</string>
+    <string name="settings_test">Test vibration</string>
+    <string name="settings_test_about">Feel the current strength. If it buzzes rather than clicks, Off may feel better on this handheld.</string>
+    <string name="settings_not_available">Not available</string>
+    <string name="settings_no_motor_about">Android found no vibration motor in this device, so there is nothing to set.</string>
+
+    <!-- Screens -->
+    <string name="settings_second">Second screen</string>
+    <string name="settings_second_about">Auto uses both screens. Off keeps everything on one and leaves the other alone.</string>
+    <string name="settings_second_auto">Auto</string>
+    <string name="settings_refused_about">Android wouldn\'t open Loft on the second screen, so everything is on this one for now.</string>
+    <string name="settings_one_screen_about">This device has one screen, so Loft shows everything on it. A device with two uses both.</string>
+    <string name="settings_swap">Swap screens</string>
+    <string name="settings_swap_about">Trades what the two screens show. Press L3 and R3 together to do it from anywhere.</string>
+    <string name="settings_retry">Try the second screen</string>
+    <string name="settings_retry_about">Asks Android once more to open Loft on the second screen.</string>
+    <string name="settings_shows_stage">Art and details</string>
+    <string name="settings_shows_hands">Lists and controls</string>
+
+    <!-- Updates -->
+    <string name="settings_update">Loft version</string>
+    <string name="settings_update_about">See what is new, look for a newer version and install it.</string>
+    <string name="settings_auto_check">Check automatically</string>
+    <string name="settings_auto_check_about">Loft looks for a newer version when it opens. It never installs anything without asking you.</string>
+    <string name="settings_last_checked">Last checked %1$s</string>
+    <string name="settings_never_checked">Not checked yet</string>
+    <string name="settings_build">Build %1$s</string>
+
+    <!-- About -->
+    <string name="settings_version">Version</string>
+    <string name="settings_version_about">A calm home for the games on your handheld. Open this to see what is new.</string>
+    <string name="settings_credits">Credits and licences</string>
+    <string name="settings_credits_about">The fonts, icons and libraries Loft is built with, and the terms they come with.</string>
+    <string name="settings_privacy">Privacy</string>
+    <string name="settings_privacy_about">Loft has no analytics, no tracking and no ads.</string>
+    <string name="settings_reset">Reset settings</string>
+    <string name="settings_reset_about">Puts look, sound, vibration, screens and update settings back to how they started. Your home layout stays as it is.</string>
+    <string name="settings_reset_ask">Reset every setting?</string>
+    <string name="settings_keep">Keep them</string>
+    <string name="settings_keep_about">Leaves every setting as it is.</string>
+
+    <!-- Verbs for the button hints -->
+    <string name="settings_verb_test">Test</string>
+    <string name="settings_verb_swap">Swap</string>
+    <string name="settings_verb_retry">Try again</string>
+    <string name="settings_verb_reset">Reset</string>
+
+    <!-- Privacy page -->
+    <string name="privacy_none">Nothing is collected</string>
+    <string name="privacy_none_body">Loft has no analytics, no tracking and no ads. It has no account and never asks for one.</string>
+    <string name="privacy_network">When Loft goes online</string>
+    <string name="privacy_network_body">Loft contacts GitHub to look for a newer version and to download it when you ask. You can turn the automatic check off under Updates.</string>
+    <string name="privacy_device">What stays on your handheld</string>
+    <string name="privacy_device_body">Your settings and home layout are kept on this device, in Loft\'s own storage. If you back up your apps with Android, they are part of that backup.</string>
+
+    <!-- Credits page -->
+    <string name="credits_fonts">Fonts</string>
+    <string name="credits_fonts_body">Manrope, by The Manrope Project Authors.\nInter, by The Inter Project Authors.\nBoth under the SIL Open Font License 1.1.</string>
+    <string name="credits_icons">Icons</string>
+    <string name="credits_icons_body">Phosphor Icons, under the MIT License.\nThe wordmark and the controller buttons are drawn for Loft.</string>
+    <string name="credits_libraries">Libraries</string>
+    <string name="credits_libraries_body">AndroidX, Jetpack Compose, Kotlin, kotlinx.coroutines, kotlinx.serialization, Coil and OkHttp, all under the Apache License 2.0.</string>
+    <string name="licence_ofl">SIL Open Font License 1.1</string>
+    <string name="licence_mit">MIT License</string>
+    <string name="licence_apache">Apache License 2.0</string>
+
+    <!-- Licence texts are quoted word for word, so they are never translated. -->
+    <string name="licence_ofl_body" translatable="false">Copyright 2018 The Manrope Project Authors (https://github.com/googlefonts/manrope)\n\nCopyright 2020 The Inter Project Authors (https://github.com/rsms/inter)\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1. This license is copied below, and is also available with a FAQ at: https://scripts.sil.org/OFL\n\nPREAMBLE\n\nThe goals of the Open Font License (OFL) are to stimulate worldwide development of collaborative font projects, to support the font creation efforts of academic and linguistic communities, and to provide a free and open framework in which fonts may be shared and improved in partnership with others.\n\nThe OFL allows the licensed fonts to be used, studied, modified and redistributed freely as long as they are not sold by themselves. The fonts, including any derivative works, can be bundled, embedded, redistributed and/or sold with any software provided that any reserved names are not used by derivative works. The fonts and derivatives, however, cannot be released under any other type of license. The requirement for fonts to remain under this license does not apply to any document created using the fonts or their derivatives.\n\nDEFINITIONS\n\n\"Font Software\" refers to the set of files released by the Copyright Holder(s) under this license and clearly marked as such. This may include source files, build scripts and documentation.\n\n\"Reserved Font Name\" refers to any names specified as such after the copyright statement(s).\n\n\"Original Version\" refers to the collection of Font Software components as distributed by the Copyright Holder(s).\n\n\"Modified Version\" refers to any derivative made by adding to, deleting, or substituting -- in part or in whole -- any of the components of the Original Version, by changing formats or by porting the Font Software to a new environment.\n\n\"Author\" refers to any designer, engineer, programmer, technical writer or other person who contributed to the Font Software.\n\nPERMISSION &amp; CONDITIONS\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of the Font Software, to use, study, copy, merge, embed, modify, redistribute, and sell modified and unmodified copies of the Font Software, subject to the following conditions:\n\n1) Neither the Font Software nor any of its individual components, in Original or Modified Versions, may be sold by itself.\n\n2) Original or Modified Versions of the Font Software may be bundled, redistributed and/or sold with any software, provided that each copy contains the above copyright notice and this license. These can be included either as stand-alone text files, human-readable headers or in the appropriate machine-readable metadata fields within text or binary files as long as those fields can be easily viewed by the user.\n\n3) No Modified Version of the Font Software may use the Reserved Font Name(s) unless explicit written permission is granted by the corresponding Copyright Holder. This restriction only applies to the primary font name as presented to the users.\n\n4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font Software shall not be used to promote, endorse or advertise any Modified Version, except to acknowledge the contribution(s) of the Copyright Holder(s) and the Author(s) or with their explicit written permission.\n\n5) The Font Software, modified or unmodified, in part or in whole, must be distributed entirely under this license, and must not be distributed under any other license. The requirement for fonts to remain under this license does not apply to any document created using the Font Software.\n\nTERMINATION\n\nThis license becomes null and void if any of the above conditions are not met.\n\nDISCLAIMER\n\nTHE FONT SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.</string>
+    <string name="licence_mit_body" translatable="false">Copyright (c) 2023 Phosphor Icons\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</string>
+    <string name="licence_apache_body" translatable="false">Licensed under the Apache License, Version 2.0 (the \"License\"); you may not use this file except in compliance with the License. You may obtain a copy of the License at\n\nhttps://www.apache.org/licenses/LICENSE-2.0\n\nUnless required by applicable law or agreed to in writing, software distributed under the License is distributed on an \"AS IS\" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language governing permissions and limitations under the License.</string>
+</resources>
