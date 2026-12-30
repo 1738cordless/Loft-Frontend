@@ -2,6 +2,12 @@
 
 What changed for players, newest first.
 
+## 0.2.1
+
+- Dual screen works across both panels again instead of mirroring, and launching Loft from iiSU opens cleanly without stalling or pulling focus from an app on the other screen.
+- In-app updates now hand off directly to Android's system installer instead of opening a file manager.
+- Dual-screen devices now ask which screen to open an app on (Top or Bottom) by default, with a setting to always pick one screen or override individual tiles and platforms.
+
 ## 0.2.0
 
 - The outline is a little thicker, stretches as it travels and has two slowly turning colours. There is only ever one of it, and pages no longer show through each other.

@@ -57,3 +57,9 @@ Small, tall, wide and big, for every tile. The extra large size of 0.1.0 becomes
 
 ### Target API 36
 The newest Android version the build machine has installed. Library versions are pinned to match.
+
+### In-app updates use PackageInstaller.Session
+Implicit `ACTION_VIEW` intents for APK files are intercepted by OEM file managers on some handhelds. Streaming the verified APK into Android's `PackageInstaller.Session` invokes the system installer directly while keeping the same SHA-256, package and signer checks.
+
+### Dual-screen launch screen defaults to Ask
+On dual-screen handhelds, players switch between putting apps on the top or bottom screen depending on what they are doing. Loft defaults to asking which screen to open on, while letting players pick a fixed screen globally, per Home tile or per platform.
