@@ -34,6 +34,9 @@ data class LoftColors(
     val danger: Color,
     val scrim: Color,
 ) {
+    /** Empty grid cells sit directly on the sky, not on an opaque surface. */
+    val gridOutline get() = if (isLight) lerp(line, textSecondary, 0.24f) else line
+
     /** The outline borrows the colour of what it holds, deepened on white and lifted on black. */
     fun ringFor(hue: Color?): Color = when {
         hue == null -> focusRing

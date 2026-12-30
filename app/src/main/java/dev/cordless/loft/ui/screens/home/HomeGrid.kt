@@ -12,7 +12,7 @@ import dev.cordless.loft.ui.screens.home.shelves.Tile
 import dev.cordless.loft.ui.screens.home.shelves.TileSize
 import dev.cordless.loft.ui.screens.home.widgets.AppWidget
 
-/** One set of slots, even when the same page reflows from four columns to six. */
+/** Three continuous rows. Each four-column section keeps its original twelve saved slot IDs. */
 internal class HomeGrid(private val save: (GridLayout) -> Unit) {
     private var layout by mutableStateOf(GridLayout())
     private var source by mutableStateOf<Int?>(null)
@@ -57,17 +57,22 @@ internal class HomeGrid(private val save: (GridLayout) -> Unit) {
 
     fun goTo(page: Int) = focus(page * PER_PAGE + cursor % PER_PAGE)
 
-    fun step(action: PadAction, columns: Int): Boolean {
-        val cell = cursor % PER_PAGE
-        return when (action) {
-            PadAction.PrevPage -> goTo(page - 1)
-            PadAction.NextPage -> goTo(page + 1)
-            PadAction.Up -> cell >= columns && focus(cursor - columns)
-            PadAction.Down -> cell + columns < PER_PAGE && focus(cursor + columns)
-            PadAction.Left -> focus(cursor - 1 - if (cell % columns == 0) PER_PAGE - columns else 0)
-            PadAction.Right -> focus(cursor + 1 + if ((cell + 1) % columns == 0) PER_PAGE - columns else 0)
-            else -> false
-        }
+    val row get() = cursor % PER_PAGE / SECTION
+    val column get() = page * SECTION + cursor % SECTION
+
+    fun firstVisible(columns: Int) = (column - columns / 2).coerceIn(0, COLUMNS - columns)
+
+    /** A horizontal swipe changes the window, never the selected row or saved layout. */
+    fun panTarget(first: Int, columns: Int) = slot(first.coerceIn(0, COLUMNS - columns) + columns / 2, row)
+
+    fun step(action: PadAction): Boolean = when (action) {
+        PadAction.PrevPage -> goTo(page - 1)
+        PadAction.NextPage -> goTo(page + 1)
+        PadAction.Up -> row > 0 && focus(cursor - SECTION)
+        PadAction.Down -> row + 1 < ROWS && focus(cursor + SECTION)
+        PadAction.Left -> column > 0 && focus(slot(column - 1, row))
+        PadAction.Right -> column + 1 < COLUMNS && focus(slot(column + 1, row))
+        else -> false
     }
 
     private fun slotOf(app: AppRef) = layout.pins.entries.firstOrNull { it.value.app?.isSameApp(app) == true }?.key
@@ -125,10 +130,14 @@ internal class HomeGrid(private val save: (GridLayout) -> Unit) {
     }
 
     companion object {
-        const val PER_PAGE = 12
+        const val ROWS = 3
+        private const val SECTION = 4
         const val PAGES = 5
+        const val COLUMNS = PAGES * SECTION
+        private const val PER_PAGE = ROWS * SECTION
         private val SLOTS = 0 until PAGES * PER_PAGE
-        // Same twelve positions, reflowed on the panel that actually owns the grid.
-        fun columns(width: Int, height: Int) = if (height > 0 && width * 2 >= height * 3) 6 else 4
+
+        fun slot(column: Int, row: Int) = column / SECTION * PER_PAGE + row * SECTION + column % SECTION
+        fun columns(width: Int, height: Int) = if (height > 0 && width * 2 >= height * 3) 7 else SECTION
     }
 }

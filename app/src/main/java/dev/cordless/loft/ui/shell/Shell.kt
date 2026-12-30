@@ -176,13 +176,14 @@ private fun HandsPane(app: AppContainer) {
 @Composable
 private fun SinglePane(app: AppContainer) {
     val session = app.session
+    val stageShare = session.screen.singleStageShare
     CursorHost(Modifier.fillMaxSize()) {
         Backdrop(session.screen.tint, hingeBelow = true)
         Column(Modifier.fillMaxSize()) {
             CompositionLocalProvider(LocalStageInsets provides PaddingValues(top = Size.statusRow)) {
-                PlaceContent(session, Modifier.weight(0.42f)) { place -> session.screenAt(place).Stage(Modifier.fillMaxSize()) }
+                PlaceContent(session, Modifier.weight(stageShare)) { place -> session.screenAt(place).Stage(Modifier.fillMaxSize()) }
             }
-            HandsContent(session, Modifier.weight(0.58f).softBottom())
+            HandsContent(session, Modifier.weight(1f - stageShare).softBottom())
             BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = Size.marginHands, vertical = Space.x2)) {
                 val isTight = maxWidth < RoomForThree
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {

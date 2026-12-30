@@ -10,7 +10,8 @@ displays, and updates. Finding your games and starting them in your emulators co
 
 - **Two screens, one app.** Loft fills both displays and keeps them in step. Swap them at any time with L3 + R3 or from
   the menu. On a single screen, both halves share it.
-- **Home.** Choose any blank space to pin an installed app. Hold Open or touch and hold to move it. Tap a space or press Open
+- **Home.** Three rows scroll sideways. The wide display shows seven columns and the compact one four.
+  Choose any blank space to pin an installed app. Hold Open or touch and hold to move it. Tap a space or press Open
   to place, including on another pin to swap. Back cancels the move before placement. Start lets you switch to shelves.
 - **Platforms.** Press Start on the covers to choose Carousel, Cross (XMB) or Grid. Select changes one platform’s cover,
   colour and icon. The games shown for now are samples.
@@ -38,7 +39,7 @@ Loft needs Android 11 or newer. It installs beside your other apps and never cha
 | X | Same as Select; adds straight away in the list of apps |
 | Y | Swap displays on Home; favourite a game in Platforms |
 | L1 / R1 | Previous / next tab, or platform on its page |
-| L2 / R2 | Previous / next system or page |
+| L2 / R2 | Previous / next system or Home section |
 | Start | Settings and contextual controls, including the platform browser layout |
 | Select | Customize the selected item |
 | L3 + R3 | Swap screens |

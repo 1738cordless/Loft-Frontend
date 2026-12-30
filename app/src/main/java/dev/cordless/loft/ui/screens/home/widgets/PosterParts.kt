@@ -85,7 +85,7 @@ fun WordmarkPoster(line: String) {
         ) {
             Image(
                 painterResource(R.drawable.loft_wordmark), null,
-                Modifier.width(if (single) 104.dp else 208.dp).aspectRatio(WORDMARK_SHAPE),
+                Modifier.weight(1f, fill = false).width(if (single) 104.dp else 208.dp).aspectRatio(WORDMARK_SHAPE),
                 colorFilter = ColorFilter.tint(Loft.colors.textPrimary),
             )
             LoftText(line, Loft.type.body, Modifier.widthIn(max = LineWidth), Loft.colors.textSecondary, maxLines = 2, align = TextAlign.Center)

@@ -79,17 +79,17 @@ class HomeNavigationTest {
         val small = gridColumns(ScreenRoles(stageId = 0, handsId = 7), screens)
         val wide = gridColumns(ScreenRoles(stageId = 7, handsId = 0), screens)
         assertEquals(4, small)
-        assertEquals(6, wide)
+        assertEquals(7, wide)
         assertEquals(4, gridColumns(ScreenRoles(stageId = 7, handsId = null), screens))
-        assertEquals(6, gridColumns(ScreenRoles(stageId = 0, handsId = null), screens))
+        assertEquals(7, gridColumns(ScreenRoles(stageId = 0, handsId = null), screens))
         assertEquals(4, HomeGrid.columns(1240, 1080))
         assertEquals(4, HomeGrid.columns(1440, 1080))
         val grid = HomeGrid { error("A screen swap cannot save a layout") }
         grid.focus(5)
-        grid.step(PadAction.Down, wide)
-        assertEquals(11, grid.cursor)
-        grid.step(PadAction.Up, small)
-        assertEquals(7, grid.cursor)
+        grid.step(PadAction.Down)
+        assertEquals(9, grid.cursor)
+        grid.step(PadAction.Up)
+        assertEquals(5, grid.cursor)
         assertEquals(0, grid.page)
     }
 }

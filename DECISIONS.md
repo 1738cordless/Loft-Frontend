@@ -2,6 +2,10 @@
 
 One short entry per decision that would be expensive to change later.
 
+### Keep Home rows fixed when trading screens
+The saved 4×3 sections form one 20-column grid. The display controls the window, never the coordinates.
+A wide panel reveals seven columns and a compact panel four. A screen change never writes or migrates pins.
+
 ### Match navigation to the active panel and button profile
 Home uses the shape of the panel displaying the grid, not the display ID. Reflow preserves each pin, page and focus.
 Y on Home swaps displays, never a saved edit; Back cancels only a pending move. In the game library Y still marks a favourite.

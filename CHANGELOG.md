@@ -2,6 +2,12 @@
 
 What changed for players, newest first.
 
+## 0.2.7
+
+- Home keeps three rows on either display. Swapping screens reveals more columns without moving your apps between rows.
+- Move sideways or swipe through all 60 spaces. Triggers and the numbered strip jump by section.
+- Empty tiles show the backdrop and app icons fill their spaces. Saved positions and launch settings are unchanged.
+
 ## 0.2.6
 
 - Home and Platforms now sit in a bottom dock. Open Settings from Start. A numbered strip above Home replaces the dots.

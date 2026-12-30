@@ -5,7 +5,7 @@
     <string name="home_grid_add">Add an app</string>
     <string name="home_grid_open">Open · Hold to move</string>
     <string name="home_grid_cell">Empty space %1$d</string>
-    <string name="home_grid_page">Page %1$d of %2$d</string>
+    <string name="home_grid_page">Section %1$d of %2$d</string>
     <string name="home_grid_swap">Swap</string>
     <string name="home_grid_here">Move here</string>
     <string name="home_grid_move">Choose a space or swap places with another app.</string>

@@ -170,6 +170,9 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
             ?: state.focusedShelf?.let { Subject.AddTo(it.id, it.name.label) }
     }
 
+    // Reserve room for three touchable rows even when the poster shares this panel.
+    override val singleStageShare get() = if (grid.enabled) 0.375f else super.singleStageShare
+
     override val tint: Color?
         get() = when (val now = subject) {
             is Subject.OnShelf -> widgets.of(now.tile).tint(now.tile)
@@ -265,7 +268,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
 
     private fun onGrid(event: PadEvent): PadResult = when (event.action) {
         PadAction.Up, PadAction.Down, PadAction.Left, PadAction.Right, PadAction.PrevPage, PadAction.NextPage -> {
-            if (grid.step(event.action, gridColumns)) {
+            if (grid.step(event.action)) {
                 moment.refused = null
                 PadResult.Moved
             } else if (grid.moving) edgeInside(event) else PadResult.Edge
@@ -291,10 +294,14 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
     private fun gridActive() = state.isLoaded && grid.enabled && !picker.isOpen &&
         app.session.screen === this && !app.session.menuOpen
 
-    private fun touchPage(page: Int) {
+    private fun touchPage(page: Int) = browseGrid { grid.goTo(page) }
+
+    private fun panGrid(first: Int) = browseGrid { grid.focus(grid.panTarget(first, gridColumns)) }
+
+    private inline fun browseGrid(move: () -> Boolean) {
         if (!gridActive()) return
         app.session.focusContent()
-        if (grid.goTo(page)) {
+        if (move()) {
             moment.refused = null
             app.session.finish(PadResult.Moved)
         }
@@ -625,7 +632,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
                 if (adding) {
                     PickerView(picker, apps, active = picker.isOpen, pickerActions, Modifier.fillMaxSize(), appsOnly = grid.enabled)
                 } else if (grid.enabled) {
-                    HomeGridView(grid, widgets, gridColumns, ::touchGrid, ::touchPage)
+                    HomeGridView(grid, widgets, gridColumns, ::touchGrid, ::touchPage, ::panGrid)
                 } else {
                     ShelvesView(state, shelfActions, live, arriving?.id, Modifier.fillMaxSize())
                 }

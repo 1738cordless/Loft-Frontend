@@ -36,8 +36,8 @@ class HomeGridTest {
         grid.load(GridLayout(pins = mapOf(1 to a, 25 to b)))
         grid.focus(1)
         grid.lift()
-        grid.step(PadAction.NextPage, 4)
-        grid.step(PadAction.NextPage, 6)
+        grid.step(PadAction.NextPage)
+        grid.step(PadAction.NextPage)
         assertEquals(true, grid.swapping)
         assertEquals(b, grid.at(1))
         assertEquals(a, grid.at(25))
@@ -58,14 +58,63 @@ class HomeGridTest {
         grid.focus(7)
         grid.pin(a)
         grid.lift()
-        grid.step(PadAction.Right, 4)
+        grid.step(PadAction.Right)
         assertEquals(16, grid.cursor)
         grid.drop()
         assertEquals(mapOf(16 to a), saves.last().pins)
         grid.focus(59)
-        assertEquals(false, grid.step(PadAction.Right, 6))
-        assertEquals(false, grid.step(PadAction.Down, 6))
-        assertEquals(false, grid.step(PadAction.NextPage, 6))
+        assertEquals(false, grid.step(PadAction.Right))
+        assertEquals(false, grid.step(PadAction.Down))
+        assertEquals(false, grid.step(PadAction.NextPage))
+    }
+
+    @Test fun `three continuous rows keep every old slot across the two panel widths`() {
+        for (row in 0..2) {
+            grid.focus(row * 4)
+            for (column in 0..19) {
+                val expected = column / 4 * 12 + row * 4 + column % 4
+                assertEquals(expected, grid.cursor)
+                assertEquals(column < 19, grid.step(PadAction.Right))
+            }
+            for (column in 19 downTo 0) {
+                assertEquals(column / 4 * 12 + row * 4 + column % 4, grid.cursor)
+                assertEquals(column > 0, grid.step(PadAction.Left))
+            }
+        }
+        assertEquals(0, saves.size)
+    }
+
+    @Test fun `each view reveals the cursor at rest and every section stays reachable by swipe`() {
+        for (columns in listOf(4, 7)) {
+            for (slot in 0..59) {
+                grid.focus(slot)
+                val start = grid.firstVisible(columns)
+                assertEquals(true, start in 0..20 - columns)
+                assertEquals(true, grid.column in start until start + columns)
+                assertEquals(slot, HomeGrid.slot(grid.column, grid.row))
+                for (first in 0..20 - columns) {
+                    grid.focus(grid.panTarget(first, columns))
+                    assertEquals(first, grid.firstVisible(columns))
+                    assertEquals(slot % 12 / 4, grid.row)
+                }
+            }
+        }
+        assertEquals(0, saves.size)
+    }
+
+    @Test fun `a held pin crosses a section in its own row and cancels on either panel`() {
+        grid.focus(7)
+        grid.pin(a)
+        grid.lift()
+        grid.step(PadAction.Right)
+        assertEquals(16, grid.cursor)
+        grid.step(PadAction.Down)
+        assertEquals(20, grid.cursor)
+        assertEquals(false, grid.step(PadAction.Down))
+        grid.cancel()
+        assertEquals(7, grid.cursor)
+        assertEquals(a, grid.focused)
+        assertEquals(1, saves.size)
     }
 
     @Test fun `relocating from the picker keeps launch choice and component identity`() {
