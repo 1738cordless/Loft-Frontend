@@ -12,7 +12,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.pow
 import kotlin.random.Random
 
-/** Loft's sound map. Every file is a silent placeholder until the real set is recorded. */
+/** Loft's sound map: one short cue for each thing that can happen. Made by tools/build_sounds.py. */
 enum class SoundCue(@param:RawRes val file: Int) {
     Move(R.raw.move),
     Edge(R.raw.move_edge),
