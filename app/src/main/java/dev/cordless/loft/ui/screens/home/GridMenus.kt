@@ -52,7 +52,7 @@ internal class GridMenus(
             widget.verb(tile)?.let { verb ->
                 add(RowItem.Action(
                     "open", verb, widget.verbAbout(tile), R.drawable.ic_external, isFeature = true, hue = BoxHues.Play,
-                    art = { TileInBox(widget, tile) },
+                    art = { PictureInBox { size -> widget.Art(tile, size) } },
                 ) {
                     close()
                     widget.open(tile)

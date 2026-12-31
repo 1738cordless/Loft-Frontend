@@ -20,7 +20,7 @@
     <string name="menu_folder_about">Choose the folder that holds your platform folders.</string>
     <string name="menu_platform">Platform</string>
     <string name="menu_platform_about">Its art, emulator, colour and the look of its covers.</string>
-    <string name="menu_about_game">Cover</string>
+    <string name="menu_about_game">About</string>
     <string name="menu_details_about">File, region, discs and play time.</string>
     <string name="menu_art_about">Cover, icon, marquee and background.</string>
     <string name="menu_reset">Reset</string>
@@ -31,11 +31,14 @@
     <string name="menu_hide_yes_about">Bring it back any time under Hidden games.</string>
     <string name="menu_hide_no">Keep it</string>
     <string name="menu_hidden">Hidden games</string>
-    <string name="menu_hidden_about">Games you took off the lists. Open to bring one back.</string>
+    <string name="menu_hidden_short">Hidden</string>
+    <string name="menu_hidden_zero">None</string>
+    <string name="menu_hidden_about">Open to bring a game back.</string>
     <string name="menu_hidden_restore">Select to put it back on the shelf.</string>
     <string name="menu_hidden_none">Nothing is hidden</string>
     <string name="menu_hidden_none_about">Hide a game from its own page and it waits here.</string>
     <string name="menu_sheet_file">File</string>
+    <string name="menu_sheet_name">Name</string>
     <string name="menu_sheet_played">Played</string>
     <string name="menu_sheet_never">Not yet</string>
     <string name="menu_change">Change</string>
@@ -46,4 +49,8 @@
     <string name="menu_keep">Leave it</string>
     <string name="menu_replace">Replace it</string>
     <string name="menu_stop_ask">Stop getting art?</string>
+    <plurals name="menu_platforms">
+        <item quantity="one">%1$d platform</item>
+        <item quantity="other">%1$d platforms</item>
+    </plurals>
 </resources>

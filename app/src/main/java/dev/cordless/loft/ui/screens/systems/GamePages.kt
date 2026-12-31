@@ -215,7 +215,7 @@ internal class GamePages(private val app: AppContainer) {
                 word(R.string.menu_sheet_file),
                 listOf(
                     word(R.string.gp_scan) to word(R.string.gp_unconfirmed).takeIf { game.isUnconfirmed },
-                    word(R.string.gp_file) to rom.fileName,
+                    word(R.string.menu_sheet_name) to rom.fileName,
                     word(R.string.gp_folder) to rom.folders.joinToString(" / "),
                     word(R.string.gp_modified) to date(rom.modified),
                     word(R.string.gp_title_id) to rom.titleId.takeIf { rom.systemId == "switch" },
@@ -263,7 +263,7 @@ internal class GamePages(private val app: AppContainer) {
     private fun sheetPage(face: SheetFace, large: List<Pair<String, String>>, groups: List<FactGroup>, back: () -> Unit): MenuSpec {
         val reading = ReadingState()
         return MenuSpec(
-            face = { face }, onClosed = back,
+            face = { face }, onClosed = back, actsOnOpen = false,
             custom = { modifier, _ -> FactSheet(reading, large, groups, modifier) },
             onInput = { event -> reading.onPad(event).let { if (it == PadResult.Ignored && event.action.isDirection) PadResult.Edge else it } },
         ) { emptyList() }

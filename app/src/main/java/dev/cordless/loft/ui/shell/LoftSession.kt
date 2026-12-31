@@ -239,10 +239,11 @@ class LoftSession(private val app: AppContainer) {
         val verb = when {
             list.open != null -> R.string.hint_choose
             list.held != null -> R.string.hint_done
-            list.focused is RowItem.Action || list.focused is RowItem.Cards -> R.string.hint_select
+            list.focused == null || list.focused is RowItem.Action || list.focused is RowItem.Cards -> R.string.hint_select
             else -> R.string.hint_change
         }
-        add(Hint(PadButton.A, text(verb)) { app.focus.press(PadAction.Open) })
+        // A page that is only read has nothing to press.
+        if (list.focused != null || spec.actsOnOpen) add(Hint(PadButton.A, text(verb)) { app.focus.press(PadAction.Open) })
         add(Hint(PadButton.B, text(if (list.isBusy) R.string.hint_back else R.string.hint_close)) { app.focus.press(PadAction.Back) })
         if (spec.step != null && !list.isBusy) {
             val next = if (spec.hasTabs) PadButton.R2 to PadAction.NextPage else PadButton.R1 to PadAction.NextTab

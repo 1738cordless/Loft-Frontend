@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
@@ -32,7 +33,6 @@ import dev.cordless.loft.ui.screens.home.shelves.withShelfMoved
 import dev.cordless.loft.ui.screens.home.shelves.withoutShelf
 import dev.cordless.loft.ui.screens.home.shelves.withoutTile
 import dev.cordless.loft.ui.screens.home.widgets.HomeWidgets
-import dev.cordless.loft.ui.screens.home.widgets.LoftWidget
 import dev.cordless.loft.ui.theme.Space
 import dev.cordless.loft.ui.theme.SystemHues
 
@@ -69,7 +69,7 @@ class HomeMenus(
                     RowItem.Action(
                         "open", verb, tile?.let { widgets.of(it).verbAbout(it) } ?: text(R.string.home_add_about),
                         if (tile == null) R.drawable.ic_plus else R.drawable.ic_external, isFeature = true, hue = BoxHues.Play,
-                        art = tile?.let { { TileInBox(widgets.of(it), it) } },
+                        art = tile?.let { { PictureInBox { size -> widgets.of(it).Art(it, size) } } },
                     ) { closing { if (tile == null) openPicker() else widgets.of(tile).open(tile) } },
                 )
             }
@@ -215,10 +215,8 @@ class HomeMenus(
     }
 }
 
-/** A tile's own picture in the middle of a coloured box. */
+/** A picture in the middle of a coloured box, clear of the name on its lower edge. */
 @Composable
-internal fun TileInBox(widget: LoftWidget, tile: Tile) = Box(Modifier.fillMaxSize().padding(bottom = Space.x8), Alignment.Center) {
-    widget.Art(tile, InBox)
-}
+internal fun PictureInBox(art: @Composable (Dp) -> Unit) = Box(Modifier.fillMaxSize().padding(bottom = Space.x8), Alignment.Center) { art(InBox) }
 
 private val InBox = 104.dp

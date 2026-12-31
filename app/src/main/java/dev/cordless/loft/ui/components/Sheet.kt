@@ -68,6 +68,8 @@ class MenuSpec(
     val onClosed: () -> Unit = {},
     val custom: (@Composable (Modifier, (PadResult) -> Unit) -> Unit)? = null,
     val onInput: ((PadEvent) -> PadResult)? = null,
+    /** False for a drawn page that is only read, where A does nothing. */
+    val actsOnOpen: Boolean = true,
     columns: Int = PAGE_COLUMNS,
     rows: () -> List<RowItem>,
 ) {
@@ -125,8 +127,9 @@ fun Sheet(spec: MenuSpec, closing: Boolean, onGone: () -> Unit, onResult: (PadRe
             .drawBehind { drawRect(colors.scrim, alpha = SCRIM * dim.value) }
             .onTap { onDismiss() }
             // With one screen the hints stay in sight under the page.
-            .padding(start = PageMargin, end = PageMargin, top = PageMargin, bottom = if (single) Size.hintRow + PageMargin else PageMargin),
-        Alignment.Center,
+            .padding(start = PageMargin, end = PageMargin, top = PageMargin, bottom = if (single) Size.hintRow + PageMargin else 0.dp),
+        // The tray grows out of the lower edge of its screen, as the bars do.
+        if (single) Alignment.Center else Alignment.BottomCenter,
     ) {
         val tallest = maxHeight
         AnimatedContent(
@@ -147,7 +150,7 @@ fun Sheet(spec: MenuSpec, closing: Boolean, onGone: () -> Unit, onResult: (PadRe
             label = "sheet",
         ) { page ->
             CursorFollows {
-                Column(Modifier.fillMaxWidth().heightIn(max = tallest).pagePanel().clip(RoundedCornerShape(Radius.lg)).onTap { }) {
+                Column(Modifier.fillMaxWidth().heightIn(max = tallest).clip(if (single) RoundedCornerShape(Radius.lg) else TrayShape).pagePanel(growsFromEdge = !single).onTap { }) {
                     val face = page.faceNow()
                     SheetTitle(face, page, onResult)
                     val inside = PaddingValues(start = Space.x3, end = Space.x3, top = Space.x1, bottom = Space.x4)
@@ -180,18 +183,22 @@ private val TabSide = 36.dp
 
 /** The tray boxes lie in: the ground of the theme itself, so they stand out from it as they do from Home. */
 @Composable
-private fun Modifier.pagePanel(): Modifier {
+private fun Modifier.pagePanel(growsFromEdge: Boolean): Modifier {
     val colors = Loft.colors
-    return lifted(Radius.lg).drawBehind {
+    return drawBehind {
         val corner = CornerRadius(Radius.lg.toPx())
         val line = Size.rim.toPx()
-        drawRoundRect(colors.skyNear, cornerRadius = corner)
+        // Drawn longer than the screen, so no line runs along the edge it grows from.
+        val high = size.height + if (growsFromEdge) corner.x else 0f
+        drawRoundRect(colors.skyNear, size = DrawSize(size.width, high), cornerRadius = corner)
         drawRoundRect(
-            colors.edge, Offset(line / 2, line / 2), DrawSize(size.width - line, size.height - line),
+            colors.edge, Offset(line / 2, line / 2), DrawSize(size.width - line, high - line),
             CornerRadius(corner.x - line / 2), Stroke(line),
         )
     }
 }
+
+private val TrayShape = RoundedCornerShape(topStart = Radius.lg, topEnd = Radius.lg)
 
 @Composable
 private fun SheetTitle(face: SheetFace, page: MenuSpec, onResult: (PadResult) -> Unit) {

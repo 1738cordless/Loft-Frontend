@@ -74,8 +74,8 @@ internal class LibraryMenus(
     }
 
     private fun hiddenRow(systemId: String?) = RowItem.Action(
-        "hidden", text(R.string.menu_hidden), text(R.string.menu_hidden_about), R.drawable.ic_eye_off,
-        value = text(hidden.of(systemId).size.toString()), hue = BoxHues.Quiet,
+        "hidden", text(R.string.menu_hidden_short), text(R.string.menu_hidden_about), R.drawable.ic_eye_off,
+        value = hidden.of(systemId).size.let { if (it == 0) text(R.string.menu_hidden_zero) else text(it.toString()) }, hue = BoxHues.Quiet,
     ) { deeper { back -> hidden.open(systemId, back) } }
 
     /** Opens a page over the one on show, which comes back when it closes. */
@@ -146,7 +146,7 @@ internal class LibraryMenus(
                     pages.details(game.id, ::back)
                 })
                 if (state.level != Level.Detail) {
-                    add(RowItem.Action("about", text(R.string.menu_about_game), text(R.string.systems_about_game_about), R.drawable.ic_image, hue = BoxHues.Facts) {
+                    add(RowItem.Action("about", text(R.string.menu_about_game), text(R.string.systems_about_game_about), R.drawable.ic_disc, hue = BoxHues.Facts) {
                         if (state.game?.id == game.id) closing(state::openDetail) else PadResult.Edge
                     })
                 }

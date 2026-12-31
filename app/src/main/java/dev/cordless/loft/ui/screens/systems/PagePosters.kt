@@ -31,7 +31,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -215,7 +214,7 @@ private fun LibraryScene(state: LibraryState) = BoxWithConstraints(Modifier.fill
     val games = state.systems.sumOf { it.games.size }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         LoftText(pluralStringResource(R.plurals.systems_games, games, games), Loft.type.display)
-        LoftText(stringResource(R.string.place_systems) + "  " + state.systems.size, Loft.type.body, color = Loft.colors.textSecondary)
+        LoftText(pluralStringResource(R.plurals.menu_platforms, state.systems.size, state.systems.size), Loft.type.body, color = Loft.colors.textSecondary)
     }
 }
 

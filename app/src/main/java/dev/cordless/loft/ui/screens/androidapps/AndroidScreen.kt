@@ -27,6 +27,7 @@ import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.home.LaunchChooser
 import dev.cordless.loft.ui.screens.home.LaunchScreenPoster
+import dev.cordless.loft.ui.screens.home.PictureInBox
 import dev.cordless.loft.ui.screens.home.widgets.AppIcon
 import dev.cordless.loft.ui.screens.home.widgets.screenRow
 import dev.cordless.loft.ui.shell.LoftScreen
@@ -160,11 +161,11 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
             val choice = choices.value[item.key]
             val detected = item.detectedGroup(app.library.emulatorPackages)
             buildList {
-                add(RowItem.Action("launch", text(R.string.hint_open), text(item.ref.packageName), R.drawable.ic_play) {
+                add(RowItem.Action("launch", text(R.string.hint_open), icon = R.drawable.ic_play, isFeature = true, art = { PictureInBox { AppIcon(apps, item.ref, it) } }) {
                     app.session.closeMenu()
                     launch(item)
                 })
-                add(RowItem.Action("pin", text(R.string.pin_home), text(R.string.pin_about), R.drawable.ic_home) {
+                add(RowItem.Action("pin", text(R.string.pin_home), text(R.string.pin_about), R.drawable.ic_pin) {
                     app.session.pinApp(item.ref, choice.screen)
                 })
                 add(RowItem.Choice(

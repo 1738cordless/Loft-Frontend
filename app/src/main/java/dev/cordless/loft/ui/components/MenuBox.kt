@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size as DrawSize
@@ -58,7 +59,7 @@ internal object BoxSize {
 }
 
 /** Paper with a breath of a colour in it: what every box is made of until it is switched on. */
-internal fun LoftColors.boxFace(hue: Color): Color = if (isLight) lerp(bgRaised, hue, 0.05f) else lerp(surface, hue, 0.07f)
+internal fun LoftColors.boxFace(hue: Color): Color = if (isLight) lerp(bgRaised, hue, 0.06f) else lerp(surface, hue, 0.09f)
 
 /**
  * The block every box on a page is made of. At rest it is paper; [solid] fills it with its colour and
@@ -89,6 +90,16 @@ internal fun BoxBlock(
             .graphicsLayer { scaleX = press(); scaleY = scaleX }
             .lifted(radius)
             .puffy(face, colors, radius, if (solid) Size.rim else Size.edge)
+            .drawWithContent {
+                drawContent()
+                if (solid) return@drawWithContent
+                // A thin edge in its own colour is what tells one box from the next.
+                val line = Size.edge.toPx()
+                drawRoundRect(
+                    tone, Offset(line / 2, line / 2), DrawSize(size.width - line, size.height - line),
+                    CornerRadius(radius.toPx() - line / 2), Stroke(line), alpha = HUE_EDGE,
+                )
+            }
             .clip(RoundedCornerShape(radius))
             .then(if (crate) Modifier.turnedCrate(if (solid) Color.White else tone, if (solid) CRATE_ON_FACE else CRATE_ON_PAPER) else Modifier)
             .then(if (enabled && onTap != null) Modifier.onTap { onTap() } else Modifier),
@@ -104,6 +115,7 @@ private fun Modifier.turnedCrate(color: Color, strength: Float): Modifier = draw
     }
 }
 
+private const val HUE_EDGE = 0.4f
 private const val CRATE_TURN = -14f
 private const val CRATE_ON_PAPER = 0.055f
 private const val CRATE_ON_FACE = 0.1f
@@ -237,7 +249,7 @@ internal fun BoxScope.BoxFace(
             LoftText(if (valueFirst) value else name, if (cell.rows > 1) type.headline else type.label, color = nameColor, align = TextAlign.Center)
             LoftText(if (valueFirst) name else value, type.label, color = colors.textSecondary, align = TextAlign.Center)
         } else {
-            LoftText(name, if (pictured) type.label else type.body, color = nameColor, maxLines = if (pictured) 2 else 3, align = TextAlign.Center)
+            LoftText(name, if (cell.rows > 1) type.headline else if (pictured) type.label else type.body, color = nameColor, maxLines = if (pictured) 2 else 3, align = TextAlign.Center)
         }
     }
 }
