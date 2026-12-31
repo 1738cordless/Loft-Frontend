@@ -1,7 +1,8 @@
 package dev.cordless.loft.ui.screens.home
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -10,42 +11,56 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.zIndex
 import dev.cordless.loft.R
 import dev.cordless.loft.ui.components.LocalOnTouch
 import dev.cordless.loft.ui.components.LocalPadInUse
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftTile
+import dev.cordless.loft.ui.screens.home.shelves.Tile
+import dev.cordless.loft.ui.screens.home.shelves.TileSize
+import dev.cordless.loft.ui.screens.home.widgets.CornerMark
 import dev.cordless.loft.ui.screens.home.widgets.HomeWidgets
+import dev.cordless.loft.ui.screens.home.widgets.TileBox
+import dev.cordless.loft.ui.screens.home.widgets.artEdge
 import dev.cordless.loft.ui.shell.LocalHandsActive
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Radius
-import dev.cordless.loft.ui.theme.Shapes
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 import kotlin.math.abs
 import kotlin.math.roundToInt
+
+private const val POP_FROM = 0.6f
 
 @Composable
 internal fun HomeGridView(
@@ -62,6 +77,10 @@ internal fun HomeGridView(
     val touch = LocalOnTouch.current
     val start = grid.firstVisible(columns)
     val scroll = rememberLazyListState(initialFirstVisibleItemIndex = start)
+    // Where each pin was drawn last, so one that changes place can be seen going there.
+    val stood = remember { HashMap<String, Int>() }
+    val carrying = animateFloatAsState(if (grid.moving) 1f else 0f, Motion.base(), label = "carrying")
+    DisposableEffect(grid) { onDispose(grid::settled) }
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         // Round once in pixels so the final column fits exactly, including at fractional densities.
         val density = LocalDensity.current
@@ -111,9 +130,19 @@ internal fun HomeGridView(
             },
         ) {
             items(HomeGrid.COLUMNS) { column ->
-                Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                // Whatever has focus is drawn over its neighbours, also on its way from one to the next.
+                Column(Modifier.zIndex(if (grid.column == column) 1f else 0f), Arrangement.spacedBy(gap)) {
                     repeat(HomeGrid.ROWS) { row ->
-                        GridCell(grid, HomeGrid.slot(column, row), widgets, edge, onCell)
+                        val slot = HomeGrid.slot(column, row)
+                        Box(Modifier.zIndex(if (grid.cursor == slot) 1f else 0f).size(edge)) {
+                            EmptyCell(grid, slot, { carrying.value }, onCell)
+                            grid.at(slot)?.let { tile ->
+                                val way = stood[tile.id]?.takeIf { it != slot }?.let { grid.travel(it, slot, columns) }
+                                SideEffect { stood[tile.id] = slot }
+                                PinnedTile(grid, slot, tile, widgets, edge, way?.let { it * stride.toFloat() }, { carrying.value }, onCell)
+                            }
+                            grid.removed?.takeIf { it.first == slot }?.let { (_, tile) -> LeavingTile(tile, widgets, edge, grid::settled) }
+                        }
                     }
                 }
             }
@@ -121,41 +150,113 @@ internal fun HomeGridView(
     }
 }
 
+private fun boxFor(edge: Dp) = TileBox(TileSize.Small, edge, edge, isCompact = false)
+
+/** One pin. It slides to a new place, grows into an empty one, and steps back while another is being carried. */
 @Composable
-private fun GridCell(grid: HomeGrid, slot: Int, widgets: HomeWidgets, edge: Dp, onCell: (Int, Boolean) -> Unit) {
-    val colors = Loft.colors
-    val active = LocalHandsActive.current
-    val tile = grid.at(slot)
-    val focused = active && grid.cursor == slot
-    val label = tile?.app?.label ?: tile?.game?.title ?: stringResource(R.string.home_grid_cell, slot + 1)
+private fun PinnedTile(
+    grid: HomeGrid, slot: Int, tile: Tile, widgets: HomeWidgets, edge: Dp, cameFrom: Offset?, carrying: () -> Float, onCell: (Int, Boolean) -> Unit,
+) {
+    val reduced = Loft.reduceMotion
+    val focused = LocalHandsActive.current && grid.cursor == slot
+    val widget = widgets.of(tile)
+    val label = tile.app?.label ?: tile.game?.title.orEmpty()
+    val away = remember(tile.id) { Animatable(cameFrom?.takeUnless { reduced } ?: Offset.Zero, Offset.VectorConverter) }
+    val size = remember(tile.id) { Animatable(if (grid.added == tile.id && !reduced) POP_FROM else 1f) }
+    LaunchedEffect(tile.id) { away.animateTo(Offset.Zero, Motion.focus()) }
+    LaunchedEffect(tile.id) {
+        if (size.value < 1f) size.animateTo(1f, Motion.land())
+        if (grid.added == tile.id) grid.settled()
+    }
+    val held = focused && grid.moving
     LoftTile(
         focused = focused,
         onTap = { onCell(slot, false) },
-        modifier = Modifier.size(edge).semantics { contentDescription = label },
-        onLongPress = if (tile != null && !grid.moving) { { onCell(slot, true) } } else null,
-        radius = Radius.md,
-        hue = tile?.let { widgets.of(it).tint(it) },
-        solid = false,
-    ) {
-        if (tile == null) {
-            val lit = focused && LocalPadInUse.current
-            Box(
-                Modifier.fillMaxSize()
-                    .then(if (lit) Modifier.background(colors.surfaceFocused) else Modifier)
-                    .border(Size.hairline, colors.gridOutline, Shapes.md),
-            )
-        } else {
-            Box(Modifier.fillMaxSize(), Alignment.Center) {
-                widgets.of(tile).Art(tile, edge)
+        modifier = Modifier
+            .size(edge)
+            .graphicsLayer {
+                translationX = away.value.x
+                translationY = away.value.y
+                val aside = if (held) 1f else 1f - (1f - Motion.EDIT_SCALE) * carrying()
+                scaleX = size.value * aside
+                scaleY = size.value * aside
+                alpha = ((size.value - POP_FROM) / (1f - POP_FROM)).coerceIn(0f, 1f)
             }
-            if (focused && grid.moving) {
-                Box(
-                    Modifier.align(Alignment.BottomEnd).padding(Space.x1)
-                        .size(Space.x8).background(colors.surfaceFocused, CircleShape),
-                    Alignment.Center,
-                ) {
-                    LoftIcon(if (grid.swapping) R.drawable.ic_swap else R.drawable.ic_move, tint = colors.focusRing)
+            .semantics { contentDescription = label },
+        onLongPress = if (!grid.moving) { { onCell(slot, true) } } else null,
+        radius = Radius.md,
+        hue = widget.tint(tile),
+    ) {
+        Box(Modifier.fillMaxSize().artEdge(Radius.md)) { widget.Content(tile, boxFor(edge), live = false) }
+        if (held) {
+            CornerMark(if (grid.swapping) R.drawable.ic_swap else R.drawable.ic_move, Alignment.BottomEnd)
+        }
+    }
+}
+
+/** What was taken off shrinks away from where it stood. */
+@Composable
+private fun LeavingTile(tile: Tile, widgets: HomeWidgets, edge: Dp, onGone: () -> Unit) {
+    val left = remember(tile.id) { Animatable(1f) }
+    val reduced = Loft.reduceMotion
+    LaunchedEffect(tile.id) {
+        if (!reduced) left.animateTo(0f, Motion.exit())
+        onGone()
+    }
+    Box(
+        Modifier.size(edge).graphicsLayer {
+            val s = POP_FROM + (1f - POP_FROM) * left.value
+            scaleX = s
+            scaleY = s
+            alpha = left.value
+        }.clip(RoundedCornerShape(Radius.md)),
+    ) { widgets.of(tile).Content(tile, boxFor(edge), live = false) }
+}
+
+/**
+ * A space with nothing in it: one small faint mark, so the screen stays calm. It opens up into a clear
+ * place while something is being carried, and shows a quiet plus when it has focus.
+ */
+@Composable
+private fun EmptyCell(grid: HomeGrid, slot: Int, carrying: () -> Float, onCell: (Int, Boolean) -> Unit) {
+    val colors = Loft.colors
+    val isEmpty = grid.at(slot) == null
+    val focused = isEmpty && LocalHandsActive.current && grid.cursor == slot
+    val lit = focused && LocalPadInUse.current
+    val shown = animateFloatAsState(if (lit) 1f else 0f, Motion.fast(), label = "empty space")
+    val label = stringResource(R.string.home_grid_cell, slot + 1)
+    val face = colors.bgRaised
+    val line = colors.gridOutline
+    val mark = colors.textMuted
+    if (!isEmpty) return
+    LoftTile(
+        focused = focused, onTap = { onCell(slot, false) }, radius = Radius.md, solid = false,
+        modifier = Modifier.fillMaxSize().semantics { contentDescription = label },
+    ) {
+        Box(
+            Modifier.fillMaxSize().drawBehind {
+                val open = carrying()
+                val on = shown.value
+                val corner = CornerRadius(Radius.md.toPx())
+                val fill = maxOf(on, open * 0.4f)
+                if (fill > 0f) drawRoundRect(face, cornerRadius = corner, alpha = fill * 0.8f)
+                if (open > 0f) {
+                    val width = Size.edge.toPx()
+                    drawRoundRect(
+                        line, Offset(width / 2, width / 2), androidx.compose.ui.geometry.Size(size.width - width, size.height - width),
+                        corner, Stroke(width), alpha = open,
+                    )
                 }
+                val dot = Size.dot.toPx()
+                drawRoundRect(
+                    mark, Offset(center.x - dot / 2, center.y - dot / 2), androidx.compose.ui.geometry.Size(dot, dot),
+                    CornerRadius(Size.rim.toPx()), alpha = 0.28f * (1f - on) * (1f - open),
+                )
+            },
+            Alignment.Center,
+        ) {
+            if (lit && !grid.moving) {
+                LoftIcon(R.drawable.ic_plus, Modifier.graphicsLayer { alpha = shown.value }, Space.x8, mark)
             }
         }
     }

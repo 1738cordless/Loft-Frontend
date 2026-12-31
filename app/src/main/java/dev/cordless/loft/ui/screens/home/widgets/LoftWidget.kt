@@ -7,7 +7,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import dev.cordless.loft.core.input.PadResult
-import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.text
@@ -54,9 +53,6 @@ interface LoftWidget {
     fun name(tile: Tile): UiText = text(title)
     fun tint(tile: Tile): Color? = hue
 
-    /** The colour of the tile itself. Only the smallest are coloured all over, because they hold no words. */
-    fun face(tile: Tile): Color? = if (tile.size == TileSize.Small) hue else null
-
     /** The verb for A, or null when the widget only has options. */
     fun verb(tile: Tile): UiText?
 
@@ -69,11 +65,15 @@ interface LoftWidget {
 
     /** What it looks like at the size of an icon, beside its name. */
     @Composable
-    fun Art(tile: Tile, size: Dp) = IconPlate(icon, tint(tile) ?: hue, size)
+    fun Art(tile: Tile, size: Dp) = MarkTile(icon, tint(tile) ?: hue, size)
 
-    /** [live] is true while the widget may animate. */
+    /** Fills the whole tile, edge to edge. [live] is true while the widget may animate. */
     @Composable
     fun Content(tile: Tile, box: TileBox, live: Boolean)
+
+    /** What covers the whole stage behind the poster. */
+    @Composable
+    fun Ground(tile: Tile) = MarkWash(tint(tile) ?: hue, icon)
 
     /** What the stage shows while the tile is focused. */
     @Composable

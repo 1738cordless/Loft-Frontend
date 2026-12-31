@@ -27,6 +27,7 @@ import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.home.LaunchChooser
 import dev.cordless.loft.ui.screens.home.LaunchScreenPoster
+import dev.cordless.loft.ui.screens.home.pageStep
 import dev.cordless.loft.ui.screens.home.widgets.AppIcon
 import dev.cordless.loft.ui.screens.home.widgets.screenRow
 import dev.cordless.loft.ui.shell.LoftScreen
@@ -43,10 +44,11 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
     )
     private var ready by mutableStateOf(false)
     private var group by mutableStateOf(AppGroup.Apps)
-    private var inside by mutableStateOf(false)
+    private var onTabs by mutableStateOf(false)
     private val cursors = mutableStateMapOf<AppGroup, AppCursor>()
     private var columns = 1
-    private var launching = false
+    private var rowsInView = 1
+    private var launching by mutableStateOf(false)
     private var failure by mutableStateOf<Int?>(null)
 
     init {
@@ -61,15 +63,18 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
     }
     private val items get() = groups?.get(group).orEmpty()
     private val index by derivedStateOf { (cursors[group] ?: AppCursor()).index(items) }
-    private val selected get() = if (inside) items.getOrNull(index) else null
-    private val empty get() = inside && groups != null && items.isEmpty()
+    private val loading get() = groups == null
+
+    /** An empty category has nothing to hold the outline, so its tab does. */
+    private val atTabs get() = onTabs || (!loading && items.isEmpty())
+    private val selected get() = if (atTabs) null else items.getOrNull(index)
     override val openHoldTarget get() = selected?.let { "android:${it.key}" }
-    override val mayGoFast get() = inside
+    override val mayGoFast get() = !atTabs
     override val tint get() = selected?.let { apps.tintOf(it.ref) } ?: group.hue
     override val hints: List<Hint>
         get() = buildList {
-            if (!inside || selected != null || empty) {
-                add(Hint(PadButton.A, text(if (empty) R.string.android_categories else R.string.hint_open)) { app.focus.press(PadAction.Open) })
+            if (selected != null || items.isNotEmpty()) {
+                add(Hint(PadButton.A, text(R.string.hint_open)) { app.focus.press(PadAction.Open) })
             }
             if (selected != null) {
                 add(Hint(PadButton.X, text(R.string.android_options)) { app.focus.press(PadAction.Options) })
@@ -78,42 +83,67 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
         }
 
     override fun onLeave() {
-        inside = false
+        onTabs = false
         failure = null
     }
 
     override fun onPad(event: PadEvent): PadResult {
         val action = event.action
-        if (action.isDirection) {
-            val next = if (inside) gridStep(index, items.size, columns, action)
-            else gridStep(group.ordinal, AppGroup.entries.size, AppGroup.entries.size, action)
-            if (next == null) return PadResult.Edge
-            failure = null
-            if (inside) rememberSlot(next) else group = AppGroup.entries[next]
-            return PadResult.Moved
-        }
+        if (action.isDirection) return if (atTabs) moveOnTabs(action) else moveOnGrid(action)
         if (event.isRepeat) return PadResult.Quiet
         return when (action) {
+            // Past the last category L and R go on to the next place, as they do everywhere else.
+            PadAction.PrevTab -> if (stepGroup(-1)) PadResult.TabChanged else PadResult.Ignored
+            PadAction.NextTab -> if (stepGroup(1)) PadResult.TabChanged else PadResult.Ignored
+            PadAction.PrevPage -> page(-1)
+            PadAction.NextPage -> page(1)
             PadAction.Open -> when {
-                !inside -> {
-                    inside = true
-                    rememberSlot(index)
-                    PadResult.Opened
-                }
-                empty -> leaveGroup()
+                atTabs -> moveOnTabs(PadAction.Down)
                 event.isHold -> app.session.openDetails()
                 else -> selected?.let(::launch) ?: PadResult.Quiet
             }
             PadAction.Options, PadAction.Sort -> app.session.openDetails()
-            PadAction.Back -> if (inside) leaveGroup() else PadResult.Ignored
             else -> PadResult.Ignored
         }
     }
 
-    private fun leaveGroup(): PadResult {
-        inside = false
+    private fun moveOnGrid(action: PadAction): PadResult {
+        val next = gridStep(index, items.size, columns, action)
         failure = null
-        return PadResult.WentBack
+        when {
+            next != null -> rememberSlot(next)
+            action == PadAction.Up && index >= 0 -> onTabs = true
+            else -> return PadResult.Edge
+        }
+        return PadResult.Moved
+    }
+
+    private fun moveOnTabs(action: PadAction): PadResult = when (action) {
+        PadAction.Left, PadAction.Right -> {
+            onTabs = true
+            if (stepGroup(if (action == PadAction.Left) -1 else 1)) PadResult.TabChanged else PadResult.Edge
+        }
+        PadAction.Down -> if (items.isEmpty()) PadResult.Edge else {
+            onTabs = false
+            PadResult.Moved
+        }
+        else -> PadResult.Edge
+    }
+
+    private fun stepGroup(by: Int): Boolean = AppGroup.entries.getOrNull(group.ordinal + by)?.let(::show) == true
+
+    private fun show(target: AppGroup): Boolean {
+        if (group == target) return false
+        group = target
+        failure = null
+        return true
+    }
+
+    private fun page(by: Int): PadResult {
+        if (atTabs || items.isEmpty()) return PadResult.Edge
+        val target = pageStep(index, items.size, columns, rowsInView, by) ?: return PadResult.Edge
+        rememberSlot(target)
+        return PadResult.Moved
     }
 
     private fun rememberSlot(slot: Int) {
@@ -128,7 +158,8 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
 
     private fun touchItem(item: InstalledApp, options: Boolean) {
         val slot = items.indexOfFirst { it.key == item.key }
-        if (!inside || slot < 0) return
+        if (slot < 0) return
+        onTabs = false
         rememberSlot(slot)
         tap(if (options) PadAction.Options else PadAction.Open)
     }
@@ -149,7 +180,7 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
             poster = { row ->
                 if (asking || row == "screen") {
                     LaunchScreenPoster(row, hue) { size -> AppIcon(apps, item.ref, size) }
-                } else AppIcon(apps, item.ref, Size.feature)
+                } else AppIcon(apps, item.ref, Size.feature * 2)
             },
         )
     }
@@ -226,20 +257,23 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
 
     @Composable
     override fun Stage(modifier: Modifier) {
-        AndroidStage(modifier, apps, group, groups?.get(group), selected, failure, groups == null)
+        val subject = selected?.let { AndroidSubject.App(it, failure) } ?: AndroidSubject.Category(group, loading, items.isEmpty())
+        AndroidStage(subject, apps, launching, modifier)
     }
 
     @Composable
-    override fun Hands(modifier: Modifier) {
-        if (inside) {
-            AppGrid(modifier, apps, group, items, groups == null, index,
-                onColumns = { columns = it }, onBack = { tap(PadAction.Back) },
-                onScrollFocus = ::rememberSlot, onItem = ::touchItem)
-        } else {
-            GroupStrip(modifier, group, groups) {
-                group = it
-                tap(PadAction.Open)
-            }
-        }
-    }
+    override fun Hands(modifier: Modifier) = AndroidHands(
+        apps, group, groups, if (atTabs) -1 else index, atTabs, modifier,
+        onGroup = { target ->
+            app.session.focusContent()
+            onTabs = false
+            if (show(target)) app.session.finish(PadResult.TabChanged)
+        },
+        onFit = { across, down ->
+            columns = across
+            rowsInView = down
+        },
+        onTouchRest = ::rememberSlot,
+        onItem = ::touchItem,
+    )
 }

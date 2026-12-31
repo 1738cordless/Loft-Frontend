@@ -3,6 +3,9 @@ package dev.cordless.loft.ui.screens.home.picker
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.launch.AppRef
 import dev.cordless.loft.core.launch.InstalledApp
+import dev.cordless.loft.data.catalog.Game
+import dev.cordless.loft.data.catalog.SystemDef
+import dev.cordless.loft.data.catalog.SystemEntry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -71,5 +74,55 @@ class PickerStateTest {
         assertFalse(picker.show(PickerSection.Widgets))
         picker.show(PickerSection.Apps)
         assertEquals(5, picker.focus)
+    }
+
+    private fun platform(id: String, games: Int) = SystemEntry(
+        SystemDef(id, id, id, emptyList(), emptyList(), coverAspect = 1f), List(games) { Game("$id$it", id, "Game $it") }, isSample = false,
+    )
+
+    private var platforms = listOf(platform("nes", 3), platform("gba", 0), platform("psx", 1))
+    private val forGrid = PickerState(emptyList(), { platforms }) { installed }.apply {
+        open("grid", preferApps = true, forGrid = true)
+        columns = 2
+        rowsInView = 2
+    }
+
+    @Test
+    fun `the grid gets apps and every platform with games, and L and R stop at the ends`() {
+        assertEquals(listOf(null, "nes", "psx"), forGrid.tabs.map { it.systemId })
+        assertFalse(forGrid.stepTab(-1))
+        assertTrue(forGrid.stepTab(1))
+        forGrid.focusOn(2)
+        assertEquals("nes2", forGrid.focusedGame?.id)
+        assertNull(forGrid.focusedApp)
+        assertTrue(forGrid.stepTab(1))
+        assertEquals("psx0", forGrid.focusedGame?.id)
+        assertFalse(forGrid.stepTab(1))
+    }
+
+    @Test
+    fun `up from the first row reaches the tabs and down comes back`() {
+        installed = apps(6)
+        forGrid.focusOn(1)
+        assertTrue(forGrid.step(PadAction.Up))
+        assertTrue(forGrid.onTabs)
+        assertTrue(forGrid.step(PadAction.Right))
+        assertEquals("nes", forGrid.tab.systemId)
+        assertTrue(forGrid.onTabs)
+        assertFalse(forGrid.step(PadAction.Up))
+        assertTrue(forGrid.step(PadAction.Down))
+        assertFalse(forGrid.onTabs)
+        assertEquals("nes0", forGrid.focusedGame?.id)
+    }
+
+    @Test
+    fun `it opens again on the tab the last thing came from`() {
+        forGrid.stepTab(1)
+        forGrid.close()
+        forGrid.open("grid", preferApps = true, forGrid = true)
+        assertEquals("nes", forGrid.tab.systemId)
+        // The platform is gone, so the first tab takes over.
+        platforms = emptyList()
+        assertEquals(PickerSection.Apps, forGrid.section)
     }
 }

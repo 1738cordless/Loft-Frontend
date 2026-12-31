@@ -39,8 +39,6 @@ class PictureWidget(private val store: PictureStore, private val choose: (Tile) 
     override val firstSize = TileSize.Large
     override val hue = SystemHues[6]
 
-    override fun face(tile: Tile) = if (tile.picture == null) super.face(tile) else null
-
     override fun state(tile: Tile): WidgetState = when {
         store.isBusy(tile.id) -> WidgetState.Loading
         else -> when (store.problemOf(tile.id)) {
@@ -82,9 +80,7 @@ class PictureWidget(private val store: PictureStore, private val choose: (Tile) 
                     with(density) { box.width.roundToPx() }, with(density) { box.height.roundToPx() },
                     fill = true,
                 ) { store.report(tile.id, PictureProblem.Unreadable) }
-                PictureView(
-                    picture, live, Modifier.fillMaxSize().padding(Size.rim).clip(RoundedCornerShape(Radius.lg - Size.rim)),
-                )
+                PictureView(picture, live, Modifier.fillMaxSize().artEdge(Radius.lg))
             }
         }
     }
@@ -95,9 +91,13 @@ class PictureWidget(private val store: PictureStore, private val choose: (Tile) 
         val px = with(LocalDensity.current) { size.roundToPx() }
         PictureView(
             rememberPicture(store, name, px, px, fill = true) { }, playing = false,
-            Modifier.size(size).lifted(Radius.sm).clip(RoundedCornerShape(Radius.sm)),
+            Modifier.size(size).clip(RoundedCornerShape(blockRadius(size))),
         )
     }
+
+    /** Its own picture says more than a wash would. */
+    @Composable
+    override fun Ground(tile: Tile) = if (state(tile) is WidgetState.Ready) StageWash(hue) else MarkWash(hue, icon)
 
     /** The picture itself, whole and as large as it can be without going soft. */
     @Composable

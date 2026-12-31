@@ -33,8 +33,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -54,6 +52,7 @@ import dev.cordless.loft.ui.components.domino
 import dev.cordless.loft.ui.components.rememberEntrance
 import dev.cordless.loft.ui.components.softTop
 import dev.cordless.loft.ui.components.takeTurns
+import dev.cordless.loft.ui.screens.home.widgets.CornerMark
 import dev.cordless.loft.ui.screens.home.widgets.TileBox
 import dev.cordless.loft.ui.shell.LocalHandsActive
 import dev.cordless.loft.ui.shell.LocalSingleScreen
@@ -73,8 +72,7 @@ class ShelfActions(
     /** Where the focused tile is, so its menu can grow from it. */
     val onFocusPlaced: (LayoutCoordinates) -> Unit,
     val playing: (visible: List<Tile>) -> Set<String>,
-    /** The colour of the tile, and the colour of the outline around it. Null means plain. */
-    val face: (Tile) -> Color?,
+    /** The colour a tile lends to the ring that answers its landing. */
     val hue: (Tile) -> Color?,
     val content: @Composable (tile: Tile, box: TileBox, live: Boolean) -> Unit,
 )
@@ -231,7 +229,6 @@ private fun StandingTile(
         onLongPress = { actions.onLongPress(shelfId, slot.id) },
         radius = Radius.lg,
         focusScale = metrics.focusScale(slot.size),
-        face = tile?.let(actions.face),
         hue = tile?.let(actions.hue),
         solid = tile != null,
         modifier = Modifier
@@ -283,30 +280,20 @@ private fun StandingTile(
                 if (tile == null) AddTile(box, focused) else actions.content(tile, box, isLive)
             }
         }
-        if (isHeld) HeldBadge(Modifier.align(Alignment.TopEnd))
+        if (isHeld) CornerMark(R.drawable.ic_move, Alignment.TopEnd)
     }
 }
 
-/** An open place at the end of the shelf: an outline until focus fills it. */
+/** An open place at the end of the shelf: a faint block with a quiet plus until focus fills it. */
 @Composable
 private fun AddTile(box: TileBox, focused: Boolean) {
     val colors = Loft.colors
-    val fill by animateFloatAsState(if (focused) 1f else 0.45f, Motion.fast(), label = "add fill")
+    val fill by animateFloatAsState(if (focused) 1f else 0.35f, Motion.fast(), label = "add fill")
     val tone by animateColorAsState(if (focused) colors.focusRing else colors.textMuted, Motion.fast(), label = "add")
     Box(
         Modifier.fillMaxSize().drawBehind {
-            val stroke = Size.hairline.toPx() * 2
-            val dash = Space.x2.toPx()
             val round = CornerRadius(Radius.lg.toPx())
             drawRoundRect(colors.bgRaised, cornerRadius = round, alpha = fill)
-            drawRoundRect(
-                tone,
-                topLeft = Offset(stroke / 2, stroke / 2),
-                size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke),
-                cornerRadius = round,
-                style = Stroke(stroke, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash))),
-                alpha = 0.6f,
-            )
         },
         Alignment.Center,
     ) {
@@ -321,14 +308,5 @@ private fun AddTile(box: TileBox, focused: Boolean) {
                 LoftText(stringResource(R.string.home_add), Loft.type.label, color = tone)
             }
         }
-    }
-}
-
-/** Marks the tile in the player's hands. */
-@Composable
-private fun HeldBadge(modifier: Modifier) {
-    val back = Loft.colors.accent
-    Box(modifier.padding(Space.x2).size(Space.x8).drawBehind { drawCircle(back) }, Alignment.Center) {
-        LoftIcon(R.drawable.ic_move, size = Size.iconSm, tint = Color.White)
     }
 }
