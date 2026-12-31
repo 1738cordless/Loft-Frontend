@@ -4,6 +4,8 @@ import androidx.compose.ui.graphics.Color
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.data.browse.collectionOf
+import dev.cordless.loft.data.browse.isGroup
 import dev.cordless.loft.data.catalog.SystemMark
 import dev.cordless.loft.data.scrape.ArtworkTarget
 import dev.cordless.loft.ui.components.BoxHues
@@ -47,6 +49,7 @@ internal class LibraryMenus(
     fun subjectRows(): List<RowItem> = buildList {
         if (state.loading != Loading.Ready) return@buildList
         val id = if (state.collectionScope == CollectionScope.Platforms) null else state.system?.system?.id
+        add(RowItem.Header("tab library", text(R.string.menu_tab_library), R.drawable.ic_folder, isTab = true))
         add(RowItem.Action(
             "folder", text(R.string.menu_folder), text(R.string.menu_folder_about), R.drawable.ic_folder, hue = BoxHues.Files,
         ) { leaving { app.library.setup.open(false) } })
@@ -61,7 +64,7 @@ internal class LibraryMenus(
         add(RowItem.Action(
             "download", text(R.string.menu_get_art), text(R.string.menu_get_art_about), R.drawable.ic_download,
             hue = BoxHues.Art, span = BoxSpan.Wide,
-        ) { deeper { back -> getArt(id, back) } })
+        ) { deeper { back -> getArt(id?.takeUnless(::isGroup), back) } })
         add(RowItem.Action(
             "import", text(R.string.menu_import_art), text(R.string.menu_import_art_about), R.drawable.ic_image, hue = BoxHues.Art,
         ) { leaving(app.session.artwork::importFolder) })
@@ -155,9 +158,8 @@ internal class LibraryMenus(
                     })
                 }
                 add(open("hide", R.string.menu_hide, R.string.menu_hide_about, R.drawable.ic_eye_off, BoxHues.Quiet) { hidden.ask(game, ::back) })
-                add(RowItem.Action("customize", text(R.string.menu_platform), text(R.string.menu_platform_about), dressed.mark.icon, hue = hue) {
-                    app.session.openMenu(platformPage(onClosed = ::back) ?: return@Action PadResult.Edge)
-                    PadResult.Opened
+                add(RowItem.Action("groups", text(R.string.group_kinds), text(R.string.group_add_about), R.drawable.ic_shelf, hue = BoxHues.Look) {
+                    app.session.groups.choose(game, ::back)
                 })
             }
         }
@@ -190,7 +192,7 @@ internal class LibraryMenus(
         val system = state.system?.system ?: return null
         val dress = state.dressOf(system)
         return SheetFace(
-            text(system.shortName), text(R.string.systems_platform), dress.hue,
+            text(system.shortName), text(if (isGroup(system.id)) R.string.group_kind else R.string.systems_platform), dress.hue,
             poster = { row -> WithCoverPictures(pictures) { PlatformPoster(row, state, preview) } }, fillsStage = true,
         )
     }
@@ -199,8 +201,9 @@ internal class LibraryMenus(
         val saved = state.prefs.of(id)
         val system = state.entry(id)?.system ?: return emptyList()
         val dress = state.dressOf(system)
+        val marks = if (isGroup(id)) SystemMark.entries else SystemMark.ofPlatforms
         return buildList {
-            add(RowItem.Header("tab platform", text(R.string.menu_tab_platform), dress.mark.icon, isTab = true))
+            add(RowItem.Header("tab platform", text(if (isGroup(id)) R.string.group_kind else R.string.menu_tab_platform), dress.mark.icon, isTab = true))
             add(RowItem.Action(
                 "art", text(R.string.systems_artwork), text(R.string.menu_art_about), R.drawable.ic_art, isFeature = true, hue = BoxHues.Art,
                 art = { WithCoverPictures(pictures) { PlatformArt(system, dress) } },
@@ -208,7 +211,7 @@ internal class LibraryMenus(
             if (system.emulators.isNotEmpty()) add(RowItem.Action(
                 "emulator", text(R.string.gp_launch), text(R.string.control_system_emulator), R.drawable.ic_controller, hue = BoxHues.Play,
             ) { deeper { back -> pages.launchWith(system, null, back) } })
-            add(
+            if (!isGroup(id)) add(
                 RowItem.Choice(
                     "screen", text(R.string.systems_play_on), text(R.string.systems_play_on_about), R.drawable.ic_monitor,
                     options = listOf(text(R.string.systems_play_default)) + PlatformScreen.entries.map { text(it.label) },
@@ -217,10 +220,10 @@ internal class LibraryMenus(
                     state.editSystem(id) { it.copy(playOn = if (index == 0) null else PlatformScreen.entries[index - 1]) }
                 },
             )
-            add(RowItem.Action(
+            if (!isGroup(id)) add(RowItem.Action(
                 "batch", text(R.string.menu_get_art), text(R.string.find_system_help), R.drawable.ic_download, hue = BoxHues.Art,
             ) { deeper { back -> getArt(id, back) } })
-            add(hiddenRow(id))
+            if (!isGroup(id)) add(hiddenRow(id))
             add(
                 RowItem.Choice(
                     "hue", text(R.string.systems_colour), text(R.string.systems_colour_about), R.drawable.ic_palette,
@@ -231,9 +234,9 @@ internal class LibraryMenus(
             add(
                 RowItem.Choice(
                     "mark", text(R.string.systems_mark), text(R.string.systems_mark_about), dress.mark.icon,
-                    options = SystemMark.entries.map { text(it.label) }, marks = SystemMark.entries.map { OptionMark.Icon(it.icon) },
-                    selected = dress.mark.ordinal, hue = dress.hue,
-                ) { index -> state.editSystem(id) { it.copy(mark = SystemMark.entries[index]) } },
+                    options = marks.map { text(it.label) }, marks = marks.map { OptionMark.Icon(it.icon) },
+                    selected = marks.indexOf(dress.mark).coerceAtLeast(0), hue = dress.hue,
+                ) { index -> state.editSystem(id) { it.copy(mark = marks[index]) } },
             )
             add(
                 RowItem.Choice(
@@ -247,6 +250,10 @@ internal class LibraryMenus(
                     },
                 ),
             )
+            collectionOf(id)?.let { own ->
+                val page = app.session.menu
+                addAll(app.session.groups.rows(own, here = { page?.let(app.session::openMenu) }, gone = { }))
+            }
             add(
                 RowItem.Action("reset", text(R.string.menu_reset), text(R.string.systems_reset_about), R.drawable.ic_reset, isDanger = true) {
                     state.editSystem(id) { SystemPrefs(favourites = it.favourites) }
@@ -275,14 +282,14 @@ internal class LibraryMenus(
         val view = if (systemId == null) state.shelfView else state.gamesView(systemId)
         fun change(edit: (ShelfLook) -> ShelfLook) =
             if (systemId == null) state.edit { it.copy(shelf = edit(it.shelf)) } else state.editSystem(systemId) { it.copy(look = edit(it.look)) }
-        return listOf(
+        return listOfNotNull(
             RowItem.Choice(
                 start + "view", text(R.string.menu_layout), text(R.string.systems_view_about), view.icon,
                 options = LibraryView.entries.map { text(it.label) },
                 marks = LibraryView.entries.map { layoutMark(it, look.sizeFraction, look.gap) },
                 selected = view.ordinal, hue = BoxHues.Look, span = BoxSpan.Big,
             ) { index -> state.chooseView(systemId, LibraryView.entries[index]) },
-            sortRow(systemId),
+            if (systemId == null || !isGroup(systemId)) sortRow(systemId) else null,
             RowItem.Slider(
                 start + "size", text(R.string.systems_size), text(R.string.systems_size_about), R.drawable.ic_resize,
                 steps = ShelfLook.SIZE_STEPS, value = look.size.coerceIn(0, ShelfLook.SIZE_STEPS), hue = BoxHues.Look,
@@ -305,6 +312,10 @@ internal class LibraryMenus(
                 start + "background", text(R.string.menu_background), text(R.string.control_background_help), R.drawable.ic_image,
                 isOn = look.background, hue = BoxHues.Screen,
             ) { on -> change { it.copy(background = on) } },
+            if (systemId != null) null else RowItem.Toggle(
+                start + "groups", text(R.string.group_show), text(R.string.group_show_about), R.drawable.ic_shelf,
+                isOn = state.prefs.groups, hue = BoxHues.Look,
+            ) { on -> state.edit { it.copy(groups = on) } },
         )
     }
 

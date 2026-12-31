@@ -90,7 +90,9 @@ private fun LibraryState.lookOf(subject: Subject): ShelfLook =
 
 private fun subjectOf(state: LibraryState): Subject? {
     val systemId = state.system?.system?.id ?: return null
-    return Subject(systemId, if (state.level == Level.Systems) null else state.game(systemId)?.id)
+    // A game stands on the paper of its own platform, whichever shelf it was found on.
+    val game = if (state.level == Level.Systems) null else state.game(systemId)
+    return Subject(game?.systemId ?: systemId, game?.id)
 }
 
 /** The ones a single press to the side would show. */
@@ -101,7 +103,7 @@ private fun neighboursOf(state: LibraryState): List<Subject> {
     val systemId = state.system?.system?.id ?: return emptyList()
     val games = state.games(systemId)
     val at = state.gameIndex(systemId)
-    return listOf(1, -1).mapNotNull { games.getOrNull(at + it) }.map { Subject(systemId, it.id) }
+    return listOf(1, -1).mapNotNull { games.getOrNull(at + it) }.map { Subject(it.systemId, it.id) }
 }
 
 /** The pictures of one subject. They are swapped together, and only once both have been read. */

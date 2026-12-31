@@ -179,8 +179,9 @@ internal fun gameItems(
 ): ShelfItems {
     val games = state.games(systemId)
     val system = state.entry(systemId)?.system
-    val mark = system?.let { state.dressOf(it).mark } ?: SystemMark.Controller
-    val hue = state.hueOf(systemId)
+    // On a shelf that gathers games each one keeps the colour and the mark of its own platform.
+    fun platformOf(index: Int) = state.platformOf(systemId, games[index])
+    fun hueOf(index: Int) = state.hueOf(platformOf(index)?.id ?: systemId)
     return ShelfItems(
         name = "games/$systemId",
         group = GAMES,
@@ -190,14 +191,15 @@ internal fun gameItems(
         idOf = { games[it].id },
         titleOf = { games[it].title },
         onFocus = { actions.dragToGame(systemId, games[it].id) },
-        onTap = { actions.tapGame(games[it]) },
-        onHold = { actions.holdGame(games[it]) },
+        onTap = { actions.tapGame(systemId, games[it]) },
+        onHold = { actions.holdGame(systemId, games[it]) },
         onColumns = onColumns,
-        hueOf = { hue },
+        hueOf = ::hueOf,
         shapeOf = { rememberArt(games[it].id, GameArt).firstOrNull()?.aspect },
     ) { index, size ->
         val game = games[index]
-        GameCover(game, system?.shortName.orEmpty(), hue, size, mark = mark)
+        val platform = platformOf(index)
+        GameCover(game, platform?.shortName.orEmpty(), hueOf(index), size, mark = platform?.let { state.dressOf(it).mark } ?: SystemMark.Controller)
         if (state.isFavourite(game)) FavouriteBadge()
     }
 }

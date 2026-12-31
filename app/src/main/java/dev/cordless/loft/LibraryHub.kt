@@ -14,12 +14,19 @@ import dev.cordless.loft.core.play.readEmulators
 import dev.cordless.loft.core.settings.JsonStore
 import dev.cordless.loft.core.storage.documentUri
 import dev.cordless.loft.data.browse.AddedGames
+import dev.cordless.loft.data.browse.FAVOURITES_GROUP
+import dev.cordless.loft.data.browse.GameFacts
+import dev.cordless.loft.data.browse.GameGroup
 import dev.cordless.loft.data.browse.LibraryBrowser
 import dev.cordless.loft.data.browse.LibraryMarks
+import dev.cordless.loft.data.browse.RECENT_GROUP
+import dev.cordless.loft.data.browse.groupsOf
 import dev.cordless.loft.data.catalog.CatalogParser
 import dev.cordless.loft.data.catalog.CatalogResult
+import dev.cordless.loft.data.catalog.Game
 import dev.cordless.loft.data.catalog.SystemDef
 import dev.cordless.loft.data.catalog.SystemEntry
+import dev.cordless.loft.data.catalog.SystemMark
 import dev.cordless.loft.data.emulators.EmulatorSet
 import dev.cordless.loft.data.emulators.extensionOf
 import dev.cordless.loft.data.library.GameIndex
@@ -122,6 +129,26 @@ internal class LibraryHub(private val app: AppContainer) {
         val all = catalog.await()
         LibrarySnapshot(current?.entriesFor(all, hidden).orEmpty(), current?.moves.orEmpty(), all.isEmpty())
     }.flowOn(Dispatchers.Default).stateIn(app.io, SharingStarted.Eagerly, null)
+
+    /** Favourites, what was played last and the player's own collections, as shelves like any platform. */
+    val groups = combine(index, plays.history, marks.state, added.state) { current, history, said, new ->
+        groupsOf(current?.games.orEmpty(), GameFacts(history, said, new)).map { group ->
+            SystemEntry(shelfFor(group), group.games.map { Game(it.id, it.systemId, it.title) }, isSample = false)
+        }
+    }.distinctUntilChanged().flowOn(Dispatchers.Default).stateIn(app.io, SharingStarted.Eagerly, emptyList())
+
+    private fun shelfFor(group: GameGroup): SystemDef {
+        val name = group.name ?: context.getString(if (group.id == FAVOURITES_GROUP) R.string.group_favourites else R.string.group_recent)
+        return SystemDef(
+            group.id, name, if (group.id == RECENT_GROUP) context.getString(R.string.group_recent_short) else name,
+            folders = emptyList(), extensions = emptyList(), coverAspect = MIXED_SHAPE,
+            mark = when (group.id) {
+                FAVOURITES_GROUP -> SystemMark.Star
+                RECENT_GROUP -> SystemMark.Clock
+                else -> SystemMark.Shelf
+            },
+        )
+    }
 
     /** Where a system is in the catalog. Its colour goes by that. */
     fun placeOf(systemId: String): Int? = places[systemId]
@@ -244,5 +271,8 @@ internal class LibraryHub(private val app: AppContainer) {
 
     private companion object {
         const val APP_FILE = "app"
+
+        /** Between the tall and the square boxes that stand side by side on a shelf with games from everywhere. */
+        const val MIXED_SHAPE = 0.8f
     }
 }

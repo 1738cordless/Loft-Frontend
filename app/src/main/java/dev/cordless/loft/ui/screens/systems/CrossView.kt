@@ -120,7 +120,6 @@ private fun HangingGames(
     val games = state.games(systemId)
     if (games.isEmpty()) return
     val focus = state.gameIndex(systemId)
-    val hue = state.hueOf(systemId)
     val gap = state.prefs.of(systemId).look.gap
     val aspect = rememberShelfAspect(entry.system.coverAspect, games)
     val density = LocalDensity.current
@@ -150,9 +149,10 @@ private fun HangingGames(
             fadeLine = 0.dp,
         ) { index ->
             val game = games[index]
+            val platform = state.platformOf(systemId, game) ?: entry.system
             HangingGame(
-                game, fitted(DpSize(metrics.rowCover * aspect, metrics.rowCover), rememberArt(game.id, GameArt).firstOrNull()?.aspect), hue,
-                state.dressOf(entry.system).mark, focused = onGames && index == focus, favourite = state.isFavourite(game), actions,
+                systemId, game, fitted(DpSize(metrics.rowCover * aspect, metrics.rowCover), rememberArt(game.id, GameArt).firstOrNull()?.aspect),
+                state.hueOf(platform.id), state.dressOf(platform).mark, focused = onGames && index == focus, favourite = state.isFavourite(game), actions,
             )
         }
     }
@@ -160,6 +160,7 @@ private fun HangingGames(
 
 @Composable
 private fun HangingGame(
+    shelfId: String,
     game: Game,
     cover: DpSize,
     hue: androidx.compose.ui.graphics.Color,
@@ -178,7 +179,7 @@ private fun HangingGame(
             .fillMaxSize()
             .focusTarget(focused, Radius.md, scale = 1f, hue)
             .drawBehind { drawRoundRect(fill, cornerRadius = CornerRadius(Radius.md.toPx())) }
-            .onTap(onLongPress = { actions.holdGame(game) }) { actions.tapGame(game) }
+            .onTap(onLongPress = { actions.holdGame(shelfId, game) }) { actions.tapGame(shelfId, game) }
             .padding(horizontal = Space.x1),
         Arrangement.spacedBy(Space.x3),
         Alignment.CenterVertically,

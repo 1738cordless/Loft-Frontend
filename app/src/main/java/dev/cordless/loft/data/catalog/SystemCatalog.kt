@@ -17,6 +17,14 @@ enum class SystemMark {
     @SerialName("controller") Controller,
     @SerialName("disc") Disc,
     @SerialName("handheld") Handheld,
+    @SerialName("star") Star,
+    @SerialName("clock") Clock,
+    @SerialName("shelf") Shelf;
+
+    companion object {
+        /** The ones a platform can wear. The others stand for shelves that gather games from several platforms. */
+        val ofPlatforms = listOf(Controller, Disc, Handheld)
+    }
 }
 
 /** One entry of systems.json. Folder names follow the common layout, so existing game folders work unchanged. */

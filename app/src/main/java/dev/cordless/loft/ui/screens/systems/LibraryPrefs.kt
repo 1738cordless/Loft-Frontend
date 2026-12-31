@@ -93,6 +93,8 @@ data class LibraryPrefs(
     val shelf: ShelfLook = ShelfLook(),
     val sort: SystemSort = SystemSort.Maker,
     val perSystem: Map<String, SystemPrefs> = emptyMap(),
+    /** Whether favourites, what was played last and the player's collections stand in front of the platforms. */
+    val groups: Boolean = true,
 ) {
     val shelfView: LibraryView get() = shelf.view ?: LibraryView.Grid
 

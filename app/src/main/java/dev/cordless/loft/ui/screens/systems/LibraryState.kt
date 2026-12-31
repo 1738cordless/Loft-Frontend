@@ -11,6 +11,9 @@ import androidx.compose.ui.graphics.Color
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.input.RepeatTimings
+import dev.cordless.loft.data.browse.FAVOURITES_GROUP
+import dev.cordless.loft.data.browse.RECENT_GROUP
+import dev.cordless.loft.data.browse.isGroup
 import dev.cordless.loft.data.catalog.Game
 import dev.cordless.loft.data.catalog.NaturalOrder
 import dev.cordless.loft.data.catalog.SystemDef
@@ -41,6 +44,9 @@ internal class LibraryState(
         private set
     private var entries by mutableStateOf<List<SystemEntry>>(emptyList())
 
+    /** Shelves that gather games from several platforms. They stand in front, in the order they came. */
+    private var groups by mutableStateOf<List<SystemEntry>>(emptyList())
+
     var level by mutableStateOf(Level.Systems)
         private set
     private var focusedSystemId by mutableStateOf("")
@@ -63,13 +69,15 @@ internal class LibraryState(
         private set
     private var pressedAt = 0L
 
-    val systems: List<SystemEntry> by derivedStateOf {
+    /** The platforms alone, sorted. */
+    val platforms: List<SystemEntry> by derivedStateOf {
         when (prefs.sort) {
             SystemSort.Maker -> entries
             SystemSort.Name -> entries.sortedWith(compareBy(NaturalOrder) { it.system.name })
             SystemSort.MostGames -> entries.sortedByDescending { it.games.size }
         }
     }
+    val systems: List<SystemEntry> by derivedStateOf { if (prefs.groups) groups + platforms else platforms }
     val systemIndex: Int by derivedStateOf {
         systems.indexOfFirst { it.system.id == focusedSystemId }.coerceAtLeast(0)
     }
@@ -79,10 +87,19 @@ internal class LibraryState(
 
     private val shelves = HashMap<String, Shelf>()
 
-    fun entry(systemId: String): SystemEntry? = entries.firstOrNull { it.system.id == systemId }
+    fun entry(systemId: String): SystemEntry? = (if (isGroup(systemId)) groups else entries).firstOrNull { it.system.id == systemId }
+
+    /** The platform a game on shelf [systemId] belongs to: the shelf itself, except on one that gathers games. */
+    fun platformOf(systemId: String, game: Game): SystemDef? =
+        (if (isGroup(systemId)) entry(game.systemId) else entry(systemId))?.system
 
     /** The same in setup, and whatever else is in the library, so each system keeps its colour. */
-    fun lookIndexOf(systemId: String): Int = placeOf(systemId) ?: entries.indexOfFirst { it.system.id == systemId }.coerceAtLeast(0)
+    fun lookIndexOf(systemId: String): Int = when {
+        systemId == FAVOURITES_GROUP -> FAVOURITES_HUE
+        systemId == RECENT_GROUP -> RECENT_HUE
+        isGroup(systemId) -> systemId.takeLastWhile(Char::isDigit).toIntOrNull() ?: 0
+        else -> placeOf(systemId) ?: entries.indexOfFirst { it.system.id == systemId }.coerceAtLeast(0)
+    }
 
     /** How a system is dressed: its colour, its mark and, if the player chose one, its picture. */
     fun dressOf(system: SystemDef): SystemDress {
@@ -133,7 +150,12 @@ internal class LibraryState(
         this.entries = entries.filter { it.games.isNotEmpty() }
         prefs = saved
         val kept = entry(oldSystem) != null
-        focusedSystemId = if (kept) oldSystem else systems.getOrNull(minOf(oldIndex, systems.lastIndex))?.system?.id.orEmpty()
+        focusedSystemId = when {
+            kept -> oldSystem
+            // The first time, the outline starts on a platform. What stands in front of it is one step away.
+            oldSystem.isEmpty() -> platforms.firstOrNull()?.system?.id.orEmpty()
+            else -> systems.getOrNull(minOf(oldIndex, systems.lastIndex))?.system?.id.orEmpty()
+        }
         openSystemId = focusedSystemId
         if (!kept) {
             level = Level.Systems
@@ -152,6 +174,31 @@ internal class LibraryState(
         column = null
         badge = null
         loading = Loading.Ready
+    }
+
+    /** A favourite taken away or a game just played changes these alone, so the platforms are left as they are. */
+    fun loadGroups(next: List<SystemEntry>) {
+        val shelf = focusedSystemId.takeIf(::isGroup)
+        val oldIndex = systemIndex
+        val oldGame = shelf?.let { game(it)?.id }
+        val oldPosition = if (oldGame == null) 0 else gameIndex(shelf)
+        groups = next
+        if (shelf == null) return
+        val left = entry(shelf)?.games.orEmpty()
+        when {
+            left.isEmpty() -> {
+                focusedSystemId = systems.getOrNull(minOf(oldIndex, systems.lastIndex))?.system?.id.orEmpty()
+                level = Level.Systems
+                stayInCross = false
+                column = null
+            }
+            oldGame != null && left.none { it.id == oldGame } -> {
+                focusedGameIds[shelf] = left[minOf(oldPosition, left.lastIndex)].id
+                if (level == Level.Detail) level = Level.Games
+                column = null
+            }
+            oldGame != null -> focusedGameIds[shelf] = oldGame
+        }
     }
 
     fun catalogFailed() { loading = Loading.Failed }
@@ -304,10 +351,11 @@ internal class LibraryState(
     }
 
     fun toggleFavourite(): PadResult {
-        val game = game?.takeIf { level != Level.Systems } ?: return PadResult.Ignored
+        val shelf = system?.system?.id?.takeIf { level != Level.Systems } ?: return PadResult.Ignored
+        val game = game ?: return PadResult.Ignored
         val add = !isFavourite(game)
         // Pins focus to this game before the list may be put in a new order.
-        focusGame(game.systemId, game.id)
+        focusGame(shelf, game.id)
         if (onFavourite != null) {
             onFavourite(game.id, add)
         } else {
@@ -321,7 +369,7 @@ internal class LibraryState(
         badge = when (level) {
             Level.Systems -> if (prefs.sort == SystemSort.Name) mark(systems, systemIndex) { it.system.name } else null
             Level.Games -> system?.system?.id?.let { id ->
-                val byName = prefs.of(id).sort != GameSort.FavouritesFirst
+                val byName = !isGroup(id) && prefs.of(id).sort != GameSort.FavouritesFirst
                 if (byName) mark(games(id), gameIndex(id)) { it.title } else null
             }
             Level.Detail -> null
@@ -337,7 +385,11 @@ internal class LibraryState(
             val saved = prefs.of(systemId)
             saved.sort to if (saved.sort == GameSort.FavouritesFirst) (liveFavourites ?: saved.favourites) else emptySet()
         }
-        val games = derivedStateOf { sorted(entry(systemId)?.games.orEmpty(), order.value.first, order.value.second) }
+        val games = derivedStateOf {
+            val all = entry(systemId)?.games.orEmpty()
+            // What gathers games already has its own order: played last, or the one the player gave it.
+            if (isGroup(systemId)) all else sorted(all, order.value.first, order.value.second)
+        }
         val focus = derivedStateOf {
             val wanted = focusedGameIds[systemId]
             games.value.indexOfFirst { it.id == wanted }.coerceAtLeast(0)
@@ -356,6 +408,8 @@ internal class LibraryState(
 
     companion object {
         const val LONG_LIST = 40
+        private const val FAVOURITES_HUE = 4
+        private const val RECENT_HUE = 5
         private val holdBeforeBadge = RepeatTimings().fastAfter
     }
 }

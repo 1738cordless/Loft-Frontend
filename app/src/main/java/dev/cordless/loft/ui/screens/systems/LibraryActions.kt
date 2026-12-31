@@ -31,13 +31,13 @@ internal class LibraryActions(
         finish(menus.openPlatform())
     }
 
-    fun tapGame(game: Game) {
-        state.enterGame(game.systemId, game.id)
+    fun tapGame(shelfId: String, game: Game) {
+        state.enterGame(shelfId, game.id)
         finish(app.session.playGame(game.id))
     }
 
-    fun holdGame(game: Game) {
-        state.enterGame(game.systemId, game.id)
+    fun holdGame(shelfId: String, game: Game) {
+        state.enterGame(shelfId, game.id)
         finish(menus.openGame())
     }
 

@@ -1,5 +1,8 @@
 package dev.cordless.loft.ui.screens.systems
 
+import dev.cordless.loft.data.catalog.SystemEntry
+import dev.cordless.loft.data.catalog.Game
+import dev.cordless.loft.data.browse.FAVOURITES_GROUP
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.data.catalog.SampleLibrary
@@ -299,5 +302,32 @@ class LibraryStateTest {
         state.load(emptyList(), LibraryPrefs())
         assertEquals(Loading.Ready, state.loading)
         assertEquals(PadResult.Edge, state.press(PadAction.Down))
+    }
+
+    private fun group(id: String, vararg games: Game) = SystemEntry(def(id, id), games.toList(), isSample = false)
+
+    @Test
+    fun `collections stand in front but the outline starts on a platform`() {
+        val state = library()
+        val shared = state.entry("b")!!.games.first()
+        state.loadGroups(listOf(group(FAVOURITES_GROUP, shared)))
+        assertEquals("c", state.system?.system?.id)
+        assertEquals(FAVOURITES_GROUP, state.systems.first().system.id)
+        assertEquals("b", state.platformOf(FAVOURITES_GROUP, shared)?.id)
+        state.edit { it.copy(groups = false) }
+        assertEquals("c", state.systems.first().system.id)
+    }
+
+    @Test
+    fun `taking the last game off an open collection leads back to the shelves`() {
+        val state = library()
+        val games = state.entry("b")!!.games.take(2)
+        state.loadGroups(listOf(group(FAVOURITES_GROUP, *games.toTypedArray())))
+        state.enterGame(FAVOURITES_GROUP, games[1].id)
+        state.loadGroups(listOf(group(FAVOURITES_GROUP, games[0])))
+        assertEquals(games[0].id, state.game?.id)
+        state.loadGroups(emptyList())
+        assertEquals(Level.Systems, state.level)
+        assertEquals("c", state.system?.system?.id)
     }
 }

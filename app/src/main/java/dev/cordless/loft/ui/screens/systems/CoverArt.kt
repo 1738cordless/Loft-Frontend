@@ -59,6 +59,9 @@ internal val SystemMark.icon
         SystemMark.Controller -> R.drawable.ic_controller
         SystemMark.Disc -> R.drawable.ic_disc
         SystemMark.Handheld -> R.drawable.ic_handheld
+        SystemMark.Star -> R.drawable.ic_star
+        SystemMark.Clock -> R.drawable.ic_clock
+        SystemMark.Shelf -> R.drawable.ic_shelf
     }
 
 /** A platform, filled to the edge: the player's own picture, else downloaded art, else Loft's drawn face. */

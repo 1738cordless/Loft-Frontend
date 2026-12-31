@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -45,8 +46,10 @@ import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.OptionMark
 import dev.cordless.loft.ui.components.TakeTurns
+import dev.cordless.loft.ui.screens.home.widgets.GameLook
 import dev.cordless.loft.ui.screens.home.widgets.PictureStore
 import dev.cordless.loft.ui.screens.home.widgets.PictureView
+import dev.cordless.loft.ui.screens.home.widgets.lookOf
 import dev.cordless.loft.ui.screens.home.widgets.rememberPicture
 import dev.cordless.loft.ui.shell.LocalStageInsets
 import dev.cordless.loft.ui.theme.Loft
@@ -89,7 +92,25 @@ internal fun PlatformArt(system: SystemDef, dress: SystemDress) {
 
 /** A game on the stage: its background from edge to edge and its marquee, or its name while there is none. */
 @Composable
-internal fun GameScene(gameId: String, title: String, line: String) = ArtScene(gameId, title, line)
+internal fun GameScene(gameId: String, title: String, line: String) {
+    val library = LocalContext.current.loft.library
+    val systemId = library.index.collectAsState().value?.game(gameId)?.systemId
+    // Without a background the page keeps the paper of the platform the player came from.
+    if (systemId != null && !hasArt(gameId, MediaKind.Hero)) PlatformPaper(library.lookOf(systemId), seedOf(systemId))
+    ArtScene(gameId, title, line)
+}
+
+@Composable
+private fun PlatformPaper(look: GameLook, seed: Int) {
+    val dark = !Loft.colors.isLight
+    val print = painterResource(look.icon)
+    Box(
+        Modifier.fillMaxSize().drawBehind {
+            drawRect(facePaper(look.hue, dark))
+            markPattern(print, patternInk(look.hue, dark), seed)
+        },
+    )
+}
 
 @Composable
 internal fun ArtScene(
@@ -205,10 +226,10 @@ internal fun PlatformPoster(rowId: String?, state: LibraryState, actions: Librar
 /** Start on the shelf of platforms: the library in one line. */
 @Composable
 private fun LibraryScene(state: LibraryState) = Box(Modifier.fillMaxSize().padding(LocalStageInsets.current), Alignment.Center) {
-    val games = state.systems.sumOf { it.games.size }
+    val games = state.platforms.sumOf { it.games.size }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         LoftText(pluralStringResource(R.plurals.systems_games, games, games), Loft.type.display)
-        LoftText(pluralStringResource(R.plurals.menu_platforms, state.systems.size, state.systems.size), Loft.type.body, color = Loft.colors.textSecondary)
+        LoftText(pluralStringResource(R.plurals.menu_platforms, state.platforms.size, state.platforms.size), Loft.type.body, color = Loft.colors.textSecondary)
     }
 }
 

@@ -70,6 +70,10 @@ class MenuSpec(
     val onInput: ((PadEvent) -> PadResult)? = null,
     /** False for a drawn page that is only read, where A does nothing. */
     val actsOnOpen: Boolean = true,
+    /** What the buttons do here, when a drawn page listens to them itself. */
+    val hints: (() -> List<Hint>)? = null,
+    /** False for a page that needs the room and says by itself what it is. */
+    val showsTitle: Boolean = true,
     columns: Int = PAGE_COLUMNS,
     rows: () -> List<RowItem>,
 ) {
@@ -152,8 +156,8 @@ fun Sheet(spec: MenuSpec, closing: Boolean, onGone: () -> Unit, onResult: (PadRe
             CursorFollows {
                 Column(Modifier.fillMaxWidth().heightIn(max = tallest).clip(if (single) RoundedCornerShape(Radius.lg) else TrayShape).pagePanel(growsFromEdge = !single).onTap { }) {
                     val face = page.faceNow()
-                    SheetTitle(face, page, onResult)
-                    val inside = PaddingValues(start = Space.x3, end = Space.x3, top = Space.x1, bottom = Space.x4)
+                    if (page.showsTitle) SheetTitle(face, page, onResult)
+                    val inside = PaddingValues(start = Space.x3, end = Space.x3, top = if (page.showsTitle) Space.x1 else Space.x3, bottom = Space.x4)
                     if (page.custom != null) {
                         page.custom.invoke(Modifier.weight(1f).padding(inside), onResult)
                     } else {

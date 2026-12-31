@@ -62,6 +62,7 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
             val used = store.state.value.perSystem.values.mapNotNull { it.cover }.toSet()
             app.io.launch { pictures.sweep(used) }
             launch { app.library.marks.state.collect { state.syncFavourites(it.favourites) } }
+            launch { app.library.groups.collect(state::loadGroups) }
             app.library.snapshot.filterNotNull().collect { snapshot ->
                 if (snapshot.failed) state.catalogFailed()
                 else state.load(snapshot.entries, store.state.value, snapshot.moves)

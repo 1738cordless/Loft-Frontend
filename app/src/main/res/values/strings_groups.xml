@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shelves that gather games from several platforms, and finding a game by name. -->
+<resources>
+    <string name="group_favourites">Favourites</string>
+    <string name="group_recent">Recently played</string>
+    <string name="group_recent_short">Recent</string>
+    <string name="group_kind">Collection</string>
+    <string name="group_kinds">Collections</string>
+    <string name="group_kinds_about">Your own shelves, with games from any platform.</string>
+    <string name="group_show">Collections</string>
+    <string name="group_show_about">Show favourites, recent games and your collections before the platforms.</string>
+    <string name="group_new">New collection</string>
+    <string name="group_new_about">Give it a name, then add games to it.</string>
+    <string name="group_add_about">Put this game on a shelf of your own.</string>
+    <string name="group_empty_about">Add games from their own page. An empty collection is not shown.</string>
+    <string name="group_rename">Rename</string>
+    <string name="group_rename_about">Give this collection another name.</string>
+    <string name="group_delete">Delete</string>
+    <string name="group_delete_about">Only the shelf goes. The games stay in your library.</string>
+    <string name="group_delete_ask">Delete this collection?</string>
+    <string name="group_delete_no">Keep it</string>
+    <string name="group_name">Name of the collection</string>
+    <string name="group_name_taken">You already have one with this name.</string>
+    <string name="search">Search</string>
+    <string name="search_about">Find a game by its name.</string>
+    <string name="search_hint">Type a name</string>
+    <string name="search_none">No game with that name</string>
+    <string name="hint_type">Type</string>
+    <string name="hint_options">Options</string>
+    <string name="key_space">Space</string>
+    <string name="key_delete">Delete</string>
+    <string name="key_done">Done</string>
+    <plurals name="search_found">
+        <item quantity="one">%1$d game</item>
+        <item quantity="other">%1$d games</item>
+    </plurals>
+</resources>

@@ -89,6 +89,9 @@ internal val SystemMark.label: Int
         SystemMark.Controller -> R.string.systems_mark_controller
         SystemMark.Disc -> R.string.systems_mark_disc
         SystemMark.Handheld -> R.string.systems_mark_handheld
+        SystemMark.Star -> R.string.systems_favourite
+        SystemMark.Clock -> R.string.group_recent
+        SystemMark.Shelf -> R.string.group_kind
     }
 
 internal val ArtKind.icon: Int

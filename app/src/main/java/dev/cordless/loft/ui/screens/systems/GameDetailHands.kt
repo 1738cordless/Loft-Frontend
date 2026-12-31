@@ -93,8 +93,8 @@ internal class DetailActions(val items: List<DetailAction>) {
 /** One game: its box, what Loft knows about it, and what can be done with it. */
 @Composable
 internal fun GameDetailHands(state: LibraryState, actions: DetailActions, active: Boolean, onResult: (PadResult) -> Unit) {
-    val entry = state.system ?: return
     val game = state.game ?: return
+    val entry = state.entry(game.systemId) ?: return
     LaunchedEffect(game.id) { actions.reset() }
     val hue = state.hueOf(entry.system.id)
     val art = rememberArt(game.id, GameArt).firstOrNull()?.aspect

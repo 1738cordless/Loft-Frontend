@@ -26,7 +26,9 @@ import dev.cordless.loft.ui.screens.debug.DebugScreen
 import dev.cordless.loft.ui.screens.home.HomeScreen
 import dev.cordless.loft.ui.screens.settings.SettingsScreen
 import dev.cordless.loft.ui.screens.setup.SetupScreen
+import dev.cordless.loft.ui.screens.search.SearchPage
 import dev.cordless.loft.ui.screens.systems.ArtworkPages
+import dev.cordless.loft.ui.screens.systems.GroupPages
 import dev.cordless.loft.ui.screens.systems.SystemsScreen
 import dev.cordless.loft.ui.screens.update.UpdateScreen
 import dev.cordless.loft.ui.theme.SystemHues
@@ -50,6 +52,8 @@ internal inline fun leaveDock(
  */
 class LoftSession(private val app: AppContainer) {
     internal val artwork by lazy { ArtworkPages(app) }
+    internal val groups by lazy { GroupPages(app) }
+    private val search by lazy { SearchPage(app) }
     private val home = HomeScreen(app)
     private val systems = SystemsScreen(app)
     private val screens: Map<Place, LoftScreen> = mapOf(
@@ -234,7 +238,7 @@ class LoftSession(private val app: AppContainer) {
         )
     } else screen.hints
 
-    private fun sheetHints(spec: MenuSpec): List<Hint> = buildList {
+    private fun sheetHints(spec: MenuSpec): List<Hint> = spec.hints?.invoke() ?: buildList {
         val list = spec.list
         val verb = when {
             list.open != null -> R.string.hint_choose
@@ -274,6 +278,12 @@ class LoftSession(private val app: AppContainer) {
                 ) { openFromMenu(Place.Update) },
             )
         }
+        if (app.library.index.value?.games?.isNotEmpty() == true) {
+            add(RowItem.Action("search", text(R.string.search), text(R.string.search_about), R.drawable.ic_search, hue = BoxHues.Screen, span = BoxSpan.Wide) {
+                val parent = menu
+                search.open { parent?.let(::openMenu) }
+            })
+        }
         if (place != Place.Settings) {
             add(
                 RowItem.Action(
@@ -297,6 +307,12 @@ class LoftSession(private val app: AppContainer) {
                     swap()
                 },
             )
+        }
+        if (app.library.index.value?.games?.isNotEmpty() == true) {
+            add(RowItem.Action("groups", text(R.string.group_kinds), text(R.string.group_kinds_about), R.drawable.ic_shelf, hue = BoxHues.Look) {
+                val parent = menu
+                groups.open { parent?.let(::openMenu) }
+            })
         }
     }
 
