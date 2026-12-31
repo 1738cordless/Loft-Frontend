@@ -1,8 +1,18 @@
 package dev.cordless.loft.ui.screens.home
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.ui.components.BoxHues
+import dev.cordless.loft.ui.components.BoxSpan
 import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.OptionMark
@@ -24,6 +34,7 @@ import dev.cordless.loft.ui.screens.home.shelves.withShelfMoved
 import dev.cordless.loft.ui.screens.home.shelves.withoutShelf
 import dev.cordless.loft.ui.screens.home.shelves.withoutTile
 import dev.cordless.loft.ui.screens.home.widgets.HomeWidgets
+import dev.cordless.loft.ui.theme.Space
 import dev.cordless.loft.ui.theme.SystemHues
 
 /** The four sizes, side by side, each drawn as the shape it takes on a shelf. */
@@ -59,12 +70,14 @@ class HomeMenus(
                     RowItem.Action(
                         "open", verb, tile?.let { widgets.of(it).verbAbout(it) } ?: text(R.string.home_add_about),
                         if (tile == null) R.drawable.ic_plus else R.drawable.ic_external, isFeature = true,
+                        hue = tile?.let { widgets.of(it).tint(it) } ?: BoxHues.Play,
+                        art = tile?.let { { PictureInBox { size -> widgets.of(it).Art(it, size) } } },
                     ) { closing { if (tile == null) openPicker() else widgets.of(tile).open(tile) } },
                 )
             }
             add(
                 RowItem.Action(
-                    "customize", text(R.string.hint_customize), text(R.string.home_customize_about), R.drawable.ic_palette, goesDeeper = true,
+                    "customize", text(R.string.hint_customize), text(R.string.home_customize_about), R.drawable.ic_palette, hue = BoxHues.Look,
                 ) {
                     app.session.openMenu(details(onClosed = app.session::openStartMenu) ?: return@Action PadResult.Edge)
                     PadResult.Opened
@@ -81,7 +94,10 @@ class HomeMenus(
         val shelfId = state.focusedShelf?.id ?: return null
         if (tileId == null) return MenuSpec({ shelf(shelfId)?.let(::shelfFace) ?: Gone }, null, onClosed) { shelfRows(shelfId) }
         return MenuSpec({ state.layout.tile(tileId)?.let(::tileFace) ?: Gone }, null, onClosed) {
-            state.layout.tile(tileId)?.let { tileRows(it) + shelfRows(shelfId) + removeRow(it) }.orEmpty()
+            state.layout.tile(tileId)?.let { tile ->
+                listOf(RowItem.Header("tile", text(R.string.menu_home_tile), R.drawable.ic_app, isTab = true)) + tileRows(tile) + removeRow(tile) +
+                    shelfRows(shelfId)
+            }.orEmpty()
         }
     }
 
@@ -119,26 +135,24 @@ class HomeMenus(
     }
 
     private fun moveRow(tile: Tile) =
-        RowItem.Action("move", text(R.string.home_move), text(R.string.home_move_about), R.drawable.ic_move) {
+        RowItem.Action("move", text(R.string.home_move), text(R.string.home_move_about), R.drawable.ic_move, hue = BoxHues.Screen) {
             closing { if (state.pickUp(tile.id)) PadResult.EditOn else PadResult.Edge }
         }
 
-    private fun removeRow(tile: Tile) = listOf(
-        RowItem.Gap("end"),
+    private fun removeRow(tile: Tile) =
         RowItem.Action("remove", text(R.string.home_remove), text(R.string.home_remove_about), R.drawable.ic_trash, isDanger = true) {
             closing { change { it.withoutTile(tile.id) } }
-        },
-    )
+        }
 
     private fun shelfRows(shelfId: String): List<RowItem> = buildList {
         val shelf = shelf(shelfId) ?: return@buildList
         val at = state.layout.shelves.indexOf(shelf)
-        add(RowItem.Header("shelf", text(R.string.home_shelf_options)))
+        add(RowItem.Header("shelf", text(R.string.menu_home_shelf), R.drawable.ic_shelf, isTab = true))
         add(
             RowItem.Choice(
                 "name", text(R.string.home_shelf_name), text(R.string.home_shelf_name_about), R.drawable.ic_rename,
                 options = ShelfName.entries.map { text(it.label) },
-                selected = shelf.name.ordinal,
+                selected = shelf.name.ordinal, span = BoxSpan.Wide,
                 onSelect = { index -> state.change { it.withShelf(shelf.id) { old -> old.copy(name = ShelfName.entries[index]) } } },
             ),
         )
@@ -146,7 +160,7 @@ class HomeMenus(
             RowItem.Choice(
                 "height", text(R.string.home_shelf_height), text(R.string.home_shelf_height_about), R.drawable.ic_resize,
                 options = listOf(text(R.string.home_shelf_short), text(R.string.home_shelf_tall)),
-                selected = shelf.rows - 1,
+                selected = shelf.rows - 1, span = BoxSpan.Wide,
                 onSelect = { index -> state.change { it.withShelf(shelf.id) { old -> old.copy(rows = (index + 1).coerceAtMost(MAX_ROWS)) } } },
             ),
         )
@@ -202,3 +216,9 @@ class HomeMenus(
         val Gone = SheetFace(text(""))
     }
 }
+
+/** A picture in the middle of a coloured box, clear of the name on its lower edge. */
+@Composable
+internal fun PictureInBox(art: @Composable (Dp) -> Unit) = Box(Modifier.fillMaxSize().padding(bottom = Space.x8), Alignment.Center) { art(InBox) }
+
+private val InBox = 104.dp

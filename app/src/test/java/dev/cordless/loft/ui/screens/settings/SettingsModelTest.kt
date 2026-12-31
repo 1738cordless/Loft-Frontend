@@ -1,17 +1,17 @@
 package dev.cordless.loft.ui.screens.settings
 
 import dev.cordless.loft.R
-import dev.cordless.loft.data.scrape.KeyState
-import dev.cordless.loft.data.scrape.KeyStatus
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.launch.LaunchPreference
-import dev.cordless.loft.core.settings.ThemeChoice
 import dev.cordless.loft.core.settings.GlyphStyle
 import dev.cordless.loft.core.settings.HapticLevel
 import dev.cordless.loft.core.settings.LoftSettings
 import dev.cordless.loft.core.settings.SecondScreen
+import dev.cordless.loft.core.settings.ThemeChoice
+import dev.cordless.loft.data.scrape.KeyState
+import dev.cordless.loft.data.scrape.KeyStatus
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.text
@@ -67,13 +67,13 @@ class SettingsModelTest {
     /** Opens the focused drop-down, moves by this many choices and takes it. */
     private fun choose(by: Int) {
         press(PadAction.Open)
-        repeat(kotlin.math.abs(by)) { press(if (by > 0) PadAction.Down else PadAction.Up) }
+        repeat(kotlin.math.abs(by)) { press(if (by > 0) PadAction.Right else PadAction.Left) }
         press(PadAction.Open)
     }
 
     @Test
     fun `A opens a section, B returns to it, and B again is left to the shell`() {
-        press(PadAction.Down)
+        press(PadAction.Right)
         assertEquals(PadResult.Opened, press(PadAction.Open))
         assertEquals(Section.Sound, model.section)
         assertEquals(Level.Rows, model.level)
@@ -85,7 +85,7 @@ class SettingsModelTest {
     @Test
     fun `each section remembers its own row`() {
         enter(Section.Look)
-        press(PadAction.Down)
+        press(PadAction.Right)
         press(PadAction.Down)
         press(PadAction.Back)
         enter(Section.Sound)
@@ -96,9 +96,12 @@ class SettingsModelTest {
     }
 
     @Test
-    fun `left leads back to the sections from every row, and changes nothing`() {
+    fun `left past the first box leads back to the sections, and changes nothing`() {
         Section.entries.forEach { section ->
-            model.listOf(section).items.filter { it.enabled }.forEach { row ->
+            val list = model.listOf(section)
+            val atEdge = list.planOf(0, SettingsModel.COLUMNS).cells.filter { it.enabled && it.col == 0 }.map { list.items[it.index] }
+            assertTrue(atEdge.isNotEmpty())
+            atEdge.forEach { row ->
                 val before = host.saved
                 enter(section, row.id)
                 assertEquals(PadResult.Quiet, press(PadAction.Left, isRepeat = true))
@@ -110,23 +113,24 @@ class SettingsModelTest {
     }
 
     @Test
-    fun `left closes a drop-down first and the section after that`() {
+    fun `left stays among open choices, and B closes them first and the section after that`() {
         enter(Section.Look, Rows.THEME)
         press(PadAction.Open)
-        assertEquals(PadResult.Closed, press(PadAction.Left))
+        assertEquals(PadResult.Edge, press(PadAction.Left))
         assertEquals(Level.Rows, model.level)
-        assertEquals(PadResult.WentBack, press(PadAction.Left))
-        press(PadAction.Right)
-        press(PadAction.Open)
         assertEquals(PadResult.Closed, press(PadAction.Back))
         assertEquals(Level.Rows, model.level)
+        assertEquals(PadResult.WentBack, press(PadAction.Back))
     }
 
     @Test
-    fun `right opens a section`() {
-        assertEquals(PadResult.Opened, press(PadAction.Right))
+    fun `sections are walked in two directions and opened with A`() {
+        assertEquals(PadResult.Moved, press(PadAction.Right))
+        assertEquals(PadResult.Moved, press(PadAction.Down))
+        assertEquals(PadResult.Opened, press(PadAction.Open))
+        assertEquals(Section.Screens, model.section)
         assertEquals(PadResult.WentBack, press(PadAction.Left))
-        assertEquals(PadResult.Ignored, press(PadAction.Right, isRepeat = true))
+        assertEquals(Section.Screens, model.shown)
     }
 
     @Test
@@ -153,7 +157,7 @@ class SettingsModelTest {
     fun `volume cannot be used while sounds are off`() {
         host.saved = LoftSettings(soundsOn = false)
         enter(Section.Sound)
-        assertEquals(PadResult.Edge, press(PadAction.Down))
+        assertEquals(PadResult.Edge, press(PadAction.Right))
         assertEquals(Rows.SOUNDS, model.focused?.id)
     }
 
@@ -178,7 +182,7 @@ class SettingsModelTest {
         choose(-1)
         assertEquals(HapticLevel.Off, host.saved.haptics)
         assertEquals(4, model.pulse.count)
-        assertEquals(PadResult.Edge, press(PadAction.Down))
+        assertEquals(PadResult.Edge, press(PadAction.Right))
     }
 
     @Test
@@ -197,7 +201,7 @@ class SettingsModelTest {
         host.panels = host.panels.copy(usesBoth = false)
         assertEquals(listOf(Rows.SECOND, Rows.SWAP, Rows.LAUNCH_SCREEN), ids(Section.Screens))
         enter(Section.Screens)
-        assertEquals(PadResult.Edge, press(PadAction.Down))
+        assertEquals(PadResult.Edge, press(PadAction.Right))
         choose(-1)
         assertEquals(SecondScreen.Always, host.saved.secondScreen)
         assertFalse(host.secondScreenRefused)
@@ -278,13 +282,6 @@ class SettingsModelTest {
     }
 
     @Test
-    fun `touching a row beside the sections opens its section`() {
-        model.onRowTouched(Section.Sound)
-        assertEquals(Level.Rows, model.level)
-        assertEquals(Section.Sound, model.section)
-    }
-
-    @Test
     fun `every row has words for the stage and a unique id`() {
         val rows = Section.entries.flatMap { model.listOf(it).items } + model.sections.items
         assertTrue(rows.all { it.about != null })
@@ -305,7 +302,7 @@ class SettingsModelTest {
         assertEquals(PadResult.Selected, press(PadAction.Open))
         enter(Section.Art, Rows.REMOVE_KEY)
         assertEquals(PadResult.Opened, press(PadAction.Open))
-        host.menu!!.list.onPad(PadEvent(PadAction.Down))
+        host.menu!!.list.onPad(PadEvent(PadAction.Right))
         host.menu!!.list.onPad(PadEvent(PadAction.Open))
         assertTrue(host.removed)
     }
@@ -325,7 +322,7 @@ class SettingsModelTest {
         host.menu!!.list.onPad(PadEvent(PadAction.Open))
         assertFalse(host.removed)
         press(PadAction.Open)
-        host.menu!!.list.onPad(PadEvent(PadAction.Down))
+        host.menu!!.list.onPad(PadEvent(PadAction.Right))
         host.menu!!.list.onPad(PadEvent(PadAction.Open))
         assertTrue(host.removed)
     }

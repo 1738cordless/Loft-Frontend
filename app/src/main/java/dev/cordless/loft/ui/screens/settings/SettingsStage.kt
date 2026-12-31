@@ -1,6 +1,7 @@
 package dev.cordless.loft.ui.screens.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,17 +20,31 @@ import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.text
+import dev.cordless.loft.ui.shell.CaptionRoom
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.shell.LocalStageInsets
+import dev.cordless.loft.ui.shell.StageCaption
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 
-/** Words on the left, a live drawing of the focused setting on the right. */
+/** A live drawing of the focused setting, and one line about it on the bar in the corner. */
 @Composable
 fun SettingsStage(model: SettingsModel, modifier: Modifier) {
     val single = LocalSingleScreen.current
+    if (!single) {
+        Box(modifier) {
+            TakeTurns(
+                model.preview,
+                Modifier.fillMaxSize().padding(top = Size.statusRow, bottom = CaptionRoom)
+                    .padding(horizontal = Size.marginStage * 2, vertical = Space.x4),
+                Alignment.Center, grow = 0.94f,
+            ) { Drawing(it, model, compact = false) }
+            model.focused?.let { StageCaption(it) }
+        }
+        return
+    }
     Row(
         modifier.padding(LocalStageInsets.current).padding(horizontal = if (single) Size.marginHands else Size.marginStage),
         Arrangement.spacedBy(Space.x6),

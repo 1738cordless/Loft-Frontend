@@ -434,35 +434,6 @@ private fun Options(
 private const val WELL = 0.35f
 
 @Composable
-private fun Mark(mark: OptionMark, tone: Color, size: androidx.compose.ui.unit.Dp) {
-    val line = Loft.colors.line
-    when (mark) {
-        is OptionMark.Icon -> LoftIcon(mark.icon, size = size, tint = tone)
-        is OptionMark.Dot -> Box(Modifier.size(size).padding(size * 0.08f).drawBehind { drawCircle(mark.color) })
-        is OptionMark.Paper -> Box(
-            Modifier.size(size).puffy(mark.colors.skyNear, mark.colors, size * 0.3f, Size.hairline).drawBehind {
-                drawRoundRect(line, cornerRadius = CornerRadius(this.size.height * 0.3f), style = androidx.compose.ui.graphics.drawscope.Stroke(Size.hairline.toPx()))
-            },
-            Alignment.Center,
-        ) { Box(Modifier.size(size * 0.44f).drawBehind { drawRoundRect(mark.colors.textPrimary, cornerRadius = CornerRadius(this.size.height * 0.36f)) }) }
-        is OptionMark.Shape -> Box(
-            Modifier.size(size).drawBehind {
-                val gap = this.size.width * 0.1f
-                val cell = (this.size.width - gap) / 2
-                val round = CornerRadius(cell * 0.32f)
-                for (col in 0..1) for (row in 0..1) {
-                    drawRoundRect(line, Offset(col * (cell + gap), row * (cell + gap)), androidx.compose.ui.geometry.Size(cell, cell), round)
-                }
-                // Tiles stand on their shelf, so a short one covers the lower cells.
-                val high = cell * mark.rows + gap * (mark.rows - 1)
-                val wide = cell * mark.cols + gap * (mark.cols - 1)
-                drawRoundRect(tone, Offset(0f, this.size.height - high), androidx.compose.ui.geometry.Size(wide, high), round)
-            },
-        )
-    }
-}
-
-@Composable
 private fun Switch(isOn: Boolean, hue: Color) {
     val colors = Loft.colors
     val shift by animateDpAsState(if (isOn) 16.dp else 0.dp, Motion.focus(Loft.reduceMotion), label = "switch")

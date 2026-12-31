@@ -5,13 +5,14 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.cordless.loft.AppContainer
-import dev.cordless.loft.BuildConfig
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.launch.AppRef
 import dev.cordless.loft.core.launch.LaunchPreference
+import dev.cordless.loft.ui.components.BoxHues
+import dev.cordless.loft.ui.components.BoxSpan
 import dev.cordless.loft.ui.components.Hint
 import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.MenuSpec
@@ -131,8 +132,10 @@ class LoftSession(private val app: AppContainer) {
         if (result != PadResult.Ignored) return result
         return when (event.action) {
             PadAction.Back, PadAction.Menu, PadAction.Sort -> { closeMenu(); PadResult.Closed }
-            PadAction.PrevTab -> spec.step?.invoke(-1) ?: PadResult.Quiet
-            PadAction.NextTab -> spec.step?.invoke(1) ?: PadResult.Quiet
+            PadAction.PrevTab -> spec.turn(-1)
+            PadAction.NextTab -> spec.turn(1)
+            PadAction.PrevPage -> spec.skip(-1)
+            PadAction.NextPage -> spec.skip(1)
             else -> PadResult.Quiet
         }
     }
@@ -236,12 +239,16 @@ class LoftSession(private val app: AppContainer) {
         val verb = when {
             list.open != null -> R.string.hint_choose
             list.held != null -> R.string.hint_done
-            list.focused is RowItem.Action || list.focused is RowItem.Cards -> R.string.hint_select
+            list.focused == null || list.focused is RowItem.Action || list.focused is RowItem.Cards -> R.string.hint_select
             else -> R.string.hint_change
         }
-        add(Hint(PadButton.A, text(verb)) { app.focus.press(PadAction.Open) })
+        // A page that is only read has nothing to press.
+        if (list.focused != null || spec.actsOnOpen) add(Hint(PadButton.A, text(verb)) { app.focus.press(PadAction.Open) })
         add(Hint(PadButton.B, text(if (list.isBusy) R.string.hint_back else R.string.hint_close)) { app.focus.press(PadAction.Back) })
-        if (spec.step != null && !list.isBusy) add(Hint(PadButton.R1, text(R.string.hint_next)) { app.focus.press(PadAction.NextTab) })
+        if (spec.step != null && !list.isBusy) {
+            val next = if (spec.hasTabs) PadButton.R2 to PadAction.NextPage else PadButton.R1 to PadAction.NextTab
+            add(Hint(next.first, text(R.string.hint_next)) { app.focus.press(next.second) })
+        }
     }
 
     /** Select: everything that can be changed about what has focus. */
@@ -251,7 +258,7 @@ class LoftSession(private val app: AppContainer) {
     }
 
     /** Start: what has focus and what can be done with it, then Loft itself. */
-    fun openStartMenu() = openMenu(MenuSpec(::startFace) { screen.subjectRows() + loftRows() })
+    fun openStartMenu() = openMenu(MenuSpec(::startFace) { startRows(screen.subjectRows(), loftRows()) })
 
     private fun startFace(): SheetFace = screen.subject() ?: SheetFace(
         text(place.label), text(R.string.app_name), SystemHues[0],
@@ -263,15 +270,15 @@ class LoftSession(private val app: AppContainer) {
         if (app.updater.updateReady) {
             add(
                 RowItem.Action(
-                    "update", text(R.string.update_title), text(R.string.update_about), R.drawable.ic_update, isFeature = true,
+                    "update", text(R.string.update_title), text(R.string.update_about), R.drawable.ic_update, isFeature = true, hue = BoxHues.Play,
                 ) { openFromMenu(Place.Update) },
             )
         }
-        add(RowItem.Header("loft", text(R.string.app_name)))
         if (place != Place.Settings) {
             add(
                 RowItem.Action(
-                    "settings", text(R.string.place_settings), text(R.string.quick_settings_about), R.drawable.ic_settings, goesDeeper = true,
+                    "settings", text(R.string.place_settings), text(R.string.quick_settings_about), R.drawable.ic_settings,
+                    hue = BoxHues.Quiet, span = BoxSpan.Wide,
                 ) { openFromMenu(Place.Settings) },
             )
         }
@@ -280,22 +287,15 @@ class LoftSession(private val app: AppContainer) {
             RowItem.Toggle(
                 "sounds", text(R.string.quick_sounds), text(R.string.quick_sounds_about),
                 if (settings.soundsOn) R.drawable.ic_speaker else R.drawable.ic_speaker_off,
-                isOn = settings.soundsOn,
+                isOn = settings.soundsOn, hue = BoxHues.Facts,
             ) { on -> app.settings.update { it.copy(soundsOn = on) } },
         )
         if (app.roles.isDual) {
             add(
-                RowItem.Action("swap", text(R.string.quick_swap), text(R.string.quick_swap_about), R.drawable.ic_swap) {
+                RowItem.Action("swap", text(R.string.quick_swap), text(R.string.quick_swap_about), R.drawable.ic_swap, hue = BoxHues.Screen) {
                     closeMenu()
                     swap()
                 },
-            )
-        }
-        if (BuildConfig.DEV_TOOLS && place != Place.Debug) {
-            add(
-                RowItem.Action(
-                    "debug", text(R.string.place_debug), text(R.string.quick_debug_about), R.drawable.ic_bug, goesDeeper = true,
-                ) { openFromMenu(Place.Debug) },
             )
         }
     }
@@ -305,4 +305,13 @@ class LoftSession(private val app: AppContainer) {
         go(target)
         return PadResult.Opened
     }
+}
+
+/**
+ * Start in one page: first what can be done with what has focus, then Loft itself. A screen that has more
+ * to offer than fits brings a tab of its own, and then what everybody needs comes first.
+ */
+internal fun startRows(subject: List<RowItem>, loft: List<RowItem>): List<RowItem> {
+    if (subject.none { it is RowItem.Header && it.isTab }) return subject + loft
+    return listOf(RowItem.Header("tab loft", text(R.string.menu_tab_loft), R.drawable.ic_grid, isTab = true)) + loft + subject
 }

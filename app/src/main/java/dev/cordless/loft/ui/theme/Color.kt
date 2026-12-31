@@ -124,6 +124,7 @@ val SystemHues = listOf(
 
 private const val ICON_READS_BELOW = 0.3f
 private const val COLOURLESS = 0.14f
+private const val WORDS_READ_BELOW = 0.183f
 
 /** An icon's own colour made clear enough for an outline, or null when it hardly has one. */
 fun Color.asAccent(): Color? {
@@ -139,5 +140,12 @@ fun Color.asAccent(): Color? {
 fun Color.asPlate(): Color {
     var face = copy(alpha = 1f)
     while (face.luminance() > ICON_READS_BELOW) face = lerp(face, Color.Black, 0.06f)
+    return face
+}
+
+/** Deep enough to carry small white words: for a box that is switched on and keeps its name on its colour. */
+fun Color.asSolid(): Color {
+    var face = copy(alpha = 1f)
+    while (face.luminance() > WORDS_READ_BELOW) face = lerp(face, Color.Black, 0.04f)
     return face
 }

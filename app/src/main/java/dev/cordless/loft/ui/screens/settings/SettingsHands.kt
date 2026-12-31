@@ -6,27 +6,24 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.ui.components.BoxGrid
 import dev.cordless.loft.ui.components.CursorFollows
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
-import dev.cordless.loft.ui.components.RowList
 import dev.cordless.loft.ui.components.arrive
 import dev.cordless.loft.ui.components.leave
 import dev.cordless.loft.ui.components.onTap
@@ -36,10 +33,6 @@ import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
-
-/** Wide enough for the sections and their rows side by side. */
-private val SideBySide = 600.dp
-private val SectionsWidth = 216.dp
 
 /** How small a pane starts when it grows out of the row that opened it. */
 private const val OPENS_FROM = 0.94f
@@ -52,31 +45,18 @@ private data class Pane(val section: Section?, val page: ReaderPage?) {
 @Composable
 fun SettingsHands(model: SettingsModel, onResult: (PadResult) -> Unit, modifier: Modifier) {
     val page = model.page.takeIf { model.level == Level.Reading }
-    BoxWithConstraints(modifier) {
-        if (maxWidth >= SideBySide) {
-            Row(Modifier.fillMaxSize().padding(horizontal = Space.x2), Arrangement.spacedBy(Space.x2)) {
-                SectionList(
-                    model, onResult, Modifier.width(SectionsWidth).fillMaxHeight(),
-                    active = LocalHandsActive.current && model.level == Level.Sections, beside = true,
+    val section = model.section.takeIf { model.level != Level.Sections }
+    Panes(Pane(section, page), model, modifier.padding(horizontal = Space.x2)) { pane ->
+        if (pane.section == null) {
+            Box(Modifier.fillMaxSize(), Alignment.Center) {
+                BoxGrid(
+                    model.sections, onResult, active = LocalHandsActive.current && model.level == Level.Sections, columns = SettingsModel.COLUMNS,
                 )
-                Panes(Pane(model.shown, page), model, Modifier.weight(1f)) { pane ->
-                    PaneContent(pane, model, onResult, Modifier.fillMaxSize())
-                }
             }
         } else {
-            val section = model.section.takeIf { model.level != Level.Sections }
-            Panes(Pane(section, page), model, Modifier.fillMaxSize().padding(horizontal = Space.x2)) { pane ->
-                if (pane.section == null) {
-                    SectionList(
-                        model, onResult, Modifier.fillMaxSize(),
-                        active = LocalHandsActive.current && model.level == Level.Sections, beside = false,
-                    )
-                } else {
-                    Column(Modifier.fillMaxSize()) {
-                        PaneTitle(stringResource(pane.page?.title ?: pane.section.label)) { onResult(model.goBack()) }
-                        PaneContent(pane, model, onResult, Modifier.weight(1f).fillMaxWidth())
-                    }
-                }
+            Column(Modifier.fillMaxSize()) {
+                PaneTitle(stringResource(pane.page?.title ?: pane.section.label), pane.section) { onResult(model.goBack()) }
+                PaneContent(pane, model, onResult, Modifier.weight(1f).fillMaxWidth())
             }
         }
     }
@@ -91,7 +71,13 @@ private fun Panes(pane: Pane, model: SettingsModel, modifier: Modifier, content:
         transitionSpec = {
             val deeper = targetState.depth - initialState.depth
             val rows = if (maxOf(targetState.depth, initialState.depth) == 2) model.listOf(model.section) else model.sections
-            val origin = TransformOrigin(0.5f, (rows.focus + 0.5f) / rows.items.size.coerceAtLeast(1))
+            val plan = rows.planOf(rows.tab, rows.columns)
+            val from = plan.cellOf(rows.focus)
+            val origin = if (from == null) {
+                TransformOrigin.Center
+            } else {
+                TransformOrigin((from.col + from.cols / 2f) / plan.columns, (from.row + from.rows / 2f) / plan.rows)
+            }
             when {
                 reduced || deeper == 0 -> takeTurns()
                 deeper > 0 ->
@@ -112,27 +98,22 @@ private fun PaneContent(pane: Pane, model: SettingsModel, onResult: (PadResult) 
     if (pane.page != null) {
         ReadingPane(model.readingOf(pane.page), hasFocus && model.level == Level.Reading, modifier) { ReaderText(pane.page) }
     } else {
-        RowList(
-            model.listOf(section),
-            onResult = { result ->
-                model.onRowTouched(section)
-                onResult(result)
-            },
-            modifier = modifier,
-            active = hasFocus && model.level == Level.Rows,
-        )
+        Box(modifier, Alignment.Center) {
+            BoxGrid(model.listOf(section), onResult, active = hasFocus && model.level == Level.Rows, hue = section.hue, columns = SettingsModel.COLUMNS)
+        }
     }
 }
 
-/** Where you are when only one level fits. Tapping it goes back, like B. */
+/** Where you are. Tapping it goes back, like B. */
 @Composable
-private fun PaneTitle(title: String, onBack: () -> Unit) {
+private fun PaneTitle(title: String, section: Section, onBack: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().height(Size.touch).onTap { onBack() }.padding(horizontal = Space.x2 + Space.x3),
         Arrangement.spacedBy(Space.x3),
         Alignment.CenterVertically,
     ) {
         LoftIcon(R.drawable.ic_caret_left, tint = Loft.colors.textSecondary)
+        LoftIcon(section.icon, tint = Loft.colors.ringFor(section.hue))
         LoftText(title, Loft.type.headline)
     }
 }

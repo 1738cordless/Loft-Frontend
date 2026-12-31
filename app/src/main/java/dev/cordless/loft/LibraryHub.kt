@@ -62,9 +62,6 @@ internal data class LibrarySnapshot(
     val failed: Boolean,
 )
 
-/** A game the player has hidden, for the list that brings them back. */
-internal data class HiddenGame(val game: LibraryGame, val system: SystemDef)
-
 /** What a game that is an Android app opens. */
 internal sealed interface AppTarget {
     data class Ready(val ref: AppRef) : AppTarget
@@ -121,13 +118,6 @@ internal class LibraryHub(private val app: AppContainer) {
         val all = catalog.await()
         LibrarySnapshot(current?.entriesFor(all, hidden).orEmpty(), current?.moves.orEmpty(), all.isEmpty())
     }.flowOn(Dispatchers.Default).stateIn(app.io, SharingStarted.Eagerly, null)
-
-    /** In the order of the platforms, and by name within one. */
-    val hiddenGames = combine(index, marks.state.map { it.hidden }.distinctUntilChanged()) { current, hidden ->
-        if (current == null || hidden.isEmpty()) return@combine emptyList()
-        val byId = catalog.await().associateBy { it.id }
-        current.games.filter { it.id in hidden }.mapNotNull { game -> byId[game.systemId]?.let { HiddenGame(game, it) } }
-    }.flowOn(Dispatchers.Default).stateIn(app.io, SharingStarted.Eagerly, emptyList())
 
     /** Where a system is in the catalog. Its colour goes by that. */
     fun placeOf(systemId: String): Int? = places[systemId]

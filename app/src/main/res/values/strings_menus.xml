@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Short names for boxes and the pages they open. A box has room for one or two words. -->
+<resources>
+    <string name="menu_tab_loft">Menu</string>
+    <string name="menu_tab_platform">Platform</string>
+    <string name="menu_tab_covers">Covers</string>
+    <string name="menu_layout">Layout</string>
+    <string name="menu_marquee">Marquee</string>
+    <string name="menu_background">Background</string>
+    <string name="menu_cover">Cover</string>
+    <string name="menu_cover_loft">Loft’s cover</string>
+    <string name="menu_cover_own">Your picture</string>
+    <string name="menu_get_art">Get game art</string>
+    <string name="menu_get_art_about">Fetch covers, backgrounds and marquees for every game here.</string>
+    <string name="menu_import_art">Import art</string>
+    <string name="menu_import_art_about">Bring in pictures you already have in a folder.</string>
+    <string name="menu_storage">Art storage</string>
+    <string name="menu_storage_about">Where Loft keeps the pictures it saves.</string>
+    <string name="menu_folder">Game folder</string>
+    <string name="menu_folder_about">Choose the folder that holds your platform folders.</string>
+    <string name="menu_platform">Platform</string>
+    <string name="menu_platform_about">Its art, emulator, colour and the look of its covers.</string>
+    <string name="menu_about_game">About</string>
+    <string name="menu_details_about">File, region, discs and play time.</string>
+    <string name="menu_art_about">Cover, icon, marquee and background.</string>
+    <string name="menu_reset">Reset</string>
+    <string name="menu_hide">Hide</string>
+    <string name="menu_hide_about">Take it off every list. The file stays where it is.</string>
+    <string name="menu_hide_ask">Hide this game?</string>
+    <string name="menu_hide_yes">Hide it</string>
+    <string name="menu_hide_yes_about">Bring it back any time under Hidden games.</string>
+    <string name="menu_hide_no">Keep it</string>
+    <string name="menu_hidden">Hidden games</string>
+    <string name="menu_hidden_short">Hidden</string>
+    <string name="menu_hidden_zero">None</string>
+    <string name="menu_hidden_about">Open to bring a game back.</string>
+    <string name="menu_hidden_restore">Select to put it back on the shelf.</string>
+    <string name="menu_hidden_none">Nothing is hidden</string>
+    <string name="menu_hidden_none_about">Hide a game from its own page and it waits here.</string>
+    <string name="menu_sheet_file">File</string>
+    <string name="menu_sheet_name">Name</string>
+    <string name="menu_sheet_played">Played</string>
+    <string name="menu_sheet_never">Not yet</string>
+    <string name="menu_all_art">Get all four</string>
+    <string name="menu_home_shelf">Shelf</string>
+    <string name="menu_home_tile">Tile</string>
+    <string name="menu_use">Use it</string>
+    <string name="menu_remove">Remove</string>
+    <string name="menu_keep">Leave it</string>
+    <string name="menu_replace">Replace it</string>
+    <string name="menu_stop_ask">Stop getting art?</string>
+    <plurals name="menu_platforms">
+        <item quantity="one">%1$d platform</item>
+        <item quantity="other">%1$d platforms</item>
+    </plurals>
+</resources>

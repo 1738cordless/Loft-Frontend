@@ -3,6 +3,7 @@ package dev.cordless.loft.ui.screens.home
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.ui.components.BoxHues
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.text
@@ -32,7 +33,7 @@ internal class GridMenus(
 
     fun layoutRow() = RowItem.Action(
         "home-layout", text(if (grid.enabled) R.string.home_show_shelves else R.string.home_show_grid),
-        text(R.string.home_switch_about), if (grid.enabled) R.drawable.ic_shelf else R.drawable.ic_grid,
+        text(R.string.home_switch_about), if (grid.enabled) R.drawable.ic_shelf else R.drawable.ic_grid, hue = BoxHues.Look,
     ) {
         close()
         grid.toggleLayout()
@@ -42,19 +43,29 @@ internal class GridMenus(
     fun rows(): List<RowItem> = buildList {
         val tile = grid.focused
         if (tile == null) {
-            add(RowItem.Action("add", text(R.string.home_grid_add), icon = R.drawable.ic_plus) {
+            add(RowItem.Action("add", text(R.string.home_grid_add), icon = R.drawable.ic_plus, isFeature = true, hue = BoxHues.Play) {
                 close()
                 openPicker()
             })
         } else {
-            add(RowItem.Action("move", text(R.string.home_move), text(R.string.home_grid_move), R.drawable.ic_move) {
+            val widget = widgets.of(tile)
+            widget.verb(tile)?.let { verb ->
+                add(RowItem.Action(
+                    "open", verb, widget.verbAbout(tile), R.drawable.ic_external, isFeature = true, hue = widget.tint(tile) ?: BoxHues.Play,
+                    art = { PictureInBox { size -> widget.Art(tile, size) } },
+                ) {
+                    close()
+                    widget.open(tile)
+                })
+            }
+            add(RowItem.Action("move", text(R.string.home_move), text(R.string.home_grid_move), R.drawable.ic_move, hue = BoxHues.Screen) {
                 close()
                 grid.lift()
                 PadResult.EditOn
             })
             if (app.roles.isDual) add(screenRow(tile.opensOn, grid::setScreen))
             add(RowItem.Action(
-                "remove", text(R.string.home_grid_remove), text(R.string.home_grid_remove_about), R.drawable.ic_trash, isDanger = true,
+                "remove", text(R.string.home_remove), text(R.string.home_grid_remove_about), R.drawable.ic_trash, isDanger = true,
             ) {
                 close()
                 grid.remove()
