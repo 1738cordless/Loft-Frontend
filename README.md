@@ -14,6 +14,8 @@ use Home with Android apps alone. See the [testing and feature checklist](BACKLO
 - **Home.** Three rows scroll sideways. The wide display shows seven columns and the compact one four.
   Choose any blank space to pin an installed app or indexed game. Hold Open or touch and hold to move it. Tap a space or press Open
   to place, including on another pin to swap. Back cancels the move before placement. Start lets you switch to shelves.
+- **Search and collections.** Find any game by name from Start. Favourites, recent games and your own collections
+  stand in front of the platforms.
 - **Platforms.** Only platforms with games appear. Start changes the current collection: Platforms on the covers,
   Games inside one platform. Choose Carousel, Cross (XMB) or Grid. Select opens the highlighted item.
 - **Launch with.** Choose a platform default or a game override. The catalog includes 62 platform definitions and

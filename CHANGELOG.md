@@ -4,7 +4,7 @@ What changed for players, newest first.
 
 ## 0.4.0 — not published yet
 
-After updating, open Settings and scan your games once more, so the new rules are used.
+Loft scans your games once by itself after this update, so the new platforms appear without you doing anything.
 
 - **New look.** Every page is made of square blocks. The status bar, the dock and the button hints grow out of the
   edge of the screen, and one new outline shows where you are.
@@ -17,6 +17,12 @@ After updating, open Settings and scan your games once more, so the new rules ar
   and folders that are no platform are passed over without a warning. Platforms without games stay hidden.
 - **More platforms.** The list grows from 32 to 62, with Epic, Steam, Android games, Android apps, IBM PC, Xbox 360
   and Switch 2. Installed Android games are listed without a folder.
+- **Search** the whole library from Start, with Loft's own keyboard for the controller. Before you type, it offers
+  what you played last.
+- **Collections.** Favourites, recently played games and shelves of your own stand in front of the platforms. Add a
+  game from its Select page. Turn them off under Start, on the covers page.
+- **Scan again** from Start whenever you add games.
+- A game or platform you gave its own emulator says so on its Launch with box.
 - **Hide a game** from its options and bring it back under Hidden games. The file is never touched.
 - **ROM details** show the name, size, kind of file and folder of a game.
 - **Artwork.** Found pictures are shown in their own shape and tried on the top screen before you choose.

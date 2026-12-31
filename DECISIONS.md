@@ -98,6 +98,19 @@ and in the library, and does not change when another platform appears.
 BIOS, firmware, updates, installers and unknown folders are normal in a ROM folder. Only something the player can act on,
 such as a folder Android refuses to open, is reported.
 
+### Collections are shelves like any platform
+Favourites, recent games and the player's own collections stand in front of the platforms and open the same way. A game
+on one keeps the colour, the mark and the emulator of its own platform. An empty one is not shown, and the outline still
+starts on the first platform.
+
+### Loft has its own keyboard
+Android's keyboard covers half of a small screen and does not listen to a controller. Search and names use one set of
+keys, drawn like every other block.
+
+### Loft scans again when it learned something
+A saved scan remembers which systems, folders and file types it looked for. When an update knows others, Loft scans once
+more in the background. If the folder cannot be read, the saved games stay as they are.
+
 ### Four tile sizes
 Small, tall, wide and big, for every tile. The extra large size of 0.1.0 becomes big when a saved home is read.
 
