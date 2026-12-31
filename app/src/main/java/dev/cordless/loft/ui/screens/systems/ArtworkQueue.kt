@@ -10,6 +10,8 @@ import dev.cordless.loft.data.scrape.ArtworkTarget
 import dev.cordless.loft.data.scrape.RunProgress
 import dev.cordless.loft.data.scrape.RunScope
 import dev.cordless.loft.data.scrape.RunState
+import dev.cordless.loft.ui.components.BoxHues
+import dev.cordless.loft.ui.components.BoxSpan
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.SheetFace
@@ -56,11 +58,11 @@ internal class ArtworkQueue(private val app: AppContainer) {
         fun edit(next: ArtworkChoice) { choice = next; save(next) }
         lateinit var page: MenuSpec
         fun reopen() = session.openMenu(page)
-        page = MenuSpec({ SheetFace(text(R.string.find_get), text(name)) }, onClosed = back) {
+        page = MenuSpec({ SheetFace(text(R.string.menu_get_art), text(name), BoxHues.Art) }, onClosed = back) {
             buildList {
                 if (progress.state != RunState.Idle) add(RowItem.Action(
                     "progress", text(R.string.find_progress), icon = R.drawable.ic_download,
-                    value = text(R.string.find_count, progress.done, progress.total), goesDeeper = true,
+                    value = text(R.string.find_count, progress.done, progress.total), hue = BoxHues.Screen, span = BoxSpan.Wide,
                 ) { status(::reopen); PadResult.Opened })
                 for (kind in listOf(ArtKind.Cover, ArtKind.Icon, ArtKind.Logo, ArtKind.Background)) {
                     add(RowItem.Toggle(kind.name, text(kind.label), text(kind.about), kind.icon, isOn = kind in choice.kinds) { on ->
@@ -70,18 +72,18 @@ internal class ArtworkQueue(private val app: AppContainer) {
                 add(RowItem.Choice(
                     "scope", text(R.string.find_replace), text(R.string.find_protection), R.drawable.ic_list,
                     options = listOf(text(R.string.systems_art_missing), text(R.string.systems_art_all)),
-                    selected = if (choice.missingOnly) 0 else 1,
+                    selected = if (choice.missingOnly) 0 else 1, span = BoxSpan.Wide,
                 ) { edit(choice.copy(missingOnly = it == 0)) })
                 when {
-                    !enabled -> add(RowItem.Action("key", text(R.string.find_account), text(R.string.find_key), R.drawable.ic_shield) {
+                    !enabled -> add(RowItem.Action("key", text(R.string.find_account), text(R.string.find_key), R.drawable.ic_shield, span = BoxSpan.Wide) {
                         session.openArtSettings(); PadResult.Opened
                     })
-                    !available -> add(RowItem.Action("storage", text(R.string.setup_storage), text(R.string.find_full), R.drawable.ic_folder) {
+                    !available -> add(RowItem.Action("storage", text(R.string.setup_storage), text(R.string.find_full), R.drawable.ic_folder, span = BoxSpan.Wide) {
                         session.dismissPages(); app.library.setup.open(true); PadResult.Opened
                     })
                     else -> add(RowItem.Action(
                         "begin", text(R.string.find_start), text(R.string.find_bulk_help), R.drawable.ic_download,
-                        enabled = !underway && !busy && choice.media().isNotEmpty(), isFeature = true,
+                        enabled = !underway && !busy && choice.media().isNotEmpty(), isFeature = true, hue = BoxHues.Play,
                     ) {
                         fun start() {
                             val current = choice
@@ -89,7 +91,7 @@ internal class ArtworkQueue(private val app: AppContainer) {
                             status(::reopen)
                         }
                         if (progress.state == RunState.Paused || progress.state == RunState.Stopped) {
-                            confirm(R.string.find_new_run, ::reopen, ::start)
+                            confirm(R.string.find_new_run, R.string.menu_replace, ::reopen, ::start)
                         } else start()
                         PadResult.Opened
                     })
@@ -111,11 +113,11 @@ internal class ArtworkQueue(private val app: AppContainer) {
         }
     }
 
-    private fun confirm(title: Int, back: () -> Unit, yes: () -> Unit) {
+    private fun confirm(title: Int, action: Int, back: () -> Unit, yes: () -> Unit) {
         session.openMenu(MenuSpec(text(title), onClosed = back) {
             listOf(
-                RowItem.Action("back", text(R.string.hint_back)) { session.closeMenu(); PadResult.WentBack },
-                RowItem.Action("yes", text(title), text(R.string.find_kept), R.drawable.ic_warning, isDanger = true) {
+                RowItem.Action("back", text(R.string.menu_keep), icon = R.drawable.ic_check, hue = BoxHues.Play) { session.closeMenu(); PadResult.WentBack },
+                RowItem.Action("yes", text(action), text(R.string.find_kept), R.drawable.ic_warning, isDanger = true) {
                     yes(); PadResult.Selected
                 },
             )
@@ -138,24 +140,24 @@ internal class ArtworkQueue(private val app: AppContainer) {
                     RunState.Running -> R.string.find_running
                 }
             }
-            SheetFace(text(label), text(R.string.find_count, progress.done, progress.total))
+            SheetFace(text(label), text(R.string.find_count, progress.done, progress.total), BoxHues.Art)
         }, onClosed = back) {
             buildList {
                 add(RowItem.Header("counts", text(R.string.find_summary, progress.stored, progress.needsReview, progress.failed)))
                 val pending = progress.state == RunState.Paused || progress.state == RunState.Stopped
                 if (underway || pending) {
                     add(RowItem.Action("pause", text(if (underway) R.string.find_pause else R.string.find_resume),
-                        icon = R.drawable.ic_download, enabled = !busy && (underway || enabled)) {
+                        icon = if (underway) R.drawable.ic_clock else R.drawable.ic_play, enabled = !busy && (underway || enabled)) {
                         val pause = underway
                         command { if (pause) art.pause() else art.resume(); true }
                         PadResult.Selected
                     })
                     add(RowItem.Action("cancel", text(R.string.find_stop), text(R.string.find_kept), R.drawable.ic_close, enabled = !busy) {
-                        confirm(R.string.find_stop, ::reopen) { command { art.cancel(); true }; reopen() }
+                        confirm(R.string.menu_stop_ask, R.string.find_stop, ::reopen) { command { art.cancel(); true }; reopen() }
                         PadResult.Opened
                     })
                 }
-                add(RowItem.Action("back", text(R.string.hint_back), text(R.string.find_kept)) { session.closeMenu(); PadResult.WentBack })
+                add(RowItem.Action("back", text(R.string.hint_back), text(R.string.find_kept), R.drawable.ic_caret_left, hue = BoxHues.Quiet) { session.closeMenu(); PadResult.WentBack })
             }
         }
         reopen()

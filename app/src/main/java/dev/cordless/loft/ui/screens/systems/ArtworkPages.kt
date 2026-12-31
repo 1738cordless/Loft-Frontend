@@ -1,12 +1,17 @@
 package dev.cordless.loft.ui.screens.systems
 
 import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadAction
@@ -20,6 +25,8 @@ import dev.cordless.loft.data.scrape.MediaOption
 import dev.cordless.loft.data.scrape.ScrapeProblem
 import dev.cordless.loft.data.scrape.availableArt
 import dev.cordless.loft.dual.LoftActivity
+import dev.cordless.loft.ui.components.BoxHues
+import dev.cordless.loft.ui.components.BoxSpan
 import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.LibraryPicture
 import dev.cordless.loft.ui.components.MenuSpec
@@ -27,7 +34,10 @@ import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.text
+import dev.cordless.loft.ui.shell.LocalStageInsets
 import dev.cordless.loft.ui.theme.Loft
+import dev.cordless.loft.ui.theme.Size
+import dev.cordless.loft.ui.theme.Space
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -73,26 +83,47 @@ internal class ArtworkPages(private val app: AppContainer) {
     }
 
     private fun go(id: String, label: UiText, icon: Int, about: UiText? = null, run: () -> Unit) =
-        RowItem.Action(id, label, about, icon, goesDeeper = true) { run(); PadResult.Opened }
+        RowItem.Action(id, label, about, icon, hue = BoxHues.Art, span = BoxSpan.Wide) { run(); PadResult.Opened }
+
+    /** A saved picture fills its box; a marquee is shown whole, because its shape is the picture. */
+    private fun slotArt(id: String, kind: MediaKind): @Composable () -> Unit = {
+        if (kind == MediaKind.Logo) {
+            Box(Modifier.fillMaxSize().background(Loft.colors.bgRaised).padding(start = Space.x4, end = Space.x4, top = Space.x2, bottom = Space.x8)) {
+                LibraryPicture(id, listOf(kind), Modifier.fillMaxSize())
+            }
+        } else {
+            LibraryPicture(id, listOf(kind), Modifier.fillMaxSize(), ContentScale.Crop)
+        }
+    }
+
+    /** One kind of art on the stage: backgrounds and marquees as they will look, anything else whole. */
+    private fun slotFace(target: ArtworkTarget, title: UiText, kicker: UiText, fixed: MediaKind?) =
+        SheetFace(title, kicker, BoxHues.Art, fillsStage = true, poster = { row ->
+            val kind = fixed ?: availableArt.firstOrNull { it.name == row }
+            if (kind == MediaKind.Cover || kind == MediaKind.Icon) {
+                Box(Modifier.fillMaxSize().padding(LocalStageInsets.current).padding(Space.x4), Alignment.Center) {
+                    LibraryPicture(target.id, listOf(kind), Modifier.fillMaxSize()) { IconPlate(kind.symbol, BoxHues.Art, Size.feature) }
+                }
+            } else {
+                ArtScene(target.id, target.title, "")
+            }
+        })
 
     fun item(target: ArtworkTarget, back: () -> Unit) {
         lateinit var page: MenuSpec
         fun reload() { item(target, back) }
         page = MenuSpec({
-            SheetFace(text(R.string.systems_artwork), text(target.title), poster = { row ->
-                val kind = availableArt.firstOrNull { it.name == row }
-                LibraryPicture(target.id, if (kind == null) availableArt else listOf(kind), Modifier.fillMaxSize()) {
-                    IconPlate(kind?.symbol ?: R.drawable.ic_art, Loft.colors.accent, dev.cordless.loft.ui.theme.Size.feature)
-                }
-            })
+            slotFace(target, text(R.string.systems_artwork), text(target.title), null)
         }, onClosed = back) {
             val images = library.volume.value?.cache?.state?.value.orEmpty()
             buildList {
                 for (kind in availableArt) {
                     val image = images[MediaKey(target.id, kind)]
                     val info = image?.let { text(R.string.find_dimensions, it.width, it.height) }
-                    add(RowItem.Action(kind.name, text(kind.displayName), text(R.string.find_one_help), kind.symbol,
-                        value = info, goesDeeper = true) { kind(target, kind, ::reload); PadResult.Opened })
+                    add(RowItem.Action(
+                        kind.name, text(kind.displayName), info ?: text(R.string.find_one_help), kind.symbol,
+                        hue = BoxHues.Art, span = BoxSpan.Wide, art = image?.let { slotArt(target.id, kind) },
+                    ) { kind(target, kind, ::reload); PadResult.Opened })
                 }
                 if (!target.platform) {
                     add(go("batch", text(R.string.find_game), R.drawable.ic_download, text(R.string.find_bulk_help)) {
@@ -114,13 +145,7 @@ internal class ArtworkPages(private val app: AppContainer) {
         lateinit var page: MenuSpec
         fun returnHere() { show(page) }
         page = MenuSpec({
-            SheetFace(text(slot.displayName), text(target.title), art = { size ->
-                LibraryPicture(target.id, listOf(slot), Modifier.size(size)) { IconPlate(slot.symbol, Loft.colors.accent, size) }
-            }, poster = {
-                LibraryPicture(target.id, listOf(slot), Modifier.fillMaxSize()) {
-                    IconPlate(slot.symbol, Loft.colors.accent, dev.cordless.loft.ui.theme.Size.feature)
-                }
-            })
+            slotFace(target, text(slot.displayName), text(target.title), slot)
         }, onClosed = back) {
             buildList {
                 if (app.artAccount.canScrape) {
@@ -133,7 +158,7 @@ internal class ArtworkPages(private val app: AppContainer) {
                         busy(text(R.string.find_saving), ::returnHere, { library.local(target, slot, uri) }) { back() }
                     }
                 })
-                if (image != null) add(RowItem.Action("remove", text(R.string.find_remove), text(R.string.find_remove_help), R.drawable.ic_trash, isDanger = true) {
+                if (image != null) add(RowItem.Action("remove", text(R.string.find_remove), text(R.string.find_remove_help), R.drawable.ic_trash, isDanger = true, span = BoxSpan.Wide) {
                     val store = library.volume.value ?: return@Action PadResult.Edge
                     confirm(text(R.string.find_confirm, app.context.getString(slot.displayName)), ::returnHere) {
                         busy(text(R.string.find_saving), ::returnHere, {
@@ -158,8 +183,8 @@ internal class ArtworkPages(private val app: AppContainer) {
             results = MenuSpec(text(R.string.find_pick_match), onClosed = back) {
                 candidates.distinctBy { it.id }.map { game ->
                     val label = game.titles.firstOrNull() ?: name
-                    RowItem.Action(game.id, text(label), text(R.string.find_title_help), R.drawable.ic_art,
-                        value = game.year?.let { text(it.toString()) }, goesDeeper = true) {
+                    RowItem.Action(game.id, text(label), text(R.string.find_title_help),
+                        value = game.year?.let { text(it.toString()) }, hue = BoxHues.Art, span = BoxSpan.Wide) {
                         fun list() { show(results) }
                         busy(text(R.string.find_searching), ::list, { library.options(game, setOf(kind)) }) { options ->
                             val choices = options.filter { it.kind == kind }.distinctBy { it.address }
@@ -245,8 +270,8 @@ internal class ArtworkPages(private val app: AppContainer) {
     private fun confirm(title: UiText, back: () -> Unit, tile: ArtTile? = null, accept: () -> Unit): PadResult =
         show(MenuSpec({ SheetFace(title, poster = if (tile == null) null else ({ _ -> ArtPreview(tile) })) }, onClosed = back) {
             listOf(
-                RowItem.Action("cancel", text(R.string.art_cancel)) { session.closeMenu(); PadResult.WentBack },
-                RowItem.Action("accept", title, icon = if (tile == null) R.drawable.ic_trash else R.drawable.ic_check, isDanger = tile == null) {
+                RowItem.Action("cancel", text(R.string.art_cancel), icon = R.drawable.ic_close, hue = BoxHues.Quiet) { session.closeMenu(); PadResult.WentBack },
+                RowItem.Action("accept", text(if (tile == null) R.string.menu_remove else R.string.menu_use), icon = if (tile == null) R.drawable.ic_trash else R.drawable.ic_check, isDanger = tile == null, hue = BoxHues.Art) {
                     accept()
                     PadResult.Selected
                 },
@@ -256,7 +281,7 @@ internal class ArtworkPages(private val app: AppContainer) {
     private fun <T> busy(label: UiText, back: () -> Unit, operation: suspend () -> Answer<T>, note: () -> UiText? = { null }, done: (T) -> Unit) {
         var work: Job? = null
         val waiting = MenuSpec({ SheetFace(label, note()) }, onClosed = { work?.cancel(); back() }) {
-            listOf(RowItem.Action("back", text(R.string.art_cancel)) { session.closeMenu(); PadResult.WentBack })
+            listOf(RowItem.Action("back", text(R.string.art_cancel), icon = R.drawable.ic_close, hue = BoxHues.Quiet) { session.closeMenu(); PadResult.WentBack })
         }
         show(waiting)
         work = app.main.launch {
@@ -272,7 +297,7 @@ internal class ArtworkPages(private val app: AppContainer) {
 
     private fun message(label: UiText, back: () -> Unit) {
         show(MenuSpec(label, onClosed = back) {
-            listOf(RowItem.Action("return", text(R.string.hint_back)) { session.closeMenu(); PadResult.WentBack })
+            listOf(RowItem.Action("return", text(R.string.hint_back), icon = R.drawable.ic_check, hue = BoxHues.Play) { session.closeMenu(); PadResult.WentBack })
         })
     }
 

@@ -41,4 +41,9 @@
     <string name="menu_change">Change</string>
     <string name="menu_home_shelf">Shelf</string>
     <string name="menu_home_tile">Tile</string>
+    <string name="menu_use">Use it</string>
+    <string name="menu_remove">Remove</string>
+    <string name="menu_keep">Leave it</string>
+    <string name="menu_replace">Replace it</string>
+    <string name="menu_stop_ask">Stop getting art?</string>
 </resources>

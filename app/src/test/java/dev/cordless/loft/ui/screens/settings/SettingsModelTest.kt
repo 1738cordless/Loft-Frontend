@@ -1,17 +1,17 @@
 package dev.cordless.loft.ui.screens.settings
 
 import dev.cordless.loft.R
-import dev.cordless.loft.data.scrape.KeyState
-import dev.cordless.loft.data.scrape.KeyStatus
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.launch.LaunchPreference
-import dev.cordless.loft.core.settings.ThemeChoice
 import dev.cordless.loft.core.settings.GlyphStyle
 import dev.cordless.loft.core.settings.HapticLevel
 import dev.cordless.loft.core.settings.LoftSettings
 import dev.cordless.loft.core.settings.SecondScreen
+import dev.cordless.loft.core.settings.ThemeChoice
+import dev.cordless.loft.data.scrape.KeyState
+import dev.cordless.loft.data.scrape.KeyStatus
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.text
