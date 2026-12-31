@@ -11,8 +11,7 @@ import androidx.compose.ui.graphics.Color
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.input.RepeatTimings
-import dev.cordless.loft.data.browse.FAVOURITES_GROUP
-import dev.cordless.loft.data.browse.RECENT_GROUP
+import dev.cordless.loft.data.browse.groupHue
 import dev.cordless.loft.data.browse.isGroup
 import dev.cordless.loft.data.catalog.Game
 import dev.cordless.loft.data.catalog.NaturalOrder
@@ -95,9 +94,7 @@ internal class LibraryState(
 
     /** The same in setup, and whatever else is in the library, so each system keeps its colour. */
     fun lookIndexOf(systemId: String): Int = when {
-        systemId == FAVOURITES_GROUP -> FAVOURITES_HUE
-        systemId == RECENT_GROUP -> RECENT_HUE
-        isGroup(systemId) -> systemId.takeLastWhile(Char::isDigit).toIntOrNull() ?: 0
+        isGroup(systemId) -> groupHue(systemId)
         else -> placeOf(systemId) ?: entries.indexOfFirst { it.system.id == systemId }.coerceAtLeast(0)
     }
 
@@ -408,8 +405,6 @@ internal class LibraryState(
 
     companion object {
         const val LONG_LIST = 40
-        private const val FAVOURITES_HUE = 4
-        private const val RECENT_HUE = 5
         private val holdBeforeBadge = RepeatTimings().fastAfter
     }
 }

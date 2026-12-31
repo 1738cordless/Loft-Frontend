@@ -46,6 +46,13 @@ internal class GamePages(private val app: AppContainer) {
     private val session get() = app.session
     private val context get() = app.context
 
+    /** The emulator the player picked here, or null while the usual one is used. */
+    fun pickedName(system: SystemDef, gameId: String?): UiText? {
+        val saved = library.player.picks.value
+        val ref = (if (gameId == null) saved.perSystem[system.id] else saved.perGame[gameId]) ?: return null
+        return library.emulators?.optionsFor(system.id, system.emulators)?.firstOrNull { it.ref == ref }?.let { text(it.displayName()) }
+    }
+
     fun launchWith(system: SystemDef, gameId: String?, back: () -> Unit) {
         val title = text(R.string.gp_launch)
         load(title, back, { launchWith(system, gameId, back) }) { index ->

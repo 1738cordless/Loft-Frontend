@@ -15,6 +15,13 @@ fun groupOf(collectionId: String): String = GROUP + collectionId
 fun collectionOf(shelfId: String): String? =
     if (!isGroup(shelfId) || shelfId == FAVOURITES_GROUP || shelfId == RECENT_GROUP) null else shelfId.removePrefix(GROUP)
 
+/** The place in the row of colours a shelf starts with: orange for favourites, teal for recent, and its own number for the others. */
+fun groupHue(shelfId: String): Int = when (shelfId) {
+    FAVOURITES_GROUP -> 4
+    RECENT_GROUP -> 5
+    else -> shelfId.takeLastWhile(Char::isDigit).toIntOrNull() ?: 0
+}
+
 /** Games from any platform on one shelf, in the order they are shown. [name] is null for the ones Loft names itself. */
 data class GameGroup(val id: String, val name: String?, val games: List<LibraryGame>)
 

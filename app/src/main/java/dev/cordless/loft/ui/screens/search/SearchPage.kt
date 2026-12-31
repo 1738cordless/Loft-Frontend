@@ -104,7 +104,8 @@ internal class SearchPage(private val app: AppContainer) {
 
 @Composable
 private fun Nothing(model: SearchModel) = LoftText(
-    stringResource(if (model.pad.text.isBlank()) R.string.search_about else R.string.search_none), Loft.type.title,
+    // The hands already say that nothing was found, so the stage repeats what was looked for.
+    model.pad.text.ifBlank { stringResource(R.string.search_about) }, Loft.type.title,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)

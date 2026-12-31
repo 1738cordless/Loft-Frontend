@@ -16,6 +16,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import dev.cordless.loft.LibraryHub
 import dev.cordless.loft.R
+import dev.cordless.loft.data.browse.groupHue
+import dev.cordless.loft.data.browse.isGroup
 import dev.cordless.loft.data.catalog.SystemMark
 import dev.cordless.loft.ui.screens.systems.hueAt
 import dev.cordless.loft.ui.screens.systems.icon
@@ -42,8 +44,9 @@ internal data class GameLook(val hue: Color, @param:DrawableRes val icon: Int)
 
 internal fun LibraryHub.lookOf(systemId: String): GameLook {
     val own = looks.value.of(systemId)
-    val mark = own.mark ?: systems.firstOrNull { it.id == systemId }?.mark ?: SystemMark.Controller
-    return GameLook(hueAt(own.hue ?: placeOf(systemId) ?: 0), mark.icon)
+    val shelf = if (isGroup(systemId)) groups.value.firstOrNull { it.system.id == systemId }?.system else systems.firstOrNull { it.id == systemId }
+    val place = if (isGroup(systemId)) groupHue(systemId) else placeOf(systemId)
+    return GameLook(hueAt(own.hue ?: place ?: 0), (own.mark ?: shelf?.mark ?: SystemMark.Controller).icon)
 }
 
 /** The first of [kinds] that is on the device for this game. Null when there is none. */

@@ -145,7 +145,13 @@ private fun Found(file: File, label: String?, scale: ContentScale, modifier: Mod
  * marquee on the game's own background, a cover or an icon by itself.
  */
 @Composable
-internal fun ArtPreview(tile: ArtTile?, kind: MediaKind, target: ArtworkTarget) = TakeTurns(tile?.file, Modifier.fillMaxSize()) { file ->
+internal fun ArtPreview(tile: ArtTile?, kind: MediaKind, target: ArtworkTarget) {
+    ShelfPaper(target.systemId)
+    TakeTurns(tile?.file, Modifier.fillMaxSize()) { file -> TriedOn(file, tile, kind, target) }
+}
+
+@Composable
+private fun TriedOn(file: File?, tile: ArtTile?, kind: MediaKind, target: ArtworkTarget) {
     val picture: (@Composable (Modifier) -> Unit)? = file?.let {
         { room -> Found(it, null, if (kind == MediaKind.Hero) ContentScale.Crop else ContentScale.Fit, room) }
     }

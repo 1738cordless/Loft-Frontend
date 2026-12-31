@@ -96,9 +96,13 @@ internal fun GameScene(gameId: String, title: String, line: String) {
     val library = LocalContext.current.loft.library
     val systemId = library.index.collectAsState().value?.game(gameId)?.systemId
     // Without a background the page keeps the paper of the platform the player came from.
-    if (systemId != null && !hasArt(gameId, MediaKind.Hero)) PlatformPaper(library.lookOf(systemId), seedOf(systemId))
+    if (systemId != null && !hasArt(gameId, MediaKind.Hero)) ShelfPaper(systemId)
     ArtScene(gameId, title, line)
 }
+
+/** The paper of a platform or collection, for a page about something that stands on it. */
+@Composable
+internal fun ShelfPaper(systemId: String) = PlatformPaper(LocalContext.current.loft.library.lookOf(systemId), seedOf(systemId))
 
 @Composable
 private fun PlatformPaper(look: GameLook, seed: Int) {
@@ -202,6 +206,11 @@ internal fun PlatformPoster(rowId: String?, state: LibraryState, actions: Librar
     val shows = if (row !in LookRows) Shows.Scene else if (isAll) Shows.Shelf else Shows.Games
     val entry = state.system
     if (entry == null || (isAll && shows == Shows.Scene)) return LibraryScene(state)
+    // A new colour or mark shows here at once, on the same paper the platform has outside its page.
+    if (shows == Shows.Scene && !hasArt(platformArtId(entry.system.id), MediaKind.Hero)) {
+        val dress = state.dressOf(entry.system)
+        PlatformPaper(GameLook(dress.hue, dress.mark.icon), seedOf(entry.system.id))
+    }
     TakeTurns(shows to entry.system.id, Modifier.fillMaxSize(), Alignment.Center, grow = 0.97f) { (what, id) ->
         if (what == Shows.Scene) {
             val system = state.entry(id)?.system ?: return@TakeTurns

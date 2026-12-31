@@ -100,6 +100,7 @@ internal class ArtworkPages(private val app: AppContainer) {
     private fun slotFace(target: ArtworkTarget, title: UiText, kicker: UiText, fixed: MediaKind?) =
         SheetFace(title, kicker, BoxHues.Art, fillsStage = true, poster = { row ->
             val kind = fixed ?: availableArt.firstOrNull { it.name == row }
+            ShelfPaper(target.systemId)
             if (kind == MediaKind.Cover || kind == MediaKind.Icon) {
                 Box(Modifier.fillMaxSize().padding(LocalStageInsets.current).padding(Space.x4), Alignment.Center) {
                     LibraryPicture(target.id, listOf(kind), Modifier.fillMaxSize()) { IconPlate(kind.symbol, BoxHues.Art, Size.feature) }
@@ -111,7 +112,7 @@ internal class ArtworkPages(private val app: AppContainer) {
 
     fun item(target: ArtworkTarget, back: () -> Unit) {
         lateinit var page: MenuSpec
-        fun reload() { item(target, back) }
+        fun reload() { show(page) }
         page = MenuSpec({
             slotFace(target, text(R.string.systems_artwork), text(target.title), null)
         }, onClosed = back) {

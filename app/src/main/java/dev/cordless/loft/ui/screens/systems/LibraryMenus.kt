@@ -142,8 +142,12 @@ internal class LibraryMenus(
                 })
                 // An Android app opens itself, so there is nothing to choose.
                 if (!app.library.isApp(game.id)) {
-                    add(open("emulator", R.string.gp_launch, R.string.control_game_emulator, R.drawable.ic_controller, BoxHues.Play) {
+                    add(RowItem.Action(
+                        "emulator", text(R.string.gp_launch), text(R.string.control_game_emulator), R.drawable.ic_controller,
+                        value = pages.pickedName(system, game.id), hue = BoxHues.Play,
+                    ) {
                         pages.launchWith(system, game.id, ::back)
+                        PadResult.Opened
                     })
                 }
                 add(open("art", R.string.systems_artwork, R.string.menu_art_about, R.drawable.ic_art, BoxHues.Art) {
@@ -209,7 +213,7 @@ internal class LibraryMenus(
                 art = { WithCoverPictures(pictures) { PlatformArt(system, dress) } },
             ) { deeper { back -> app.session.artwork.item(ArtworkTarget(id, system.name), back) } })
             if (system.emulators.isNotEmpty()) add(RowItem.Action(
-                "emulator", text(R.string.gp_launch), text(R.string.control_system_emulator), R.drawable.ic_controller, hue = BoxHues.Play,
+                "emulator", text(R.string.gp_launch), text(R.string.control_system_emulator), R.drawable.ic_controller, value = pages.pickedName(system, null), hue = BoxHues.Play,
             ) { deeper { back -> pages.launchWith(system, null, back) } })
             if (!isGroup(id)) add(
                 RowItem.Choice(
