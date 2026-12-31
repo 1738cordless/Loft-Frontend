@@ -66,7 +66,7 @@ import java.util.Locale
 private const val WASH_LIGHT = 0.2f
 private const val WASH_DARK = 0.24f
 private const val BLOCK_ALPHA = 0.13f
-private const val FAINT_MARK = 0.16f
+private const val FAINT_MARK = 0.12f
 
 /** How large the one thing on the stage is, with a screen of its own and when it shares one. */
 internal val StageMark = 176.dp
@@ -298,7 +298,7 @@ internal fun ClockPoster(status: DeviceStatus, line: String? = null) {
     val single = LocalSingleScreen.current
     val type = Loft.type
     val figures = with(LocalDensity.current) { (if (single) 64.dp else 148.dp).toSp() }
-    val face = type.display.copy(fontSize = figures, lineHeight = figures)
+    val face = type.display.copy(fontSize = figures, lineHeight = figures * 0.9f)
     val half = status.time.substringAfter(' ', "")
     StageArea {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {

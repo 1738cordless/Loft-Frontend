@@ -50,6 +50,7 @@ import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.LoftTile
 import dev.cordless.loft.ui.components.domino
 import dev.cordless.loft.ui.components.rememberEntrance
+import dev.cordless.loft.ui.components.softBottom
 import dev.cordless.loft.ui.components.softTop
 import dev.cordless.loft.ui.components.takeTurns
 import dev.cordless.loft.ui.screens.home.widgets.CornerMark
@@ -98,7 +99,7 @@ fun ShelvesView(state: HomeState, actions: ShelfActions, live: Boolean, arriving
         val standing = standingTiles(state, metrics)
         val playing = actions.playing(standing.mapNotNull { it.tile })
         FocusArea(
-            Modifier.fillMaxSize().softTop { scroll.down.value > 0.5f }.clipToBounds().dragShelves(scroll, metrics, scope, touch),
+            Modifier.fillMaxSize().softBottom().softTop { scroll.down.value > 0.5f }.clipToBounds().dragShelves(scroll, metrics, scope, touch),
             active = LocalHandsActive.current,
         ) {
             shelves.forEachIndexed { index, shelf ->

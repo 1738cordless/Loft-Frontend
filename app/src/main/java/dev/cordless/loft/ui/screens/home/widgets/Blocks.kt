@@ -110,10 +110,8 @@ fun PaperBlock(@DrawableRes icon: Int, hue: Color, markSize: Dp, radius: Dp = Ra
 @Composable
 fun MarkTile(@DrawableRes icon: Int, hue: Color, size: Dp, modifier: Modifier = Modifier) {
     val radius = blockRadius(size)
-    Box(modifier.size(size).clip(RoundedCornerShape(radius))) {
-        PaperBlock(icon, hue, size * 1.1f, radius) {
-            LoftIcon(icon, Modifier.align(Alignment.Center), size * 0.5f, Loft.colors.ringFor(hue))
-        }
+    Box(modifier.size(size).clip(RoundedCornerShape(radius)).paper(hue, radius), Alignment.Center) {
+        LoftIcon(icon, size = size * 0.56f, tint = Loft.colors.ringFor(hue))
     }
 }
 
@@ -130,12 +128,18 @@ fun Modifier.wordShade(): Modifier = drawWithContent {
     drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)), size.height * 0.3f, size.height))
 }
 
-/** A small solid block in a corner: play, moved, already added. */
+/** A small solid block in a corner: play, moved, already added. Its pale ring keeps it apart from any art. */
 @Composable
 fun BoxScope.CornerMark(@DrawableRes icon: Int, at: Alignment, color: Color = Loft.colors.accent, size: Dp = Size.iconMd, description: String? = null) {
     Box(
         Modifier.align(at).padding(Space.x2).size(size).drawBehind {
-            drawRoundRect(color, cornerRadius = CornerRadius(Radius.sm.toPx() * 0.8f))
+            val ring = Size.rim.toPx()
+            val corner = Radius.sm.toPx() * 0.8f
+            drawRoundRect(
+                Color.White, Offset(-ring, -ring), androidx.compose.ui.geometry.Size(this.size.width + ring * 2, this.size.height + ring * 2),
+                CornerRadius(corner + ring),
+            )
+            drawRoundRect(color, cornerRadius = CornerRadius(corner))
         },
         Alignment.Center,
     ) { LoftIcon(icon, size = size * 0.6f, tint = Color.White, description = description) }

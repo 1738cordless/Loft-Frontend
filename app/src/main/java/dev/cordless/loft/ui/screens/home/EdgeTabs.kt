@@ -35,6 +35,8 @@ import dev.cordless.loft.ui.components.ScreenEdge
 import dev.cordless.loft.ui.components.edgeBar
 import dev.cordless.loft.ui.components.focusTarget
 import dev.cordless.loft.ui.components.onTap
+import dev.cordless.loft.ui.components.puffyPanel
+import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.screens.home.widgets.asWordFace
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
@@ -64,12 +66,13 @@ fun EdgeTabs(tabs: List<EdgeTab>, selected: Int, focused: Boolean, modifier: Mod
     }
     Box(modifier.fillMaxWidth().padding(horizontal = Size.marginHands), Alignment.TopCenter) {
         Row(
-            Modifier.edgeBar(ScreenEdge.TopCenter).height(Size.tabs).padding(horizontal = Space.x3),
+            // Sharing one screen, the tabs stand below the stage, where there is no edge to grow from.
+            (if (LocalSingleScreen.current) Modifier.puffyPanel(Radius.lg) else Modifier.edgeBar(ScreenEdge.TopCenter)).height(Size.tabs).padding(horizontal = Space.x3),
             Arrangement.spacedBy(Space.x2), Alignment.CenterVertically,
         ) {
             if (tabs.size > 1) Glyph(PadButton.L1, color = Loft.colors.textSecondary)
             LazyRow(
-                Modifier.weight(1f, fill = false), list, PaddingValues(vertical = Space.x1),
+                Modifier.weight(1f, fill = false), list, PaddingValues(vertical = Space.x2),
                 horizontalArrangement = Arrangement.spacedBy(Space.x1),
             ) {
                 itemsIndexed(tabs, key = { _, tab -> tab.key }) { index, tab -> Tab(tab, index == selected, focused && index == selected) { onTab(index) } }

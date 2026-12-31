@@ -246,7 +246,7 @@ internal class PlaytimeWidget(activity: ShelfActivity) : PlayWidget(activity, R.
         val isLarge = box.size == TileSize.Large
         val narrow = box.size.cols == 1
         Box(Modifier.fillMaxSize().paper(hue, Radius.lg)) {
-            WeekBars(week, Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(if (isLarge) 0.34f else 0.46f))
+            WeekBars(week, Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(if (box.size == TileSize.Wide) 0.28f else if (isLarge) 0.34f else 0.46f))
             Column(Modifier.fillMaxSize().padding(horizontal = if (narrow) Space.x2 else Space.x3, vertical = Space.x2)) {
                 LoftText(duration(week.total), if (narrow) Loft.type.label else Loft.type.title)
                 if (box.size != TileSize.Small) LoftText(stringResource(R.string.shelf_week), Loft.type.label, color = Loft.colors.textSecondary, maxLines = 2)
