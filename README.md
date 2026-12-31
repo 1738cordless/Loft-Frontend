@@ -11,10 +11,10 @@ use Home with Android apps alone. See the [testing and feature checklist](BACKLO
 
 - **Two screens, one app.** Loft fills both displays and keeps them in step. Swap them at any time with L3 + R3 or from
   the menu. On a single screen, both halves share it.
-- **Home.** Three rows scroll sideways. The wide display shows seven columns and the compact one four.
+- **Home.** Three rows scroll sideways. The wide display shows ten columns and the compact one four.
   Choose any blank space to pin an installed app or indexed game. Hold Open or touch and hold to move it. Tap a space or press Open
   to place, including on another pin to swap. Back cancels the move before placement. Start lets you switch to shelves.
-- **Search and collections.** Find any game by name from Start. Favourites, recent games and your own collections
+- **Search, order and collections.** Find any game by name from Start. Sort and filter every shelf. Favourites, recent games and your own collections
   stand in front of the platforms.
 - **Platforms.** Only platforms with games appear. Start changes the current collection: Platforms on the covers,
   Games inside one platform. Choose Carousel, Cross (XMB) or Grid. Select opens the highlighted item.
@@ -23,8 +23,13 @@ use Home with Android apps alone. See the [testing and feature checklist](BACKLO
 - **Android.** Browse launchable apps, games and emulators from the third dock tab.
 - **Artwork.** Choose local pictures or connect your own SteamGridDB key under Settings → Game art.
   Online art is optional and requires an unmetered connection. Pick covers, icons, logos or backgrounds.
-- **Shiro and Kuro.** A white and a black theme made of raised, glazed pieces, with one bright outline to follow.
-- **A model for every platform.** It stands on the tile, on the top screen, and on games that have no art yet.
+- **Twelve themes**, from white Shiro and black Kuro to Sora, Yuhi and Kin, each with one bright outline to follow.
+- **Themes of your own.** Change colors, background, shapes, outline, platform cards and the layout of the pages, with
+  the result on both screens while you turn it. Start from a theme, a picture or a code, share yours as a code, and use
+  another theme at night. Start → Themes.
+- **An idle screen** with the clock over your own art, and a short intro. Both can be turned off.
+- **Your play time** by day, game and platform, kept on the device, and **Surprise me** for a game you forgot about.
+- **A card for every platform**, white or black. The model on it stands large on the top screen until there is a marquee.
 - **Sounds** for moving, choosing, launching and more, with a volume of their own.
 - **Controller first.** D-pad and both sticks everywhere, a steady scroll speed, and an outline that always shows where you are.
 - **Updates inside the app.** Loft checks each new version before Android installs it.

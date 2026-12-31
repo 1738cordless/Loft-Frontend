@@ -2,6 +2,51 @@
 
 What changed for players, newest first.
 
+## 0.5.0 — Loft Dev
+
+### Themes and looks
+
+- **Twelve themes.** Next to Shiro and Kuro there are Sora, Umi, Sakura, Matcha, Yuhi, Budo, Sumi, Kin, Ramune and
+  Momiji. Open Themes from Start or from Settings → Look. Moving over a theme dresses the top screen in it, and one press
+  puts it on.
+- **Make your own theme.** Start from any theme, from the colors of a picture of yours, or from a code. Everything
+  changes while you turn it: light or dark, two accent colors, background, print and its size, your own picture on each
+  screen, surface, corners, frames, outline, icons, platform cards and what the status bar shows. Undo takes everything back.
+  Loft's own themes are never changed; you always work on a copy.
+- **Layouts.** A theme can also set how the platform carousel stands (straight, in an arc or turned), the shape on the top
+  screen, 3D or flat dock icons, bars with or without a panel, and where the marquee goes, how large it is and how dark
+  the picture behind it gets.
+- **Moving backgrounds.** The print can drift slowly. It rests when nobody presses anything, and with Reduce motion.
+- **Theme codes.** Every theme has a short code. Share it, and someone else can type or paste it. Pictures are not part
+  of a code.
+- **Day and night.** Press Select on a theme to use it only at night, from 7 PM to 7 AM.
+- **Platforms are a carousel of large squares.** The one in front is twice the size of its neighbors. The top screen
+  shows the background and the marquee, or the console and the name until there are any. The other views are still under
+  Start.
+- **All 30 platform cards were built again from scratch**, each closer to the real hardware, in a complete white set and
+  a complete black one. A theme takes the set that matches it, or the one you choose.
+- **Games without art have covers of their own.** Seven designs in the colors of your theme, chosen by the title, so a
+  game always keeps its cover.
+- **The intro.** Four letters drop in, the bar snaps to them, and both screens open. Any button skips it, and Settings →
+  Look turns it off.
+- **The idle screen.** After five minutes without a press, the top screen shows the clock over your own art and the lower
+  one goes dark. The next press only wakes them. Change the time or turn it off under Settings → Look.
+- **New Wi-Fi and battery icons.** Wi-Fi shows how strong the signal is. The battery shows its level and its bolt.
+- **Settings** draw what they change on the top screen, and Home, menus, setup and the pages for one screen were gone
+  over again. Names, small icons and boxes that were cut off now fit.
+
+### Your games
+
+- **Order and selection.** Sort any shelf by name, last played, most played or recently added, and show only favorites,
+  games you never played or games with more than one version. L2 and R2 jump from letter to letter.
+- **Your play time.** This week day by day, your most played games and your platforms. Open it from the Playtime tile.
+- **Surprise me** picks a game you may have forgotten about.
+- **Collections** can stand on Home, and the games inside them can have your own order.
+- **More than one game folder.** Add a memory card or a second folder, and tell Loft which platform a folder with an
+  unknown name belongs to. Loft only reads them.
+- **Stored pictures.** See how much room covers and other art take for each platform, set a limit and clear them.
+- **Versions of the same game** say which one they are: region, disc, revision, demo and so on.
+
 ## 0.4.0 — Loft Dev
 
 Loft scans your games once by itself after this update, so the new platforms appear without you doing anything.

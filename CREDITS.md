@@ -10,14 +10,14 @@ Every bundled asset, where it comes from and its licence.
 ## Icons
 | Asset | Source | Licence |
 | --- | --- | --- |
-| Interface icons (`res/drawable/ic_*.xml`, except the launcher icons) | [Phosphor Icons](https://github.com/phosphor-icons/core), Fill and Bold | [MIT](licenses/MIT-Phosphor.txt) |
+| Interface icons (`res/drawable/ic_*.xml`, except the launcher icons) | [Phosphor Icons](https://github.com/phosphor-icons/core), Fill and Bold; a few adapted or drawn to match for Loft | [MIT](licenses/MIT-Phosphor.txt) |
 | Loft wordmark, launcher icon and splash | Loft | All rights reserved |
 | Controller button glyphs | Drawn in code for Loft | Part of Loft |
 
 ## 3D models
 | Asset | Source | Licence |
 | --- | --- | --- |
-| Platform models (`res/drawable-nodpi/console_*.webp`, `hero_*.webp`) and dock icons (`nav_*.webp`) | Modelled and rendered for Loft in Blender, with scripts | Part of Loft |
+| Platform cards (`res/drawable-nodpi/card_*.webp`), the models on them (`console_*.webp`, `hero_*.webp`) and dock icons (`nav_*.webp`) | Modelled and rendered for Loft in Blender, with scripts | Part of Loft |
 
 The models are simplified shapes without logos. Console names belong to their owners, and Loft is not connected to them.
 

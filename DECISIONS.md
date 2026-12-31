@@ -2,6 +2,20 @@
 
 One short entry per decision that would be expensive to change later.
 
+### A theme is a recipe, not a list of colours
+A theme stores about twenty choices (`ThemeRecipe`): light or dark, two places on the colour wheel, amounts, shapes. Every
+colour on screen is worked out from them, and tests check the contrast of nearly two hundred recipes. A player can
+therefore not make a theme nobody can read, new parts of the app get their colours in every theme for free, and a theme
+stays a few lines of text that a theme browser can share later. Unknown themes fall back to Shiro but are remembered.
+
+### Platforms are a carousel by default, games a grid
+One large square with its neighbours needs no words and leaves the top screen to the marquee. Hundreds of games are found
+faster in a grid. The view of each is still the player's own choice, and a view saved before stays.
+
+### The intro belongs to both screens and to one clock
+Both activities draw the same moment of the same timeline, so the screens open together however late one of them starts.
+It covers the start, never adds to a launch from Home that is already running, and any button ends it.
+
 ### Keep ROMs separate from the artwork cache
 The player selects a read-only tree for scanning. Game pins refer to indexed IDs, not file positions or titles.
 The storage choice is for Loft’s artwork, not the game folder, the app installation or private credentials.
@@ -13,7 +27,7 @@ own artwork and a batch for its games have separate targets; absent logos fall b
 
 ### Keep Home rows fixed when trading screens
 The saved 4×3 sections form one 20-column grid. The display controls the window, never the coordinates.
-A wide panel reveals seven columns and a compact panel four. A screen change never writes or migrates pins.
+A wide panel reveals ten columns and a compact panel four. A screen change never writes or migrates pins.
 
 ### Match navigation to the active panel and button profile
 Home uses the shape of the panel displaying the grid, not the display ID. Reflow preserves each pin, page and focus.
@@ -139,3 +153,21 @@ single screen it stays at the lower edge and Down leads to it.
 ### Models and sounds are made by scripts
 The owner chose computer-made 3D icons and sounds for Loft. They are original work: rendered in Blender and synthesised,
 without recordings, samples or anyone's artwork. The app ships only the finished pictures and sounds.
+
+### Loft's own themes cannot be edited
+Shiro, Kuro and the ten others are fixed, so there is always a good one to go back to. Customizing one makes a copy. New
+fields of a theme get a default that looks like Loft did before, and lists of choices only ever grow at their end, because
+theme codes store positions.
+
+### A theme code holds no pictures
+A code has to be short enough to type with a controller. It carries colors, shapes and layout, a version and a check, and
+is refused as a whole when a letter is wrong. Nothing is uploaded. An online theme browser can build on the same recipes.
+
+### Moving backgrounds and the idle screen follow the same clock
+`Attention` knows when somebody last pressed something and whether Loft is in front. The print only moves within 40 seconds
+of a press, the screens rest after the chosen time, and neither happens behind a game. The press that wakes the screens does
+nothing else.
+
+### Several folders are one library
+Each folder is scanned and saved on its own and joined for reading. A folder that cannot be read keeps its last good
+part, so pulling out a memory card never empties the library.

@@ -16,8 +16,9 @@ This is a testing checklist, not a promise that a particular emulator or artwork
 
 - [x] Hide a game and bring it back from Hidden games.
 - [x] Search the whole library, and show favourites, recent games and collections in front of the platforms.
-- [ ] Add filters, and an order of your own inside a collection. Offer collections as Home tiles. Make duplicate titles, folders, regions and multi-disc sets easy to distinguish.
-- [ ] Read more than one ROM folder, manual folder-to-platform mapping, safe rescan recovery and backup/restore for settings, artwork choices and pins. Verify moved-game links across all stores. Measure large-library indexing and memory; evaluate a database migration against the current index.
+- [x] Sort and filter shelves, an order of your own inside a collection, collections as Home tiles, and labels for versions of the same game.
+- [x] Read more than one ROM folder, and pick the platform of a folder by hand.
+- [ ] Safe rescan recovery and backup/restore for settings, artwork choices and pins. Verify moved-game links across all stores. Measure large-library indexing and memory; evaluate a database migration against the current index.
 - [ ] Check the remaining emulator and core mappings against published launch contracts. Test at least one owned game per combination before marking it verified. Add missing variants, including the requested PS2 options where supported, local overrides and validated catalog updates with rollback.
 - [ ] Check whether players still need to map Prism’s standalone `Frontend` folder. Distinguish an installed RetroArch package from an available core. Recheck all discs and tracks at launch.
 - [ ] Improve launch diagnostics, especially emulator-specific permissions and emulator-controlled displays. Validate playtime through sleep and interrupted launches. Test rapid external relaunches and companion recovery during a game; the free screen must not take focus.
@@ -25,10 +26,12 @@ This is a testing checklist, not a promise that a particular emulator or artwork
 ### Artwork, Home and presentation
 
 - [ ] Add square SteamGridDB grid requests for platforms. Platform tiles are square, but the online cover query currently asks for portrait images. Review console-name matches; hardware has no dedicated search endpoint. Finish manual search corrections, result paging, uncertain-match review and useful metadata.
-- [ ] Count partial download failures accurately, preserve cached player selections across storage errors, and improve queue recovery after interruption. Add storage usage, cleanup and relocation controls. Confirm provider terms before unattended bulk downloads.
+- [ ] Count partial download failures accurately, preserve cached player selections across storage errors, and improve queue recovery after interruption. Storage usage, a limit and cleanup are in Settings; moving the pictures to other storage is not. Confirm provider terms before unattended bulk downloads.
 - [ ] Tune the square platform layout, marquee placement, backdrop contrast, true-aspect game covers and transitions with real art on both panels. Check long and non-Latin titles, reduced motion, single-screen proportions and fast reversals.
 - [ ] Refine Settings, sheets, the Android category browser and touch scrolling. Check that manual category changes and resets survive relaunch. Improve the Home game picker, folders, widget previews and layout customization without adding an Undo button or a permanent Add tile.
-- [ ] Add adjustable wallpaper and translucent theme treatments, and optional previews with motion and power limits. Keep the existing Loft app icon. Judge the new sounds and haptics on real speakers.
+- [x] Themes made in the app, with own backgrounds, layouts and a glass surface, and codes to share them.
+- [ ] A theme browser: look through themes other players made, online, and put them on with one press.
+- [ ] Optional video previews with motion and power limits. Keep the existing Loft app icon. Judge the new sounds and haptics on real speakers.
 
 ### Setup and release quality
 
