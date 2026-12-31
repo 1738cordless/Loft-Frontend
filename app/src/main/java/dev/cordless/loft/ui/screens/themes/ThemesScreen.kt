@@ -3,7 +3,7 @@ package dev.cordless.loft.ui.screens.themes
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.graphics.BitmapFactory
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -123,7 +123,7 @@ class ThemesScreen(private val app: AppContainer) : LoftScreen {
     }
 
     private fun faceOf(theme: ThemeRecipe) =
-        SheetFace(theme.title, text(R.string.place_themes), poster = { ThemePicture(theme, Modifier.fillMaxHeight(PICTURE)) })
+        SheetFace(theme.title, text(R.string.place_themes), fillsStage = true, poster = { ThemesStage(model, null, Modifier.fillMaxSize()) })
 
     /** The code of a theme, large enough to read across a table. */
     private fun showCode(theme: ThemeRecipe): PadResult {
@@ -149,7 +149,7 @@ class ThemesScreen(private val app: AppContainer) : LoftScreen {
         }
 
     private fun askDelete(theme: ThemeRecipe): PadResult {
-        app.session.openMenu(MenuSpec({ faceOf(theme).let { SheetFace(text(R.string.theme_delete_ask), theme.title, poster = it.poster) } }) {
+        app.session.openMenu(MenuSpec({ faceOf(theme).let { SheetFace(text(R.string.theme_delete_ask), theme.title, fillsStage = true, poster = it.poster) } }) {
             listOf(
                 // The safe answer comes first, so a stray A changes nothing.
                 action("keep", R.string.theme_keep, R.drawable.ic_check) { PadResult.Closed },
@@ -253,8 +253,5 @@ class ThemesScreen(private val app: AppContainer) : LoftScreen {
 
         /** Pixels along the shorter side. */
         const val SMALL = 48
-
-        /** How much of the stage's height the two small screens take. */
-        const val PICTURE = 0.86f
     }
 }

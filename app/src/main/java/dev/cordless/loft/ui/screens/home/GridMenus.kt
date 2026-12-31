@@ -4,11 +4,14 @@ import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.ui.components.BoxHues
+import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.text
+import dev.cordless.loft.ui.screens.home.shelves.Tile
 import dev.cordless.loft.ui.screens.home.widgets.HomeWidgets
 import dev.cordless.loft.ui.screens.home.widgets.screenRow
+import dev.cordless.loft.ui.screens.systems.BoxArt
 
 internal class GridMenus(
     private val app: AppContainer,
@@ -17,12 +20,16 @@ internal class GridMenus(
     private val openPicker: () -> PadResult,
 ) {
     fun face(): SheetFace {
-        val tile = grid.focused ?: return SheetFace(text(R.string.home_grid))
+        val tile = grid.focused ?: return SheetFace(text(R.string.home_grid_free), text(R.string.home_grid), art = { size -> IconPlate(R.drawable.ic_plus, BoxHues.Play, size) })
         val widget = widgets.of(tile)
         return SheetFace(
             widget.name(tile), text(R.string.home_grid), widget.tint(tile),
             art = { size -> widget.Art(tile, size) },
-            poster = { TilePoster(widget, tile, tile.size, showsTile = false) }, fillsStage = true,
+            poster = { row ->
+                val now = grid.focused?.takeIf { it.id == tile.id } ?: tile
+                TilePoster(widget, now, now.size, showsTile = row == "size")
+            },
+            fillsStage = true,
         )
     }
 
@@ -40,30 +47,53 @@ internal class GridMenus(
         PadResult.Selected
     }
 
+    private fun addRow() = RowItem.Action("add", text(R.string.home_grid_add), icon = R.drawable.ic_plus, isFeature = true, hue = BoxHues.Play) {
+        close()
+        openPicker()
+    }
+
+    private fun openRow(tile: Tile): RowItem? {
+        val widget = widgets.of(tile)
+        return RowItem.Action(
+            "open", widget.verb(tile) ?: return null, widget.verbAbout(tile), R.drawable.ic_external, isFeature = true, hue = widget.tint(tile) ?: BoxHues.Play,
+            art = { widget.BoxArt(tile) },
+        ) {
+            close()
+            widget.open(tile)
+        }
+    }
+
+    private fun moveRow() = RowItem.Action("move", text(R.string.home_move), text(R.string.home_grid_move), R.drawable.ic_move, hue = BoxHues.Screen) {
+        close()
+        grid.lift()
+        PadResult.EditOn
+    }
+
+    /** Start: the tile to open and what is done most often with it. Everything else about it is on the page of Select. */
+    fun startRows(customize: () -> PadResult): List<RowItem> {
+        val tile = grid.focused ?: return listOf(addRow(), layoutRow())
+        return listOfNotNull(
+            openRow(tile),
+            RowItem.Action("customize", text(R.string.hint_customize), text(R.string.home_customize_about), R.drawable.ic_rename, hue = BoxHues.Look, onOpen = customize),
+            moveRow(),
+            layoutRow(),
+        )
+    }
+
     fun rows(): List<RowItem> = buildList {
         val tile = grid.focused
         if (tile == null) {
-            add(RowItem.Action("add", text(R.string.home_grid_add), icon = R.drawable.ic_plus, isFeature = true, hue = BoxHues.Play) {
-                close()
-                openPicker()
-            })
+            add(addRow())
         } else {
             val widget = widgets.of(tile)
-            widget.verb(tile)?.let { verb ->
-                add(RowItem.Action(
-                    "open", verb, widget.verbAbout(tile), R.drawable.ic_external, isFeature = true, hue = widget.tint(tile) ?: BoxHues.Play,
-                    art = { widget.BoxArt(tile) },
-                ) {
-                    close()
-                    widget.open(tile)
-                })
+            openRow(tile)?.let(::add)
+            add(sizeCards(tile.size) { size -> grid.resize(size) })
+            // A photo picker covers Loft, so the page steps aside for it. Anything else stays on the page.
+            if (widgets.isWidget(tile.widget)) {
+                addAll(widget.options(tile).map { row -> if (row is RowItem.Action) row.copy(onOpen = { close(); row.onOpen() }) else row })
             }
-            add(RowItem.Action("move", text(R.string.home_move), text(R.string.home_grid_move), R.drawable.ic_move, hue = BoxHues.Screen) {
-                close()
-                grid.lift()
-                PadResult.EditOn
-            })
-            if (app.roles.isDual && tile.shelf == null) add(screenRow(tile.opensOn, grid::setScreen))
+            add(moveRow())
+            if (app.roles.isDual && (tile.app != null || tile.game != null)) add(screenRow(tile.opensOn, grid::setScreen))
             add(RowItem.Action(
                 "remove", text(R.string.home_remove), text(R.string.home_grid_remove_about), R.drawable.ic_trash, isDanger = true,
             ) {

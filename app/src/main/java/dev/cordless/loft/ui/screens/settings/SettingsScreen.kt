@@ -16,6 +16,7 @@ import dev.cordless.loft.ui.components.Hint
 import dev.cordless.loft.ui.components.HintRow
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.PadButton
+import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.shell.LoftScreen
 import dev.cordless.loft.ui.shell.Nameplate
@@ -30,9 +31,13 @@ class SettingsScreen(private val app: AppContainer) : LoftScreen {
     private val model = SettingsModel(AppSettingsHost(app))
 
     internal fun openArt() {
-        model.sections.focusOn(Section.Art.name)
         model.open(Section.Art)
     }
+
+    override val turnsPages get() = true
+
+    // Two rows of boxes and the sections need more room than a stage with one drawing on it.
+    override val singleStageShare = 0.36f
 
     override val nameplate = Nameplate(text(R.string.place_settings))
 

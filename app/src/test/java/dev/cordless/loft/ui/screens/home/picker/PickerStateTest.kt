@@ -88,9 +88,12 @@ class PickerStateTest {
     }
 
     @Test
-    fun `the grid gets apps and every platform with games, and L and R stop at the ends`() {
-        assertEquals(listOf(null, "nes", "psx"), forGrid.tabs.map { it.systemId })
+    fun `the grid gets widgets, apps and every platform with games, and opens on the apps`() {
+        assertEquals(listOf(null, null, "nes", "psx"), forGrid.tabs.map { it.systemId })
+        assertEquals(PickerSection.Apps, forGrid.section)
+        assertTrue(forGrid.stepTab(-1))
         assertFalse(forGrid.stepTab(-1))
+        assertTrue(forGrid.stepTab(1))
         assertTrue(forGrid.stepTab(1))
         forGrid.focusOn(2)
         assertEquals("nes2", forGrid.focusedGame?.id)
@@ -110,7 +113,7 @@ class PickerStateTest {
         assertEquals("collection:favourites", state.focusedShelf?.system?.id)
         assertNull(state.focusedGame)
         state.open("grid", preferApps = true, forGrid = true)
-        assertEquals(listOf(PickerSection.Apps, PickerSection.Shelves, PickerSection.Games, PickerSection.Games), state.tabs.map { it.section })
+        assertEquals(listOf(PickerSection.Widgets, PickerSection.Apps, PickerSection.Shelves, PickerSection.Games, PickerSection.Games), state.tabs.map { it.section })
         groups = emptyList()
         assertEquals("the last collection went away while it was open", PickerSection.Apps, state.section)
         assertNull(state.focusedShelf)
@@ -137,7 +140,7 @@ class PickerStateTest {
         forGrid.close()
         forGrid.open("grid", preferApps = true, forGrid = true)
         assertEquals("nes", forGrid.tab.systemId)
-        // The platform is gone, so the first tab takes over.
+        // The platform is gone, so the apps take over.
         platforms = emptyList()
         assertEquals(PickerSection.Apps, forGrid.section)
     }

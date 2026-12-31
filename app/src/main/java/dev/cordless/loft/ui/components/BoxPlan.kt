@@ -4,21 +4,39 @@ import androidx.compose.runtime.Immutable
 import dev.cordless.loft.core.input.PadAction
 import kotlin.math.roundToInt
 
+/** What a line of a page is made of. Lines of different kinds never mix, and each kind has a height of its own. */
+enum class BoxKind {
+    /** The card that says what the page is about, from side to side. */
+    Hero,
+    Box,
+
+    /** Everyday things: low pieces with a name beside their icon, fewer in a line than there are boxes. */
+    Pill,
+}
+
 /** How many cells of a page's grid a box takes. */
 @Immutable
-data class BoxSpan(val cols: Int, val rows: Int) {
+data class BoxSpan(val cols: Int, val rows: Int, val kind: BoxKind = BoxKind.Box) {
     companion object {
         val One = BoxSpan(1, 1)
         val Wide = BoxSpan(2, 1)
         val Big = BoxSpan(2, 2)
+        val Hero = BoxSpan(1, 1, BoxKind.Hero)
+        val Pill = BoxSpan(1, 1, BoxKind.Pill)
     }
 }
 
 /** What the planner has to know about one thing on a page. A [isLabel] starts a new part under its name. */
 data class BoxWish(val index: Int, val span: BoxSpan = BoxSpan.One, val enabled: Boolean = true, val isLabel: Boolean = false)
 
-/** Where a box lies, in cells. [index] is its place in the list it came from. */
-data class BoxCell(val index: Int, val col: Int, val row: Int, val cols: Int, val rows: Int, val enabled: Boolean = true) {
+/**
+ * Where a box lies, in cells. [index] is its place in the list it came from. On a page with pills the cells
+ * are finer than the boxes, and [across] still says how many boxes wide it is.
+ */
+data class BoxCell(
+    val index: Int, val col: Int, val row: Int, val cols: Int, val rows: Int, val enabled: Boolean = true,
+    val kind: BoxKind = BoxKind.Box, val across: Int = cols,
+) {
     val right get() = col + cols
     val bottom get() = row + rows
 }
@@ -29,6 +47,9 @@ data class BoxCursor(val index: Int, val col: Int, val row: Int)
 /** A page laid out in cells. [labels] holds the row a part starts at and the place of its name in the list. */
 data class BoxPlan(val columns: Int, val rows: Int, val cells: List<BoxCell>, val labels: List<Pair<Int, Int>>) {
     fun cellOf(index: Int): BoxCell? = cells.firstOrNull { it.index == index }
+
+    fun kindOf(row: Int): BoxKind = cells.firstOrNull { row in it.row until it.bottom }?.kind ?: BoxKind.Box
+    val hasHero get() = cells.any { it.kind == BoxKind.Hero }
 
     /** The cursor on box [index], kept in the column and row of [before] where that box allows it. */
     fun cursorOn(index: Int, before: BoxCursor? = null): BoxCursor? {
@@ -84,15 +105,26 @@ data class BoxPlan(val columns: Int, val rows: Int, val cells: List<BoxCell>, va
  * Lays boxes out from the top left, each in the first place it fits. Every part ends in a full row where
  * that can be done: single boxes at its end grow to double width until the row is closed.
  */
-fun planBoxes(wishes: List<BoxWish>, columns: Int): BoxPlan {
+fun planBoxes(wishes: List<BoxWish>, columns: Int, pills: Int = PILLS): BoxPlan {
     val cells = mutableListOf<BoxCell>()
     val labels = mutableListOf<Pair<Int, Int>>()
+    // Fine enough for boxes and pills to end at the same edge.
+    val fine = if (wishes.any { it.span.kind == BoxKind.Pill }) commonMultiple(columns, pills) else columns
     var top = 0
     val part = mutableListOf<BoxWish>()
     fun close() {
         if (part.isEmpty()) return
-        val placed = closed(placed(part, columns), columns)
-        placed.forEach { cells += it.copy(row = it.row + top) }
+        val kind = part.first().span.kind
+        val inLine = when (kind) {
+            BoxKind.Hero -> 1
+            BoxKind.Box -> columns
+            BoxKind.Pill -> pills
+        }
+        val placed = filled(closed(placed(part, inLine), inLine), inLine)
+        placed.forEach {
+            val scale = fine / inLine
+            cells += it.copy(row = it.row + top, col = it.col * scale, cols = it.cols * scale, kind = kind, across = if (kind == BoxKind.Hero) columns else it.cols)
+        }
         top += placed.maxOf { it.bottom }
         part.clear()
     }
@@ -101,13 +133,22 @@ fun planBoxes(wishes: List<BoxWish>, columns: Int): BoxPlan {
             close()
             labels += top to wish.index
         } else {
+            if (part.isNotEmpty() && part.first().span.kind != wish.span.kind) close()
             part += wish
         }
     }
     close()
     // A name with nothing under it would hang below the page.
-    return BoxPlan(columns, top, cells, labels.filter { it.first < top })
+    return BoxPlan(fine, top, cells, labels.filter { it.first < top })
 }
+
+private fun commonMultiple(a: Int, b: Int): Int = (a..a * b step a).first { it % b == 0 }
+
+/** Three pills stand side by side on the lower screen of a handheld. */
+internal const val PILLS = 3
+
+/** How many pills fit [width], both in the same unit, when one should be about [ideal] wide. */
+internal fun pillsInLine(width: Float, ideal: Float, gap: Float): Int = ((width + gap) / (ideal + gap)).toInt().coerceIn(2, 5)
 
 private fun placed(part: List<BoxWish>, columns: Int): List<BoxCell> {
     val taken = mutableSetOf<Pair<Int, Int>>()
@@ -122,6 +163,19 @@ private fun placed(part: List<BoxWish>, columns: Int): List<BoxCell> {
         cell
     }
 }
+
+/**
+ * A box that has a line to itself takes all of it, unless the line is long and the box a small one. Beside a taller
+ * box, the last one of a line reaches to the edge.
+ */
+private fun filled(cells: List<BoxCell>, columns: Int): List<BoxCell> = cells.map { cell ->
+    val besides = cells.filter { it !== cell && cell.row in it.row until it.bottom }
+    if (cell.rows == 1 && besides.any { it.rows > 1 } && besides.all { it.right <= cell.col }) return@map cell.copy(cols = columns - cell.col)
+    val alone = cell.rows == 1 && cells.none { it !== cell && cell.row in it.row until it.bottom }
+    if (alone && (cell.cols > 1 || columns <= SHORT_LINE)) cell.copy(col = 0, cols = columns) else cell
+}
+
+private const val SHORT_LINE = 3
 
 private fun closed(cells: List<BoxCell>, columns: Int): List<BoxCell> {
     val last = cells.maxOf { it.bottom } - 1

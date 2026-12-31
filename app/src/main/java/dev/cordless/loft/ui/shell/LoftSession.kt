@@ -13,6 +13,7 @@ import dev.cordless.loft.core.launch.AppRef
 import dev.cordless.loft.core.launch.LaunchPreference
 import dev.cordless.loft.ui.components.BoxHues
 import dev.cordless.loft.ui.components.BoxSpan
+import dev.cordless.loft.ui.components.HeroFace
 import dev.cordless.loft.ui.components.Hint
 import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.MenuSpec
@@ -21,6 +22,7 @@ import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.text
+import dev.cordless.loft.ui.components.title
 import dev.cordless.loft.ui.screens.androidapps.AndroidScreen
 import dev.cordless.loft.ui.screens.debug.DebugScreen
 import dev.cordless.loft.ui.screens.home.HomeScreen
@@ -275,42 +277,50 @@ class LoftSession(private val app: AppContainer) {
     /** Start: what has focus and what can be done with it, then Loft itself. */
     fun openStartMenu() = openMenu(MenuSpec(::startFace) {
         val subject = screen.subjectRows()
-        startRows(subject, loftRows(isTight = subject.size > ROOMY && subject.none { it is RowItem.Header }))
+        startRows(subject, loftRows(isTight = subject.any { it is RowItem.Header }), screen.subject()?.let(::heroOf))
     })
+
+    /** The card on top of the page. Its picture and words are those of the page itself. */
+    private fun heroOf(face: SheetFace) = HeroFace(face.title, face.kicker, face.banner) { size ->
+        face.art?.invoke(size) ?: IconPlate(place.icon, SystemHues[0], size)
+    }
 
     private fun startFace(): SheetFace = screen.subject() ?: SheetFace(
         text(place.label), text(R.string.app_name), SystemHues[0],
         art = { size -> IconPlate(place.icon, SystemHues[0], size) },
     )
 
-    /** Search and Settings are wide where there is room. After a long subject they are boxes like the others, so the page stays short. */
+    /** Loft itself: everything that is wanted often, in low pieces under what has focus. With tabs beside the page the rest is on them. */
     private fun loftRows(isTight: Boolean): List<RowItem> = buildList {
         val settings = app.settings.value
-        val span = if (isTight) BoxSpan.One else BoxSpan.Wide
+        val hasGames = app.library.index.value?.games?.isNotEmpty() == true
+        fun leadsTo(open: (back: () -> Unit) -> Unit): PadResult {
+            val parent = menu
+            open { parent?.let(::openMenu) }
+            return PadResult.Opened
+        }
         if (app.updater.updateReady) {
             add(
                 RowItem.Action(
-                    "update", text(R.string.update_title), text(R.string.update_about), R.drawable.ic_update, isFeature = true, hue = BoxHues.Play,
+                    "update", text(R.string.update_title), text(R.string.update_about), R.drawable.ic_update, isFeature = true, hue = BoxHues.Play, span = BoxSpan.Pill,
                 ) { openFromMenu(Place.Update) },
             )
         }
-        if (app.library.index.value?.games?.isNotEmpty() == true) {
-            add(RowItem.Action("search", text(R.string.search), text(R.string.search_about), R.drawable.ic_search, hue = BoxHues.Screen, span = span) {
-                val parent = menu
-                search.open { parent?.let(::openMenu) }
+        if (hasGames) {
+            add(RowItem.Action("search", text(R.string.search), text(R.string.search_about), R.drawable.ic_search, hue = BoxHues.Screen, span = BoxSpan.Pill) {
+                leadsTo { back -> search.open { back() } }
             })
         }
         if (place != Place.Settings) {
             add(
-                RowItem.Action(
-                    "settings", text(R.string.place_settings), text(R.string.quick_settings_about), R.drawable.ic_settings,
-                    hue = BoxHues.Quiet, span = span,
-                ) { openFromMenu(Place.Settings) },
+                RowItem.Action("settings", text(R.string.place_settings), text(R.string.quick_settings_about), R.drawable.ic_settings, hue = BoxHues.Quiet, span = BoxSpan.Pill) {
+                    openFromMenu(Place.Settings)
+                },
             )
         }
         if (place != Place.Themes) {
             add(
-                RowItem.Action("theme", text(R.string.place_themes), text(R.string.settings_theme_about), R.drawable.ic_palette, hue = BoxHues.Look) {
+                RowItem.Action("theme", text(R.string.place_themes), text(R.string.settings_theme_about), R.drawable.ic_palette, hue = BoxHues.Look, span = BoxSpan.Pill) {
                     openFromMenu(Place.Themes)
                 },
             )
@@ -319,22 +329,23 @@ class LoftSession(private val app: AppContainer) {
             RowItem.Toggle(
                 "sounds", text(R.string.quick_sounds), text(R.string.quick_sounds_about),
                 if (settings.soundsOn) R.drawable.ic_speaker else R.drawable.ic_speaker_off,
-                isOn = settings.soundsOn, hue = BoxHues.Facts,
+                isOn = settings.soundsOn, hue = BoxHues.Facts, span = BoxSpan.Pill,
             ) { on -> app.settings.update { it.copy(soundsOn = on) } },
         )
         if (app.roles.isDual) {
             add(
-                RowItem.Action("swap", text(R.string.quick_swap), text(R.string.quick_swap_about), R.drawable.ic_swap, hue = BoxHues.Screen) {
+                RowItem.Action("swap", text(R.string.menu_swap), text(R.string.quick_swap_about), R.drawable.ic_swap, hue = BoxHues.Screen, span = BoxSpan.Pill) {
                     closeMenu()
                     swap()
                 },
             )
         }
-        if (app.library.index.value?.games?.isNotEmpty() == true) {
-            add(RowItem.Action("groups", text(R.string.group_kinds), text(R.string.group_kinds_about), R.drawable.ic_shelf, hue = BoxHues.Look) {
-                val parent = menu
-                groups.open { parent?.let(::openMenu) }
-            })
+        if (hasGames && !isTight) {
+            add(app.extras.groupsRow().copy(span = BoxSpan.Pill))
+            add(app.extras.playTimeRow().copy(span = BoxSpan.Pill))
+        }
+        if (hasGames) {
+            add(app.extras.surpriseRow().copy(span = BoxSpan.Pill))
         }
     }
 
@@ -345,14 +356,14 @@ class LoftSession(private val app: AppContainer) {
     }
 }
 
-/** How many boxes a screen can bring before the page gets tight. */
-private const val ROOMY = 3
-
 /**
- * Start in one page: first what can be done with what has focus, then Loft itself. A screen that has more
- * to offer than fits brings a tab of its own, and then what everybody needs comes first.
+ * Start in one page: what has focus on a card of its own, what else can be done with it, then Loft itself.
+ * A screen that has more to offer than fits brings tabs of its own, and they follow the first page.
  */
-internal fun startRows(subject: List<RowItem>, loft: List<RowItem>): List<RowItem> {
-    if (subject.none { it is RowItem.Header && it.isTab }) return subject + loft
-    return listOf(RowItem.Header("tab loft", text(R.string.menu_tab_loft), R.drawable.ic_grid, isTab = true)) + loft + subject
+internal fun startRows(subject: List<RowItem>, loft: List<RowItem>, hero: HeroFace? = null): List<RowItem> {
+    val main = subject.firstOrNull { it is RowItem.Action && it.isFeature }
+    val own = subject.map { row -> if (row !== main || hero == null) row else (row as RowItem.Action).copy(hero = hero, span = BoxSpan.Hero) }
+    val tabs = own.indexOfFirst { it is RowItem.Header && it.isTab }
+    if (tabs < 0) return own + loft
+    return listOf(RowItem.Header("tab loft", text(R.string.menu_tab_loft), R.drawable.ic_home, isTab = true)) + own.take(tabs) + loft + own.drop(tabs)
 }

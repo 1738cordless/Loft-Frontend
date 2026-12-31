@@ -46,6 +46,20 @@ class BoxPlanTest {
     }
 
     @Test
+    fun `a box with a line to itself takes all of a short one`() {
+        assertEquals("0 1 2\n3 3 3", plan(3, ones(4)).toString())
+        assertEquals("0 0 0 0\n1 1 1 1", plan(4, BoxSpan(3, 1), BoxSpan.Wide).toString())
+        assertEquals("0 0 1\n0 0 .", plan(3, BoxSpan.Big, BoxSpan.One).toString())
+    }
+
+    @Test
+    fun `beside a taller box the last one of a line reaches to the edge`() {
+        val sizes = List(4) { BoxSpan.One }
+        assertEquals("0 0 1 2\n0 0 3 3\n4 5 6 7", plan(4, BoxSpan.Big, BoxSpan.One, BoxSpan.One, BoxSpan.Wide, *sizes.toTypedArray()).toString())
+        assertEquals("0 0 1 1\n0 0 2 2", plan(4, BoxSpan.Big, BoxSpan.Wide, BoxSpan.One).toString())
+    }
+
+    @Test
     fun `spans never outgrow a narrow page`() {
         assertEquals("0 0 0\n1 1 2", plan(3, BoxSpan(6, 1), BoxSpan.Wide, BoxSpan.One).toString())
     }
@@ -134,6 +148,36 @@ class BoxPlanTest {
     fun `boxes stand in one line only where the line is long enough for them`() {
         assertTrue(fitsInLine(760f, 8, 84f, 10f))
         assertFalse("they would be slivers", fitsInLine(440f, 8, 84f, 10f))
+    }
+
+    @Test
+    fun `a card, boxes and pills lie in lines of their own and end at the same edge`() {
+        val page = plan(4, BoxSpan.Hero, BoxSpan.One, BoxSpan.One, BoxSpan.Wide, BoxSpan.Pill, BoxSpan.Pill, BoxSpan.Pill, BoxSpan.Pill)
+        assertEquals(12, page.columns)
+        assertEquals(listOf(BoxKind.Hero, BoxKind.Box, BoxKind.Pill, BoxKind.Pill), (0 until page.rows).map(page::kindOf))
+        for (row in 0..2) assertEquals(12, page.cells.filter { it.row == row }.maxOf { it.col + it.cols })
+        assertEquals("a wide box is still two boxes wide", 2, page.cellOf(3)!!.across)
+        assertEquals("the last pill takes what is left", 0, page.cellOf(7)!!.col)
+    }
+
+    @Test
+    fun `down from the card and up from the pills reach every line`() {
+        val page = plan(4, BoxSpan.Hero, BoxSpan.One, BoxSpan.One, BoxSpan.Wide, BoxSpan.Pill, BoxSpan.Pill, BoxSpan.Pill)
+        var at = page.cursorOn(0, null)!!
+        val seen = mutableListOf(at.index)
+        while (true) { at = page.move(at, PadAction.Down) ?: break; seen += at.index }
+        assertEquals(3, seen.size)
+        assertEquals(0, seen.first())
+        assertTrue(seen.last() in 4..6)
+        while (true) at = page.move(at, PadAction.Up) ?: break
+        assertEquals(0, at.index)
+    }
+
+    @Test
+    fun `as many pills stand in line as there is room for`() {
+        assertEquals(3, pillsInLine(424f, 128f, 12f))
+        assertEquals(2, pillsInLine(376f, 128f, 12f))
+        assertEquals(5, pillsInLine(2000f, 128f, 12f))
     }
 
     @Test

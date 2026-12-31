@@ -168,6 +168,16 @@ is refused as a whole when a letter is wrong. Nothing is uploaded. An online the
 of a press, the screens rest after the chosen time, and neither happens behind a game. The press that wakes the screens does
 nothing else.
 
+### The Home button belongs to the player
+Loft can be the home screen, but only after a switch in Settings, and then Android's own page decides. The entry in the
+manifest stays disabled until that switch. Android keeps a home screen in a task of its own, so a newer main window always
+retires an older one: two of them would both look after the second screen.
+
+### Start is about what has focus, Select is about all of it
+Start opens with the thing in focus as a card and its three most useful actions, followed by Loft's own places as small
+pills. Select has everything there is to change. Tabs and the sections of Settings stand down the side, because the lower
+screen is nearly square and a strip of names above the boxes cost a whole row.
+
 ### Several folders are one library
 Each folder is scanned and saved on its own and joined for reading. A folder that cannot be read keeps its last good
 part, so pulling out a memory card never empties the library.

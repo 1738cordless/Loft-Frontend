@@ -210,7 +210,7 @@ internal class ArtworkPages(private val app: AppContainer) {
                     RowItem.Action(game.id, text(label), text(R.string.find_title_help),
                         value = game.year?.let { text(it.toString()) }, hue = BoxHues.Art, span = BoxSpan.Wide) {
                         fun list() { show(results) }
-                        busy(text(R.string.find_searching), ::list, { library.options(game, setOf(kind)) }) { options ->
+                        busy(text(R.string.find_searching), ::list, { library.options(target, game, setOf(kind)) }) { options ->
                             val choices = options.filter { it.kind == kind }.distinctBy { it.address }
                             if (choices.isEmpty()) message(text(R.string.find_none), ::list)
                             else gallery(target, game, choices, ::list, done)

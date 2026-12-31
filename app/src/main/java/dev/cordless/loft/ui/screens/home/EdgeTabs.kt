@@ -113,7 +113,8 @@ private fun Tab(tab: EdgeTab, here: Boolean, focused: Boolean, onTap: () -> Unit
                 with(SoftShadow) { softShadow(Rect(0f, Size.rim.toPx(), size.width, size.height + Size.rim.toPx()), corner, Space.x1.toPx(), shade, shown * 0.4f) }
                 drawSolid(corner, colors, tab.hue, shown)
             }
-            .padding(horizontal = Space.x3),
+            // Names without icons are the longer rows, and all of them should be in sight.
+            .padding(horizontal = if (tab.icon == null) Space.x2 else Space.x3),
         Arrangement.spacedBy(Size.dot), Alignment.CenterVertically,
     ) {
         tab.icon?.let { LoftIcon(it, size = Size.iconSm, tint = mark) }

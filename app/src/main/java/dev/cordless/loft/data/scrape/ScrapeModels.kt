@@ -159,7 +159,8 @@ interface ArtProvider {
     /** Null when it can be used, otherwise why not. Makes no request. */
     suspend fun blocker(): ScrapeProblem?
     suspend fun search(query: GameQuery): Answer<List<Candidate>>
-    suspend fun media(candidateId: String, kinds: Set<MediaKind>): Answer<List<MediaOption>>
+    /** [square] asks for covers that fit a tile, for a platform rather than a game. */
+    suspend fun media(candidateId: String, kinds: Set<MediaKind>, square: Boolean = false): Answer<List<MediaOption>>
     suspend fun download(option: MediaOption): Answer<ByteArray>
 }
 

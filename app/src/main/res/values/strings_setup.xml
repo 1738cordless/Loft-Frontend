@@ -16,7 +16,7 @@
     <!-- Where artwork goes -->
     <string name="setup_art">Where should artwork go?</string>
     <string name="setup_internal">Internal Storage</string>
-    <string name="setup_internal_about">Covers and backgrounds stay on this device and are always there.</string>
+    <string name="setup_internal_about">Covers and backgrounds stay on this device, always at hand.</string>
     <string name="setup_card">SD Card</string>
     <string name="setup_card_numbered">SD Card %1$d</string>
     <string name="setup_card_about">Leaves room on the device. Artwork shows while the card is in.</string>
@@ -59,7 +59,7 @@
     <string name="setup_stopped">Scan stopped</string>
     <string name="setup_stopped_help">Nothing was changed. Scan again to pick up where you were.</string>
     <string name="setup_empty">No games found</string>
-    <string name="setup_empty_help">Loft goes by folder names, like the ones shown above. Choose the folder that holds them.</string>
+    <string name="setup_empty_help">Loft goes by folder names, like the ones above. Choose the folder that holds them.</string>
     <string name="setup_failure">Couldn\'t read the folder</string>
     <string name="setup_failure_help">Choose the folder again.</string>
 

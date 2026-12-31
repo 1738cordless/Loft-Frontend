@@ -107,7 +107,7 @@
             android:resizeableActivity="true"
             android:taskAffinity="${applicationId}.second" />
 
-        <!-- Loft as the home screen. Off until a future setting turns it on; never by itself. -->
+        <!-- Loft as the home screen. Off until the player turns it on in Settings; never by itself. -->
         <activity-alias
             android:name=".HomeAlias"
             android:enabled="false"

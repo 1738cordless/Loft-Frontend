@@ -220,8 +220,8 @@ internal class ArtworkLibrary(
         if (name.title.isBlank()) Answer.Failed(ScrapeProblem.NotFound) else grid.search(GameQuery(name, target.systemId))
     }
 
-    suspend fun options(candidate: Candidate, kinds: Set<MediaKind>): Answer<List<MediaOption>> = request {
-        grid.media(candidate.id, requestedArt(kinds))
+    suspend fun options(target: ArtworkTarget, candidate: Candidate, kinds: Set<MediaKind>): Answer<List<MediaOption>> = request {
+        grid.media(candidate.id, requestedArt(kinds), square = target.platform)
     }
 
     suspend fun preview(option: MediaOption): Answer<File> = request {

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -16,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -46,13 +48,17 @@ import dev.cordless.loft.ui.components.ConsoleGroup
 import dev.cordless.loft.ui.components.ConsoleScene
 import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.LibraryPicture
+import dev.cordless.loft.ui.components.Lift
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.OptionMark
 import dev.cordless.loft.ui.components.RaisedMark
 import dev.cordless.loft.ui.components.Scene
 import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.consoleOf
+import dev.cordless.loft.ui.components.innerRadius
+import dev.cordless.loft.ui.components.piece
 import dev.cordless.loft.ui.components.title
+import dev.cordless.loft.ui.components.wellEdge
 import dev.cordless.loft.ui.screens.home.shelves.Shelf
 import dev.cordless.loft.ui.screens.home.widgets.CoverBlock
 import dev.cordless.loft.ui.screens.home.widgets.GameLook
@@ -66,6 +72,7 @@ import dev.cordless.loft.ui.screens.home.widgets.rememberPicture
 import dev.cordless.loft.ui.shell.LocalStageInsets
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.OnFace
+import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 
@@ -280,3 +287,26 @@ private fun Modifier.fadeSides(): Modifier = clipToBounds()
     }
 
 private val LookRows = setOf("view", "size", "gap", "titles", "sort", "show", "marquee", "background")
+
+/** A cover as one of Loft's cards, for the top of a page. */
+@Composable
+internal fun CardArt(size: Dp, art: @Composable () -> Unit) {
+    val radius = Radius.sm
+    val inner = innerRadius(radius, Size.pill)
+    Box(Modifier.size(size).piece(radius, Lift.Tile).padding(Size.pill).clip(RoundedCornerShape(inner)).wellEdge(inner)) { art() }
+}
+
+/** The background of a game or platform behind the card on top of a page, dark enough for white words. Without one there is nothing. */
+@Composable
+internal fun CardGround(id: String) {
+    if (!hasArt(id, MediaKind.Hero)) return
+    val shade = Loft.colors.scrim
+    LibraryPicture(
+        id, listOf(MediaKind.Hero),
+        Modifier.fillMaxSize().drawWithContent {
+            drawContent()
+            drawRect(Brush.horizontalGradient(listOf(shade.copy(alpha = 0.86f), shade.copy(alpha = 0.3f))))
+        },
+        ContentScale.Crop,
+    ) { }
+}

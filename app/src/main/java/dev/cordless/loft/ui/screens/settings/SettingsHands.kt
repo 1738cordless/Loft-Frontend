@@ -1,23 +1,27 @@
 package dev.cordless.loft.ui.screens.settings
 
+import androidx.compose.foundation.layout.width
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.ui.components.BoxGrid
@@ -25,11 +29,22 @@ import dev.cordless.loft.ui.components.CursorFollows
 import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.RailTab
+import dev.cordless.loft.ui.components.SideRail
+import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.arrive
+import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.leave
 import dev.cordless.loft.ui.components.onTap
 import dev.cordless.loft.ui.components.takeTurns
+import dev.cordless.loft.ui.components.text
+import dev.cordless.loft.ui.components.title
+import dev.cordless.loft.ui.screens.home.EdgeTab
+import dev.cordless.loft.ui.screens.home.EdgeTabs
+import dev.cordless.loft.ui.screens.home.label
+import dev.cordless.loft.ui.screens.systems.icon
 import dev.cordless.loft.ui.shell.LocalHandsActive
+import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Size
@@ -38,28 +53,58 @@ import dev.cordless.loft.ui.theme.Space
 /** How small a pane starts when it grows out of the row that opened it. */
 private const val OPENS_FROM = 0.94f
 
-/** What a pane shows. Null [section] is the list of sections; null [page] is the section's rows. */
+/** What a pane shows: a page of text that was opened in [section], or the sections with their boxes while there is no [page]. */
 private data class Pane(val section: Section?, val page: ReaderPage?) {
-    val depth get() = if (section == null) 0 else if (page == null) 1 else 2
+    val depth get() = if (page == null) 0 else 1
 }
 
 @Composable
 fun SettingsHands(model: SettingsModel, onResult: (PadResult) -> Unit, modifier: Modifier) {
     val page = model.page.takeIf { model.level == Level.Reading }
-    val section = model.section.takeIf { model.level != Level.Sections }
-    Panes(Pane(section, page), model, modifier.padding(horizontal = Space.x2)) { pane ->
-        if (pane.section == null) {
-            Box(Modifier.fillMaxSize(), Alignment.Center) {
-                BoxGrid(
-                    model.sections, onResult, active = LocalHandsActive.current && model.level == Level.Sections, columns = SettingsModel.COLUMNS,
-                )
-            }
-        } else {
-            Column(Modifier.fillMaxSize()) {
-                PaneTitle(stringResource(pane.page?.title ?: pane.section.label), pane.section) { onResult(model.goBack()) }
+    val section = model.section.takeIf { page != null }
+    val single = LocalSingleScreen.current
+    SideEffect { model.isAcross = single }
+    Panes(Pane(section, page), model, modifier) { pane ->
+        if (pane.page != null) {
+            Column(Modifier.fillMaxSize().padding(horizontal = Space.x2)) {
+                PaneTitle(stringResource(pane.page.title), pane.section ?: Section.About) { onResult(model.goBack()) }
                 PaneContent(pane, model, onResult, Modifier.weight(1f).fillMaxWidth())
             }
+        } else if (single) {
+            Column(Modifier.fillMaxSize()) {
+                EdgeTabs(
+                    model.railTabs().map { EdgeTab(it.key, it.label.get(), it.icon, it.hue ?: Loft.colors.accent) },
+                    model.shown.ordinal, LocalHandsActive.current && model.level == Level.Sections,
+                ) { onResult(model.show(Section.entries[it])) }
+                SectionBoxes(model, onResult, Modifier.weight(1f).fillMaxWidth())
+            }
+        } else {
+            Row(Modifier.fillMaxSize()) {
+                SideRail(
+                    model.railTabs(), model.shown.ordinal, LocalHandsActive.current && model.level == Level.Sections, names = true,
+                    Modifier.width(RailWidth).padding(start = Space.x4, top = Space.x6), caps = true,
+                ) { index -> Section.entries.getOrNull(index)?.let { onResult(model.show(it)) } }
+                SectionBoxes(model, onResult, Modifier.weight(1f).fillMaxHeight())
+            }
         }
+    }
+}
+
+private val RailWidth = 138.dp
+
+private fun SettingsModel.railTabs() = Section.entries.map {
+    RailTab(it.name, text(it.label), it.icon, it.hue, note = it == Section.About && host.updateReady)
+}
+
+/** The boxes of the section on show. They change with it at once, so looking around needs no button. */
+@Composable
+private fun SectionBoxes(model: SettingsModel, onResult: (PadResult) -> Unit, modifier: Modifier) {
+    val hasFocus = LocalHandsActive.current && model.level == Level.Rows
+    TakeTurns(model.shown, modifier, Alignment.TopCenter) { section ->
+        BoxGrid(
+            model.listOf(section), { result -> onResult(if (model.level == Level.Sections) { model.open(section); result } else result) },
+            Modifier.fillMaxWidth(), active = hasFocus && section == model.shown, padding = PaddingValues(Space.x4), hue = section.hue, columns = SettingsModel.COLUMNS,
+        )
     }
 }
 
@@ -71,7 +116,7 @@ private fun Panes(pane: Pane, model: SettingsModel, modifier: Modifier, content:
         pane, modifier,
         transitionSpec = {
             val deeper = targetState.depth - initialState.depth
-            val rows = if (maxOf(targetState.depth, initialState.depth) == 2) model.listOf(model.section) else model.sections
+            val rows = model.listOf(model.section)
             val plan = rows.planOf(rows.tab, rows.columns)
             val from = plan.cellOf(rows.focus)
             val origin = if (from == null) {
@@ -96,13 +141,8 @@ private fun Panes(pane: Pane, model: SettingsModel, modifier: Modifier, content:
 private fun PaneContent(pane: Pane, model: SettingsModel, onResult: (PadResult) -> Unit, modifier: Modifier) {
     val section = pane.section ?: return
     val hasFocus = LocalHandsActive.current && section == model.section
-    if (pane.page != null) {
-        ReadingPane(model.readingOf(pane.page), hasFocus && model.level == Level.Reading, modifier) { ReaderText(pane.page) }
-    } else {
-        Box(modifier, Alignment.TopCenter) {
-            BoxGrid(model.listOf(section), onResult, active = hasFocus && model.level == Level.Rows, hue = section.hue, columns = SettingsModel.COLUMNS)
-        }
-    }
+    val read = pane.page ?: return
+    ReadingPane(model.readingOf(read), hasFocus && model.level == Level.Reading, modifier) { ReaderText(read) }
 }
 
 /** Where you are. Tapping it goes back, like B. */

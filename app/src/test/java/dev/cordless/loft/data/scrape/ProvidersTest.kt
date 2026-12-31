@@ -120,6 +120,14 @@ class ProvidersTest {
         assertEquals("false", location.queryParameter("nsfw"))
     }
 
+    @Test fun `covers for a platform are asked for as squares`() = runBlocking {
+        repeat(2) { reply("""{"success":true,"data":[]}""") }
+        found(grid.media("12", setOf(MediaKind.Cover), square = true))
+        found(grid.media("12", setOf(MediaKind.Cover)))
+        assertEquals("512x512,1024x1024", request().url.queryParameter("dimensions"))
+        assertEquals("600x900,660x930,342x482", request().url.queryParameter("dimensions"))
+    }
+
     @Test fun `a response explicitly marked unsafe is not offered even if a filter was ignored`() = runBlocking {
         reply("""{"success":true,"data":[{"url":"${server.url("/unsafe.png")}","nsfw":true}]}""")
         assertTrue(found(grid.media("12", setOf(MediaKind.Hero))).isEmpty())

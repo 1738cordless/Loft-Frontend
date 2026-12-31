@@ -42,6 +42,16 @@ private class FakeHost : SettingsHost {
     override fun getKey() = PadResult.Opened
     var ticks = 0
     var swaps = 0
+    override var homeIsGrid: Boolean? = null
+    override fun switchHome() { homeIsGrid = homeIsGrid?.not() }
+
+    override var offersHome = false
+    var hasHomePage = true
+    override fun offerHome(on: Boolean): PadResult {
+        if (on && !hasHomePage) return PadResult.Failed
+        offersHome = on
+        return if (on) PadResult.ToggledOn else PadResult.ToggledOff
+    }
 
     override fun change(edit: (LoftSettings) -> LoftSettings) { saved = edit(saved) }
     override fun allowSecondScreen() { secondScreenRefused = false }
@@ -73,12 +83,12 @@ class SettingsModelTest {
 
     @Test
     fun `A opens a section, B returns to it, and B again is left to the shell`() {
-        press(PadAction.Right)
+        press(PadAction.Down)
         assertEquals(PadResult.Opened, press(PadAction.Open))
-        assertEquals(Section.Sound, model.section)
+        assertEquals(Section.Feel, model.section)
         assertEquals(Level.Rows, model.level)
         assertEquals(PadResult.WentBack, press(PadAction.Back))
-        assertEquals("Sound", model.focused?.id)
+        assertEquals("Feel", model.focused?.id)
         assertEquals(PadResult.Ignored, press(PadAction.Back))
     }
 
@@ -88,11 +98,11 @@ class SettingsModelTest {
         press(PadAction.Right)
         press(PadAction.Down)
         press(PadAction.Back)
-        enter(Section.Sound)
+        enter(Section.Feel)
         assertEquals(Rows.SOUNDS, model.focused?.id)
         press(PadAction.Back)
         enter(Section.Look)
-        assertEquals(Rows.MOTION, model.focused?.id)
+        assertEquals(Rows.REST, model.focused?.id)
     }
 
     @Test
@@ -124,13 +134,53 @@ class SettingsModelTest {
     }
 
     @Test
-    fun `sections are walked in two directions and opened with A`() {
-        assertEquals(PadResult.Moved, press(PadAction.Right))
+    fun `sections stand in a column, and right or A goes in`() {
+        assertEquals(PadResult.Edge, press(PadAction.Up))
         assertEquals(PadResult.Moved, press(PadAction.Down))
-        assertEquals(PadResult.Opened, press(PadAction.Open))
+        assertEquals(PadResult.Moved, press(PadAction.Down))
+        assertEquals(Section.Screens, model.shown)
+        assertEquals(PadResult.Opened, press(PadAction.Right))
         assertEquals(Section.Screens, model.section)
         assertEquals(PadResult.WentBack, press(PadAction.Left))
         assertEquals(Section.Screens, model.shown)
+        assertEquals(PadResult.Opened, press(PadAction.Open))
+    }
+
+    @Test
+    fun `above a low page the sections stand in a line, and down goes in`() {
+        model.isAcross = true
+        assertEquals(PadResult.Edge, press(PadAction.Left))
+        assertEquals(PadResult.TabChanged, press(PadAction.Right))
+        assertEquals(Section.Feel, model.shown)
+        assertEquals(PadResult.Opened, press(PadAction.Down))
+        assertEquals(PadResult.Edge, press(PadAction.Left))
+        assertEquals(PadResult.WentBack, press(PadAction.Up))
+        assertEquals(Level.Sections, model.level)
+    }
+
+    @Test
+    fun `L and R turn the sections from anywhere and are left to the shell at the ends`() {
+        assertEquals(PadResult.Ignored, press(PadAction.PrevTab))
+        enter(Section.Look, Rows.BUTTONS)
+        press(PadAction.Open)
+        assertEquals(PadResult.TabChanged, press(PadAction.NextTab))
+        assertEquals(Level.Rows, model.level)
+        assertEquals(Rows.SOUNDS, model.focused?.id)
+        assertNull("nothing stays open behind", model.listOf(Section.Look).open)
+        repeat(Section.entries.lastIndex - 1) { press(PadAction.NextTab) }
+        assertEquals(Section.About, model.shown)
+        assertEquals(PadResult.Ignored, press(PadAction.NextTab))
+    }
+
+    @Test
+    fun `Home is switched only when the other one is chosen`() {
+        assertFalse("not offered while it is not known", Rows.HOME in ids(Section.Look))
+        host.homeIsGrid = true
+        enter(Section.Look, Rows.HOME)
+        choose(0)
+        assertEquals(true, host.homeIsGrid)
+        choose(1)
+        assertEquals(false, host.homeIsGrid)
     }
 
     @Test
@@ -141,11 +191,11 @@ class SettingsModelTest {
         enter(Section.Look, Rows.MOTION)
         press(PadAction.Open)
         assertTrue(host.saved.reduceMotion)
-        enter(Section.Sound, Rows.VOLUME)
+        enter(Section.Feel, Rows.VOLUME)
         press(PadAction.Open)
         press(PadAction.Left)
         assertEquals(6, host.saved.soundVolume)
-        enter(Section.Updates, Rows.AUTO_CHECK)
+        enter(Section.About, Rows.AUTO_CHECK)
         press(PadAction.Open)
         assertFalse(host.saved.checkForUpdates)
     }
@@ -153,7 +203,7 @@ class SettingsModelTest {
     @Test
     fun `volume cannot be used while sounds are off`() {
         host.saved = LoftSettings(soundsOn = false)
-        enter(Section.Sound)
+        enter(Section.Feel)
         assertEquals(PadResult.Edge, press(PadAction.Right))
         assertEquals(Rows.SOUNDS, model.focused?.id)
     }
@@ -161,7 +211,7 @@ class SettingsModelTest {
     @Test
     fun `a volume outside the scale can still be turned down`() {
         host.saved = LoftSettings(soundVolume = 99)
-        enter(Section.Sound, Rows.VOLUME)
+        enter(Section.Feel, Rows.VOLUME)
         press(PadAction.Open)
         press(PadAction.Left)
         assertEquals(9, host.saved.soundVolume)
@@ -169,7 +219,7 @@ class SettingsModelTest {
 
     @Test
     fun `choosing a strength is felt, and Full adds the ticks`() {
-        enter(Section.Vibration)
+        enter(Section.Feel, Rows.STRENGTH)
         choose(1)
         assertEquals(HapticLevel.Full, host.saved.haptics)
         assertEquals(2, host.ticks)
@@ -185,8 +235,8 @@ class SettingsModelTest {
     @Test
     fun `a device without a motor says so instead of offering a choice`() {
         host.canVibrate = false
-        enter(Section.Vibration)
-        assertEquals(listOf(Rows.NO_MOTOR), ids(Section.Vibration))
+        enter(Section.Feel, Rows.NO_MOTOR)
+        assertEquals(listOf(Rows.SOUNDS, Rows.VOLUME, Rows.NO_MOTOR), ids(Section.Feel))
         assertEquals(PadResult.Edge, press(PadAction.Open))
         assertNull(model.verb)
     }
@@ -196,7 +246,7 @@ class SettingsModelTest {
         host.saved = LoftSettings(secondScreen = SecondScreen.Off)
         host.secondScreenRefused = true
         host.panels = host.panels.copy(usesBoth = false)
-        assertEquals(listOf(Rows.SECOND, Rows.SWAP, Rows.LAUNCH_SCREEN), ids(Section.Screens))
+        assertEquals(listOf(Rows.SECOND, Rows.SWAP, Rows.LAUNCH_SCREEN, Rows.HOME_BUTTON), ids(Section.Screens))
         enter(Section.Screens)
         assertEquals(PadResult.Edge, press(PadAction.Right))
         choose(-1)
@@ -226,7 +276,7 @@ class SettingsModelTest {
         enter(Section.Screens, Rows.RETRY)
         assertEquals(PadResult.Selected, press(PadAction.Open))
         assertFalse(host.secondScreenRefused)
-        assertEquals(Rows.LAUNCH_SCREEN, model.focused?.id)
+        assertEquals(Rows.SWAP, model.focused?.id)
     }
 
     @Test
@@ -235,12 +285,25 @@ class SettingsModelTest {
         assertEquals(PadResult.Swapped, press(PadAction.Open))
         assertEquals(1, host.swaps)
         host.panels = host.panels.copy(bottom = null, usesBoth = false)
-        assertEquals(listOf(Rows.ONE_SCREEN), ids(Section.Screens))
+        assertEquals(listOf(Rows.HOME_BUTTON, Rows.ONE_SCREEN), ids(Section.Screens))
+    }
+
+    @Test
+    fun `the Home button is Loft's only once the player asks for it`() {
+        enter(Section.Screens, Rows.HOME_BUTTON)
+        assertFalse(host.offersHome)
+        assertEquals(PadResult.ToggledOn, press(PadAction.Open))
+        assertTrue(host.offersHome)
+        assertEquals(PadResult.ToggledOff, press(PadAction.Open))
+        assertFalse(host.offersHome)
+        host.hasHomePage = false
+        assertEquals(PadResult.Failed, press(PadAction.Open))
+        assertFalse(host.offersHome)
     }
 
     @Test
     fun `updates and debug open their own places`() {
-        enter(Section.Updates)
+        enter(Section.About)
         assertEquals(PadResult.Opened, press(PadAction.Open))
         assertEquals(Place.Update, host.visited)
         enter(Section.About, Rows.DEBUG)

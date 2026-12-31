@@ -3,6 +3,15 @@
     <!-- Sections -->
     <string name="settings_look">Look</string>
     <string name="settings_look_about">Light or dark, button layout and how things move.</string>
+    <string name="settings_home_button">Home button</string>
+    <string name="settings_home_button_about">Lets the Home button open Loft. Android asks which app you want, and you can change it back at any time.</string>
+    <string name="settings_feel">Feel</string>
+    <string name="settings_feel_about">Sounds and vibration.</string>
+    <string name="settings_art">Artwork</string>
+    <string name="settings_home">Home</string>
+    <string name="settings_home_about">One grid of tiles, or shelves one above the other. Each keeps its own things.</string>
+    <string name="settings_home_grid">Grid</string>
+    <string name="settings_home_shelves">Shelves</string>
     <string name="settings_sound">Sound</string>
     <string name="settings_sound_about">Interface sounds and how loud they are.</string>
     <string name="settings_vibration">Vibration</string>
@@ -44,7 +53,7 @@
     <string name="settings_strength_about">Light answers when you choose something. Full also adds a small tick each time you move.</string>
     <string name="settings_strength_light">Light</string>
     <string name="settings_strength_full">Full</string>
-    <string name="settings_test">Test vibration</string>
+    <string name="settings_test">Try it</string>
     <string name="settings_test_about">Feel the current strength. If it buzzes rather than clicks, Off may feel better on this handheld.</string>
     <string name="settings_not_available">Not available</string>
     <string name="settings_no_motor_about">Android found no vibration motor in this device, so there is nothing to set.</string>
@@ -58,7 +67,7 @@
     <string name="settings_one_screen_about">This device has one screen, so Loft shows everything on it. A device with two uses both.</string>
     <string name="settings_swap">Swap screens</string>
     <string name="settings_swap_about">Trades what the two screens show. Press L3 and R3 together to do it from anywhere.</string>
-    <string name="settings_launch_screen">Open apps and games on</string>
+    <string name="settings_launch_screen">Play on</string>
     <string name="settings_launch_screen_about">Ask every time lets you pick a screen when launching. Platforms and apps with their own screen skip the prompt.</string>
     <string name="settings_retry">Try the second screen</string>
     <string name="settings_retry_about">Asks Android once more to open Loft on the second screen.</string>
@@ -69,7 +78,7 @@
     <string name="settings_update">Loft version</string>
     <string name="settings_update_ready">New version</string>
     <string name="settings_update_about">See what is new, look for a newer version and install it.</string>
-    <string name="settings_auto_check">Check automatically</string>
+    <string name="settings_auto_check">Auto check</string>
     <string name="settings_auto_check_about">Loft looks for a newer version when it opens. It never installs anything without asking you.</string>
     <string name="settings_last_checked">Last checked %1$s</string>
     <string name="settings_last_checked_now">Last checked just now</string>
@@ -79,7 +88,7 @@
     <!-- About -->
     <string name="settings_version">Version</string>
     <string name="settings_version_about">A calm home for the games on your handheld. Open this to see what is new.</string>
-    <string name="settings_credits">Credits and licences</string>
+    <string name="settings_credits">Credits</string>
     <string name="settings_credits_about">The fonts, icons and libraries Loft is built with, and the terms they come with.</string>
     <string name="settings_privacy">Privacy</string>
     <string name="settings_privacy_about">Loft has no analytics, no tracking and no ads.</string>

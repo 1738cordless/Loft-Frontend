@@ -8,7 +8,7 @@ This is a testing checklist, not a promise that a particular emulator or artwork
 - [ ] **Duo relaunch.** From Android and from iiSU, open on each panel, go Home and reopen ten times. Check that only one Loft session remains in Recents and both panels return. Repeat after sleep, swapping displays and an emulator exit. A second rendering window is expected; duplicate launcher tasks are not.
 - [ ] **Controllers.** On both button presets the physical bottom button opens and the right button backs out. Check Options and Swap labels, held directions, Bluetooth disconnect, long press, swipe from a pin, swap while moving, cancel and restart. A hold must never launch. Check single-screen use on Pocket 5 and dual-screen use on Thor.
 - [ ] **Real launches.** Verify Prism Native with prepared `.nsp`, `.nup` and `.nutshell` entries, not `.xci`; both Eden Duo variants; Azahar RF on supported hardware; and platform default → single-game override → clear override. Check the chosen display, file access, return focus, time tracking and missing emulator recovery. No games or emulators are bundled.
-- [ ] **Live artwork.** On an unmetered network, connect a personal SteamGridDB key in Settings → Game art. Try an individual platform and one game, each with a cover, icon, logo and background. Run a covers-only batch for one platform and check that other art is unchanged. Check wrong/no matches, offline and metered transitions, cancellation, restart, key removal and SD availability. Some platforms have no matching record; use local artwork instead.
+- [ ] **Live artwork.** On an unmetered network, connect a personal SteamGridDB key in Settings → Artwork. Try an individual platform and one game, each with a cover, icon, logo and background. Run a covers-only batch for one platform and check that other art is unchanged. Check wrong/no matches, offline and metered transitions, cancellation, restart, key removal and SD availability. Some platforms have no matching record; use local artwork instead.
 
 ## Still to build or finish
 
@@ -25,7 +25,8 @@ This is a testing checklist, not a promise that a particular emulator or artwork
 
 ### Artwork, Home and presentation
 
-- [ ] Add square SteamGridDB grid requests for platforms. Platform tiles are square, but the online cover query currently asks for portrait images. Review console-name matches; hardware has no dedicated search endpoint. Finish manual search corrections, result paging, uncertain-match review and useful metadata.
+- [x] Ask SteamGridDB for square covers for platforms.
+- [ ] Review console-name matches; hardware has no dedicated search endpoint. Finish manual search corrections, result paging, uncertain-match review and useful metadata.
 - [ ] Count partial download failures accurately, preserve cached player selections across storage errors, and improve queue recovery after interruption. Storage usage, a limit and cleanup are in Settings; moving the pictures to other storage is not. Confirm provider terms before unattended bulk downloads.
 - [ ] Tune the square platform layout, marquee placement, backdrop contrast, true-aspect game covers and transitions with real art on both panels. Check long and non-Latin titles, reduced motion, single-screen proportions and fast reversals.
 - [ ] Refine Settings, sheets, the Android category browser and touch scrolling. Check that manual category changes and resets survive relaunch. Improve the Home game picker, folders, widget previews and layout customization without adding an Undo button or a permanent Add tile.
@@ -35,7 +36,7 @@ This is a testing checklist, not a promise that a particular emulator or artwork
 
 ### Setup and release quality
 
-- [ ] Round out the setup walkthrough, resume and rerun options, explicit read-only imports and optional Android Home integration. Do not enable Home by default.
+- [ ] Round out the setup walkthrough, resume and rerun options, explicit read-only imports and check the Home button setting on both handhelds. Never enable Home by default.
 - [ ] Judge scrolling on a real handheld. On the test emulator about a quarter of the frames are late, but a profile shows most of that time goes to its software graphics, so the number says little about a device.
 - [ ] Measure a 1,000-file scan, fast scrolling and a busy widget layout on actual hardware. Target 60 fps on Pocket 5. Check memory, battery, readable contrast, larger type, touch targets, gamepad-only operation and focus after dismissing every sheet.
 - [ ] Expand automated interaction coverage and CI. Recheck upgrade cancellation, offline and invalid updates, data migration, privacy-safe diagnostic export and recovery on a physical device.

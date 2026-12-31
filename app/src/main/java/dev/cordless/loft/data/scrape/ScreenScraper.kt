@@ -59,7 +59,7 @@ class ScreenScraper(
         return gamesIn(reply) { listOfNotNull(candidateOf(it["jeu"], system, isByHash = true)) }
     }
 
-    override suspend fun media(candidateId: String, kinds: Set<MediaKind>): Answer<List<MediaOption>> {
+    override suspend fun media(candidateId: String, kinds: Set<MediaKind>, square: Boolean): Answer<List<MediaOption>> {
         blocker()?.let { return Answer.Failed(it) }
         if (candidateId.toLongOrNull() == null) return Answer.Failed(ScrapeProblem.NotFound)
         return ask("jeuInfos.php") { addQueryParameter("gameid", candidateId) }

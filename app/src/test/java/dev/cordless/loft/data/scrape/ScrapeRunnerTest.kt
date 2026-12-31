@@ -39,7 +39,7 @@ class ScrapeRunnerTest {
             gate?.let { waiting.complete(Unit); it.await() }
             return answers[query.name.title] ?: Answer.Found(listOf(Candidate(source, "id ${query.name.title}", listOf(query.name.title), true, facts = GameFacts(query.name.title))))
         }
-        override suspend fun media(candidateId: String, kinds: Set<MediaKind>): Answer<List<MediaOption>> {
+        override suspend fun media(candidateId: String, kinds: Set<MediaKind>, square: Boolean): Answer<List<MediaOption>> {
             mediaAsked += candidateId
             return Answer.Found(kinds.map { MediaOption(source, it, "https://x.invalid/$candidateId") })
         }

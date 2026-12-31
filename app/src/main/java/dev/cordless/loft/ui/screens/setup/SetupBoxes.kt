@@ -178,6 +178,6 @@ internal fun Notice(@DrawableRes icon: Int, hue: Color, words: String, modifier:
         Arrangement.spacedBy(Space.x3, Alignment.CenterVertically), Alignment.CenterHorizontally,
     ) {
         IconPlate(icon, hue, Space.x12)
-        LoftText(words, Loft.type.body, maxLines = 3, align = TextAlign.Center)
+        LoftText(words, Loft.type.body, maxLines = 4, align = TextAlign.Center)
     }
 }

@@ -25,6 +25,7 @@ import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.ui.components.BoxHues
 import dev.cordless.loft.ui.components.BoxSpan
 import dev.cordless.loft.ui.components.MenuSpec
+import dev.cordless.loft.ui.components.OptionMark
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.RowListState
 import dev.cordless.loft.ui.components.get
@@ -35,19 +36,17 @@ import dev.cordless.loft.ui.theme.Motion
 
 enum class Section(@param:StringRes val label: Int, @param:StringRes val about: Int, @param:DrawableRes val icon: Int, val hue: Color) {
     Look(R.string.settings_look, R.string.settings_look_about, R.drawable.ic_palette, BoxHues.Look),
-    Sound(R.string.settings_sound, R.string.settings_sound_about, R.drawable.ic_speaker, BoxHues.Facts),
-    Vibration(R.string.settings_vibration, R.string.settings_vibration_about, R.drawable.ic_haptics, BoxHues.Love),
+    Feel(R.string.settings_feel, R.string.settings_feel_about, R.drawable.ic_haptics, BoxHues.Love),
     Screens(R.string.settings_screens, R.string.settings_screens_about, R.drawable.ic_monitor, BoxHues.Screen),
     Library(R.string.more_library, R.string.more_library_about, R.drawable.ic_folder, BoxHues.Files),
-    Art(R.string.art_settings, R.string.art_about, R.drawable.ic_art, BoxHues.Art),
-    Updates(R.string.settings_updates, R.string.settings_updates_about, R.drawable.ic_update, BoxHues.Play),
+    Art(R.string.settings_art, R.string.art_about, R.drawable.ic_art, BoxHues.Art),
     About(R.string.settings_about, R.string.settings_about_about, R.drawable.ic_info, BoxHues.Quiet),
 }
 
 /** What the stage draws beside the words. */
-enum class Preview { Themes, Buttons, Motion, Rest, Level, Pulse, Panels, Folders, Pictures, Art, Version, Wordmark, Privacy, Debug, Reset }
+enum class Preview { Themes, Buttons, Motion, Rest, Level, Pulse, Panels, Folders, Pictures, Home, Hidden, Art, Version, Wordmark, Privacy, Debug, Reset }
 
-/** How deep the player is: the list of sections, one section's rows, or a page of text. */
+/** Where the player is: on the sections at the side, among one section's rows, or in a page of text. */
 enum class Level { Sections, Rows, Reading }
 
 /** One buzz of the motor, for the stage to draw. [count] rises so equal buzzes still count as new. */
@@ -70,15 +69,19 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
      */
     var settledSwap: Float? = null
 
-    val sections = RowListState(COLUMNS) {
+    /** Down the side of the page, always in sight. */
+    val sections = RowListState(1) {
         Section.entries.map { section ->
             RowItem.Action(
                 section.name, text(section.label), text(section.about), section.icon, hue = section.hue,
-                span = if (section == Section.Look) BoxSpan.Big else BoxSpan.One,
-                value = if (section == Section.Updates && host.updateReady) text(R.string.settings_update_ready) else null,
+                value = if (section == Section.About && host.updateReady) text(R.string.settings_update_ready) else null,
             ) { open(section) }
         }
     }
+
+    /** True where the sections stand in a line above the page, because the screen is too low for them beside it. */
+    var isAcross by mutableStateOf(false)
+
     private val lists = Section.entries.associateWith { section -> RowListState(COLUMNS) { rowsOf(section) } }
     private val pages = ReaderPage.entries.associateWith { ReadingState() }
 
@@ -104,19 +107,20 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
             Rows.INTRO -> Preview.Wordmark
             Rows.REST -> Preview.Rest
             Rows.BUTTONS -> Preview.Buttons
-            Rows.VERSION -> Preview.Version
             Rows.PRIVACY -> Preview.Privacy
             Rows.DEBUG -> Preview.Debug
             Rows.RESET -> Preview.Reset
             Rows.PICTURES -> Preview.Pictures
+            Rows.HOME, Rows.HOME_BUTTON -> Preview.Home
+            Rows.HIDDEN -> Preview.Hidden
+            Rows.STRENGTH, Rows.TEST, Rows.NO_MOTOR -> Preview.Pulse
+            Rows.UPDATE, Rows.AUTO_CHECK -> Preview.Version
             else -> when (shown) {
                 Section.Look -> Preview.Themes
-                Section.Sound -> Preview.Level
-                Section.Vibration -> Preview.Pulse
+                Section.Feel -> Preview.Level
                 Section.Screens -> Preview.Panels
                 Section.Library -> Preview.Folders
                 Section.Art -> Preview.Art
-                Section.Updates -> Preview.Version
                 Section.About -> Preview.Wordmark
             }
         }
@@ -162,8 +166,44 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
         return PadResult.Closed
     }
 
-    private fun navigate(event: PadEvent): PadResult = when (level) {
-        Level.Sections -> sections.onPad(event)
+    /** L and R turn the sections from anywhere. */
+    private fun step(by: Int): PadResult {
+        val next = Section.entries.getOrNull(shown.ordinal + by) ?: return PadResult.Ignored
+        listOf(section).settle()
+        sections.focusOn(next.name)
+        section = next
+        return PadResult.TabChanged
+    }
+
+    /** One finger on a section is enough: it opens, and the cursor stays where the player is. */
+    fun show(section: Section): PadResult {
+        if (level == Level.Reading) closePage()
+        return if (section == shown) PadResult.Quiet else step(section.ordinal - shown.ordinal)
+    }
+
+    private fun navigate(event: PadEvent): PadResult = when {
+        level != Level.Reading && !event.isRepeat && event.action == PadAction.PrevTab -> step(-1)
+        level != Level.Reading && !event.isRepeat && event.action == PadAction.NextTab -> step(1)
+        else -> walk(event)
+    }
+
+    /** Into the page from the sections, and back out of it to them. */
+    private val inwards get() = if (isAcross) PadAction.Down else PadAction.Right
+    private val outwards get() = if (isAcross) PadAction.Up else PadAction.Left
+
+    private fun walkSections(event: PadEvent): PadResult = when {
+        event.action == inwards -> if (event.isRepeat) PadResult.Quiet else open(shown)
+        !isAcross -> sections.onPad(event)
+        event.action == PadAction.Left -> step(-1).orEdge()
+        event.action == PadAction.Right -> step(1).orEdge()
+        event.action == PadAction.Up -> PadResult.Edge
+        else -> sections.onPad(event)
+    }
+
+    private fun PadResult.orEdge() = if (this == PadResult.Ignored) PadResult.Edge else this
+
+    private fun walk(event: PadEvent): PadResult = when (level) {
+        Level.Sections -> walkSections(event)
         Level.Rows -> {
             val list = listOf(section)
             val wasBusy = list.isBusy
@@ -171,8 +211,8 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
                 leaveRows()
             } else {
                 val result = list.onPad(event)
-                // Left past the first box leads back to the sections, but not out of open choices or a held slider.
-                if (result == PadResult.Edge && event.action == PadAction.Left && !wasBusy) {
+                // Past the first box there are the sections, but not out of open choices or a held slider.
+                if (result == PadResult.Edge && event.action == outwards && !wasBusy) {
                     if (event.isRepeat) PadResult.Quiet else leaveRows()
                 } else {
                     result
@@ -184,6 +224,7 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
     }
 
     fun open(section: Section): PadResult {
+        sections.focusOn(section.name)
         this.section = section
         level = Level.Rows
         return PadResult.Opened
@@ -219,19 +260,18 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
 
     private fun plainRowsOf(section: Section): List<RowItem> = when (section) {
         Section.Look -> lookRows()
-        Section.Sound -> soundRows()
-        Section.Vibration -> vibrationRows()
+        Section.Feel -> soundRows() + vibrationRows()
         Section.Screens -> screenRows()
         Section.Library -> libraryRows()
         Section.Art -> artRows()
-        Section.Updates -> updateRows()
-        Section.About -> aboutRows()
+        Section.About -> updateRows() + aboutRows()
     }
 
-    private fun lookRows() = listOf(
+    private fun lookRows() = listOfNotNull(
         RowItem.Action(
             Rows.THEME, text(R.string.place_themes), text(R.string.settings_theme_about), R.drawable.ic_palette,
             value = host.saved.recipe.title, span = BoxSpan.Big, goesDeeper = true,
+            art = { ThemeInBox(host.saved.recipe) },
         ) { visit(Place.Themes) },
         RowItem.Choice(
             Rows.BUTTONS, text(R.string.settings_buttons), text(R.string.settings_buttons_about), R.drawable.ic_controller,
@@ -243,6 +283,14 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
             options = RestMinutes.map { if (it == 0) text(R.string.value_off) else text(R.string.settings_rest_minutes, it) },
             selected = RestMinutes.indexOf(host.saved.restAfter),
         ) { index -> host.change { it.copy(restAfter = RestMinutes[index]) } },
+        host.homeIsGrid?.let { isGrid ->
+            RowItem.Choice(
+                Rows.HOME, text(R.string.settings_home), text(R.string.settings_home_about), R.drawable.ic_home,
+                options = listOf(text(R.string.settings_home_grid), text(R.string.settings_home_shelves)),
+                marks = listOf(OptionMark.Icon(R.drawable.ic_grid), OptionMark.Icon(R.drawable.ic_shelf)),
+                selected = if (isGrid) 0 else 1,
+            ) { index -> if ((index == 0) != isGrid) host.switchHome() }
+        },
         RowItem.Toggle(
             Rows.MOTION, text(R.string.settings_motion), text(R.string.settings_motion_about), R.drawable.ic_motion,
             isOn = host.saved.reduceMotion,
@@ -257,12 +305,12 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
         RowItem.Toggle(
             Rows.SOUNDS, text(R.string.settings_sounds), text(R.string.settings_sounds_about),
             if (host.saved.soundsOn) R.drawable.ic_speaker else R.drawable.ic_speaker_off,
-            isOn = host.saved.soundsOn, span = BoxSpan.Big,
+            isOn = host.saved.soundsOn,
         ) { on -> host.change { it.copy(soundsOn = on) } },
         RowItem.Slider(
             Rows.VOLUME, text(R.string.settings_volume), text(R.string.settings_volume_about), R.drawable.ic_waveform,
             enabled = host.saved.soundsOn, steps = VOLUME_STEPS, value = host.saved.soundVolume.coerceIn(0, VOLUME_STEPS),
-            span = BoxSpan.Big,
+            span = BoxSpan.Wide,
         ) { value -> host.change { it.copy(soundVolume = value) } },
     )
 
@@ -282,11 +330,11 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
                 options = listOf(
                     text(R.string.value_off), text(R.string.settings_strength_light), text(R.string.settings_strength_full),
                 ),
-                selected = current.ordinal, span = BoxSpan.Big,
+                selected = current.ordinal, span = BoxSpan.Wide,
             ) { index -> chooseStrength(HapticLevel.entries[index]) },
             RowItem.Action(
                 Rows.TEST, text(R.string.settings_test), text(R.string.settings_test_about), R.drawable.ic_play,
-                enabled = current != HapticLevel.Off, span = BoxSpan.Big,
+                enabled = current != HapticLevel.Off,
             ) {
                 feel(current)
                 PadResult.Selected
@@ -309,13 +357,20 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
         pulse = Pulse(pulse.count + 1, strength)
     }
 
+    /** The one switch that lets Loft answer the Home button. Android asks the player before anything changes. */
+    private fun homeButtonRow() = RowItem.Toggle(
+        Rows.HOME_BUTTON, text(R.string.settings_home_button), text(R.string.settings_home_button_about), R.drawable.ic_home,
+        isOn = host.offersHome,
+    ) { on -> host.offerHome(on) }
+
     private fun screenRows(): List<RowItem> {
         val panels = host.panels
         if (panels.bottom == null) {
             return listOf(
+                homeButtonRow(),
                 RowItem.Action(
                     Rows.ONE_SCREEN, text(R.string.settings_second), text(R.string.settings_one_screen_about),
-                    R.drawable.ic_monitor, value = text(R.string.settings_not_available),
+                    R.drawable.ic_monitor, value = text(R.string.settings_not_available), span = BoxSpan.Wide,
                 ) { PadResult.Edge },
             )
         }
@@ -330,13 +385,23 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
                         text(R.string.settings_second_always),
                         text(R.string.value_off),
                     ),
-                    selected = host.saved.secondScreen.ordinal, span = BoxSpan.Big,
+                    selected = host.saved.secondScreen.ordinal, span = BoxSpan.Wide,
                 ) { index -> chooseSecondScreen(SecondScreen.entries[index]) },
             )
+            if (refused) {
+                add(
+                    RowItem.Action(
+                        Rows.RETRY, text(R.string.settings_retry), text(R.string.settings_retry_about), R.drawable.ic_reset,
+                    ) {
+                        host.allowSecondScreen()
+                        PadResult.Selected
+                    },
+                )
+            }
             add(
                 RowItem.Action(
                     Rows.SWAP, text(R.string.settings_swap), text(R.string.settings_swap_about), R.drawable.ic_swap,
-                    enabled = panels.usesBoth, span = BoxSpan.Wide,
+                    enabled = panels.usesBoth,
                 ) { host.swapScreens() },
             )
             add(
@@ -351,16 +416,7 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
                     selected = host.saved.launchScreen.ordinal, span = BoxSpan.Wide,
                 ) { index -> host.change { it.copy(launchScreen = LaunchPreference.entries[index]) } },
             )
-            if (refused) {
-                add(
-                    RowItem.Action(
-                        Rows.RETRY, text(R.string.settings_retry), text(R.string.settings_retry_about), R.drawable.ic_reset,
-                    ) {
-                        host.allowSecondScreen()
-                        PadResult.Selected
-                    },
-                )
-            }
+            add(homeButtonRow())
         }
     }
 
@@ -378,33 +434,33 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
     private fun libraryRows() = listOf(
         RowItem.Action(
             Rows.FOLDERS, text(R.string.folders_title), text(R.string.folders_about), R.drawable.ic_folder,
-            value = host.library.folders, span = BoxSpan.Big, goesDeeper = true,
+            value = host.library.folders, span = BoxSpan.Wide, goesDeeper = true,
         ) { host.openFolders() },
         RowItem.Action(
+            Rows.SCAN, text(R.string.setup_again), text(R.string.menu_scan_about), R.drawable.ic_reset,
+        ) { host.scanAgain() },
+        RowItem.Action(
             Rows.PICTURES, text(R.string.pictures_title), text(R.string.pictures_about), R.drawable.ic_image,
-            value = host.library.pictures, span = BoxSpan.Big, goesDeeper = true,
+            value = host.library.pictures, span = BoxSpan.Wide, goesDeeper = true,
         ) { host.openPictures() },
+        RowItem.Action(
+            Rows.HIDDEN, text(R.string.menu_hidden_short), text(R.string.menu_hidden_about), R.drawable.ic_eye_off, goesDeeper = true,
+        ) { host.openHidden() },
     )
 
     private fun updateRows() = listOf(
         RowItem.Action(
             Rows.UPDATE, text(if (host.updateReady) R.string.settings_update_ready else R.string.settings_update),
             text(R.string.settings_update_about), R.drawable.ic_download,
-            value = text(host.newVersion ?: host.version), span = BoxSpan.Big,
+            value = text(host.newVersion ?: host.version), span = BoxSpan.Wide,
         ) { visit(Place.Update) },
         RowItem.Toggle(
             Rows.AUTO_CHECK, text(R.string.settings_auto_check), text(R.string.settings_auto_check_about), R.drawable.ic_clock,
-            isOn = host.saved.checkForUpdates, span = BoxSpan.Big,
+            isOn = host.saved.checkForUpdates,
         ) { on -> host.change { it.copy(checkForUpdates = on) } },
     )
 
     private fun aboutRows() = buildList {
-        add(
-            RowItem.Action(
-                Rows.VERSION, text(R.string.settings_version), text(R.string.settings_version_about), R.drawable.ic_info,
-                value = text(host.version), span = BoxSpan.Big,
-            ) { visit(Place.Update) },
-        )
         add(
             RowItem.Action(
                 Rows.CREDITS, text(R.string.settings_credits), text(R.string.settings_credits_about), R.drawable.ic_list,
@@ -417,21 +473,20 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
                 goesDeeper = true,
             ) { read(ReaderPage.Privacy) },
         )
-        if (host.showsDebug) {
-            add(
-                RowItem.Action(
-                    Rows.DEBUG, text(R.string.place_debug), text(R.string.quick_debug_about), R.drawable.ic_bug, goesDeeper = true,
-                ) { visit(Place.Debug) },
-            )
-        }
         add(
             RowItem.Action(
                 Rows.RESET, text(R.string.settings_reset), text(R.string.settings_reset_about), R.drawable.ic_reset,
-                span = if (host.showsDebug) BoxSpan.One else BoxSpan.Wide,
             ) {
                 confirmReset()
             },
         )
+        if (host.showsDebug) {
+            add(
+                RowItem.Action(
+                    Rows.DEBUG, text(R.string.place_debug), text(R.string.quick_debug_about), R.drawable.ic_bug, goesDeeper = true, span = BoxSpan(3, 1),
+                ) { visit(Place.Debug) },
+            )
+        }
     }
 
     private fun visit(place: Place): PadResult {
@@ -481,6 +536,10 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
         const val MOTION = "motion"
         const val INTRO = "intro"
         const val REST = "rest"
+        const val HOME = "home"
+        const val HOME_BUTTON = "home_button"
+        const val SCAN = "scan"
+        const val HIDDEN = "hidden"
         const val SOUNDS = "sounds"
         const val VOLUME = "volume"
         const val STRENGTH = "strength"
@@ -499,7 +558,6 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
         const val GET_KEY = "art_get"
         const val UPDATE = "update"
         const val AUTO_CHECK = "auto_check"
-        const val VERSION = "version"
         const val CREDITS = "credits"
         const val PRIVACY = "privacy"
         const val DEBUG = "debug"
@@ -508,8 +566,8 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
     }
 
     companion object {
-        /** Settings is composed for this many columns on every screen. */
-        const val COLUMNS = 4
+        /** Every section is composed for this many columns. */
+        const val COLUMNS = 3
         private const val VOLUME_STEPS = 10
         private const val CLICK_STRENGTH = 1f
         private const val TICK_STRENGTH = 0.5f

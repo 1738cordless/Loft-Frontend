@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="art_settings">Game art</string>
+    <string name="art_settings">Artwork</string>
     <string name="art_about">Connect SteamGridDB for covers, backgrounds and logos.</string>
     <string name="art_key">SteamGridDB</string>
     <string name="art_entry">Enter API key</string>
@@ -46,5 +46,5 @@
     <string name="art_locked">Unavailable</string>
     <string name="art_locked_about">Secure storage is unavailable. Unlock your device and reopen Loft.</string>
     <string name="art_unreadable_about">Loft could not read your saved key. Choose Check key to retry, or replace or remove it.</string>
-    <string name="art_privacy_body">SteamGridDB is optional. Saving or checking a key sends it with a fixed test search, not your library. SteamGridDB sees your IP address. The key is encrypted and excluded from backups. Remove it under Game art to stop requests.</string>
+    <string name="art_privacy_body">SteamGridDB is optional. Saving or checking a key sends it with a fixed test search, not your library. SteamGridDB sees your IP address. The key is encrypted and excluded from backups. Remove it under Artwork to stop requests.</string>
 </resources>

@@ -51,33 +51,70 @@ import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 
 /** The measures of one page of boxes, worked out once for all of its tabs so turning them changes no size. */
-private class BoxMetrics(val columns: Int, val isFlat: Boolean, val cellWidth: Dp, val cellHeight: Dp) {
-    fun left(cell: BoxCell) = (cellWidth + Size.gap) * cell.col
-    fun width(cell: BoxCell) = cellWidth * cell.cols + Size.gap * (cell.cols - 1)
-    fun height(cell: BoxCell) = cellHeight * cell.rows + Size.gap * (cell.rows - 1)
+private class BoxMetrics(val columns: Int, val pills: Int, val isFlat: Boolean, val width: Dp, val cellHeight: Dp, val hero: Dp) {
+    val cellWidth get() = (width - Size.gap * (columns - 1)) / columns
+}
 
-    /** Names of parts push everything below them down. */
-    fun top(plan: BoxPlan, row: Int) = (cellHeight + Size.gap) * row + LabelRoom * plan.labels.count { it.first <= row }
-    fun whole(plan: BoxPlan) =
-        (top(plan, plan.rows) - LabelRoom * plan.labels.count { it.first == plan.rows } - Size.gap).coerceAtLeast(0.dp)
+/** Where everything on one page lies. Lines of different kinds have heights of their own, and names of parts push what is under them down. */
+private class PageRows(val plan: BoxPlan, private val metrics: BoxMetrics) {
+    private val kinds = Array(plan.rows) { BoxKind.Box }.also { all -> plan.cells.forEach { cell -> for (row in cell.row until cell.bottom) all[row] = cell.kind } }
+    private val tops = FloatArray(plan.rows + 1).also { tops ->
+        var at = 0f
+        for (row in 0 until plan.rows) {
+            if (plan.labels.any { it.first == row }) at += LabelRoom.value
+            tops[row] = at
+            at += metrics.heightOf(kinds[row]).value + Size.gap.value
+        }
+        tops[plan.rows] = at
+    }
+    private val pitch get() = (metrics.width + Size.gap) / plan.columns
+
+    fun left(cell: BoxCell) = pitch * cell.col
+    fun width(cell: BoxCell) = pitch * cell.cols - Size.gap
+    fun top(row: Int): Dp = tops[row].dp
+    fun height(cell: BoxCell): Dp = (tops[cell.bottom - 1] - tops[cell.row]).dp + metrics.heightOf(cell.kind)
+    val whole: Dp get() = (tops.last().dp - Size.gap).coerceAtLeast(0.dp)
+}
+
+private fun BoxMetrics.heightOf(kind: BoxKind): Dp = when (kind) {
+    BoxKind.Hero -> hero
+    BoxKind.Box -> cellHeight
+    BoxKind.Pill -> BoxSize.pill
 }
 
 private val LabelRoom = 26.dp
 
+/** How high the boxes of [plan] can be when it fills [height], and nothing else on it changes its size. */
+private fun boxHeight(plan: BoxPlan, height: Dp, hero: Dp): Dp {
+    val kinds = (0 until plan.rows).map(plan::kindOf)
+    val boxes = kinds.count { it == BoxKind.Box }
+    val taken = hero * kinds.count { it == BoxKind.Hero } + BoxSize.pill * kinds.count { it == BoxKind.Pill }
+    return (height - LabelRoom * plan.labels.size - Size.gap * (plan.rows - 1).coerceAtLeast(0) - taken) / boxes.coerceAtLeast(1)
+}
+
 private fun metricsFor(state: RowListState, width: Dp, height: Dp, fixed: Int?): BoxMetrics {
+    val tabs = 0 until state.tabs.size.coerceAtLeast(1)
+    val low = height < LowPage
+    val hero = if (low) BoxSize.heroLow else BoxSize.hero
+    val pills = pillsInLine(width.value, BoxSize.pillWidth.value, Size.gap.value)
     // A composed page needs all of its rows, three at most. Without room for them its boxes stand in a single line instead.
-    val rowsInRoom = ((height + Size.gap) / (BoxSize.least + Size.gap)).toInt()
-    val needed = if (fixed != null) (0 until state.tabs.size.coerceAtLeast(1)).maxOf { state.planOf(it, fixed, false).rows }.coerceIn(1, COMPOSED_ROWS) else 2
-    val flat = rowsInRoom < needed && (fixed == null || fitsInLine(width.value, state.cellsInLine(), BoxSize.least.value, Size.gap.value))
+    val flat = if (fixed != null) {
+        val needed = tabs.maxOf { state.planOf(it, fixed, false, pills).rows }.coerceIn(1, COMPOSED_ROWS)
+        ((height + Size.gap) / (BoxSize.least + Size.gap)).toInt() < needed &&
+            fitsInLine(width.value, state.cellsInLine(), BoxSize.least.value, Size.gap.value)
+    } else {
+        height < BoxSize.least * 2 + Size.gap
+    }
     val columns = if (fixed != null) { if (flat) state.cellsInLine() else fixed } else boxColumns(width.value, BoxSize.ideal.value, Size.gap.value)
     val cell = (width - Size.gap * (columns - 1)) / columns
-    val plans = (0 until state.tabs.size.coerceAtLeast(1)).map { state.planOf(it, columns, flat) }
+    val plans = tabs.map { state.planOf(it, columns, flat, pills) }
     // A tab with more rows than fit well scrolls, instead of making the boxes of every other tab small.
-    val tallest = (plans.filter { it.rows <= COMPOSED_ROWS }.ifEmpty { plans }).minOf { plan ->
-        val rows = plan.rows.coerceAtLeast(1)
-        (height - LabelRoom * plan.labels.size - Size.gap * (rows - 1)) / rows
-    }
-    return BoxMetrics(columns, flat, cell, tallest.coerceIn(BoxSize.least, maxOf(cell, BoxSize.least)))
+    val composed = plans.filter { plan -> plan.cells.any { it.kind != BoxKind.Box } || plan.rows <= COMPOSED_ROWS }
+    val comfortable = if (composed.size < plans.size) (height - Size.gap * (COMPOSED_ROWS - 1)) / COMPOSED_ROWS else height
+    val tallest = minOf(comfortable, composed.ifEmpty { plans }.minOf { boxHeight(it, height, hero) })
+    // Under a card the boxes are wide on a low screen, and a wide box needs less height.
+    val least = if (low && plans.any { it.hasHero }) BoxSize.leastWide else BoxSize.least
+    return BoxMetrics(columns, pills, flat, width, tallest.coerceIn(least, maxOf(cell * TALLER, least)), hero)
 }
 
 /**
@@ -102,8 +139,9 @@ fun BoxGrid(
         SideEffect {
             state.columns = metrics.columns
             state.isFlat = metrics.isFlat
+            state.pills = metrics.pills
         }
-        val high = (0 until state.tabs.size.coerceAtLeast(1)).maxOf { metrics.whole(state.planOf(it, metrics.columns, metrics.isFlat)).value }.dp + ends
+        val high = (0 until state.tabs.size.coerceAtLeast(1)).maxOf { PageRows(state.planOf(it, metrics.columns, metrics.isFlat, metrics.pills), metrics).whole.value }.dp + ends
         val room = min(high, maxHeight)
         val open = state.open
         val stepsBack = animateFloatAsState(if (open != null) 1f else 0f, Motion.base(), label = "page steps back")
@@ -119,6 +157,12 @@ fun BoxGrid(
 }
 
 private const val COMPOSED_ROWS = 3
+
+/** Below this a page has the height of a handheld with one screen. */
+private val LowPage = 330.dp
+
+/** How much higher than wide a box may be where there is room to spare. */
+private const val TALLER = 1.12f
 private const val STEPS_BACK = 0.78f
 
 @Composable
@@ -132,7 +176,8 @@ private fun BoxTab(
     hue: Color,
 ) {
     val items = state.itemsOf(tab)
-    val plan = state.planOf(tab, metrics.columns, metrics.isFlat)
+    val plan = state.planOf(tab, metrics.columns, metrics.isFlat, metrics.pills)
+    val lines = PageRows(plan, metrics)
     val here = tab == state.tab
     val focus = if (here) state.focus else -1
     val entering = rememberEntrance()
@@ -144,8 +189,8 @@ private fun BoxTab(
     /** Where to scroll so [cell] is in sight with a part of its neighbours. */
     fun scrollFor(cell: BoxCell, now: Int): Int = with(density) {
         val margin = metrics.cellHeight.toPx() * 0.4f
-        val top = (topPadding + metrics.top(plan, cell.row)).toPx() - margin
-        val bottom = (topPadding + metrics.top(plan, cell.row) + metrics.height(cell)).toPx() + margin
+        val top = (topPadding + lines.top(cell.row)).toPx() - margin
+        val bottom = (topPadding + lines.top(cell.row) + lines.height(cell)).toPx() + margin
         when {
             top < now -> top.toInt().coerceAtLeast(0)
             bottom > now + room.toPx() -> (bottom - room.toPx()).toInt()
@@ -160,30 +205,32 @@ private fun BoxTab(
         if (reduced) scroll.scrollTo(to) else scroll.animateScrollTo(to, Motion.focus())
     }
     val step = with(density) { (metrics.cellHeight + Size.gap).toPx() }
-    val rowsInSight = with(density) { (room.toPx() / step).toInt() + 1 }
-    val firstRow by remember(step) { derivedStateOf { (scroll.value / step).toInt() } }
+    val screens by remember(step) { derivedStateOf { (scroll.value / step).toInt() } }
+    val inSight = with(density) { (step * (screens - SPARE_ROWS)).toDp()..(step * (screens + 1 + SPARE_ROWS)).toDp() + room }
     Box(Modifier.fillMaxWidth().height(room).verticalScroll(scroll)) {
-        Box(Modifier.fillMaxWidth().height(metrics.whole(plan) + topPadding + padding.calculateBottomPadding()))
+        Box(Modifier.fillMaxWidth().height(lines.whole + topPadding + padding.calculateBottomPadding()))
         for ((row, index) in plan.labels) {
             LoftText(
                 items[index].label.get(), Loft.type.label,
-                Modifier.offset(left + Space.x1, topPadding + metrics.top(plan, row) - LabelRoom), Loft.colors.textSecondary,
+                Modifier.offset(left + Space.x1, topPadding + lines.top(row) - LabelRoom), Loft.colors.textSecondary,
             )
         }
         for (cell in plan.cells) {
             // Only what is near the page is drawn, so a long list of games costs no more than a short one.
-            if (cell.bottom < firstRow - SPARE_ROWS || cell.row > firstRow + rowsInSight + SPARE_ROWS) continue
+            val top = topPadding + lines.top(cell.row)
+            val high = lines.height(cell)
+            if (top + high < inSight.start || top > inSight.endInclusive) continue
             val row = items[cell.index]
             key(row.id) {
                 MenuBox(
                     row, cell,
-                    focused = cell.index == focus,
+                    focused = cell.index == focus && !state.onRail,
                     held = here && state.held?.id == row.id,
                     pageHue = hue,
                     modifier = Modifier
-                        .offset(left + metrics.left(cell), topPadding + metrics.top(plan, cell.row))
-                        .size(metrics.width(cell), metrics.height(cell))
-                        .domino((cell.col + cell.row).takeIf { entering }),
+                        .offset(left + lines.left(cell), top)
+                        .size(lines.width(cell), high)
+                        .domino((cell.col * metrics.columns / plan.columns + cell.row).takeIf { entering }),
                     onTap = { if (state.open == null) onResult(state.activate(cell.index)) else { state.settle(); onResult(PadResult.Closed) } },
                     onPick = { choice -> (row as? RowItem.Cards)?.let { onResult(state.pick(it, choice)) } },
                 )
@@ -209,8 +256,9 @@ private fun Choices(
     val last = remember { arrayOfNulls<RowItem.Choice>(1) }
     if (open != null) last[0] = open
     val row = open ?: last[0] ?: return
-    val from = state.planOf(state.tab, metrics.columns, metrics.isFlat).cellOf(state.items.indexOfFirst { it.id == row.id })
-    val origin = if (from == null) TransformOrigin.Center else TransformOrigin((from.col + from.cols / 2f) / metrics.columns, 0.5f)
+    val plan = state.planOf(state.tab, metrics.columns, metrics.isFlat, metrics.pills)
+    val from = plan.cellOf(state.items.indexOfFirst { it.id == row.id })
+    val origin = if (from == null) TransformOrigin.Center else TransformOrigin((from.col + from.cols / 2f) / plan.columns, 0.5f)
     val reduced = Loft.reduceMotion
     AnimatedVisibility(
         open != null, Modifier.fillMaxWidth().height(room),

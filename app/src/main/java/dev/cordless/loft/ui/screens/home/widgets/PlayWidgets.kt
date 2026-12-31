@@ -202,7 +202,8 @@ internal abstract class PlayWidget(
 private val BigArt = listOf(MediaKind.Hero, MediaKind.Cover, MediaKind.TitleScreen, MediaKind.Icon)
 
 internal class ContinueWidget(activity: ShelfActivity) : PlayWidget(activity, R.string.shelf_continue_empty) {
-    override val id = "continue_playing"
+    companion object { const val ID = "continue_playing" }
+    override val id = ID
     override val title = R.string.home_continue
     override val about = R.string.home_continue_about
     override val icon = R.drawable.ic_play

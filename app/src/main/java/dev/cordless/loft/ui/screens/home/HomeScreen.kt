@@ -57,6 +57,7 @@ import dev.cordless.loft.ui.screens.home.picker.PickerSection
 import dev.cordless.loft.ui.screens.home.picker.PickerState
 import dev.cordless.loft.ui.screens.home.picker.PickerView
 import dev.cordless.loft.ui.screens.home.shelves.ADD_TILE
+import dev.cordless.loft.ui.screens.home.shelves.GamePin
 import dev.cordless.loft.ui.screens.home.shelves.HomeLayout
 import dev.cordless.loft.ui.screens.home.shelves.HomeState
 import dev.cordless.loft.ui.screens.home.shelves.ShelfActions
@@ -79,6 +80,7 @@ import dev.cordless.loft.ui.screens.home.widgets.PhotoPicker
 import dev.cordless.loft.ui.screens.home.widgets.PictureProblem
 import dev.cordless.loft.ui.screens.home.widgets.PictureStore
 import dev.cordless.loft.ui.screens.home.widgets.PictureWidget
+import dev.cordless.loft.ui.screens.home.widgets.PlayWidget
 import dev.cordless.loft.ui.screens.home.widgets.PlaytimeWidget
 import dev.cordless.loft.ui.screens.home.widgets.RecentWidget
 import dev.cordless.loft.ui.screens.home.widgets.ShelfActivity
@@ -93,6 +95,7 @@ import dev.cordless.loft.ui.screens.systems.versionWords
 import dev.cordless.loft.ui.shell.LoftScreen
 import dev.cordless.loft.ui.shell.Nameplate
 import dev.cordless.loft.ui.shell.Place
+import dev.cordless.loft.ui.shell.startRows
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import kotlinx.coroutines.Dispatchers
@@ -101,6 +104,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -116,7 +120,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
     private val apps = app.installedApps
     private val pictures = PictureStore(app.context, app.main)
     private val photoPicker = PhotoPicker(app) { tileId, uri ->
-        pictures.bring(uri, tileId) { name -> state.change { it.withTile(tileId) { old -> old.copy(picture = name) } } }
+        pictures.bring(uri, tileId) { name -> changeTile(tileId) { it.copy(picture = name) } }
     }
     private val launcher = AppLauncher(app)
     private val moment = LaunchMoment()
@@ -128,7 +132,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
                 ContinueWidget(activity),
                 RecentWidget(activity),
                 PlaytimeWidget(activity),
-                ClockWidget(app.status) { menus.open() },
+                ClockWidget(app.status) { app.session.openDetails() },
                 SystemsWidget(activity),
                 PictureWidget(pictures, ::choosePicture),
                 AddedWidget(activity),
@@ -136,13 +140,13 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
             gameWidget = GameWidget(app, moment),
             shelfWidget = ShelfWidget(app),
             appWidget = AppWidget(app, apps, moment, ::launch) { tile, screen ->
-                state.change { it.withTile(tile.id) { old -> old.copy(opensOn = screen) } }
+                changeTile(tile.id) { it.copy(opensOn = screen) }
             },
         )
     }
     // Shelf saves must not overwrite a newer grid.
     private val state = HomeState(widgets::sizesOf) { layout -> store.update { layout.copy(grid = it.grid) } }
-    private val grid = HomeGrid { next -> store.update { it.copy(grid = next) } }
+    private val grid = HomeGrid(widgets::sizesOf, widgets::isWidget) { next -> store.update { it.copy(grid = next) } }
     private val gridMenus = GridMenus(app, grid, widgets, ::openPicker)
     private val picker = PickerState(widgets.gallery, { app.library.snapshot.value?.entries.orEmpty() }, { app.library.groups.value }) { apps.all }
     private val menus = HomeMenus(app, state, widgets, ::openPicker)
@@ -165,6 +169,8 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
     private var subject by mutableStateOf<Subject?>(null)
 
     init {
+        app.extras.homeIsGrid = { if (state.isLoaded) grid.enabled else null }
+        app.extras.switchHome = { grid.toggleLayout() }
         app.extras.pinShelf = { id -> if (state.isLoaded) pins.pinShelf(id) else PadResult.Quiet }
         // Posted, because this screen may be created in the middle of drawing the first frame.
         app.main.launch(Dispatchers.Main) {
@@ -177,14 +183,33 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
             if (saved.shelves.isNotEmpty() && saved.version < HomeLayout.CURRENT_VERSION) {
                 store.update { loaded }
             }
-            val used = state.layout.shelves.flatMap { it.tiles }.mapNotNull { it.picture }.toSet()
+            val used = (state.layout.shelves.flatMap { it.tiles } + grid.tiles).mapNotNull { it.picture }.toSet()
             app.io.launch { pictures.sweep(used) }
             launch { watchLaunches() }
+            launch { fillFirstHome() }
             snapshotFlow { subjectNow() }.collectLatest {
                 if (isScrollingFast) delay(Motion.REST)
                 subject = it
             }
         }
+    }
+
+    /** A tile lies on a shelf or on the grid, and its own page does not care which. */
+    private fun changeTile(id: String, to: (Tile) -> Tile) {
+        if (state.layout.tile(id) != null) state.change { it.withTile(id, to) } else grid.change(id, to)
+    }
+
+    /** The first time there are games, Home is given something to begin with. An empty one says nothing about what it is for. */
+    private suspend fun fillFirstHome() {
+        if (grid.isSeeded) return
+        val entries = app.library.snapshot.filterNotNull().map { it.entries.filter { entry -> entry.games.isNotEmpty() } }.first { it.isNotEmpty() }
+        val byGames = entries.sortedByDescending { it.games.size }
+        fun pin(game: Game) = GamePin(game.id, game.systemId, game.title)
+        grid.seed(
+            HomeGrid.firstPins(
+                byGames.map { ShelfPin(it.system.id, it.system.name) }, byGames.map { pin(it.games.first()) }, ContinueWidget.ID,
+            ),
+        )
     }
 
     private fun subjectNow(): Subject? = when {
@@ -256,6 +281,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         }
         add(Hint(PadButton.A, text(verb)) { press(PadAction.Open) })
         if (grid.moving) {
+            add(Hint(PadButton.R1, text(R.string.home_size)) { press(PadAction.NextTab) })
             add(Hint(PadButton.B, text(R.string.home_cancel)) { press(PadAction.Back) })
         } else {
             addNavigationHints()
@@ -330,6 +356,11 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         PadAction.Options -> app.session.openDetails()
         PadAction.Back -> if (grid.moving) { grid.cancel(); PadResult.EditOff } else PadResult.Ignored
         PadAction.Menu -> PadResult.Ignored
+        PadAction.PrevTab, PadAction.NextTab -> when {
+            !grid.moving -> PadResult.Ignored
+            grid.stepSize(if (event.action == PadAction.NextTab) 1 else -1) -> PadResult.Moved
+            else -> PadResult.Edge
+        }
         else -> if (grid.moving) PadResult.Quiet else PadResult.Ignored
     }
 
@@ -418,8 +449,8 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
 
     override fun subjectRows(): List<RowItem> = when {
         editing -> emptyList()
-        grid.enabled -> gridMenus.rows() + app.extras.surpriseRow() + app.extras.playTimeRow()
-        else -> menus.subjectRows() + gridMenus.layoutRow() + app.extras.surpriseRow() + app.extras.playTimeRow()
+        grid.enabled -> gridMenus.startRows { app.session.openDetails() }
+        else -> menus.subjectRows() + gridMenus.layoutRow()
     }
 
     override fun details(): MenuSpec? = when {
@@ -462,11 +493,11 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         if (grid.enabled) {
             picker.focusedGame?.let { game ->
                 val pinned = pins.pinGame(game.id, here = true)
-                if (pinned == PadResult.Selected) picker.close()
+                if (pinned == PadResult.Selected) landed()
                 return pinned
             }
-            grid.pin(app?.let { widgets.newTile(it.ref) } ?: picker.focusedShelf?.let(::newShelf) ?: return PadResult.Edge)
-            picker.close()
+            grid.pin(app?.let { widgets.newTile(it.ref) } ?: picker.focusedShelf?.let(::newShelf) ?: picker.focusedWidget?.let(widgets::newTile) ?: return PadResult.Edge)
+            landed()
             return PadResult.Selected
         }
         (app?.let(::tileFor) ?: picker.focusedShelf?.let(::tileFor))?.let { there ->
@@ -478,6 +509,12 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         draft = tile
         this.app.session.openMenu(addPage(tile))
         return PadResult.Opened
+    }
+
+    /** What was just put on the grid falls off the stage and onto its place. Something that was there already is only shown. */
+    private fun landed() {
+        grid.focused?.takeIf { it.id == grid.added }?.let(::letFall)
+        picker.close()
     }
 
     /** X is for adding many: it goes onto the shelf as it is, and the list stays open. */
@@ -514,19 +551,22 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         val shelfId = picker.shelfId ?: return PadResult.Quiet
         val tile = draft ?: return PadResult.Quiet
         app.session.closeMenu()
-        if (!app.settings.state.value.reduceMotion) {
-            arriving = tile
-            app.main.launch {
-                delay(((if (app.roles.isDual) Motion.DROP else Motion.BASE) + Motion.BASE).toLong())
-                app.session.finish(PadResult.EditOff)
-                delay(Motion.SLOW.toLong())
-                if (arriving?.id == tile.id) arriving = null
-            }
-        }
+        letFall(tile)
         state.change { it.withNewTile(shelfId, tile) }
         state.focusOn(shelfId, tile.id)
         picker.close()
         return PadResult.Selected
+    }
+
+    private fun letFall(tile: Tile) {
+        if (app.settings.state.value.reduceMotion) return
+        arriving = tile
+        app.main.launch {
+            delay(((if (app.roles.isDual) Motion.DROP else Motion.BASE) + Motion.BASE).toLong())
+            app.session.finish(PadResult.EditOff)
+            delay(Motion.SLOW.toLong())
+            if (arriving?.id == tile.id) arriving = null
+        }
     }
 
     private fun toggle(choice: InstalledApp, shelfId: String): PadResult {
@@ -666,7 +706,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
 
     /** Two moving pictures per screen. On a single screen the stage already shows one of them. */
     private fun playingAmong(visible: List<Tile>): Set<String> {
-        val focused = state.focusedTile
+        val focused = if (grid.enabled) grid.focused else state.focusedTile
         val moving = visible.filter { tile -> tile.picture?.let(pictures::isAnimated) == true }.map { it.id }
         val stageShowsOne = !app.roles.isDual && focused?.id in moving
         return choosePlaying(moving, focused?.id, if (stageShowsOne) 1 else MOST_PLAYING)
@@ -687,9 +727,10 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
     @Composable
     override fun Hands(modifier: Modifier) {
         photoPicker.Register()
-        if (state.isLoaded && !grid.enabled) {
-            LaunchedEffect(activity) { activity.observe() }
-            if (picker.isOpen || state.layout.shelves.any { shelf -> shelf.tiles.any { it.widget == AddedWidget.ID } }) {
+        if (state.isLoaded) {
+            val tiles = if (grid.enabled) grid.tiles else state.layout.shelves.flatMap { it.tiles }
+            if (picker.isOpen || tiles.any { widgets.of(it) is PlayWidget }) LaunchedEffect(activity) { activity.observe() }
+            if (picker.isOpen || tiles.any { it.widget == AddedWidget.ID }) {
                 LaunchedEffect(activity) { activity.observeAdditions() }
             }
         }
@@ -716,7 +757,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
                 if (adding) {
                     PickerView(picker, apps, active = picker.isOpen, pickerActions, Modifier.fillMaxSize())
                 } else if (grid.enabled) {
-                    HomeGridView(grid, widgets, gridColumns, ::touchGrid, ::panGrid)
+                    HomeGridView(grid, GridLook(widgets, arriving?.id, live, playingAmong(grid.onPage())), gridColumns, ::touchGrid, ::panGrid)
                 } else {
                     ShelvesView(state, shelfActions, live, arriving?.id, Modifier.fillMaxSize())
                 }

@@ -99,9 +99,14 @@ class MainActivity : LoftActivity() {
     private var launchingAt = 0L
     private var restoreSecondOnResume = false
     private var relaunchTick by mutableIntStateOf(0)
+    private var isReplaced = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Android keeps a home screen in a task of its own. Without this, one Loft opened with the Home button and one
+        // opened from its icon would both be alive, and each would look after the second screen.
+        current?.takeIf { it !== this }?.retire()
+        current = this
         app.mainDisplayId = screenId
         // Android brings back what it had put away; the player was already here.
         if (savedInstanceState != null) app.intro.cancel()
@@ -165,9 +170,19 @@ class MainActivity : LoftActivity() {
         app.mainDisplayId = screenId
     }
 
+    private fun retire() {
+        DebugLog.add("Screens", "a newer main activity takes over from the one on display $screenId")
+        isReplaced = true
+        cancelPendingClose()
+        cancelPendingVerify()
+        finishAndRemoveTask()
+    }
+
     override fun onStop() {
         super.onStop()
         cancelPendingVerify()
+        // The second screen belongs to the newer one now.
+        if (isReplaced) return
         launchingDisplayId = Display.INVALID_DISPLAY
         restoreSecondOnResume = false
         val shownFor = SystemClock.uptimeMillis() - shownAt
@@ -191,7 +206,8 @@ class MainActivity : LoftActivity() {
     override fun onDestroy() {
         cancelPendingClose()
         cancelPendingVerify()
-        if (!isChangingConfigurations && !isBehindApp) {
+        if (current === this) current = null
+        if (!isChangingConfigurations && !isBehindApp && !isReplaced) {
             SecondScreenActivity.close()
         }
         super.onDestroy()
@@ -330,6 +346,8 @@ class MainActivity : LoftActivity() {
     }
 
     private companion object {
+        /** The one that is alive. It lets go of itself when it is destroyed. */
+        var current: MainActivity? = null
         const val GLIMPSE = 1500L
         const val CLOSE_DELAY = 350L
         const val LAUNCH_COOLDOWN = 1000L

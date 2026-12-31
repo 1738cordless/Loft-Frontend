@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Short names for boxes and the pages they open. A box has room for one or two words. -->
 <resources>
+    <string name="start_customize_about">Everything you can change about it.</string>
+    <string name="menu_swap">Swap</string>
     <string name="menu_tab_loft">Menu</string>
     <string name="menu_tab_platform">Platform</string>
     <string name="menu_tab_library">Library</string>

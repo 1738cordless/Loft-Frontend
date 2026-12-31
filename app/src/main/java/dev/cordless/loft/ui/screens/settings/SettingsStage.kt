@@ -121,6 +121,8 @@ private fun Drawing(preview: Preview, model: SettingsModel, compact: Boolean) {
             Preview.Folders -> Lines((model.host as? AppSettingsHost)?.folderLines.orEmpty(), R.drawable.ic_folder, compact)
             Preview.Pictures -> Lines((model.host as? AppSettingsHost)?.pictureLines.orEmpty(), R.drawable.ic_image, compact)
             Preview.Art -> Mark(R.drawable.ic_art)
+            Preview.Home -> HomePreview(model.host.homeIsGrid != false, maxWidth, maxHeight)
+            Preview.Hidden -> Mark(R.drawable.ic_eye_off)
             Preview.Version -> VersionPreview(model.host.version, model.host.lastChecked)
             Preview.Wordmark -> WordmarkPreview(model.host.version, compact)
             Preview.Privacy -> Mark(R.drawable.ic_shield)
@@ -135,7 +137,10 @@ private fun Drawing(preview: Preview, model: SettingsModel, compact: Boolean) {
 private fun BoxWithConstraintsScope.Lines(lines: List<Measure>, icon: Int, compact: Boolean) {
     if (lines.isEmpty()) return Mark(icon)
     val wide = minOf(maxWidth, maxHeight * BOARD_SHAPE)
-    Box(Modifier.size(wide, wide / BOARD_SHAPE).piece(Radius.lg, Lift.Float).padding(if (compact) Space.x3 else Space.x6)) { MeasureBoard(lines, icon) }
+    val edge = if (compact) Space.x3 else Space.x6
+    // As high as its lines ask for, so one folder does not float in an empty field.
+    val high = minOf(wide / BOARD_SHAPE, (Size.iconLg + Space.x3) * lines.size - Space.x3 + edge * 2)
+    Box(Modifier.size(wide, high).piece(Radius.lg, Lift.Float).padding(edge)) { MeasureBoard(lines, icon) }
 }
 
 private const val BOARD_SHAPE = 1.7f

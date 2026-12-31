@@ -1,5 +1,7 @@
 package dev.cordless.loft.ui.components
 
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadResult
@@ -117,9 +119,45 @@ class BoxPageTest {
     }
 
     @Test
-    fun `Start puts Loft first only when the screen brings a tab of its own`() {
+    fun `left past the boxes goes to the tabs beside them, and up and down turn those`() {
+        rows = listOf(RowItem.Header("one", text("1"), isTab = true)) + boxes("a", "b") + RowItem.Header("two", text("2"), isTab = true) + boxes("c", "d")
+        press(PadAction.Right)
+        assertEquals(PadResult.Moved, press(PadAction.Left))
+        assertEquals("a", page.focused?.id)
+        assertEquals(PadResult.Moved, press(PadAction.Left))
+        assertTrue(page.onRail)
+        assertNull(page.focused)
+        assertEquals(PadResult.Edge, press(PadAction.Left))
+        assertEquals(PadResult.TabChanged, press(PadAction.Down))
+        assertEquals(PadResult.Edge, press(PadAction.Down))
+        assertEquals(PadResult.Moved, press(PadAction.Right))
+        assertFalse(page.onRail)
+        assertEquals("c", page.focused?.id)
+        page.stepTab(-1)
+        assertEquals("the first tab remembers its box", "a", page.focused?.id)
+    }
+
+    @Test
+    fun `without tabs left past the boxes is an edge`() {
+        rows = boxes("a", "b")
+        assertEquals(PadResult.Edge, press(PadAction.Left))
+        assertFalse(page.onRail)
+    }
+
+    @Test
+    fun `Start shows what has focus on a card, once`() {
+        val hero = HeroFace(text("A game")) { }
+        val play = RowItem.Action("play", text("Play"), isFeature = true) { PadResult.Opened }
+        val all = startRows(listOf<RowItem>(play) + boxes("pin"), boxes("settings"), hero)
+        assertEquals(listOf("play"), all.filterIsInstance<RowItem.Action>().filter { it.hero != null }.map { it.id })
+        assertEquals(BoxKind.Hero, all.first().boxSpan(4).kind)
+        assertTrue(startRows(boxes("pin"), boxes("settings"), hero).none { (it as RowItem.Action).hero != null })
+    }
+
+    @Test
+    fun `Start puts Loft on the first tab only when the screen brings one of its own`() {
         assertEquals(listOf("tile", "settings"), startRows(boxes("tile"), boxes("settings")).map { it.id })
         val withTab = startRows(boxes("folder") + RowItem.Header("covers", text("Covers"), isTab = true) + box("view"), boxes("settings"))
-        assertEquals(listOf("tab loft", "settings", "folder", "covers", "view"), withTab.map { it.id })
+        assertEquals(listOf("tab loft", "folder", "settings", "covers", "view"), withTab.map { it.id })
     }
 }

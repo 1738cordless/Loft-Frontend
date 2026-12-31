@@ -11,9 +11,8 @@ use Home with Android apps alone. See the [testing and feature checklist](BACKLO
 
 - **Two screens, one app.** Loft fills both displays and keeps them in step. Swap them at any time with L3 + R3 or from
   the menu. On a single screen, both halves share it.
-- **Home.** Three rows scroll sideways. The wide display shows ten columns and the compact one four.
-  Choose any blank space to pin an installed app or indexed game. Hold Open or touch and hold to move it. Tap a space or press Open
-  to place, including on another pin to swap. Back cancels the move before placement. Start lets you switch to shelves.
+- **Home.** A grid of tiles in four sizes: apps, games, platforms, collections and widgets. Choose a blank space to add
+  one. Hold Open or touch and hold to move it, and its neighbors make room. Settings → Look switches to shelves.
 - **Search, order and collections.** Find any game by name from Start. Sort and filter every shelf. Favourites, recent games and your own collections
   stand in front of the platforms.
 - **Platforms.** Only platforms with games appear. Start changes the current collection: Platforms on the covers,
@@ -21,7 +20,7 @@ use Home with Android apps alone. See the [testing and feature checklist](BACKLO
 - **Launch with.** Choose a platform default or a game override. The catalog includes 62 platform definitions and
   35 emulator definitions. Compatibility depends on the emulator version, file type and device permissions.
 - **Android.** Browse launchable apps, games and emulators from the third dock tab.
-- **Artwork.** Choose local pictures or connect your own SteamGridDB key under Settings → Game art.
+- **Artwork.** Choose local pictures or connect your own SteamGridDB key under Settings → Artwork.
   Online art is optional and requires an unmetered connection. Pick covers, icons, logos or backgrounds.
 - **Twelve themes**, from white Shiro and black Kuro to Sora, Yuhi and Kin, each with one bright outline to follow.
 - **Themes of your own.** Change colors, background, shapes, outline, platform cards and the layout of the pages, with
@@ -40,9 +39,10 @@ Loft does not include games, BIOS files, keys or emulators. It has no analytics,
 
 1. Download the APK from [Releases](https://github.com/1738cordless/Loft-Frontend/releases) on your device and open it.
 2. Android asks once whether your browser or file manager may install apps. Allow it, then install.
-3. Open **Loft Dev**. Later versions arrive through **Start → Settings → Updates**.
+3. Open **Loft Dev**. Later versions arrive through **Start → Settings → About**.
 
-Loft needs Android 11 or newer. It installs beside your other apps and never changes your home screen.
+Loft needs Android 11 or newer. It installs beside your other apps and never becomes your home screen unless you turn
+that on under Settings → Screens and choose it in Android.
 
 ## Controls
 
@@ -55,7 +55,7 @@ Loft needs Android 11 or newer. It installs beside your other apps and never cha
 | Top face button (Xbox Y / Nintendo X) | Swap displays on Home; favourite a game in Platforms |
 | L1 / R1 | Previous / next tab, or platform on its page |
 | L2 / R2 | Previous / next system or Home section |
-| Start | Settings and contextual controls, including the platform browser layout |
+| Start | The item in focus with what you can do with it, and Search, Settings, Themes and more |
 | Select | The highlighted platform or game, including artwork, Launch with and game file details |
 | L3 + R3 | Swap screens |
 

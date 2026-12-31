@@ -1,5 +1,6 @@
 package dev.cordless.loft.ui.screens.androidapps
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -18,22 +19,25 @@ import dev.cordless.loft.core.launch.LaunchDecision
 import dev.cordless.loft.core.launch.LaunchOutcome
 import dev.cordless.loft.core.launch.LaunchScreen
 import dev.cordless.loft.core.launch.decideAppLaunch
+import dev.cordless.loft.ui.components.BoxHues
 import dev.cordless.loft.ui.components.Hint
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.RowItem
+import dev.cordless.loft.ui.components.Scene
 import dev.cordless.loft.ui.components.SheetFace
+import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.home.LaunchChooser
 import dev.cordless.loft.ui.screens.home.LaunchScreenPoster
 import dev.cordless.loft.ui.screens.home.PictureInBox
 import dev.cordless.loft.ui.screens.home.pageStep
 import dev.cordless.loft.ui.screens.home.widgets.AppIcon
+import dev.cordless.loft.ui.screens.home.widgets.StageArea
 import dev.cordless.loft.ui.screens.home.widgets.screenRow
 import dev.cordless.loft.ui.shell.LoftScreen
 import dev.cordless.loft.ui.shell.Nameplate
 import dev.cordless.loft.ui.theme.Motion
-import dev.cordless.loft.ui.theme.Size
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -177,12 +181,39 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
         return SheetFace(
             text(item.title), if (asking) text(R.string.launch_ask_kicker) else text(group.label), hue,
             art = { size -> AppIcon(apps, item.ref, size) },
+            // The same stage the app had while it was only in focus, so opening its page moves nothing.
+            fillsStage = !asking,
             poster = { row ->
-                if (asking || row == "screen") {
-                    LaunchScreenPoster { size -> AppIcon(apps, item.ref, size) }
-                } else AppIcon(apps, item.ref, Size.feature * 2)
+                when {
+                    asking -> LaunchScreenPoster { size -> AppIcon(apps, item.ref, size) }
+                    row == "screen" -> {
+                        Scene(hue, band = false)
+                        StageArea { LaunchScreenPoster { size -> AppIcon(apps, item.ref, size) } }
+                    }
+                    else -> AndroidStage(AndroidSubject.App(item, null), apps, false, Modifier.fillMaxSize())
+                }
             },
         )
+    }
+
+    // Start: the app itself on the card, and what is done most often with it.
+
+    override fun subject(): SheetFace? = selected?.let { face(it) }
+
+    override fun subjectRows(): List<RowItem> {
+        val item = selected ?: return emptyList()
+        return listOf(
+            RowItem.Action("launch", text(R.string.hint_open), icon = R.drawable.ic_play, isFeature = true) {
+                app.session.closeMenu()
+                launch(item)
+            },
+            pinRow(item),
+            RowItem.Action("customize", text(R.string.hint_customize), text(R.string.start_customize_about), R.drawable.ic_rename, hue = BoxHues.Look) { app.session.openDetails() },
+        )
+    }
+
+    private fun pinRow(item: InstalledApp) = RowItem.Action("pin", text(R.string.pin_home), text(R.string.pin_about), R.drawable.ic_pin) {
+        app.session.pinApp(item.ref, choices.value[item.key].screen)
     }
 
     override fun details(): MenuSpec? {
@@ -195,9 +226,7 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
                     app.session.closeMenu()
                     launch(item)
                 })
-                add(RowItem.Action("pin", text(R.string.pin_home), text(R.string.pin_about), R.drawable.ic_pin) {
-                    app.session.pinApp(item.ref, choice.screen)
-                })
+                add(pinRow(item))
                 add(RowItem.Choice(
                     "group", text(R.string.android_category), text(R.string.android_category_about), R.drawable.ic_folder,
                     options = listOf(text(R.string.android_auto, app.context.getString(detected.label))) +

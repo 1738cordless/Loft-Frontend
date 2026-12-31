@@ -3,6 +3,7 @@ package dev.cordless.loft.ui.components
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +31,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadResult
@@ -54,6 +57,8 @@ class SheetFace(
     val poster: (@Composable (rowId: String?) -> Unit)? = null,
     /** The poster reaches the edges of the screen, under the bars, and keeps clear of them by itself. */
     val fillsStage: Boolean = false,
+    /** A picture wide enough to lie behind the card on top of the Start page. */
+    val banner: (@Composable () -> Unit)? = null,
 )
 
 /**
@@ -152,24 +157,32 @@ fun Sheet(spec: MenuSpec, closing: Boolean, onGone: () -> Unit, onResult: (PadRe
             contentAlignment = Alignment.Center,
             label = "sheet",
         ) { page ->
-            CursorFollows {
-                Column(Modifier.fillMaxWidth().heightIn(max = tallest).tray(Radius.lg, open = !single, page = true).clip(if (single) RoundedCornerShape(Radius.lg) else TrayShape).onTap { }) {
+            val rail = page.list.tabs.takeIf { page.hasTabs }
+            val least = if (rail == null) 0.dp else min(RailSize.high(rail.size) + Space.x4, tallest)
+            Box(Modifier.fillMaxWidth()) {
+                if (rail != null) SideRail(
+                    rail.map { RailTab(it.id, it.label, it.icon ?: R.drawable.ic_grid, it.hue) }, page.list.tab, !closing && page.list.onRail, names = false,
+                    Modifier.width(RailSize.tab).padding(top = Space.x2),
+                ) { onResult(page.list.openTab(it)) }
+                CursorFollows { Column(Modifier.padding(start = if (rail == null) 0.dp else RailSize.room).fillMaxWidth().heightIn(least, tallest).tray(Radius.lg, open = !single, page = true).clip(if (single) RoundedCornerShape(Radius.lg) else TrayShape).onTap { }) {
                     val face = page.faceNow()
-                    if (page.showsTitle) SheetTitle(face, page, onResult)
-                    val inside = PaddingValues(start = Space.x3, end = Space.x3, top = if (page.showsTitle) Space.x1 else Space.x3, bottom = Space.x4)
+                    // A page with a card on top has said what it is about already.
+                    val titled = page.showsTitle && page.list.all.none { it is RowItem.Action && it.hero != null }
+                    if (titled) SheetTitle(face, page, onResult)
+                    val inside = PaddingValues(start = Space.x3, end = Space.x3, top = if (titled) Space.x1 else Space.x3, bottom = Space.x4)
                     if (page.custom != null) {
                         page.custom.invoke(Modifier.weight(1f).padding(inside), onResult)
                     } else {
                         BoxGrid(page.list, onResult, Modifier.weight(1f, fill = false), !closing, inside, face.hue ?: colors.accent)
                     }
                     // With two screens the stage explains the focused box; with one, the page does it itself.
-                    if (single && page.custom == null && page.list.items.any { it.about != null }) {
+                    if (single && titled && page.custom == null && page.list.items.any { it.about != null }) {
                         LoftText(
                             page.list.focused?.about?.get().orEmpty(), Loft.type.label,
                             Modifier.padding(start = Space.x4, end = Space.x4, bottom = Space.x3), colors.textSecondary,
                         )
                     }
-                }
+                } }
             }
         }
     }
@@ -182,7 +195,6 @@ private const val LONG_TITLE = 18
 private val PageMargin = Size.gap
 private val HeaderRoom = 60.dp
 private val HeaderArt = 40.dp
-private val TabSide = 36.dp
 
 private val TrayShape get() = RoundedCornerShape(topStart = Radius.lg, topEnd = Radius.lg)
 
@@ -209,21 +221,6 @@ private fun SheetTitle(face: SheetFace, page: MenuSpec, onResult: (PadResult) ->
                 }
             }
         }
-        if (page.hasTabs) {
-            Glyph(PadButton.L1, Modifier.onTap { onResult(page.turn(-1)) }, colors.textSecondary)
-            tabs.forEachIndexed { index, tab ->
-                val open = index == page.list.tab
-                BoxBlock(
-                    false, face.hue ?: colors.accent, { onResult(page.list.openTab(index)) }, Modifier.size(TabSide),
-                    solid = open, radius = Radius.sm, lift = Lift.Low, outlined = false,
-                ) {
-                    LoftIcon(
-                        tab.icon ?: R.drawable.ic_grid, Modifier.align(Alignment.Center), Size.iconSm,
-                        if (open) Color.White else colors.textSecondary, tab.label.get(),
-                    )
-                }
-            }
-        }
-        if (hasNeighbours || page.hasTabs) Glyph(PadButton.R1, Modifier.onTap { onResult(page.turn(1)) }, colors.textSecondary)
+        if (hasNeighbours) Glyph(PadButton.R1, Modifier.onTap { onResult(page.turn(1)) }, colors.textSecondary)
     }
 }

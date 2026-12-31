@@ -1,9 +1,11 @@
 package dev.cordless.loft.ui.screens.home.shelves
 
 import androidx.annotation.StringRes
+import androidx.compose.ui.unit.coerceIn
 import dev.cordless.loft.R
 import dev.cordless.loft.core.launch.AppRef
 import dev.cordless.loft.core.launch.LaunchPreference
+import dev.cordless.loft.ui.components.get
 import java.util.UUID
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -92,9 +94,9 @@ data class Shelf(
     val tiles: List<Tile> = emptyList(),
 )
 
-/** Absolute slot numbers preserve the gaps a player leaves between pins. */
+/** Absolute slot numbers preserve the gaps a player leaves between pins. [seeded] is set once Loft has offered a first arrangement. */
 @Serializable
-data class GridLayout(val enabled: Boolean = true, val pins: Map<Int, Tile> = emptyMap())
+data class GridLayout(val enabled: Boolean = true, val pins: Map<Int, Tile> = emptyMap(), val seeded: Boolean = false)
 
 @Serializable
 data class HomeLayout(

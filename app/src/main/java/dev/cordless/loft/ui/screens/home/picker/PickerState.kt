@@ -4,10 +4,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.coerceAtMost
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.launch.InstalledApp
 import dev.cordless.loft.data.catalog.Game
 import dev.cordless.loft.data.catalog.SystemEntry
+import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.screens.home.pageStep
 import dev.cordless.loft.ui.screens.home.widgets.LoftWidget
 
@@ -41,17 +44,17 @@ class PickerState(
 
     val isOpen get() = shelfId != null
 
-    /** Shelves hold widgets and apps, the grid holds apps and games, and both hold collections. */
+    /** Both hold widgets, apps and collections. The grid holds single games as well. */
     val tabs: List<PickerTab>
         get() = if (isForGrid) {
-            listOf(PickerTab(PickerSection.Apps)) + shelvesTab + readPlatforms().filter { it.games.isNotEmpty() }.map { PickerTab(PickerSection.Games, it.system.id) }
+            listOf(PickerTab(PickerSection.Widgets), PickerTab(PickerSection.Apps)) + shelvesTab + readPlatforms().filter { it.games.isNotEmpty() }.map { PickerTab(PickerSection.Games, it.system.id) }
         } else {
             listOf(PickerTab(PickerSection.Widgets), PickerTab(PickerSection.Apps)) + shelvesTab
         }
     private val shelvesTab get() = if (shelves.isEmpty()) emptyList() else listOf(PickerTab(PickerSection.Shelves))
 
-    /** A platform can disappear while the picker is open; the first tab never does. */
-    val tab: PickerTab get() = chosen.takeIf { it in tabs } ?: tabs.first()
+    /** A platform can disappear while the picker is open; the apps never do. */
+    val tab: PickerTab get() = chosen.takeIf { it in tabs } ?: PickerTab(PickerSection.Apps)
     val section get() = tab.section
 
     /** Null while the apps are still being read. */

@@ -11,14 +11,18 @@ import dev.cordless.loft.core.settings.IconKind
 import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.data.browse.collectionOf
 import dev.cordless.loft.data.browse.isGroup
+import dev.cordless.loft.data.catalog.Game
+import dev.cordless.loft.data.catalog.SystemDef
 import dev.cordless.loft.data.catalog.SystemMark
 import dev.cordless.loft.data.scrape.ArtworkTarget
+import dev.cordless.loft.data.scrape.platformArtId
 import dev.cordless.loft.ui.components.BoxHues
 import dev.cordless.loft.ui.components.BoxSpan
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.OptionMark
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.SheetFace
+import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.components.title
 import dev.cordless.loft.ui.screens.home.widgets.PictureProblem
@@ -36,26 +40,82 @@ internal class LibraryMenus(
     private val choosePicture: (systemId: String) -> Boolean,
     private val pages: GamePages,
 ) {
-    private val hidden = HiddenPages(app)
+    private val hidden get() = app.extras.hidden
 
     /** Drawn on the stage, so it keeps its own places and never disturbs the real covers. */
     private val preview = LibraryActions(app, state, CoverPlaces(), this) { }
 
-    // Start never changes meaning just because a different cover is focused.
+    // Start: the platform or the game in focus on the card, with the art the player gave it.
+
+    private val focusedGame get() = if (state.selectionScope == SelectionScope.Game) state.game else null
+
     fun subject(): SheetFace? {
         if (state.loading != Loading.Ready) return null
-        val entry = state.system
+        val system = state.system?.system ?: return SheetFace(text(R.string.place_systems), text(R.string.app_name), SystemHues[0])
         val all = state.collectionScope == CollectionScope.Platforms
-        val hue = if (all || entry == null) SystemHues[0] else state.hueOf(entry.system.id)
+        val game = focusedGame
+        val dress = state.dressOf(system)
+        val games = state.system?.games.orEmpty().size
         return SheetFace(
-            if (all || entry == null) text(R.string.place_systems) else text(entry.system.shortName), text(R.string.app_name), hue,
-            poster = { row -> WithCoverPictures(pictures) { PlatformPoster(if (all) ALL + row else row, state, preview) } },
+            if (game != null) text(game.title) else text(if (system.name.length > LONG_NAME) system.shortName else system.name),
+            if (game != null) text(system.shortName) else text(app.context.resources.getQuantityString(R.plurals.systems_games, games, games)),
+            dress.hue,
+            art = { size ->
+                CardArt(size) {
+                    if (game != null) BoxArt(game.id, dress.mark.icon) else WithCoverPictures(pictures) { PlatformArt(system, dress) }
+                }
+            },
+            // The first tab is about what has focus. The others show what their boxes change.
+            poster = { row ->
+                if (game != null && app.session.menu?.list?.tab == 0) GameScene(game.id, game.title, system.name)
+                else WithCoverPictures(pictures) { PlatformPoster(if (all && app.session.menu?.list?.tab != 0) ALL + row else row, state, preview) }
+            },
             fillsStage = true,
+            banner = (game?.id ?: platformArtId(system.id)).let { id -> { CardGround(id) } },
         )
     }
 
+    /** What is wanted most of the platform or the game in focus. */
+    private fun focusRows(): List<RowItem> = buildList {
+        val customize = RowItem.Action("customize", text(R.string.hint_customize), text(R.string.start_customize_about), R.drawable.ic_rename, hue = BoxHues.Look) { app.session.openDetails() }
+        val system = state.system?.system ?: return@buildList
+        val game = focusedGame
+        if (game != null) {
+            add(playRow(game))
+            add(favouriteRow(game))
+            add(pinRow(game))
+            add(customize)
+        } else if (state.collectionScope == CollectionScope.Platforms) {
+            add(RowItem.Action("open", text(R.string.hint_open), icon = R.drawable.ic_external, isFeature = true, hue = BoxHues.Play) { closing(state::openSystem) })
+            add(RowItem.Action("pin", text(R.string.pin_home), text(R.string.more_pin_shelf_about), R.drawable.ic_pin, hue = BoxHues.Screen) { app.extras.pinShelf(system.id) })
+            if (system.emulators.isNotEmpty()) add(launchRow(system, null))
+            add(customize)
+        }
+    }
+
+    private fun playRow(game: Game) = RowItem.Action("play", text(R.string.systems_play), icon = R.drawable.ic_play, isFeature = true, hue = BoxHues.Play) {
+        app.session.dismissPages()
+        app.session.playGame(game.id)
+    }
+
+    private fun favouriteRow(game: Game) = RowItem.Toggle(
+        "favourite", text(R.string.systems_favourite), text(R.string.systems_favourite_about),
+        R.drawable.ic_star, isOn = state.isFavourite(game), hue = BoxHues.Love,
+    ) { on -> app.library.marks.update { it.withFavourite(game.id, on) } }
+
+    private fun pinRow(game: Game) = RowItem.Action("pin", text(R.string.pin_home), text(R.string.pin_about), R.drawable.ic_pin, hue = BoxHues.Screen) {
+        app.session.pinGame(game.id)
+    }
+
+    /** Which emulator opens a platform or, with a [gameId], this one game. */
+    private fun launchRow(system: SystemDef, gameId: String?) = RowItem.Action(
+        "emulator", text(R.string.gp_launch), text(if (gameId == null) R.string.control_system_emulator else R.string.control_game_emulator), R.drawable.ic_controller,
+        value = pages.pickedName(system, gameId), hue = BoxHues.Play,
+    ) { deeper { back -> pages.launchWith(system, gameId, back) } }
+
     fun subjectRows(): List<RowItem> = buildList {
         if (state.loading != Loading.Ready) return@buildList
+        addAll(focusRows())
         val id = if (state.collectionScope == CollectionScope.Platforms) null else state.system?.system?.id
         if (id != null) {
             add(RowItem.Header("tab games", text(R.string.more_tab_games), R.drawable.ic_controller, isTab = true))
@@ -82,8 +142,6 @@ internal class LibraryMenus(
             if (hidden.of(null).isNotEmpty()) add(hiddenRow(null))
             return@buildList
         }
-        if (id == null) add(app.extras.surpriseRow())
-        add(app.extras.playTimeRow())
         add(RowItem.Action(
             "download", text(R.string.menu_get_art), text(R.string.menu_get_art_about), R.drawable.ic_download,
             hue = BoxHues.Art, span = BoxSpan.Wide,
@@ -91,6 +149,8 @@ internal class LibraryMenus(
         add(RowItem.Action(
             "import", text(R.string.menu_import_art), text(R.string.menu_import_art_about), R.drawable.ic_image, hue = BoxHues.Art,
         ) { leaving(app.session.artwork::importFolder) })
+        add(app.extras.groupsRow())
+        add(app.extras.playTimeRow())
         add(hiddenRow(null))
         add(RowItem.Header("tab covers", text(R.string.menu_tab_covers), R.drawable.ic_carousel, isTab = true))
         addAll(lookRows(id))
@@ -143,20 +203,9 @@ internal class LibraryMenus(
             )
         }) {
             buildList {
-                add(RowItem.Action(
-                    "play", text(R.string.systems_play), icon = R.drawable.ic_play, isFeature = true, hue = BoxHues.Play,
-                    art = { BoxArt(game.id, dressed.mark.icon) },
-                ) {
-                    app.session.dismissPages()
-                    app.session.playGame(game.id)
-                })
-                add(RowItem.Toggle(
-                    "favourite", text(R.string.systems_favourite), text(R.string.systems_favourite_about),
-                    R.drawable.ic_star, isOn = state.isFavourite(game), hue = BoxHues.Love,
-                ) { on -> app.library.marks.update { it.withFavourite(game.id, on) } })
-                add(RowItem.Action("pin", text(R.string.pin_home), text(R.string.pin_about), R.drawable.ic_pin, hue = BoxHues.Screen) {
-                    app.session.pinGame(game.id)
-                })
+                add(playRow(game).copy(art = { BoxArt(game.id, dressed.mark.icon) }))
+                add(favouriteRow(game))
+                add(pinRow(game))
                 // An Android app opens itself, so there is nothing to choose.
                 if (!app.library.isApp(game.id)) {
                     add(RowItem.Action(
@@ -360,6 +409,9 @@ internal class LibraryMenus(
     companion object {
         /** Starts the ids of rows about the shelf of all systems. */
         const val ALL = "all "
+
+        /** A longer name does not fit on the card on top of a page. */
+        const val LONG_NAME = 20
     }
 }
 

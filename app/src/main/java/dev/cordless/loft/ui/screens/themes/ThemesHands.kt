@@ -120,6 +120,9 @@ private fun Shelf(model: ThemesModel, count: Int, focus: Int, keyOf: (Int) -> St
 
 private val CARD = 112.dp
 
+/** Low enough for two rows with their names on the lower screen. */
+private const val CARD_SHAPE = 1.12f
+
 /** A picture on a piece with its name under it. [mark] stands in front of the name of a theme that is in use. */
 @Composable
 private fun Card(name: String, focused: Boolean, @DrawableRes mark: Int?, onTap: () -> Unit, picture: @Composable () -> Unit) = Column(
@@ -127,7 +130,7 @@ private fun Card(name: String, focused: Boolean, @DrawableRes mark: Int?, onTap:
         .padding(Space.x2),
     Arrangement.spacedBy(Space.x1), Alignment.CenterHorizontally,
 ) {
-    Box(Modifier.fillMaxWidth().aspectRatio(0.88f), Alignment.Center) { picture() }
+    Box(Modifier.fillMaxWidth().aspectRatio(CARD_SHAPE), Alignment.Center) { picture() }
     Row(Modifier.height(Space.x6), Arrangement.spacedBy(Space.x1), Alignment.CenterVertically) {
         if (mark != null) LoftIcon(mark, size = Size.iconXs, tint = Loft.colors.focusRing)
         LoftText(name, Loft.type.label)

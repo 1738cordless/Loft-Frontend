@@ -1,16 +1,19 @@
 package dev.cordless.loft.ui.screens.home
 
-import androidx.compose.ui.geometry.Offset
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.launch.AppRef
 import dev.cordless.loft.core.launch.LaunchPreference
 import dev.cordless.loft.core.settings.LoftJson
+import dev.cordless.loft.data.play.at
+import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.screens.home.shelves.GamePin
 import dev.cordless.loft.ui.screens.home.shelves.GridLayout
 import dev.cordless.loft.ui.screens.home.shelves.HomeLayout
 import dev.cordless.loft.ui.screens.home.shelves.ShelfPin
 import dev.cordless.loft.ui.screens.home.shelves.Tile
+import dev.cordless.loft.ui.screens.home.shelves.TileSize
 import dev.cordless.loft.ui.screens.home.shelves.repaired
+import dev.cordless.loft.ui.screens.systems.step
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -143,8 +146,20 @@ class HomeGridTest {
         assertEquals(0, saves.size)
     }
 
-    @Test fun `each view reveals the cursor at rest and every section stays reachable by swipe`() {
-        for (columns in listOf(4, 7)) {
+    @Test fun `two screens turn whole pages and a swipe keeps the place on them`() {
+        for (slot in 0..59) {
+            grid.focus(slot)
+            assertEquals(slot / 12 * 4, grid.firstVisible(4))
+            for (page in 0..4) {
+                grid.focus(grid.panTarget(page * 4, 4))
+                assertEquals(page * 4, grid.firstVisible(4))
+                assertEquals(slot % 12, grid.cursor % 12)
+            }
+        }
+    }
+
+    @Test fun `one wide screen reveals the cursor at rest and every section stays reachable by swipe`() {
+        for (columns in listOf(7, 10)) {
             for (slot in 0..59) {
                 grid.focus(slot)
                 val start = grid.firstVisible(columns)
@@ -219,12 +234,127 @@ class HomeGridTest {
         assertEquals(null, grid.removed)
     }
 
-    @Test fun `a pin is only watched on its way when it stays in view`() {
-        // Four across on each page, three down.
-        assertEquals(Offset(-1f, 0f), grid.travel(from = 0, to = 1, columns = 4))
-        assertEquals(Offset(0f, 2f), grid.travel(from = 8, to = 0, columns = 4))
-        assertEquals(Offset(1f, 0f), grid.travel(from = 12, to = 3, columns = 4))
-        assertEquals(null, grid.travel(from = 12, to = 0, columns = 4))
+    private fun game(id: String, size: TileSize = TileSize.Small) = Tile(id, "game", size, game = GamePin(id, "gba", id))
+    private fun place(vararg pins: Pair<Int, Tile>) = grid.load(GridLayout(pins = mapOf(*pins)))
+    private fun board(page: Int = 0) = (0..2).joinToString("/") { row ->
+        (0..3).joinToString("") { column ->
+            val cell = page * 12 + row * 4 + column
+            grid.shown.entries.firstOrNull { (slot, tile) -> cell in HomeGrid.cellsOf(slot, tile.size).orEmpty() }?.value?.id ?: "."
+        }
+    }
+
+    @Test fun `a tile grows over free cells and stays on its page`() {
+        place(0 to game("a"), 11 to game("b"))
+        assertEquals(true, grid.resize(TileSize.Large))
+        assertEquals("aa../aa../...b", board())
+        grid.focus(11)
+        assertEquals(true, grid.resize(TileSize.Large))
+        assertEquals("aa../aabb/..bb", board())
+        assertEquals("b", grid.focused?.id)
+    }
+
+    @Test fun `neighbours make room for a growing tile and nothing is lost`() {
+        place(0 to game("a"), 1 to game("b"), 4 to game("c"), 5 to game("d", TileSize.Wide))
+        grid.focus(0)
+        assertEquals(true, grid.resize(TileSize.Large))
+        assertEquals("aab./aadd/c...", board())
+        assertEquals(setOf("a", "b", "c", "d"), saves.last().pins.values.map { it.id }.toSet())
+    }
+
+    @Test fun `the cursor goes from tile to tile and keeps its line`() {
+        place(0 to game("a"), 1 to game("b", TileSize.Large), 3 to game("c"), 7 to game("d"))
+        grid.focus(4)
+        grid.step(PadAction.Right)
+        assertEquals("b", grid.focused?.id)
+        grid.step(PadAction.Right)
+        assertEquals("d", grid.focused?.id)
+        grid.step(PadAction.Left)
+        grid.step(PadAction.Up)
+        assertEquals("b", grid.focused?.id)
+        grid.step(PadAction.Down)
+        assertEquals(null, grid.focused)
+        assertEquals(2, grid.row)
+    }
+
+    @Test fun `a carried wide tile pushes others aside only while it is over them`() {
+        place(0 to game("a", TileSize.Wide), 2 to game("b"), 3 to game("c"))
+        grid.focus(1)
+        grid.lift()
+        assertEquals(0, grid.cursor)
+        grid.step(PadAction.Right)
+        assertEquals("baac/..../....", board())
+        assertEquals(true, grid.swapping)
+        grid.step(PadAction.Right)
+        assertEquals("bcaa/..../....", board())
+        grid.step(PadAction.Down)
+        assertEquals("..bc/..aa/....", board())
+        assertEquals(0, saves.size)
+        grid.step(PadAction.Right)
+        assertEquals("over the edge of the page in one step", 16, grid.cursor)
+        grid.cancel()
+        assertEquals("aabc/..../....", board())
+        assertEquals(0, saves.size)
+    }
+
+    @Test fun `a size tried while carrying is only kept when it is put down`() {
+        place(3 to game("a"), 2 to game("b"))
+        grid.focus(3)
+        grid.lift()
+        assertEquals(true, grid.stepSize(1))
+        assertEquals(TileSize.Tall, grid.focused?.size)
+        assertEquals(true, grid.stepSize(1))
+        assertEquals(".baa/..../....", board())
+        grid.cancel()
+        assertEquals("..ba/..../....", board())
+        grid.lift()
+        grid.stepSize(1)
+        grid.drop()
+        assertEquals("..ba/...a/....", board())
+        assertEquals(1, saves.size)
+        assertEquals(false, grid.stepSize(1))
+    }
+
+    @Test fun `a full home refuses to grow anything`() {
+        grid.load(GridLayout(pins = (0..59).associateWith { game("g" + it) }))
+        assertEquals(false, grid.resize(TileSize.Wide))
+        assertEquals(0, saves.size)
+    }
+
+    @Test fun `a new tile takes the largest size that fits around the cell in focus`() {
+        place(0 to game("a"), 2 to game("b"), 4 to game("c"), 6 to game("d"), 9 to game("e"))
+        grid.focus(1)
+        grid.pin(game("n", TileSize.Large))
+        assertEquals("anb./cnd./.e..", board())
+        grid.focus(11)
+        grid.pin(game("w", TileSize.Wide))
+        assertEquals("anb./cnd./.eww", board())
+        assertEquals("w", grid.focused?.id)
+    }
+
+    @Test fun `only widgets loft knows are kept and saved pages that overlap are put right`() {
+        val known = HomeGrid(isWidget = { it == "clock" }) { saves.add(it) }
+        known.load(GridLayout(pins = mapOf(0 to game("a", TileSize.Large), 5 to game("b"), 3 to game("c", TileSize.Wide), 8 to Tile("t", "clock"), 9 to Tile("x", "gone"))))
+        assertEquals(setOf("a", "b", "c", "t"), known.tiles.map { it.id }.toSet())
+        assertEquals(TileSize.Large, known.at(0)?.size)
+        assertEquals(TileSize.Small, known.at(3)?.size)
+        assertEquals("b", known.tiles.first { it.id == "b" }.id)
+        assertEquals(null, known.at(5))
+    }
+
+    @Test fun `home is filled once and only when nobody has touched it`() {
+        val first = HomeGrid.firstPins(listOf("psx", "gba", "snes").map { ShelfPin(it, it) }, listOf(GamePin("one", "gba", "One")), "continue_playing")
+        val fresh = HomeGrid(isWidget = { true }) { saves.add(it) }
+        fresh.load(GridLayout())
+        fresh.seed(first)
+        assertEquals(setOf(0, 2, 3, 4, 6), saves.single().pins.keys)
+        fresh.load(saves.single())
+        assertEquals(first, saves.single().pins)
+        fresh.seed(mapOf(9 to a))
+        assertEquals(1, saves.size)
+        grid.pin(a)
+        grid.seed(first)
+        assertEquals(mapOf(0 to a), saves.last().pins)
+        assertEquals(true, saves.last().seeded)
     }
 
     @Test fun `a game on the grid is found by its id`() {

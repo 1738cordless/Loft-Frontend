@@ -1,43 +1,50 @@
 package dev.cordless.loft.ui.screens.home
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.coerceIn
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import dev.cordless.loft.R
 import dev.cordless.loft.ui.components.LocalOnTouch
@@ -46,7 +53,9 @@ import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftTile
 import dev.cordless.loft.ui.components.Well
 import dev.cordless.loft.ui.components.channel
+import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.piece
+import dev.cordless.loft.ui.components.takeTurns
 import dev.cordless.loft.ui.components.title
 import dev.cordless.loft.ui.screens.home.shelves.Tile
 import dev.cordless.loft.ui.screens.home.shelves.TileSize
@@ -62,13 +71,35 @@ import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private const val POP_FROM = 0.6f
+
+/** What the view of the grid needs besides the grid itself. */
+internal class GridLook(
+    val widgets: HomeWidgets,
+    /** The tile on its way down from the stage, if there is one. */
+    val arrivingId: String?,
+    /** May anything move, and the ids of the pictures that do. */
+    val live: Boolean,
+    val playing: Set<String>,
+)
+
+/** One row and one column in whole pixels, so everything stands exactly where its neighbours leave off. */
+private class GridMetrics(val side: Int, val gap: Int) {
+    val stride = side + gap
+    fun length(cells: Int) = side * cells + gap * (cells - 1)
+    fun place(slot: Int, size: TileSize) = Rect(
+        Offset((HomeGrid.columnOf(slot) * stride).toFloat(), (HomeGrid.rowOf(slot) * stride).toFloat()),
+        androidx.compose.ui.geometry.Size(length(size.cols).toFloat(), length(size.rows).toFloat()),
+    )
+}
 
 @Composable
 internal fun HomeGridView(
     grid: HomeGrid,
-    widgets: HomeWidgets,
+    look: GridLook,
     columns: Int,
     onCell: (slot: Int, hold: Boolean) -> Unit,
     onPan: (Int) -> Unit,
@@ -79,145 +110,231 @@ internal fun HomeGridView(
     val reduced = Loft.reduceMotion
     val touch = LocalOnTouch.current
     val start = grid.firstVisible(columns)
-    val scroll = rememberLazyListState(initialFirstVisibleItemIndex = start)
-    // Where each pin was drawn last, so one that changes place can be seen going there.
-    val stood = remember { HashMap<String, Int>() }
     val carrying = animateFloatAsState(if (grid.moving) 1f else 0f, Motion.base(), label = "carrying")
     DisposableEffect(grid) { onDispose(grid::settled) }
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        // Round once in pixels so the final column fits exactly, including at fractional densities.
         val density = LocalDensity.current
-        val gapPx = with(density) { gap.roundToPx() }
-        val sidePx = with(density) {
-            minOf(
-                (constraints.maxWidth - Size.marginHands.roundToPx() * 2 - gapPx * (columns - 1)) / columns,
-                (constraints.maxHeight - clearance.roundToPx() * 2 - gapPx * (HomeGrid.ROWS - 1)) / HomeGrid.ROWS,
-            ).coerceAtLeast(Size.iconMd.roundToPx())
+        val metrics = with(density) {
+            val gapPx = gap.roundToPx()
+            GridMetrics(
+                minOf(
+                    (constraints.maxWidth - Size.marginHands.roundToPx() * 2 - gapPx * (columns - 1)) / columns,
+                    (constraints.maxHeight - clearance.roundToPx() * 2 - gapPx * (HomeGrid.ROWS - 1)) / HomeGrid.ROWS,
+                ).coerceAtLeast(Size.iconMd.roundToPx()),
+                gapPx,
+            )
         }
-        val stride = sidePx + gapPx
-        val edge = with(density) { sidePx.toDp() }
-        val width = with(density) { (columns * stride + gapPx).toDp() }
-        var dragging by remember(columns, stride) { mutableStateOf(false) }
-        LaunchedEffect(start, stride, reduced, columns, dragging) {
+        val scroll = remember(columns, metrics.stride) { Animatable((start * metrics.stride).toFloat()) }
+        val scope = rememberCoroutineScope()
+        var dragging by remember(columns, metrics.stride) { mutableStateOf(false) }
+        LaunchedEffect(start, scroll, reduced, dragging) {
             if (dragging) return@LaunchedEffect
-            val distance = (start - scroll.firstVisibleItemIndex) * stride - scroll.firstVisibleItemScrollOffset
-            if (reduced || abs(distance) > columns * stride) {
-                scroll.scrollToItem(start)
-            } else if (distance != 0) {
-                scroll.animateScrollBy(distance.toFloat(), if (abs(distance) > stride) Motion.base() else Motion.fast())
-            }
+            val to = (start * metrics.stride).toFloat()
+            if (reduced) scroll.snapTo(to) else scroll.animateTo(to, Motion.focus())
         }
-        LazyRow(
-            state = scroll,
-            userScrollEnabled = false,
-            contentPadding = PaddingValues(horizontal = gap),
-            horizontalArrangement = Arrangement.spacedBy(gap),
-            modifier = Modifier.width(width).pointerInput(stride, columns) {
+        // Only what is near is composed. Reading it this way redraws when a column comes in, not on every frame.
+        val from by remember(scroll) { derivedStateOf { (scroll.value / metrics.stride).toInt() - 1 } }
+        val near = from.coerceAtLeast(0)..(from + columns + 2).coerceAtMost(HomeGrid.COLUMNS - 1)
+        val high = with(density) { metrics.length(HomeGrid.ROWS).toDp() }
+        Box(
+            Modifier.fillMaxWidth().height(high).pointerInput(metrics.stride, columns) {
+                var began = 0f
                 detectHorizontalDragGestures(
                     onDragStart = {
                         touch()
                         dragging = true
+                        began = scroll.value
                     },
                     onHorizontalDrag = { change, amount ->
                         change.consume()
-                        scroll.dispatchRawDelta(-amount)
+                        scope.launch { scroll.snapTo((scroll.value - amount).coerceIn(0f, ((HomeGrid.COLUMNS - columns) * metrics.stride).toFloat())) }
                     },
                     onDragEnd = {
-                        val nearest = scroll.firstVisibleItemIndex +
-                            (scroll.firstVisibleItemScrollOffset.toFloat() / stride).roundToInt()
-                        if (nearest != grid.firstVisible(columns)) onPan(nearest)
+                        val now = grid.firstVisible(columns)
+                        val went = (scroll.value - began) / metrics.stride
+                        val nearest = if (columns != HomeGrid.SECTION) (scroll.value / metrics.stride).roundToInt()
+                        else if (abs(went) < TURNS_AFTER) now else now + if (went > 0) columns else -columns
+                        if (nearest != now) onPan(nearest)
                         dragging = false
                     },
                     onDragCancel = { dragging = false },
                 )
             },
         ) {
-            items(HomeGrid.COLUMNS) { column ->
-                // Whatever has focus is drawn over its neighbours, also on its way from one to the next.
-                Column(Modifier.zIndex(if (grid.column == column) 1f else 0f), Arrangement.spacedBy(gap)) {
-                    repeat(HomeGrid.ROWS) { row ->
-                        val slot = HomeGrid.slot(column, row)
-                        Box(Modifier.zIndex(if (grid.cursor == slot) 1f else 0f).size(edge)) {
-                            EmptyCell(grid, slot, edge, { carrying.value }, onCell)
-                            grid.at(slot)?.let { tile ->
-                                val way = stood[tile.id]?.takeIf { it != slot }?.let { grid.travel(it, slot, columns) }
-                                SideEffect { stood[tile.id] = slot }
-                                PinnedTile(grid, slot, tile, widgets, edge, way?.let { it * stride.toFloat() }, { carrying.value }, onCell)
-                            }
-                            grid.removed?.takeIf { it.first == slot }?.let { (_, tile) -> LeavingTile(tile, widgets, edge, grid::settled) }
-                        }
+            Box(
+                Modifier.fillMaxSize().layout { measurable, constraints ->
+                    val placed = measurable.measure(constraints)
+                    layout(placed.width, placed.height) {
+                        placed.place((constraints.maxWidth - metrics.length(columns)) / 2 - scroll.value.roundToInt(), 0)
                     }
+                },
+            ) {
+                for (column in near) for (row in 0 until HomeGrid.ROWS) {
+                    val slot = HomeGrid.slot(column, row)
+                    if (!grid.isFree(slot)) continue
+                    key(slot) { EmptyCell(grid, slot, metrics, { carrying.value }, onCell) }
                 }
+                for ((slot, tile) in grid.shown) {
+                    val first = HomeGrid.columnOf(slot)
+                    if (first + tile.size.cols - 1 < near.first || first > near.last) {
+                        if (tile.id != grid.heldId) continue
+                    }
+                    key(tile.id) { PinnedTile(grid, slot, tile, look, metrics, { carrying.value }, onCell) }
+                }
+                grid.removed?.let { (slot, tile) -> key("left " + tile.id) { LeavingTile(slot, tile, look.widgets, metrics, grid::settled) } }
             }
         }
+        if (columns == HomeGrid.SECTION && !single) PageDots(grid.page, Modifier.align(Alignment.BottomCenter))
     }
 }
+
+/** How much of a cell a finger has to move before the page turns. */
+private const val TURNS_AFTER = 0.5f
+
+/** Which page of Home this is. The dot in use is a short bar that slides along. */
+@Composable
+private fun PageDots(page: Int, modifier: Modifier) {
+    val at by animateFloatAsState(page.toFloat(), Motion.settle(Loft.reduceMotion), label = "page")
+    val on = Loft.colors.focusRing
+    val off = Loft.colors.textMuted
+    Box(
+        modifier.height(DotsRoom).width(DotStep * (HomeGrid.PAGES + 1)).drawBehind {
+            val dot = Size.pill.toPx() * 1.5f
+            val step = DotStep.toPx()
+            repeat(HomeGrid.PAGES) { index ->
+                val near = (1f - abs(index - at)).coerceIn(0f, 1f)
+                val wide = dot + step * 0.8f * near
+                drawRoundRect(
+                    lerp(off, on, near), Offset(step * (index + 1) - wide / 2, (size.height - dot) / 2),
+                    androidx.compose.ui.geometry.Size(wide, dot), CornerRadius(dot / 2), alpha = 0.45f + 0.55f * near,
+                )
+            }
+        },
+    )
+}
+
+private val DotsRoom = 12.dp
+private val DotStep = 14.dp
 
 /** The corner of a tile. On a small one it stops before the tile turns into a disc. */
 private fun cornerOf(edge: Dp): Dp = minOf(Radius.md, edge * 0.34f)
 
-/** What is left of a place for the picture, inside the frame of its tile. */
-private fun boxFor(edge: Dp) = (edge - Size.frame * 2).let { TileBox(TileSize.Small, it, it, isCompact = false) }
+private fun Modifier.standsAt(place: () -> Rect): Modifier = layout { measurable, _ ->
+    val now = place()
+    val placed = measurable.measure(Constraints.fixed(now.width.roundToInt().coerceAtLeast(1), now.height.roundToInt().coerceAtLeast(1)))
+    layout(placed.width, placed.height) { placed.place(now.left.roundToInt(), now.top.roundToInt()) }
+}
 
-/** One pin. It slides to a new place, grows into an empty one, and steps back while another is being carried. */
+/** What is left of a place for the picture, inside the frame of its tile. */
+@Composable
+private fun boxFor(size: TileSize, metrics: GridMetrics): TileBox = with(LocalDensity.current) {
+    TileBox(
+        size, metrics.length(size.cols).toDp() - Size.frame * 2, metrics.length(size.rows).toDp() - Size.frame * 2,
+        isCompact = metrics.side.toDp() < CompactBelow,
+    )
+}
+
+private val CompactBelow = 80.dp
+
+/**
+ * One pin. It slides to a new place, stretches to a new size, grows into an empty one, and steps back while
+ * another is being carried. A new one falls in from the other screen.
+ */
 @Composable
 private fun PinnedTile(
-    grid: HomeGrid, slot: Int, tile: Tile, widgets: HomeWidgets, edge: Dp, cameFrom: Offset?, carrying: () -> Float, onCell: (Int, Boolean) -> Unit,
+    grid: HomeGrid, slot: Int, tile: Tile, look: GridLook, metrics: GridMetrics, carrying: () -> Float, onCell: (Int, Boolean) -> Unit,
 ) {
     val reduced = Loft.reduceMotion
-    val focused = LocalHandsActive.current && grid.cursor == slot
-    val widget = widgets.of(tile)
-    val label = tile.app?.label ?: tile.game?.title.orEmpty()
-    val away = remember(tile.id) { Animatable(cameFrom?.takeUnless { reduced } ?: Offset.Zero, Offset.VectorConverter) }
-    val size = remember(tile.id) { Animatable(if (grid.added == tile.id && !reduced) POP_FROM else 1f) }
-    LaunchedEffect(tile.id) { away.animateTo(Offset.Zero, Motion.focus()) }
-    LaunchedEffect(tile.id) {
-        if (size.value < 1f) size.animateTo(1f, Motion.land())
+    val focused = LocalHandsActive.current && grid.place == slot
+    val widget = look.widgets.of(tile)
+    val label = tile.app?.label ?: tile.game?.title ?: widget.name(tile).get()
+    val place = metrics.place(slot, tile.size)
+    val stand = remember(metrics.stride) { Animatable(place, Rect.VectorConverter) }
+    LaunchedEffect(place, stand, reduced) { if (reduced) stand.snapTo(place) else stand.animateTo(place, Motion.focus()) }
+    val isArriving = look.arrivingId == tile.id && !reduced
+    val grown = remember { Animatable(if (grid.added == tile.id && !reduced && !isArriving) POP_FROM else 1f) }
+    val drop = remember { Animatable(if (isArriving) 1f else 0f) }
+    val pulse = remember { Animatable(1f) }
+    val single = LocalSingleScreen.current
+    LaunchedEffect(Unit) {
+        if (grown.value < 1f) grown.animateTo(1f, Motion.land())
+        if (isArriving) {
+            delay(if (single) Motion.BASE.toLong() else Motion.DROP.toLong())
+            launch {
+                delay(Motion.BASE.toLong())
+                pulse.snapTo(0f)
+                pulse.animateTo(1f, tween(Motion.REVEAL, easing = Motion.Decelerate))
+            }
+            drop.animateTo(0f, Motion.land())
+        }
         if (grid.added == tile.id) grid.settled()
     }
-    val held = focused && grid.moving
+    val held = grid.heldId == tile.id
+    // The cursor waits until there is something to hold.
+    val isAway by remember { derivedStateOf { drop.value == 1f } }
+    val edge = with(LocalDensity.current) { metrics.side.toDp() }
+    val radius = cornerOf(edge)
+    val ring = Loft.colors.ringFor(widget.tint(tile))
     LoftTile(
-        focused = focused,
+        focused = focused && !isAway,
         onTap = { onCell(slot, false) },
         modifier = Modifier
-            .size(edge)
+            .zIndex(if (held || drop.value > 0f) 2f else if (focused) 1f else 0f)
+            .standsAt { stand.value }
             .graphicsLayer {
-                translationX = away.value.x
-                translationY = away.value.y
                 val aside = if (held) 1f else 1f - (1f - Motion.EDIT_SCALE) * carrying()
-                scaleX = size.value * aside
-                scaleY = size.value * aside
-                alpha = ((size.value - POP_FROM) / (1f - POP_FROM)).coerceIn(0f, 1f)
+                scaleX = grown.value * aside
+                scaleY = grown.value * aside
+                alpha = if (drop.value == 1f) 0f else ((grown.value - POP_FROM) / (1f - POP_FROM)).coerceIn(0f, 1f)
+                // From above the upper edge, as if it had just left the other screen.
+                translationY = -drop.value * (place.bottom + Size.touch.toPx())
+            }
+            .drawBehind {
+                val p = pulse.value
+                if (p >= 1f) return@drawBehind
+                val out = Space.x6.toPx() * p
+                drawRoundRect(
+                    ring, Offset(-out, -out), androidx.compose.ui.geometry.Size(size.width + out * 2, size.height + out * 2),
+                    CornerRadius(radius.toPx() + out), Stroke(Size.focusStroke.toPx()), alpha = 1f - p,
+                )
             }
             .semantics { contentDescription = label },
         onLongPress = if (!grid.moving) { { onCell(slot, true) } } else null,
-        radius = cornerOf(edge),
+        radius = radius,
+        // A wide tile grows by the same few dp as a small one, not the same share.
+        focusScale = 1f + (Motion.FOCUS_SCALE - 1f) / maxOf(tile.size.cols, tile.size.rows),
         hue = widget.tint(tile),
+        well = !widget.isPlain(tile),
     ) {
-        widget.Content(tile, boxFor(edge), live = false)
-        if (held) {
-            CornerMark(if (grid.swapping) R.drawable.ic_swap else R.drawable.ic_move, Alignment.BottomEnd)
+        AnimatedContent(tile.size, Modifier.fillMaxSize(), transitionSpec = { takeTurns() }, contentAlignment = Alignment.TopStart, label = "tile size") { size ->
+            // Laid out at its final size from the start: the tile's edges move, its content never stretches.
+            val box = boxFor(size, metrics)
+            Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).size(box.width, box.height)) {
+                widget.Content(tile, box, live = look.live && (tile.picture == null || tile.id in look.playing))
+            }
         }
+        if (held) CornerMark(if (grid.swapping) R.drawable.ic_swap else R.drawable.ic_move, Alignment.BottomEnd)
     }
 }
 
 /** What was taken off shrinks away from where it stood. */
 @Composable
-private fun LeavingTile(tile: Tile, widgets: HomeWidgets, edge: Dp, onGone: () -> Unit) {
-    val left = remember(tile.id) { Animatable(1f) }
+private fun LeavingTile(slot: Int, tile: Tile, widgets: HomeWidgets, metrics: GridMetrics, onGone: () -> Unit) {
+    val left = remember { Animatable(1f) }
     val reduced = Loft.reduceMotion
-    LaunchedEffect(tile.id) {
+    LaunchedEffect(Unit) {
         if (!reduced) left.animateTo(0f, Motion.exit())
         onGone()
     }
+    val radius = cornerOf(with(LocalDensity.current) { metrics.side.toDp() })
     Box(
-        Modifier.size(edge).graphicsLayer {
+        Modifier.standsAt { metrics.place(slot, tile.size) }.graphicsLayer {
             val s = POP_FROM + (1f - POP_FROM) * left.value
             scaleX = s
             scaleY = s
             alpha = left.value
-        }.piece(cornerOf(edge)),
-    ) { Well(cornerOf(edge), Size.frame) { widgets.of(tile).Content(tile, boxFor(edge), live = false) } }
+        }.piece(radius),
+    ) { Well(radius, Size.frame) { widgets.of(tile).Content(tile, boxFor(tile.size, metrics), live = false) } }
 }
 
 /**
@@ -225,21 +342,19 @@ private fun LeavingTile(tile: Tile, widgets: HomeWidgets, edge: Dp, onGone: () -
  * place while something is being carried, and shows a quiet plus when it has focus.
  */
 @Composable
-private fun EmptyCell(grid: HomeGrid, slot: Int, edge: Dp, carrying: () -> Float, onCell: (Int, Boolean) -> Unit) {
+private fun EmptyCell(grid: HomeGrid, slot: Int, metrics: GridMetrics, carrying: () -> Float, onCell: (Int, Boolean) -> Unit) {
     val colors = Loft.colors
-    val isEmpty = grid.at(slot) == null
-    val focused = isEmpty && LocalHandsActive.current && grid.cursor == slot
+    val focused = LocalHandsActive.current && grid.cursor == slot
     val lit = focused && LocalPadInUse.current
     val shown = animateFloatAsState(if (lit) 1f else 0f, Motion.fast(), label = "empty space")
     val label = stringResource(R.string.home_grid_cell, slot + 1)
     val face = colors.bgRaised
     val line = colors.gridOutline
     val mark = colors.textMuted
-    if (!isEmpty) return
-    val radius = cornerOf(edge)
+    val radius = cornerOf(with(LocalDensity.current) { metrics.side.toDp() })
     LoftTile(
         focused = focused, onTap = { onCell(slot, false) }, radius = radius, solid = false,
-        modifier = Modifier.fillMaxSize().semantics { contentDescription = label },
+        modifier = Modifier.standsAt { metrics.place(slot, TileSize.Small) }.semantics { contentDescription = label },
     ) {
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (colors.isLight) 0.5f else 0.42f }.channel(radius))
         Box(

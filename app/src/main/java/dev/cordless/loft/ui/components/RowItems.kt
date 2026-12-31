@@ -18,6 +18,14 @@ import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadHandler
 import dev.cordless.loft.core.input.PadResult
 
+/** What the card on top of a page shows: a picture, a name and a word over it. [ground] fills it from edge to edge. */
+class HeroFace(
+    val title: UiText,
+    val kicker: UiText? = null,
+    val ground: (@Composable () -> Unit)? = null,
+    val art: @Composable (size: Dp) -> Unit,
+)
+
 /** The only row types Loft has, shared by settings and every pop-up page. */
 sealed interface RowItem {
     val id: String
@@ -61,6 +69,8 @@ sealed interface RowItem {
         val isFeature: Boolean = false,
         override val hue: Color? = null,
         override val span: BoxSpan? = null,
+        /** Makes it the card on top of the page. Its label is the verb on the button. */
+        val hero: HeroFace? = null,
         /** The one in use, out of several actions that rule each other out. */
         val isChosen: Boolean = false,
         /** A picture that fills the whole box, from edge to edge. */
@@ -79,7 +89,8 @@ sealed interface RowItem {
         val isOn: Boolean,
         override val hue: Color? = null,
         override val span: BoxSpan? = null,
-        val onChange: (Boolean) -> Unit,
+        /** Answers [PadResult.Failed] when it could not be switched. Any other answer counts as done. */
+        val onChange: (Boolean) -> Any?,
     ) : RowItem
 
     /** Opens a drop-down list under itself. */
@@ -155,6 +166,13 @@ class RowListState(columns: Int = 0, private val rows: () -> List<RowItem>) : Pa
     /** True in a low space, where every box is one row high. */
     var isFlat by mutableStateOf(false)
 
+    /** How many pills stand side by side. */
+    var pills by mutableIntStateOf(PILLS)
+
+    /** True while the tabs beside the page have focus instead of its boxes. */
+    var onRail by mutableStateOf(false)
+        private set
+
     private var wanted by mutableIntStateOf(-1)
     /** The box that had focus, so it keeps it while others come and go around it. */
     private var wantedId by mutableStateOf<String?>(null)
@@ -195,7 +213,7 @@ class RowListState(columns: Int = 0, private val rows: () -> List<RowItem>) : Pa
             val after = (at.coerceAtLeast(0) until list.size).firstOrNull { list[it].enabled }
             return after ?: list.indices.lastOrNull { list[it].enabled } ?: -1
         }
-    val focused: RowItem? get() = items.getOrNull(focus)
+    val focused: RowItem? get() = if (onRail) null else items.getOrNull(focus)
 
     /** The open drop-down, if there is one. */
     val open: RowItem.Choice? get() = (focused as? RowItem.Choice)?.takeIf { it.id == busyId }
@@ -208,6 +226,7 @@ class RowListState(columns: Int = 0, private val rows: () -> List<RowItem>) : Pa
 
     fun focusOn(id: String) {
         settle()
+        onRail = false
         val tabs = tabs
         if (tabs.isNotEmpty()) tabs.indices.firstOrNull { at -> itemsOf(at).any { it.id == id } }?.let { tabId = tabs[it].id }
         want(items.indexOfFirst { it.id == id })
@@ -226,7 +245,7 @@ class RowListState(columns: Int = 0, private val rows: () -> List<RowItem>) : Pa
         val next = tabs.getOrNull(index) ?: return PadResult.Edge
         if (index == tab) return PadResult.Quiet
         settle()
-        leftAt[tabs[tab].id] = focused?.id
+        leftAt[tabs[tab].id] = items.getOrNull(focus)?.id
         tabId = next.id
         wanted = -1
         wantedId = leftAt[next.id]
@@ -235,16 +254,16 @@ class RowListState(columns: Int = 0, private val rows: () -> List<RowItem>) : Pa
     }
 
     /** Where the boxes of a tab lie in a grid of [columns]. */
-    fun planOf(tab: Int, columns: Int, flat: Boolean = isFlat): BoxPlan {
+    fun planOf(tab: Int, columns: Int, flat: Boolean = isFlat, pills: Int = this.pills): BoxPlan {
         val wishes = itemsOf(tab).mapIndexedNotNull { index, row ->
-            if (row is RowItem.Gap) null else BoxWish(index, row.boxSpan(columns).let { if (flat) it.copy(rows = 1) else it }, row.enabled, isLabel = row is RowItem.Header)
+            if (row is RowItem.Gap) null else BoxWish(index, row.boxSpan(columns).let { if (flat) it.flat() else it }, row.enabled, isLabel = row is RowItem.Header)
         }
-        return planBoxes(wishes, columns)
+        return planBoxes(wishes, columns, pills)
     }
 
     /** How many cells the boxes of all tabs take side by side, at most, when each is one row high. */
     fun cellsInLine(): Int = (0 until tabs.size.coerceAtLeast(1)).maxOf { tab ->
-        itemsOf(tab).sumOf { if (it is RowItem.Header || it is RowItem.Gap) 0 else it.boxSpan(MOST_IN_LINE).cols }
+        itemsOf(tab).sumOf { row -> if (row is RowItem.Header || row is RowItem.Gap) 0 else row.boxSpan(MOST_IN_LINE).flat().let { if (it.kind == BoxKind.Box) it.cols else 0 } }
     }.coerceIn(1, MOST_IN_LINE)
 
     /** The choices of [row], laid out as boxes. */
@@ -256,7 +275,17 @@ class RowListState(columns: Int = 0, private val rows: () -> List<RowItem>) : Pa
         busyId = null
     }
 
+    /** Beside the page: up and down turn the tabs, and right or A goes back in. */
+    private fun onRail(event: PadEvent): PadResult = when (event.action) {
+        PadAction.Up -> stepTab(-1)
+        PadAction.Down -> stepTab(1)
+        PadAction.Right, PadAction.Open -> { onRail = false; PadResult.Moved }
+        PadAction.Left -> PadResult.Edge
+        else -> PadResult.Ignored
+    }
+
     override fun onPad(event: PadEvent): PadResult {
+        if (onRail) return onRail(event)
         open?.let { return onOpenList(it, event) }
         held?.let { onHeld(it, event)?.let { result -> return result } }
         if (columns > 0 && event.action.isDirection) return stepBox(event.action)
@@ -274,7 +303,12 @@ class RowListState(columns: Int = 0, private val rows: () -> List<RowItem>) : Pa
         if (focused is RowItem.Cards && (way == PadAction.Left || way == PadAction.Right)) return across(if (way == PadAction.Left) -1 else 1)
         val plan = planOf(tab, columns)
         val at = plan.cursorOn(focus, cursor) ?: return PadResult.Edge
-        val next = plan.move(at, way) ?: return PadResult.Edge
+        val next = plan.move(at, way)
+        if (next == null) {
+            if (way != PadAction.Left || tabs.size < 2) return PadResult.Edge
+            onRail = true
+            return PadResult.Moved
+        }
         cursor = next
         want(next.index)
         return PadResult.Moved
@@ -336,13 +370,14 @@ class RowListState(columns: Int = 0, private val rows: () -> List<RowItem>) : Pa
     fun activate(index: Int): PadResult {
         val row = items.getOrNull(index)?.takeIf { it.enabled } ?: return PadResult.Edge
         val wasBusy = busyId == row.id
+        onRail = false
         settle()
         want(index)
         return when (row) {
             is RowItem.Action -> row.onOpen()
             is RowItem.Toggle -> {
-                row.onChange(!row.isOn)
-                if (row.isOn) PadResult.ToggledOff else PadResult.ToggledOn
+                val answer = row.onChange(!row.isOn)
+                if (answer == PadResult.Failed) PadResult.Failed else if (row.isOn) PadResult.ToggledOff else PadResult.ToggledOn
             }
             is RowItem.Choice -> if (wasBusy) PadResult.Closed else unfold(row)
             is RowItem.Slider -> if (wasBusy) PadResult.Closed else { busyId = row.id; PadResult.Opened }
@@ -384,9 +419,12 @@ class RowListState(columns: Int = 0, private val rows: () -> List<RowItem>) : Pa
 internal fun RowItem.boxSpan(columns: Int): BoxSpan = span ?: when (this) {
     is RowItem.Cards -> BoxSpan(options.size.coerceIn(1, columns), 1)
     is RowItem.Slider -> BoxSpan.Wide
-    is RowItem.Action -> if (!isFeature) BoxSpan.One else if (art != null) BoxSpan.Big else BoxSpan.Wide
+    is RowItem.Action -> if (hero != null) BoxSpan.Hero else if (!isFeature) BoxSpan.One else if (art != null) BoxSpan.Big else BoxSpan.Wide
     else -> BoxSpan.One
 }
+
+/** The same box where there is only room for one line of them. */
+private fun BoxSpan.flat() = if (kind == BoxKind.Hero) BoxSpan.Wide else copy(rows = 1)
 
 /** More than this side by side and names no longer fit. */
 private const val MOST_IN_LINE = 8

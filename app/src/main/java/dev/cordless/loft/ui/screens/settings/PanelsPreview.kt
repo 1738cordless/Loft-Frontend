@@ -12,18 +12,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size as DrawSize
 import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtMost
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.screens.home.label
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.LoftColors
 import dev.cordless.loft.ui.theme.Motion
@@ -55,6 +63,8 @@ fun panelRects(panels: Panels, width: Float, height: Float, hinge: Float): Pair<
 }
 
 private val LabelWidth = 128.dp
+private val BEZEL = 3.dp
+private val GLASS = Color(0xFF23252E)
 
 /** The device's own panels and what each shows. Swapping carries the two parts past each other. */
 @Composable
@@ -72,7 +82,7 @@ fun PanelsPreview(model: SettingsModel, maxWidth: Dp, maxHeight: Dp) {
         model.settledSwap = target
     }
 
-    val height = minOf(maxHeight, 240.dp)
+    val height = minOf(maxHeight, 212.dp)
     val density = LocalDensity.current
     val (top, bottom) = with(density) {
         panelRects(panels, minOf(maxWidth - LabelWidth - Space.x4, 224.dp).toPx(), height.toPx(), Space.x2.toPx())
@@ -130,16 +140,26 @@ private fun PanelLabel(words: String, after: Dp, swap: () -> Float, centerY: (Fl
 
 private fun DrawScope.panel(rect: Rect, colors: LoftColors) {
     val corner = CornerRadius(Radius.sm.toPx())
-    drawRoundRect(colors.surface, rect.topLeft, rect.size, corner)
-    drawRoundRect(colors.textMuted, rect.topLeft, rect.size, corner, Stroke(Size.hairline.toPx() * 1.5f))
+    drawRoundRect(GLASS, rect.topLeft, rect.size, corner)
+    drawRoundRect(colors.edge, rect.topLeft, rect.size, corner, Stroke(Size.hairline.toPx() * 1.5f))
 }
 
 /** A large picture with two lines of words. */
 private fun DrawScope.stagePart(rect: Rect, colors: LoftColors, alpha: Float) {
-    val inside = rect.deflate(minOf(Space.x2.toPx(), rect.height * 0.12f))
+    val inside = rect.deflate(BEZEL.toPx())
     if (inside.width <= 0 || inside.height <= 0) return
     val bar = (inside.height * 0.1f).coerceAtMost(Space.x1.toPx())
-    drawRoundRect(colors.line, inside.topLeft, inside.size, CornerRadius(Space.x1.toPx()), alpha = alpha)
+    val whole = Path().apply { addRoundRect(RoundRect(inside, CornerRadius(Radius.sm.toPx() - BEZEL.toPx()))) }
+    drawPath(whole, colors.pieceLow, alpha)
+    clipPath(whole) {
+        // The same leaning band of colour as on the real screen.
+        val lean = inside.height * 0.17f
+        val at = inside.left + inside.width * 0.6f
+        drawPath(
+            Path().apply { moveTo(at + lean, inside.top); lineTo(inside.right, inside.top); lineTo(inside.right, inside.bottom); lineTo(at - lean, inside.bottom); close() },
+            Brush.linearGradient(listOf(colors.solidNear, colors.solidFar), Offset(at, inside.bottom), Offset(inside.right, inside.top)), alpha,
+        )
+    }
     val left = inside.left + inside.width * 0.08f
     val base = inside.bottom - inside.height * 0.16f
     drawRoundRect(
@@ -152,19 +172,21 @@ private fun DrawScope.stagePart(rect: Rect, colors: LoftColors, alpha: Float) {
 
 /** Two rows of tiles, the first one focused. */
 private fun DrawScope.handsPart(rect: Rect, colors: LoftColors, alpha: Float) {
-    val inside = rect.deflate(minOf(Space.x2.toPx(), rect.height * 0.12f))
+    val inside = rect.deflate(BEZEL.toPx())
     if (inside.width <= 0 || inside.height <= 0) return
-    val gap = Space.x1.toPx()
+    drawRoundRect(colors.trayLow, inside.topLeft, inside.size, CornerRadius(Radius.sm.toPx() - BEZEL.toPx()), alpha = alpha)
+    val gap = Space.x2.toPx()
     val columns = 4
     val rows = 2
-    val tile = DrawSize((inside.width - gap * (columns - 1)) / columns, (inside.height - gap * (rows - 1)) / rows)
+    val tile = DrawSize((inside.width - gap * (columns + 1)) / columns, (inside.height - gap * (rows + 1)) / rows)
     val corner = CornerRadius(minOf(Space.x1.toPx(), tile.height / 4))
     repeat(rows) { row ->
         repeat(columns) { column ->
-            val at = Offset(inside.left + column * (tile.width + gap), inside.top + row * (tile.height + gap))
-            drawRoundRect(colors.line, at, tile, corner, alpha = alpha)
+            val at = Offset(inside.left + gap + column * (tile.width + gap), inside.top + gap + row * (tile.height + gap))
             if (row == 0 && column == 0) {
-                drawRoundRect(colors.focusRing, at, tile, corner, Stroke(Size.hairline.toPx() * 1.5f), alpha)
+                drawRoundRect(Brush.linearGradient(listOf(colors.solidNear, colors.solidFar), at, at + Offset(tile.width, tile.height)), at, tile, corner, alpha = alpha)
+            } else {
+                drawRoundRect(colors.chipLow, at, tile, corner, alpha = alpha * 0.24f)
             }
         }
     }

@@ -116,8 +116,8 @@ private fun Help(screen: SetupScreen, sight: SetupSight) = StageRoom {
             // On a single screen the box right below already says its name.
             if (!single) LoftText(item.label.get(), Loft.type.display, align = TextAlign.Center, maxLines = 2)
             LoftText(
-                item.about?.get().orEmpty(), if (single) Loft.type.body else Loft.type.headline, Modifier.widthIn(max = 560.dp),
-                colors.textSecondary, maxLines = 2, align = TextAlign.Center,
+                item.about?.get().orEmpty(), if (single) Loft.type.body else Loft.type.headline, Modifier.widthIn(max = if (single) 560.dp else 400.dp),
+                colors.textSecondary, maxLines = 3, align = TextAlign.Center,
             )
         }
     }

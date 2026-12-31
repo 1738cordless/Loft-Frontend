@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,17 +43,21 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.cordless.loft.R
 import dev.cordless.loft.core.settings.HapticLevel
 import dev.cordless.loft.ui.components.ConsoleScene
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.SCENE_LEAN
 import dev.cordless.loft.ui.components.SmallCard
 import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.consoleOf
 import dev.cordless.loft.ui.components.get
+import dev.cordless.loft.ui.components.title
 import dev.cordless.loft.ui.screens.home.label
+import dev.cordless.loft.ui.screens.home.widgets.FramedArt
+import dev.cordless.loft.ui.screens.home.widgets.GlazeBlock
 import dev.cordless.loft.ui.screens.home.widgets.MarkTile
-import dev.cordless.loft.ui.screens.home.widgets.StageName
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
@@ -203,12 +206,27 @@ fun splitVersion(name: String): Pair<String, String?> {
 @Composable
 fun VersionPreview(version: String, lastChecked: UiText) {
     val (number, build) = splitVersion(version)
-    Column(Modifier.fillMaxHeight(), Arrangement.spacedBy(Space.x1, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-        StageName(number, Size.sheetWidth, largest = 72, lines = 1)
-        build?.let { LoftText(stringResource(R.string.settings_build, it), Loft.type.label, color = Loft.colors.textSecondary) }
-        LoftText(lastChecked.get(), Loft.type.label, color = Loft.colors.textMuted)
+    BoxWithConstraints(contentAlignment = Alignment.Center) {
+        val side = minOf(maxHeight * 0.86f, VersionTile)
+        Row(horizontalArrangement = Arrangement.spacedBy(side * 0.24f), verticalAlignment = Alignment.CenterVertically) {
+            FramedArt(side, Modifier.graphicsLayer { rotationZ = SCENE_LEAN / 2 }) { inside ->
+                GlazeBlock(Loft.colors.accent, words = false) {
+                    Image(
+                        painterResource(R.drawable.loft_wordmark), null, Modifier.align(Alignment.Center).size(inside * 0.66f, inside * 0.66f * (WordmarkHeight / WordmarkWidth)),
+                        colorFilter = ColorFilter.tint(Color.White),
+                    )
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(Space.x1)) {
+                LoftText(number, if (LocalSingleScreen.current) Loft.type.title else Loft.type.display.copy(fontSize = 56.sp, lineHeight = 60.sp))
+                build?.let { LoftText(stringResource(R.string.settings_build, it), Loft.type.body, color = Loft.colors.textSecondary) }
+                LoftText(lastChecked.get(), Loft.type.body, color = Loft.colors.textSecondary)
+            }
+        }
     }
 }
+
+private val VersionTile = 176.dp
 
 /** The wordmark's own size; only ever enlarged evenly. */
 private val WordmarkWidth = 96.dp

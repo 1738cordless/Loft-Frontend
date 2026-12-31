@@ -80,3 +80,11 @@ fun OnFace(content: @Composable () -> Unit) {
     val printed = remember(theme) { theme.copy(colors = theme.colors.onFace()) }
     CompositionLocalProvider(LocalTheme provides printed, content = content)
 }
+
+/** Puts [paper], the colours outside a coloured tile, back for something that lies on it and has a ground of its own. */
+@Composable
+fun OnPaper(paper: LoftColors, content: @Composable () -> Unit) {
+    val theme = LocalTheme.current
+    val plain = remember(theme, paper) { theme.copy(colors = paper) }
+    CompositionLocalProvider(LocalTheme provides plain, content = content)
+}

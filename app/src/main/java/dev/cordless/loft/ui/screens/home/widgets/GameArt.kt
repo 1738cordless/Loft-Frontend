@@ -89,12 +89,17 @@ internal fun GamePaper(title: String, look: GameLook, size: Dp, titled: Boolean 
     val hasWords = titled && size >= WordsFrom
     val paper: @Composable BoxScope.() -> Unit = {
         val align = if (hasWords) Alignment.BottomEnd else Alignment.Center
-        val side = size * if (hasWords) 0.56f else 0.86f
+        // On a small one the name needs the room; on a large one the picture may fill what is left of it.
+        val side = size * if (!hasWords) 0.86f else if (size < LargeFrom) 0.48f else 0.6f
         if (look.console != null) Bundled(look.console.tile, Modifier.align(align).size(side))
         else RaisedMark(look.icon, side * 0.6f, Modifier.align(align).size(side))
-        if (hasWords) LoftText(title, Loft.type.label, Modifier.align(Alignment.TopStart).padding(Space.x2), maxLines = 2)
+        if (hasWords) LoftText(
+            title, if (size < LargeFrom) Loft.type.label else Loft.type.headline,
+            Modifier.align(Alignment.TopStart).padding(if (size < LargeFrom) Space.x2 else Space.x3), maxLines = 2,
+        )
     }
     CoverBlock(title, look.hue, paper)
 }
 
 private val WordsFrom = 72.dp
+private val LargeFrom = 136.dp

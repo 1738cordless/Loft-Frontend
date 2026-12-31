@@ -31,12 +31,12 @@ internal fun SettingsModel.artRows(): List<RowItem> = buildList {
     }
     add(RowItem.Action(
         Rows.KEY, text(R.string.art_key), text(about), R.drawable.ic_shield,
-        value = text(label), span = BoxSpan.Big,
+        value = text(label), span = BoxSpan(3, 1),
     ) { if (state.editable) editKey() else PadResult.Quiet })
     if (state.saved) {
         add(RowItem.Action(
             Rows.CHECK_KEY, text(R.string.art_check), text(R.string.art_check_about), R.drawable.ic_check,
-            enabled = state.editable, span = BoxSpan.Wide,
+            enabled = state.editable,
         ) {
             listOf(Section.Art).focusOn(Rows.KEY)
             host.checkKey()
@@ -45,7 +45,7 @@ internal fun SettingsModel.artRows(): List<RowItem> = buildList {
     }
     add(RowItem.Action(
         Rows.GET_KEY, text(R.string.art_get), text(R.string.art_get_about), R.drawable.ic_external,
-        span = if (state.saved) BoxSpan.One else BoxSpan.Big,
+        span = if (state.saved) BoxSpan.One else BoxSpan(3, 1),
     ) { host.getKey() })
     if (state.saved) {
         add(RowItem.Action(

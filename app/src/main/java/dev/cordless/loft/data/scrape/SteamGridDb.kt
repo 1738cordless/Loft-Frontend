@@ -46,7 +46,7 @@ class SteamGridDb(
         return Candidate(source, id.toString(), listOf(name), isSameSystem = null, year = year, facts = GameFacts(title = name, year = year))
     }
 
-    override suspend fun media(candidateId: String, kinds: Set<MediaKind>): Answer<List<MediaOption>> {
+    override suspend fun media(candidateId: String, kinds: Set<MediaKind>, square: Boolean): Answer<List<MediaOption>> {
         val id = candidateId.toLongOrNull() ?: return Answer.Failed(ScrapeProblem.NotFound)
         val found = mutableListOf<MediaOption>()
         for (kind in this.kinds.filter { it in kinds }) {
@@ -54,7 +54,7 @@ class SteamGridDb(
                 addPathSegment(FOLDERS.getValue(kind)).addPathSegment("game").addPathSegment(id.toString())
                 addQueryParameter("types", "static").addQueryParameter("nsfw", "false")
                 addQueryParameter("humor", "false").addQueryParameter("epilepsy", "false")
-                if (kind == MediaKind.Cover) addQueryParameter("dimensions", "600x900,660x930,342x482")
+                if (kind == MediaKind.Cover) addQueryParameter("dimensions", if (square) "512x512,1024x1024" else "600x900,660x930,342x482")
                 if (kind == MediaKind.Icon) addQueryParameter("mimes", "image/png")
             }
             when (reply) {

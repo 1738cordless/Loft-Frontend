@@ -56,6 +56,11 @@ internal object BoxSize {
     val icon = 42.dp
     val iconWide = 46.dp
     val iconBig = 88.dp
+    val leastWide = 68.dp
+    val hero = 104.dp
+    val heroLow = 84.dp
+    val pill = 44.dp
+    val pillWidth = 128.dp
     val badge = 18.dp
     val tab = 40.dp
 }
@@ -111,6 +116,8 @@ internal fun MenuBox(
     onPick: (Int) -> Unit,
 ) {
     val hue = row.hue ?: pageHue
+    if (cell.kind == BoxKind.Pill) return PillBox(row, focused, hue, modifier, onTap)
+    if (cell.kind == BoxKind.Hero && row is RowItem.Action && row.hero != null) return HeroBox(row, row.hero, focused, hue, modifier, onTap)
     when (row) {
         is RowItem.Header, is RowItem.Gap -> Unit
         is RowItem.Action -> ActionBox(row, cell, focused, hue, modifier, onTap)
@@ -124,8 +131,8 @@ internal fun MenuBox(
         is RowItem.Choice -> BoxBlock(focused, hue, onTap, modifier, enabled = row.enabled) {
             val mark = row.marks?.getOrNull(row.selected)
             BoxFace(
-                cell, row.label.get(), row.options.getOrNull(row.selected)?.get(), row.icon.takeIf { mark == null }, chip = hue,
-                mark = mark?.let { { size -> Mark(it, Loft.colors.ringFor(hue), size) } }, valueFirst = true,
+                cell, row.label.get(), row.options.getOrNull(row.selected)?.get(), if (mark is OptionMark.Icon) mark.icon else row.icon.takeIf { mark == null }, chip = hue,
+                mark = mark.takeUnless { it is OptionMark.Icon }?.let { { size -> Mark(it, Loft.colors.ringFor(hue), size) } }, valueFirst = true,
             )
         }
         is RowItem.Slider -> SliderBox(row, cell, focused, held, hue, modifier, onTap)
@@ -161,7 +168,7 @@ private fun BoxScope.ArtBox(row: RowItem.Action, cell: BoxCell, hue: Color, pape
     } else {
         Box(Modifier.fillMaxSize().padding(Size.frame).clip(RoundedCornerShape(innerRadius(Radius.md, Size.frame))).wellEdge(innerRadius(Radius.md, Size.frame))) { art() }
     }
-    NameTab(row.label.get(), row.icon, hue, paper, isBig = cell.rows > 1, row.value?.get())
+    NameTab(row.label.get(), row.icon.takeIf { row.value == null }, hue, paper, isBig = cell.rows > 1, row.value?.get())
 }
 
 /** A name on a small piece that lies on the lower corner of a picture. */
@@ -194,7 +201,7 @@ internal fun BoxScope.BoxFace(
     val colors = Loft.colors
     val type = Loft.type
     val nameColor = if (danger) colors.danger else colors.textPrimary
-    val isWide = cell.cols > cell.rows
+    val isWide = cell.across > cell.rows
     if (isWide) {
         Row(
             Modifier.fillMaxSize().padding(horizontal = Space.x4, vertical = Space.x2), Arrangement.spacedBy(Space.x3), Alignment.CenterVertically,

@@ -16,6 +16,8 @@ class HomeWidgets(val gallery: List<LoftWidget>, private val appWidget: LoftWidg
 
     fun of(tile: Tile): LoftWidget = byId.getValue(tile.widget)
     fun knows(tile: Tile): Boolean = tile.widget in byId && (tile.widget != appWidget.id || tile.app != null) && (tile.widget != shelfWidget.id || tile.shelf != null)
+    /** True for what is neither an app nor a game nor a shelf, but something of Loft's own. */
+    fun isWidget(id: String): Boolean = gallery.any { it.id == id }
     fun sizesOf(tile: Tile): List<TileSize> = of(tile).sizes
 
     fun newTile(widget: LoftWidget) = Tile(newId(), widget.id, widget.firstSize)

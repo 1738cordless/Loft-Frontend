@@ -2,6 +2,36 @@
 
 What changed for players, newest first.
 
+## 0.6.0 — Loft Dev
+
+### Menus
+
+- **Start is new.** What you were on stands on top as a large card with its picture, ready to play or open. Under it are
+  the things you can do with it, and then Loft itself: Search, Settings, Themes, Sounds, Swap and Surprise me.
+- **Tabs stand down the side** of a page instead of above it. L and R turn them, and Left leads to them.
+- **Select** has fuller pages without holes, and the top screen stays as it is while a page opens.
+
+### Settings
+
+- **The sections are always in sight** down the left side, with their boxes beside them. L and R go from one to the next
+  from anywhere. There are six now: Look, Feel, Screens, Library, Artwork and About.
+- **Better pictures on the top screen**: a controller with your button labels, Home as a grid or as shelves, your theme on
+  both of its screens.
+- **Home button.** Under Screens you can let the Home button open Loft. It is off until you turn it on, Android asks you
+  which app you want, and turning it off gives Home back.
+- Scanning again and Hidden games can be reached from Settings too, and so can Home as a grid or as shelves.
+
+### Home
+
+- **Tiles come in four sizes**: small, tall, wide and big. Their neighbors make room, and dots show which page you are on.
+- A new Home starts with a filled first page.
+
+### Smaller things
+
+- All three ways to make a theme can be seen with their names at once, and every tab of the theme maker fits.
+- Covers for a platform are now looked for as squares, like the platforms themselves.
+- Some words in setup were cut off or ran over the corner of the picture.
+
 ## 0.5.0 — Loft Dev
 
 ### Themes and looks

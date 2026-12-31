@@ -14,12 +14,14 @@ import dev.cordless.loft.core.display.ScreenInfo
 import dev.cordless.loft.core.display.assignRoles
 import dev.cordless.loft.core.feedback.HapticCue
 import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.core.launch.HomeScreenChoice
 import dev.cordless.loft.core.settings.LoftSettings
 import dev.cordless.loft.data.scrape.KeyState
 import dev.cordless.loft.data.scrape.SteamGridDb
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.counted
+import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.shell.Place
 import dev.cordless.loft.ui.theme.Motion
@@ -55,6 +57,16 @@ interface SettingsHost {
     val library: LibraryFacts get() = LibraryFacts()
     fun openFolders(): PadResult = PadResult.Edge
     fun openPictures(): PadResult = PadResult.Edge
+    fun openHidden(): PadResult = PadResult.Edge
+    fun scanAgain(): PadResult = PadResult.Edge
+
+    /** Whether Android may offer Loft for the Home button. Only the player turns this on, and Android then asks them. */
+    val offersHome: Boolean get() = false
+    fun offerHome(on: Boolean): PadResult = PadResult.Edge
+
+    /** Whether Home is one grid or a set of shelves. Null while it is not known. */
+    val homeIsGrid: Boolean? get() = null
+    fun switchHome() = Unit
 
     fun change(edit: (LoftSettings) -> LoftSettings)
     fun allowSecondScreen()
@@ -88,6 +100,16 @@ class AppSettingsHost(private val app: AppContainer) : SettingsHost {
         }
     }
 
+    private val homeScreen = HomeScreenChoice(app.context)
+    override var offersHome by mutableStateOf(homeScreen.isOffered)
+        private set
+
+    override fun offerHome(on: Boolean): PadResult {
+        if (!homeScreen.offer(on)) return PadResult.Failed
+        offersHome = homeScreen.isOffered
+        return if (on) PadResult.ToggledOn else PadResult.ToggledOff
+    }
+
     private var ticks: Job? = null
 
     init {
@@ -104,10 +126,21 @@ class AppSettingsHost(private val app: AppContainer) : SettingsHost {
     override val library: LibraryFacts
         get() = LibraryFacts(
             folders = counted(R.plurals.folders, app.extras.folders.count),
-            pictures = app.extras.pictures.run { sizeOf(use.total.bytes) },
+            pictures = app.extras.pictures.run { if (use.total.files == 0) text(R.string.menu_hidden_zero) else sizeOf(use.total.bytes) },
         )
     override fun openFolders() = app.extras.folders.open()
     override fun openPictures() = app.extras.pictures.open()
+    override fun openHidden(): PadResult {
+        app.extras.hidden.open(null) { }
+        return PadResult.Opened
+    }
+    override fun scanAgain(): PadResult {
+        app.library.setup.open(false)
+        app.library.setup.rescan()
+        return PadResult.Opened
+    }
+    override val homeIsGrid get() = app.extras.homeIsGrid()
+    override fun switchHome() = app.extras.switchHome()
     internal val folderLines get() = app.extras.folders.measures()
     internal val pictureLines get() = app.extras.pictures.measures()
 

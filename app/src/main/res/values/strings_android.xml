@@ -10,7 +10,7 @@
     <string name="android_empty_help">To move an app here, open its options in another category.</string>
     <string name="android_category">Category</string>
     <string name="android_category_about">Choose where this app appears in Loft.</string>
-    <string name="android_auto">Automatic (%1$s)</string>
+    <string name="android_auto">Auto (%1$s)</string>
     <string name="android_reset">Restore defaults</string>
     <string name="android_reset_about">Use the detected category and your usual screen for this app.</string>
     <string name="android_missing">This app is no longer available.</string>
