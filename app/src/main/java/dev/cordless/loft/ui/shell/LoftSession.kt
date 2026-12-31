@@ -346,7 +346,7 @@ class LoftSession(private val app: AppContainer) {
 }
 
 /** How many boxes a screen can bring before the page gets tight. */
-private const val ROOMY = 4
+private const val ROOMY = 3
 
 /**
  * Start in one page: first what can be done with what has focus, then Loft itself. A screen that has more
