@@ -22,6 +22,9 @@ object Motion {
     /** A new theme flows over the screens this slowly. */
     const val REVEAL = 620
 
+    /** The first look at Loft: boxes slide in and the wordmark lands. */
+    const val INTRO = 1050
+
     /** From one domino to the next, and the longest any of them waits. */
     const val DOMINO = 22
     const val DOMINO_LAST = 240
