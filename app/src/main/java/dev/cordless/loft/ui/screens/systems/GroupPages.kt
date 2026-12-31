@@ -62,8 +62,8 @@ internal class GroupPages(private val app: AppContainer) {
         page = MenuSpec({ SheetFace(text(R.string.group_kinds), hue = BoxHues.Look) }, onClosed = back) {
             marks.collections.map { group ->
                 RowItem.Action(
-                    group.id, text(group.name), text(if (group.games.isEmpty()) R.string.group_empty_about else R.string.group_rename_about),
-                    R.drawable.ic_shelf, value = text(group.games.size.toString()), hue = BoxHues.Look, span = BoxSpan.Wide,
+                    group.id, text(group.name), text(if (group.games.isEmpty()) R.string.group_empty_about else R.string.group_edit_about),
+                    R.drawable.ic_shelf, value = text(app.context.resources.getQuantityString(R.plurals.search_found, group.games.size, group.games.size)), hue = BoxHues.Look, span = BoxSpan.Wide,
                 ) { edit(group.id) { session.openMenu(page) } }
             } + newRow { name { session.openMenu(page) } }
         }

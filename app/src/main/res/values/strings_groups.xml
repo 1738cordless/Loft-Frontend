@@ -14,6 +14,7 @@
     <string name="group_add_about">Put this game on a shelf of your own.</string>
     <string name="group_empty_about">Add games from their own page. An empty collection is not shown.</string>
     <string name="group_rename">Rename</string>
+    <string name="group_edit_about">Rename or delete it.</string>
     <string name="group_rename_about">Give this collection another name.</string>
     <string name="group_delete">Delete</string>
     <string name="group_delete_about">Only the shelf goes. The games stay in your library.</string>
