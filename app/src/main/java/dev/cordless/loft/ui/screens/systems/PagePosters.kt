@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -28,7 +29,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -40,15 +40,21 @@ import dev.cordless.loft.data.scrape.MediaKey
 import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.data.scrape.platformArtId
 import dev.cordless.loft.loft
+import dev.cordless.loft.ui.components.Bundled
+import dev.cordless.loft.ui.components.ConsoleGroup
+import dev.cordless.loft.ui.components.ConsoleScene
 import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.LibraryPicture
-import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.OptionMark
+import dev.cordless.loft.ui.components.RaisedMark
 import dev.cordless.loft.ui.components.TakeTurns
+import dev.cordless.loft.ui.components.consoleOf
 import dev.cordless.loft.ui.screens.home.widgets.GameLook
+import dev.cordless.loft.ui.screens.home.widgets.GlazeBlock
 import dev.cordless.loft.ui.screens.home.widgets.PictureStore
 import dev.cordless.loft.ui.screens.home.widgets.PictureView
+import dev.cordless.loft.ui.screens.home.widgets.PosterWords
 import dev.cordless.loft.ui.screens.home.widgets.lookOf
 import dev.cordless.loft.ui.screens.home.widgets.rememberPicture
 import dev.cordless.loft.ui.shell.LocalStageInsets
@@ -69,12 +75,18 @@ internal fun GameThumb(hue: Color, aspect: Float, size: Dp) {
 
 /** The art of a game or platform cut to fill a box, or its mark while there is none. */
 @Composable
-internal fun BoxArt(id: String, icon: Int, kinds: List<MediaKind> = SquareArt) =
-    LibraryPicture(id, kinds, Modifier.fillMaxSize(), ContentScale.Crop) { BoxMark(icon) }
+internal fun BoxArt(id: String, icon: Int, kinds: List<MediaKind> = SquareArt) = LibraryPicture(id, kinds, Modifier.fillMaxSize(), ContentScale.Crop) {
+    val library = LocalContext.current.loft.library
+    val look = library.index.collectAsState().value?.game(id)?.let { library.lookOf(it.systemId) }
+    if (look == null) BoxMark(icon) else GlazeBlock(look.hue, words = false) {
+        if (look.console != null) Bundled(look.console.hero, Modifier.fillMaxSize().padding(bottom = Space.x4), isLarge = true)
+        else BoxMark(look.icon)
+    }
+}
 
 @Composable
 internal fun BoxMark(icon: Int) = Box(Modifier.fillMaxSize().padding(bottom = Space.x6), Alignment.Center) {
-    LoftIcon(icon, size = Size.iconLg * 2, tint = Color.White)
+    RaisedMark(icon, Size.iconLg * 2)
 }
 
 private val SquareArt = listOf(MediaKind.Icon, MediaKind.Cover, MediaKind.Hero)
@@ -83,7 +95,12 @@ private val SquareArt = listOf(MediaKind.Icon, MediaKind.Cover, MediaKind.Hero)
 @Composable
 internal fun PlatformArt(system: SystemDef, dress: SystemDress) {
     val pictures = LocalCoverPictures.current
-    if (dress.picture == null || pictures == null) return BoxArt(platformArtId(system.id), dress.mark.icon)
+    if (dress.picture == null || pictures == null) {
+        val console = consoleOf(system.id) ?: return BoxArt(platformArtId(system.id), dress.mark.icon)
+        return LibraryPicture(platformArtId(system.id), SquareArt, Modifier.fillMaxSize(), ContentScale.Crop) {
+            GlazeBlock(dress.hue, words = false) { Bundled(console.hero, Modifier.fillMaxSize().padding(Space.x1), isLarge = true) }
+        }
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val (wide, high) = with(LocalDensity.current) { maxWidth.roundToPx() to maxHeight.roundToPx() }
         PictureView(rememberPicture(pictures, dress.picture, wide, high, fill = true) { }, playing = false, Modifier.fillMaxSize())
@@ -102,19 +119,10 @@ internal fun GameScene(gameId: String, title: String, line: String) {
 
 /** The paper of a platform or collection, for a page about something that stands on it. */
 @Composable
-internal fun ShelfPaper(systemId: String) = PlatformPaper(LocalContext.current.loft.library.lookOf(systemId), seedOf(systemId))
+internal fun ShelfPaper(systemId: String) = PlatformPaper(LocalContext.current.loft.library.lookOf(systemId))
 
 @Composable
-private fun PlatformPaper(look: GameLook, seed: Int) {
-    val dark = !Loft.colors.isLight
-    val print = painterResource(look.icon)
-    Box(
-        Modifier.fillMaxSize().drawBehind {
-            drawRect(facePaper(look.hue, dark))
-            markPattern(print, patternInk(look.hue, dark), seed)
-        },
-    )
-}
+private fun PlatformPaper(look: GameLook) = ConsoleScene(look.hue, look.console, look.icon)
 
 @Composable
 internal fun ArtScene(
@@ -134,18 +142,22 @@ internal fun ArtScene(
         // Words on a picture need a quiet ground; a marquee brings its own.
         if (!hasMarquee) Box(Modifier.fillMaxSize().drawBehind { drawRect(scrim, alpha = 0.5f) })
     }
-    BoxWithConstraints(Modifier.fillMaxSize().padding(LocalStageInsets.current).padding(horizontal = Size.marginStage), Alignment.Center) {
+    // Beside the console, or in the middle of a picture.
+    if (!hasBackground && !hasMarquee) return PosterWords(title, line)
+    BoxWithConstraints(
+        Modifier.fillMaxSize().padding(LocalStageInsets.current).padding(horizontal = Size.marginStage),
+        if (hasBackground) Alignment.Center else Alignment.CenterStart,
+    ) {
         if (hasMarquee) {
-            val room = Modifier.size(maxWidth * 0.6f, maxHeight * 0.62f)
+            val room = Modifier.size(maxWidth * if (hasBackground) 0.6f else 0.46f, maxHeight * 0.62f)
             if (marquee != null) marquee(room) else LibraryPicture(id, listOf(MediaKind.Logo), room)
         } else {
-            val words: @Composable () -> Unit = {
+            OnFace {
                 Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(Space.x1), Alignment.CenterHorizontally) {
                     LoftText(title, Loft.type.display, maxLines = 3, align = TextAlign.Center)
-                    LoftText(line, Loft.type.body, color = Loft.colors.textSecondary)
+                    LoftText(line, Loft.type.headline)
                 }
             }
-            if (hasBackground) OnFace(words) else words()
         }
     }
 }
@@ -209,7 +221,7 @@ internal fun PlatformPoster(rowId: String?, state: LibraryState, actions: Librar
     // A new colour or mark shows here at once, on the same paper the platform has outside its page.
     if (shows == Shows.Scene && !hasArt(platformArtId(entry.system.id), MediaKind.Hero)) {
         val dress = state.dressOf(entry.system)
-        PlatformPaper(GameLook(dress.hue, dress.mark.icon), seedOf(entry.system.id))
+        PlatformPaper(GameLook(dress.hue, dress.mark.icon, consoleOf(entry.system.id)))
     }
     TakeTurns(shows to entry.system.id, Modifier.fillMaxSize(), Alignment.Center, grow = 0.97f) { (what, id) ->
         if (what == Shows.Scene) {
@@ -234,12 +246,18 @@ internal fun PlatformPoster(rowId: String?, state: LibraryState, actions: Librar
 
 /** Start on the shelf of platforms: the library in one line. */
 @Composable
-private fun LibraryScene(state: LibraryState) = Box(Modifier.fillMaxSize().padding(LocalStageInsets.current), Alignment.Center) {
-    val games = state.platforms.sumOf { it.games.size }
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        LoftText(pluralStringResource(R.plurals.systems_games, games, games), Loft.type.display)
-        LoftText(pluralStringResource(R.plurals.menu_platforms, state.platforms.size, state.platforms.size), Loft.type.body, color = Loft.colors.textSecondary)
-    }
+private fun LibraryScene(state: LibraryState) = LibraryScene(state.platforms.map { it.system.id to it.games.size })
+
+/** [platforms] with how many games each has. The fullest ones stand for the library. */
+@Composable
+internal fun LibraryScene(platforms: List<Pair<String, Int>>) {
+    val games = platforms.sumOf { it.second }
+    val front = remember(platforms) { platforms.sortedByDescending { it.second }.mapNotNull { consoleOf(it.first) }.distinct() }
+    ConsoleGroup(Loft.colors.accent, front)
+    PosterWords(
+        pluralStringResource(R.plurals.systems_games, games, games),
+        pluralStringResource(R.plurals.menu_platforms, platforms.size, platforms.size),
+    )
 }
 
 /** The row runs on to both sides, so its ends dissolve instead of being cut. */

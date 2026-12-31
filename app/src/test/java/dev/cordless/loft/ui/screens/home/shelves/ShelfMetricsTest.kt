@@ -13,9 +13,9 @@ class ShelfMetricsTest {
 
     @Test
     fun `cells come out at the sizes the design was checked for`() {
-        assertEquals(76f, screens[0].cell)
-        assertEquals(106f, screens[1].cell)
-        assertEquals(77f, screens[2].cell)
+        assertEquals(74f, screens[0].cell)
+        assertEquals(104f, screens[1].cell)
+        assertEquals(76f, screens[2].cell)
     }
 
     @Test
@@ -28,7 +28,7 @@ class ShelfMetricsTest {
 
     @Test
     fun `the outline of a focused tile stays inside the air around it`() {
-        val ring = (Size.focusGap + Size.focusStroke).value
+        val ring = Size.focusReach.value
         screens.forEach { metrics ->
             TileSize.entries.forEach { size ->
                 val bounds = metrics.size(size)

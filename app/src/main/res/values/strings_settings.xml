@@ -28,7 +28,7 @@
 
     <!-- Sound -->
     <string name="settings_sounds">Sounds</string>
-    <string name="settings_sounds_about">Loft\'s own sounds arrive in a later version. This switch and the volume are ready for them.</string>
+    <string name="settings_sounds_about">A soft click for every move, choice and page.</string>
     <string name="settings_volume">Volume</string>
     <string name="settings_volume_about">Only Loft\'s own sounds. Your handheld\'s volume buttons still set the overall level.</string>
     <string name="settings_of_steps">%1$d of %2$d</string>

@@ -81,6 +81,7 @@ import dev.cordless.loft.ui.screens.home.widgets.firstLayout
 import dev.cordless.loft.ui.screens.home.widgets.lookOf
 import dev.cordless.loft.ui.screens.home.widgets.screenRow
 import dev.cordless.loft.ui.shell.LoftScreen
+import dev.cordless.loft.ui.shell.Nameplate
 import dev.cordless.loft.ui.shell.Place
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
@@ -195,6 +196,15 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
 
     // Reserve room for three touchable rows even when the poster shares this panel.
     override val singleStageShare get() = if (grid.enabled) 0.375f else super.singleStageShare
+
+    override val nameplate: Nameplate?
+        get() = when (val now = subject) {
+            is Subject.OnShelf -> Nameplate(widgets.of(now.tile).name(now.tile))
+            is Subject.NewApp -> Nameplate(text(now.app.ref.label))
+            is Subject.NewGame -> Nameplate(text(now.game.title))
+            is Subject.NewWidget -> Nameplate(text(now.widget.title))
+            else -> null
+        }
 
     override val tint: Color?
         get() = when (val now = subject) {
@@ -366,7 +376,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
 
     /** While carrying a tile or choosing one, focus must not slip away to the dock. */
     private fun edgeInside(event: PadEvent): PadResult {
-        return if (event.action == PadAction.Down) PadResult.Quiet else PadResult.Edge
+        return if (event.action == PadAction.Down || event.action == PadAction.Up) PadResult.Quiet else PadResult.Edge
     }
 
     /** Moves focus, and lets go of whatever only mattered while the last tile had it. */

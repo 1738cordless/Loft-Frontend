@@ -38,6 +38,13 @@ data class LoftColors(
     val warning: Color,
     val danger: Color,
     val scrim: Color,
+    /** A raised piece from its lit upper edge to its lower one, and the tray that pieces lie in. */
+    val pieceTop: Color,
+    val pieceLow: Color,
+    val trayTop: Color,
+    val trayLow: Color,
+    /** Light caught by an upper edge. */
+    val glint: Color,
 ) {
     /** Empty grid cells sit directly on the sky, not on an opaque surface. */
     val gridOutline get() = if (isLight) lerp(line, textSecondary, 0.24f) else line
@@ -53,22 +60,22 @@ data class LoftColors(
     fun onFace() = copy(
         textPrimary = Color.White, textSecondary = Color.White, textMuted = Color.White,
         line = Color.White.copy(alpha = 0.3f), surface = Color.White.copy(alpha = 0.18f),
-        accentLamp = Color(0xFFFFE08A), success = Color.White, warning = Color.White, danger = Color.White,
+        focusRing = Color.White, accentLamp = Color(0xFFFFE08A), success = Color.White, warning = Color.White, danger = Color.White,
     )
 }
 
 /** Shiro, white: pearl, white rims and soft shade. */
 val ShiroColors = LoftColors(
     isLight = true,
-    skyFar = Color(0xFFF5F6FA),
-    skyNear = Color(0xFFE9EBF4),
-    dots = Color(0xFFD9DCE9),
+    skyFar = Color(0xFFF1F3F9),
+    skyNear = Color(0xFFE3E6F0),
+    dots = Color(0xFFC9CEE0),
     bgBase = Color(0xFFF5F6FA),
     bgRaised = Color(0xFFFFFFFF),
     surface = Color(0xFFF0F1F7),
     surfaceFocused = Color(0xFFFFFFFF),
     rim = Color(0xFFFFFFFF),
-    shade = Color(0xFF6B7296),
+    shade = Color(0xFF3F4872),
     line = Color(0xFFD3D6E4),
     edge = Color(0xFFDADDE9),
     textPrimary = Color(0xFF2A2D3E),
@@ -83,18 +90,23 @@ val ShiroColors = LoftColors(
     warning = Color(0xFFAD5E00),
     danger = Color(0xFFCB2F42),
     scrim = Color(0xFF10183A),
+    pieceTop = Color(0xFFFFFFFF),
+    pieceLow = Color(0xFFEDEFF7),
+    trayTop = Color(0xFFFAFBFE),
+    trayLow = Color(0xFFE4E7F1),
+    glint = Color(0xFFFFFFFF),
 )
 
 /** Kuro, black: the same cushions with the lights out, dark enough for screens that switch black pixels off. */
 val KuroColors = LoftColors(
     isLight = false,
-    skyFar = Color(0xFF08090C),
-    skyNear = Color(0xFF14161D),
-    dots = Color(0xFF1E212B),
+    skyFar = Color(0xFF090A10),
+    skyNear = Color(0xFF141723),
+    dots = Color(0xFF242A3C),
     bgBase = Color(0xFF07080C),
-    bgRaised = Color(0xFF1B1D26),
-    surface = Color(0xFF252834),
-    surfaceFocused = Color(0xFF343847),
+    bgRaised = Color(0xFF222633),
+    surface = Color(0xFF282C3A),
+    surfaceFocused = Color(0xFF363B4C),
     rim = Color(0xFF3A3E4E),
     shade = Color(0xFF000000),
     line = Color(0xFF454A5C),
@@ -111,6 +123,11 @@ val KuroColors = LoftColors(
     warning = Color(0xFFFFC46B),
     danger = Color(0xFFFF9DA6),
     scrim = Color(0xFF000000),
+    pieceTop = Color(0xFF3B4053),
+    pieceLow = Color(0xFF272B39),
+    trayTop = Color(0xFF212532),
+    trayLow = Color(0xFF151823),
+    glint = Color(0xFF68708C),
 )
 
 /**
@@ -145,7 +162,54 @@ fun Color.asPlate(): Color {
 
 /** Deep enough to carry small white words: for a box that is switched on and keeps its name on its colour. */
 fun Color.asSolid(): Color {
-    var face = copy(alpha = 1f)
-    while (face.luminance() > WORDS_READ_BELOW) face = lerp(face, Color.Black, 0.04f)
+    if (luminance() <= WORDS_READ_BELOW) return copy(alpha = 1f)
+    // Darkened with black, orange turns to mud. A ripe colour gets deeper and redder instead.
+    val (hue, rich, bright) = hsv()
+    val ripe = if (hue in WARM) hue - (hue - WARM.start) * 0.5f else hue
+    val full = if (rich < GREYISH) rich else (rich * 1.15f).coerceAtMost(1f)
+    var value = bright
+    var face = Color.hsv(ripe, full, value)
+    while (face.luminance() > WORDS_READ_BELOW) {
+        value -= 0.02f
+        face = Color.hsv(ripe, full, value)
+    }
     return face
+}
+
+private val WARM = 12f..64f
+private const val GREYISH = 0.35f
+
+/** Hue from 0 to 360, then how rich and how bright it is from 0 to 1. A grey counts as blue. */
+private fun Color.hsv(): Triple<Float, Float, Float> {
+    val bright = maxOf(red, green, blue)
+    val spread = bright - minOf(red, green, blue)
+    val hue = when {
+        spread == 0f -> BLUE
+        bright == red -> 60f * (((green - blue) / spread + 6f) % 6f)
+        bright == green -> 60f * ((blue - red) / spread + 2f)
+        else -> 60f * ((red - green) / spread + 4f)
+    }
+    return Triple(hue % 360f, if (bright == 0f) 0f else spread / bright, bright)
+}
+
+/**
+ * A colour as a glaze over porcelain: where light falls it is paler and warmer, and it runs down into a
+ * deeper shade that leans towards blue, as real shadows do. [dim] is for when the lights are out.
+ */
+fun Color.glaze(dim: Boolean = false): Pair<Color, Color> {
+    val (hue, rich, bright) = hsv()
+    val away = ((BLUE - hue + 540f) % 360f) - 180f
+    val turn = if (away >= 0f) 1f else -1f
+    fun shade(shift: Float, s: Float, v: Float) = Color.hsv((hue + turn * shift + 360f) % 360f, (rich * s).coerceIn(0f, 1f), (bright * v).coerceIn(0f, 1f))
+    return if (dim) shade(-7f, 0.84f, 1.04f) to shade(7f, 1.08f, 0.76f) else shade(-8f, 0.72f, 1.12f) to shade(8f, 1.1f, 0.88f)
+}
+
+private const val BLUE = 236f
+
+/** The same glaze, deep enough all the way up to carry white words. */
+fun Color.wordGlaze(dim: Boolean = false): Pair<Color, Color> {
+    val solid = asSolid()
+    val (top, low) = solid.glaze(dim)
+    // The light only takes it as far as words allow.
+    return lerp(solid, top, 0.4f).asSolid() to lerp(solid, low, 0.6f)
 }

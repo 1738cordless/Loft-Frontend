@@ -69,7 +69,8 @@ private fun metricsFor(state: RowListState, width: Dp, height: Dp, fixed: Int?):
     val columns = if (fixed != null) { if (flat) state.cellsInLine() else fixed } else boxColumns(width.value, BoxSize.ideal.value, Size.gap.value)
     val cell = (width - Size.gap * (columns - 1)) / columns
     val plans = (0 until state.tabs.size.coerceAtLeast(1)).map { state.planOf(it, columns, flat) }
-    val tallest = plans.minOf { plan ->
+    // A tab with more rows than fit well scrolls, instead of making the boxes of every other tab small.
+    val tallest = (plans.filter { it.rows <= COMPOSED_ROWS }.ifEmpty { plans }).minOf { plan ->
         val rows = plan.rows.coerceAtLeast(1)
         (height - LabelRoom * plan.labels.size - Size.gap * (rows - 1)) / rows
     }

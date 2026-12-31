@@ -361,7 +361,7 @@ private fun CardsRow(row: RowItem.Cards, focused: Boolean, look: RowLook, follow
                     .weight(1f)
                     .focusTarget(focused && chosen, Radius.md, scale = 1f, look.hue)
                     .graphicsLayer { scaleX = rise; scaleY = rise }
-                    .puffy(if (colors.isLight) colors.bgRaised else colors.surfaceFocused, colors, Radius.md)
+                    .piece(Radius.md)
                     .drawBehind { drawRoundRect(look.mark, cornerRadius = CornerRadius(Radius.md.toPx()), alpha = PLATE * fill) }
                     .onTap { onPick(index) }
                     .padding(vertical = Space.x3),

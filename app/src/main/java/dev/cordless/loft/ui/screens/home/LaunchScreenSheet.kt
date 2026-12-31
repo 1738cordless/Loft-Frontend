@@ -24,16 +24,18 @@ import dev.cordless.loft.core.launch.LaunchPreference
 import dev.cordless.loft.core.launch.LaunchScreen
 import dev.cordless.loft.ui.components.BoxBlock
 import dev.cordless.loft.ui.components.FocusArea
-import dev.cordless.loft.ui.components.LoftIcon
+import dev.cordless.loft.ui.components.Lift
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.NameTab
+import dev.cordless.loft.ui.components.RaisedMark
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.RowListState
 import dev.cordless.loft.ui.components.SheetFace
-import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.text
+import dev.cordless.loft.ui.screens.home.widgets.FramedArt
+import dev.cordless.loft.ui.screens.home.widgets.GlazeBlock
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.LoftColors
 import dev.cordless.loft.ui.theme.Radius
@@ -59,7 +61,7 @@ object LaunchChooser {
         val spec = MenuSpec(
             face = { face },
             onClosed = { if (!picked) onCancel() },
-            custom = { modifier, finish -> DeviceScreens(chooser, face, scene, finish, modifier) },
+            custom = { modifier, finish -> DeviceScreens(chooser, face, scene ?: { AppScreen(face) }, finish, modifier) },
             columns = 0,
         ) {
             listOf(
@@ -101,7 +103,7 @@ val LaunchPreference.label: Int
 
 /** The device with its two screens. What is about to open already stands on the one that has focus. */
 @Composable
-private fun DeviceScreens(list: RowListState, face: SheetFace, scene: (@Composable () -> Unit)?, onResult: (PadResult) -> Unit, modifier: Modifier) {
+private fun DeviceScreens(list: RowListState, face: SheetFace, scene: @Composable () -> Unit, onResult: (PadResult) -> Unit, modifier: Modifier) {
     BoxWithConstraints(modifier.fillMaxSize(), Alignment.Center) {
         val hinge = Space.x3
         val colors = Loft.colors
@@ -113,21 +115,9 @@ private fun DeviceScreens(list: RowListState, face: SheetFace, scene: (@Composab
                     val aspect = if (index == 0) TOP_ASPECT else BOTTOM_ASPECT
                     BoxBlock(
                         focused, face.hue ?: Loft.colors.accent, { onResult(list.activate(index)) },
-                        Modifier.size(high * aspect, high), solid = focused && scene != null, crate = false,
+                        Modifier.size(high * aspect, high), solid = focused, lift = Lift.Tile,
                     ) {
-                        if (scene != null) {
-                            FilledScreen(focused, row.label.get(), face.hue ?: colors.accent, colors, scene)
-                            return@BoxBlock
-                        }
-                        TakeTurns(focused, Modifier.fillMaxSize().padding(bottom = Size.iconLg), Alignment.Center, grow = 0.8f) { here ->
-                            val art = face.art
-                            if (here && art != null) art(min(high * 0.5f, PlayMark)) else if (here) LoftIcon(R.drawable.ic_play, size = Size.iconLg)
-                        }
-                        LoftText(
-                            row.label.get(), Loft.type.body,
-                            Modifier.align(if (focused) Alignment.BottomCenter else Alignment.Center).padding(bottom = if (focused) Space.x2 else 0.dp),
-                            if (focused) Loft.colors.textPrimary else Loft.colors.textSecondary,
-                        )
+                        FilledScreen(focused, row.label.get(), face.hue ?: colors.accent, colors, scene)
                     }
                 }
             }
@@ -143,7 +133,17 @@ private fun BoxScope.FilledScreen(chosen: Boolean, name: String, hue: Color, pap
     NameTab(name, R.drawable.ic_play, hue, paper, isBig = false)
 }
 
-private val PlayMark = 88.dp
+/** An app on that small screen: its icon in a frame, on its own colour. */
+@Composable
+private fun AppScreen(face: SheetFace) = GlazeBlock(face.hue ?: Loft.colors.accent, words = false) {
+    BoxWithConstraints(Modifier.fillMaxSize().padding(bottom = Space.x4), Alignment.Center) {
+        val side = min(maxHeight * 0.66f, LargestIcon)
+        val art = face.art
+        if (art == null) RaisedMark(R.drawable.ic_play, side) else FramedArt(side) { art(it) }
+    }
+}
+
+private val LargestIcon = 104.dp
 private const val TOP_ASPECT = 16f / 9
 private const val BOTTOM_ASPECT = 1.15f
 

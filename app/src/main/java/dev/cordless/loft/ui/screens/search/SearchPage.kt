@@ -36,18 +36,20 @@ import dev.cordless.loft.data.catalog.Game
 import dev.cordless.loft.data.library.LibraryGame
 import dev.cordless.loft.loft
 import dev.cordless.loft.ui.components.BoxHues
+import dev.cordless.loft.ui.components.ConsoleScene
 import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.Hint
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.SheetFace
+import dev.cordless.loft.ui.components.Well
 import dev.cordless.loft.ui.components.focusTarget
-import dev.cordless.loft.ui.components.lifted
 import dev.cordless.loft.ui.components.onTap
-import dev.cordless.loft.ui.components.puffyPanel
+import dev.cordless.loft.ui.components.piece
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.home.widgets.GameBlock
+import dev.cordless.loft.ui.screens.home.widgets.PosterWords
 import dev.cordless.loft.ui.screens.home.widgets.SquareArt
 import dev.cordless.loft.ui.screens.home.widgets.lookOf
 import dev.cordless.loft.ui.screens.systems.GameScene
@@ -106,10 +108,11 @@ internal class SearchPage(private val app: AppContainer) {
 }
 
 @Composable
-private fun Nothing(model: SearchModel) = LoftText(
+private fun Nothing(model: SearchModel) = Box(Modifier.fillMaxSize()) {
+    ConsoleScene(BoxHues.Screen, null, R.drawable.ic_search)
     // The hands already say that nothing was found, so the stage repeats what was looked for.
-    model.pad.text.ifBlank { stringResource(R.string.search_about) }, Loft.type.title,
-)
+    PosterWords(model.pad.text.ifBlank { stringResource(R.string.search_about) }, null)
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @Composable
@@ -168,17 +171,17 @@ private fun Result(game: Game, focused: Boolean, side: Dp, onTap: () -> Unit) {
     val look = LocalContext.current.loft.library.lookOf(game.systemId)
     val frame = Modifier.focusTarget(focused, Radius.md, scale = 1f).onTap { onTap() }
     if (side >= Size.feature) {
-        Box(frame.size(side).lifted(Radius.md).clip(RoundedCornerShape(Radius.md))) {
-            GameBlock(game.id, game.title, look, SquareArt, side, Radius.md, Modifier.fillMaxSize())
+        Box(frame.size(side).piece(Radius.md)) {
+            Well(Radius.md, Size.frame) { GameBlock(game.id, game.title, look, SquareArt, side - Size.frame * 2, Modifier.fillMaxSize()) }
         }
         return
     }
     // Too low for a name on the picture, so it stands beside it.
     Row(
-        frame.size(side * LOW_SHAPE, side).puffyPanel(Radius.md).padding(Space.x1), Arrangement.spacedBy(Space.x2), Alignment.CenterVertically,
+        frame.size(side * LOW_SHAPE, side).piece(Radius.md).padding(Space.x1), Arrangement.spacedBy(Space.x2), Alignment.CenterVertically,
     ) {
         Box(Modifier.size(side - Space.x2).clip(RoundedCornerShape(Radius.sm))) {
-            GameBlock(game.id, game.title, look, SquareArt, side - Space.x2, Radius.sm, Modifier.fillMaxSize())
+            GameBlock(game.id, game.title, look, SquareArt, side - Space.x2, Modifier.fillMaxSize())
         }
         LoftText(game.title, Loft.type.label, Modifier.weight(1f).padding(end = Space.x1), maxLines = 2)
     }

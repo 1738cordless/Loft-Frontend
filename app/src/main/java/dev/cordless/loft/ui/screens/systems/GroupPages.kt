@@ -7,14 +7,12 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import dev.cordless.loft.AppContainer
@@ -32,7 +30,8 @@ import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.SheetFace
-import dev.cordless.loft.ui.components.lifted
+import dev.cordless.loft.ui.components.Well
+import dev.cordless.loft.ui.components.piece
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.home.widgets.GameLook
 import dev.cordless.loft.ui.screens.home.widgets.GamePaper
@@ -163,8 +162,8 @@ internal class GroupPages(private val app: AppContainer) {
             custom = { modifier, finish ->
                 Column(modifier.fillMaxSize(), Arrangement.spacedBy(Space.x4)) {
                     Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
-                        Box(Modifier.fillMaxHeight().aspectRatio(1f).lifted(Radius.md).clip(RoundedCornerShape(Radius.md))) {
-                            GamePaper(pad.text, GameLook(BoxHues.Look, R.drawable.ic_shelf), Size.feature, Radius.md)
+                        Box(Modifier.fillMaxHeight().aspectRatio(1f).piece(Radius.md)) {
+                            Well(Radius.md, Size.frame) { GamePaper(pad.text, GameLook(BoxHues.Look, R.drawable.ic_shelf), Size.feature) }
                         }
                     }
                     TypedLine(

@@ -27,7 +27,7 @@ internal fun Mark(mark: OptionMark, tone: Color, size: Dp, modifier: Modifier = 
         is OptionMark.Icon -> LoftIcon(mark.icon, modifier, size, tone)
         is OptionMark.Dot -> Box(
             modifier.size(size).padding(size * 0.04f)
-                .puffy(mark.color, Loft.colors, size * 0.28f, Size.edge),
+                .puffy(mark.color, Loft.colors, size * 0.28f),
         )
         is OptionMark.Paper -> Box(modifier.size(size).drawBehind { paper(mark.colors, edge) })
         is OptionMark.Drawn -> Box(modifier.size(size).drawBehind { mark.draw(this, tone, tone.copy(alpha = QUIET)) })

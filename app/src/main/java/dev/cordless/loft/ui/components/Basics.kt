@@ -5,7 +5,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -17,16 +16,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -75,54 +71,31 @@ fun LoftIcon(
     )
 }
 
-/**
- * Loft's one material: a solid block with a clean edge, a little paler at the top where light falls and
- * a thin lower side, so it looks like something you could press. Its shadow comes from [lifted].
- */
-fun Modifier.puffy(face: Color, colors: LoftColors, radius: Dp, rim: Dp = Size.rim): Modifier = drawBehind {
-    val corner = radius.toPx().coerceAtMost(size.minDimension / 2)
-    val edge = rim.toPx()
-    val rimColor = lerp(if (colors.isLight) colors.rim else colors.edge, face, if (colors.isLight) 0f else 0.4f)
-    drawRoundRect(lerp(rimColor, colors.shade, 0.35f), Offset(0f, Size.lip.toPx() * 2), size, CornerRadius(corner))
-    drawRoundRect(rimColor, cornerRadius = CornerRadius(corner))
-    drawRoundRect(
-        Brush.verticalGradient(listOf(lerp(face, Color.White, if (colors.isLight) 0.1f else 0.06f), face)),
-        Offset(edge, edge), androidx.compose.ui.geometry.Size(size.width - edge * 2, size.height - edge * 2),
-        CornerRadius((corner - edge).coerceAtLeast(0f)),
-    )
+/** A piece in any colour, for something that brings its own shadow. */
+fun Modifier.puffy(face: Color, colors: LoftColors, radius: Dp): Modifier = drawBehind {
+    val plain = face == colors.bgRaised || face == colors.surface || face == colors.surfaceFocused
+    drawPiece(radius.toPx().coerceAtMost(size.minDimension / 2), colors, face.takeUnless { plain })
 }
 
 /** A coloured plate with a white icon: how Loft shows what something is. */
 @Composable
 fun IconPlate(@DrawableRes icon: Int, hue: Color, size: Dp, modifier: Modifier = Modifier) {
-    val radius = size * 0.24f
-    Box(
-        modifier.size(size).lifted(radius, Size.lift / 2).puffy(hue, Loft.colors, radius, Size.lip * 2),
-        Alignment.Center,
-    ) { LoftIcon(icon, size = size * 0.56f, tint = Color.White) }
+    val radius = size * 0.3f
+    Box(modifier.size(size).piece(radius, if (size < Size.iconLg) Lift.Low else Lift.Tile, hue), Alignment.Center) {
+        val shade = Loft.colors.scrim
+        // The same mark in the shade under it lifts the white one off its plate.
+        LoftIcon(icon, Modifier.graphicsLayer { translationY = this.size.height * 0.045f; alpha = 0.22f }, size * 0.58f, shade)
+        LoftIcon(icon, size = size * 0.58f, tint = Color.White)
+    }
 }
 
-/** A soft tinted shadow, drawn by the system. */
+/** The shadow of a tile. */
 @Composable
-fun Modifier.lifted(radius: Dp, height: Dp = Size.lift): Modifier {
-    val shade = Loft.colors.shade
-    return shadow(height, RoundedCornerShape(radius), clip = false, ambientColor = shade, spotColor = shade)
-}
+fun Modifier.lifted(radius: Dp): Modifier = softLift(radius)
 
 /** A floating plain surface: menus, the dock, the clock and hints all rest on one. */
 @Composable
-fun Modifier.puffyPanel(radius: Dp): Modifier {
-    val colors = Loft.colors
-    return lifted(radius).drawBehind {
-        val corner = CornerRadius(radius.toPx().coerceAtMost(size.minDimension / 2))
-        val line = Size.edge.toPx()
-        drawRoundRect(colors.bgRaised, cornerRadius = corner)
-        drawRoundRect(
-            colors.edge, Offset(line / 2, line / 2), androidx.compose.ui.geometry.Size(size.width - line, size.height - line),
-            CornerRadius((corner.x - line / 2).coerceAtLeast(0f)), Stroke(line),
-        )
-    }
-}
+fun Modifier.puffyPanel(radius: Dp): Modifier = piece(radius, Lift.Float)
 
 /** Lets scrolled content melt away under the dock instead of being cut. Costs nothing while [isScrolled] is false. */
 fun Modifier.softTop(isScrolled: () -> Boolean): Modifier = this

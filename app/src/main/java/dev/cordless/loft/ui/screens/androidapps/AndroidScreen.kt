@@ -31,6 +31,7 @@ import dev.cordless.loft.ui.screens.home.pageStep
 import dev.cordless.loft.ui.screens.home.widgets.AppIcon
 import dev.cordless.loft.ui.screens.home.widgets.screenRow
 import dev.cordless.loft.ui.shell.LoftScreen
+import dev.cordless.loft.ui.shell.Nameplate
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Size
 import kotlinx.coroutines.delay
@@ -68,6 +69,7 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
     private val selected get() = if (atTabs) null else items.getOrNull(index)
     override val openHoldTarget get() = selected?.let { "android:${it.key}" }
     override val mayGoFast get() = !atTabs
+    override val nameplate get() = selected?.let { Nameplate(text(it.title)) }
     override val tint get() = selected?.let { apps.tintOf(it.ref) } ?: group.hue
     override val hints: List<Hint>
         get() = buildList {

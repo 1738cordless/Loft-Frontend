@@ -13,12 +13,24 @@ import dev.cordless.loft.ui.components.Hint
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.SheetFace
+import dev.cordless.loft.ui.components.UiText
+
+/** The model of a place, with the shadow and the rim each theme needs. */
+internal enum class PlaceModel(@param:DrawableRes val onLight: Int, @param:DrawableRes val onDark: Int) {
+    Home(R.drawable.nav_home_light, R.drawable.nav_home_dark),
+    Platforms(R.drawable.nav_platforms_light, R.drawable.nav_platforms_dark),
+    Apps(R.drawable.nav_apps_light, R.drawable.nav_apps_dark),
+    Settings(R.drawable.nav_settings_light, R.drawable.nav_settings_dark),
+}
+
+/** What the title bar over the hands says: a name, and one short fact about it. */
+class Nameplate(val name: UiText, val fact: UiText? = null, val onTap: (() -> Unit)? = null)
 
 /** Everywhere you can be. The first two live in the dock; the others are opened from somewhere. */
-enum class Place(@param:StringRes val label: Int, @param:DrawableRes val icon: Int, val inDock: Boolean) {
-    Home(R.string.place_home, R.drawable.ic_home, true),
-    Systems(R.string.place_systems, R.drawable.ic_systems, true),
-    Android(R.string.place_android, R.drawable.ic_grid, true),
+enum class Place(@param:StringRes val label: Int, @param:DrawableRes val icon: Int, val inDock: Boolean, internal val model: PlaceModel = PlaceModel.Settings) {
+    Home(R.string.place_home, R.drawable.ic_home, true, PlaceModel.Home),
+    Systems(R.string.place_systems, R.drawable.ic_systems, true, PlaceModel.Platforms),
+    Android(R.string.place_android, R.drawable.ic_grid, true, PlaceModel.Apps),
     Setup(R.string.setup_title, R.drawable.ic_folder, false),
     Settings(R.string.place_settings, R.drawable.ic_settings, false),
     Debug(R.string.place_debug, R.drawable.ic_bug, false),
@@ -53,6 +65,9 @@ interface LoftScreen : PadHandler {
 
     /** Up to three, shown on the stage. */
     val hints: List<Hint>
+
+    /** What has focus, in words, for the bar beside the dock. Null for nothing to say. */
+    val nameplate: Nameplate? get() = null
 
     /** The mood of the focused thing, washed faintly over both backdrops. Null for none. */
     val tint: Color? get() = null

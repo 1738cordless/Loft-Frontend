@@ -25,9 +25,9 @@ import dev.cordless.loft.core.launch.InstalledApp
 import dev.cordless.loft.core.launch.InstalledApps
 import dev.cordless.loft.data.catalog.Game
 import dev.cordless.loft.ui.components.FocusArea
-import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.LoftTile
+import dev.cordless.loft.ui.components.RaisedMark
 import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.screens.home.BlockGrid
 import dev.cordless.loft.ui.screens.home.EdgeTab
@@ -40,11 +40,9 @@ import dev.cordless.loft.ui.screens.home.widgets.LoftWidget
 import dev.cordless.loft.ui.screens.home.widgets.MarkTile
 import dev.cordless.loft.ui.screens.home.widgets.PaperBlock
 import dev.cordless.loft.ui.screens.home.widgets.SquareArt
-import dev.cordless.loft.ui.screens.home.widgets.artEdge
 import dev.cordless.loft.ui.shell.LocalHandsActive
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
-import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 import dev.cordless.loft.ui.theme.SystemHues
@@ -97,7 +95,7 @@ internal fun PickerView(state: PickerState, apps: InstalledApps, active: Boolean
                     if (list?.isEmpty() == true) NoApps() else BlockGrid(list?.size, focus, isCurrent, { list?.get(it)?.key ?: it }, fit) { index, side, _, place ->
                         list?.getOrNull(index)?.let { app ->
                             Choice(app.ref.label, index == focus && hands, actions.isAdded(app), side, place, { actions.onChoose(index) }) {
-                                AppIcon(apps, app.ref, side, Radius.md)
+                                AppIcon(apps, app.ref, side - Size.frame * 2, 0.dp)
                             }
                         }
                     }
@@ -108,7 +106,7 @@ internal fun PickerView(state: PickerState, apps: InstalledApps, active: Boolean
                     BlockGrid(list.size, focus, isCurrent, { list[it].id }, fit, GameWidth) { index, side, _, place ->
                         list.getOrNull(index)?.let { game ->
                             Choice(game.title, index == focus && hands, actions.isGameAdded(game), side, place, { actions.onChoose(index) }) {
-                                GameBlock(game.id, game.title, look, SquareArt, side, Radius.md, Modifier.fillMaxSize())
+                                GameBlock(game.id, game.title, look, SquareArt, side - Size.frame * 2, Modifier.fillMaxSize())
                             }
                         }
                     }
@@ -134,7 +132,7 @@ private fun edgeTab(tab: PickerTab, actions: PickerActions): EdgeTab = when (tab
 private fun Choice(name: String, focused: Boolean, added: Boolean, side: Dp, modifier: Modifier, onTap: () -> Unit, art: @Composable () -> Unit) {
     val said = stringResource(R.string.home_on_this_shelf)
     LoftTile(focused, onTap, modifier.size(side).semantics { contentDescription = name }) {
-        Box(Modifier.fillMaxSize().artEdge(Radius.md)) { art() }
+        art()
         val tick by animateFloatAsState(if (added) 1f else 0f, Motion.settle(Loft.reduceMotion), label = "added")
         if (added || tick > 0f) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = tick.coerceIn(0f, 1f) }) {
@@ -147,11 +145,11 @@ private fun Choice(name: String, focused: Boolean, added: Boolean, side: Dp, mod
 @Composable
 private fun WidgetTile(widget: LoftWidget, focused: Boolean, height: Dp, modifier: Modifier, onTap: () -> Unit) {
     LoftTile(focused, onTap, modifier, focusScale = WIDE_FOCUS, hue = widget.hue) {
-        PaperBlock(widget.icon, widget.hue, height * 1.15f, Radius.md) {
+        PaperBlock(widget.icon, widget.hue, height * 1.15f) {
             Row(
                 Modifier.fillMaxSize().padding(horizontal = Space.x4), Arrangement.spacedBy(Space.x3), Alignment.CenterVertically,
             ) {
-                LoftIcon(widget.icon, size = Space.x8, tint = Loft.colors.ringFor(widget.hue))
+                RaisedMark(widget.icon, Space.x8)
                 LoftText(stringResource(widget.title), Loft.type.body, Modifier.weight(1f), maxLines = 2)
             }
         }

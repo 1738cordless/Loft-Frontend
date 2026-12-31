@@ -30,7 +30,11 @@ import dev.cordless.loft.data.catalog.Game
 import dev.cordless.loft.data.catalog.SystemDef
 import dev.cordless.loft.data.catalog.SystemMark
 import dev.cordless.loft.data.scrape.platformArtId
-import dev.cordless.loft.ui.components.LoftIcon
+import dev.cordless.loft.ui.components.RaisedMark
+import dev.cordless.loft.ui.components.consoleOf
+import dev.cordless.loft.ui.components.innerRadius
+import dev.cordless.loft.ui.screens.home.widgets.CornerMark
+import dev.cordless.loft.ui.screens.home.widgets.GlazeBlock
 import dev.cordless.loft.ui.screens.home.widgets.PictureStore
 import dev.cordless.loft.ui.screens.home.widgets.PictureView
 import dev.cordless.loft.ui.screens.home.widgets.rememberPicture
@@ -69,13 +73,13 @@ internal val SystemMark.icon
 internal fun SystemCover(system: SystemDef, dress: SystemDress, size: DpSize, modifier: Modifier = Modifier) {
     val pictures = LocalCoverPictures.current
     val art = rememberArt(platformArtId(system.id), PlatformArt)
-    FilledTile(dress.hue, size, art.isNotEmpty() || dress.picture != null, modifier) {
+    FilledTile(size, modifier) {
         val waiting = facePaper(dress.hue, !Loft.colors.isLight)
         if (dress.picture != null && pictures != null) {
             OwnPicture(pictures, dress.picture, size, waiting)
         } else {
             ArtPicture(art, waiting, Modifier.fillMaxSize()) {
-                PlatformFace(system.shortName, seedOf(system.id), dress.hue, dress.mark.icon, size)
+                PlatformFace(system.shortName, dress.hue, dress.mark.icon, consoleOf(system.id), size)
             }
         }
     }
@@ -92,32 +96,23 @@ internal fun GameCover(
     mark: SystemMark = SystemMark.Controller,
 ) {
     val art = rememberArt(game.id, GameArt)
-    FilledTile(hue, size, art.isNotEmpty(), modifier) {
+    FilledTile(size, modifier) {
         ArtPicture(art, facePaper(hue, !Loft.colors.isLight), Modifier.fillMaxSize()) {
-            GameFace(game.title, shortName, hue, mark.icon, size)
+            GameFace(game.title, shortName, hue, mark.icon, consoleOf(game.systemId), size)
         }
     }
 }
 
 /** The same box without words, for rows that already carry the title beside it. */
 @Composable
-internal fun BlankGameCover(hue: Color, size: DpSize, modifier: Modifier = Modifier) = FilledTile(hue, size, hasArt = false, modifier) {
-    val paper = facePaper(hue, !Loft.colors.isLight)
-    Box(Modifier.fillMaxSize().background(paper), Alignment.Center) {
-        LoftIcon(
-            R.drawable.ic_controller, size = minOf(size.width, size.height) * 0.56f,
-            tint = remember(paper, hue) { inkOn(paper, hue, MARK_CONTRAST) },
-        )
-    }
+internal fun BlankGameCover(hue: Color, size: DpSize, modifier: Modifier = Modifier) = FilledTile(size, modifier) {
+    GlazeBlock(hue, words = false) { RaisedMark(R.drawable.ic_controller, minOf(size.width, size.height) * 0.56f, Modifier.align(Alignment.Center)) }
 }
 
+/** Only cut to shape: the tile it lies in brings the frame. */
 @Composable
-private fun FilledTile(hue: Color, size: DpSize, hasArt: Boolean, modifier: Modifier, content: @Composable () -> Unit) {
-    val colors = Loft.colors
-    val radius = coverRadius(size)
-    val edge = if (hasArt) artEdge(hue, colors) else faceEdge(hue, colors)
-    Box(modifier.size(size).clip(RoundedCornerShape(radius)).tileEdge(edge, radius)) { content() }
-}
+private fun FilledTile(size: DpSize, modifier: Modifier, content: @Composable () -> Unit) =
+    Box(modifier.size(size).clip(RoundedCornerShape(innerRadius(coverRadius(size), Size.frame)))) { content() }
 
 @Composable
 private fun OwnPicture(pictures: PictureStore, name: String, size: DpSize, waiting: Color) = key(name) {
@@ -135,17 +130,10 @@ internal fun shortMark(title: String): String {
     return title.trimStart().take(1).uppercase()
 }
 
-/** A small tab in the lower corner of a favourite, because the title of a cover without art has the top. */
+/** A small bead in the lower corner of a favourite, because the title of a cover without art has the top. */
 @Composable
-internal fun BoxScope.FavouriteBadge() {
-    val colors = Loft.colors
-    Box(
-        Modifier.align(Alignment.BottomEnd).size(Size.iconMd).clip(RoundedCornerShape(topStart = Radius.sm)).background(colors.accentLamp),
-        Alignment.Center,
-    ) {
-        LoftIcon(R.drawable.ic_star, size = Size.iconXs, tint = colors.bgRaised, description = stringResource(R.string.systems_favourite))
-    }
-}
+internal fun BoxScope.FavouriteBadge() =
+    CornerMark(R.drawable.ic_star, Alignment.BottomEnd, SystemHues[4], Size.iconSm, stringResource(R.string.systems_favourite))
 
 /** The largest of [styles] in which [text] fits on one line, so names shrink instead of being cut. */
 @Composable

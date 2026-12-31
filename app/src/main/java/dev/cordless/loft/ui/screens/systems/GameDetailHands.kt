@@ -3,7 +3,6 @@ package dev.cordless.loft.ui.screens.systems
 import android.text.format.DateUtils
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -40,16 +40,20 @@ import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.data.catalog.SystemDef
 import dev.cordless.loft.data.play.GamePlay
 import dev.cordless.loft.loft
+import dev.cordless.loft.ui.components.BoxBlock
 import dev.cordless.loft.ui.components.FocusArea
-import dev.cordless.loft.ui.components.LoftIcon
+import dev.cordless.loft.ui.components.IconPlate
+import dev.cordless.loft.ui.components.Lift
 import dev.cordless.loft.ui.components.LoftText
-import dev.cordless.loft.ui.components.LoftTile
-import dev.cordless.loft.ui.components.lifted
+import dev.cordless.loft.ui.components.RaisedMark
+import dev.cordless.loft.ui.components.Well
+import dev.cordless.loft.ui.components.piece
+import dev.cordless.loft.ui.components.tileFrame
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Radius
-import dev.cordless.loft.ui.theme.Shapes
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
+import dev.cordless.loft.ui.theme.SystemHues
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -105,10 +109,11 @@ internal fun GameDetailHands(state: LibraryState, actions: DetailActions, active
         val isWide = maxWidth > maxHeight * 2.4f
         val cover = detailCover(maxWidth, if (isWide) maxHeight else maxHeight - ActionHeight - Space.x4, art ?: entry.system.coverAspect)
         val box: @Composable () -> Unit = {
-            Box(Modifier.lifted(coverRadius(cover))) {
-                GameCover(game, entry.system.shortName, hue, cover, mark = state.dressOf(entry.system).mark)
+            val frame = tileFrame(minOf(cover.width, cover.height))
+            Box(Modifier.size(cover).piece(coverRadius(cover))) { Well(coverRadius(cover), frame) {
+                GameCover(game, entry.system.shortName, hue, DpSize(cover.width - frame * 2, cover.height - frame * 2), mark = state.dressOf(entry.system).mark)
                 if (isFavourite) FavouriteBadge()
-            }
+            } }
         }
         val boxes: @Composable (Modifier) -> Unit = { modifier ->
             FocusArea(modifier, active) { ActionBoxes(actions, isFavourite, onResult) }
@@ -188,7 +193,7 @@ private fun timeWords(millis: Long): String {
 private fun RowScope.Fact(fact: FactBox) {
     val colors = Loft.colors
     Column(
-        Modifier.weight(1f).background(colors.bgRaised, Shapes.sm).tileEdge(colors.edge, Radius.sm, Size.edge)
+        Modifier.weight(1f).piece(Radius.sm, Lift.Low)
             .padding(horizontal = Space.x3, vertical = Space.x2),
     ) {
         LoftText(fact.label, Loft.type.label, color = colors.textMuted)
@@ -211,25 +216,19 @@ private fun ActionBoxes(actions: DetailActions, isFavourite: Boolean, onResult: 
         actions.items.forEachIndexed { index, action ->
             val isPlay = index == 0
             val isStar = action.icon == R.drawable.ic_star
-            LoftTile(
-                focused = index == actions.index,
-                onTap = { onResult(actions.tap(index)) },
-                modifier = Modifier.weight(if (isPlay) 1.5f else 1f).fillMaxHeight()
+            val hue = if (isPlay) colors.accent else if (isStar) SystemHues[4] else SystemHues[3]
+            BoxBlock(
+                index == actions.index, hue, { onResult(actions.tap(index)) },
+                Modifier.weight(if (isPlay) 1.5f else 1f).fillMaxHeight()
                     .then(if (isStar) Modifier.semantics { toggleableState = ToggleableState(isFavourite) } else Modifier),
-                focusScale = 1.03f,
-                face = if (isPlay) colors.accent else null,
-                hue = null,
+                solid = isPlay,
             ) {
                 Column(
                     Modifier.fillMaxSize().padding(horizontal = Space.x1),
                     Arrangement.spacedBy(Space.x1, Alignment.CenterVertically), Alignment.CenterHorizontally,
                 ) {
-                    val tint = when {
-                        isPlay -> Loft.colors.textPrimary
-                        isStar && isFavourite -> colors.accentLamp
-                        else -> colors.textSecondary
-                    }
-                    LoftIcon(action.icon, size = Size.iconMd + Space.x1, tint = tint)
+                    if (isPlay) RaisedMark(action.icon, Space.x8)
+                    else IconPlate(action.icon, if (isStar && !isFavourite) SystemHues.last() else hue, Space.x8)
                     LoftText(stringResource(action.label), Loft.type.label)
                 }
             }

@@ -15,9 +15,9 @@ object Space {
 }
 
 object Radius {
-    val sm = 8.dp
-    val md = 12.dp
-    val lg = 18.dp
+    val sm = 10.dp
+    val md = 16.dp
+    val lg = 26.dp
 
     /** Rounds any shape until its ends are half circles. */
     val full = 100.dp
@@ -35,26 +35,38 @@ object Size {
     /** The line around tiles, panels and bars. */
     val edge = 1.5.dp
 
+    /** The porcelain around a picture. */
+    val frame = 4.5.dp
+
     /** The pale edge of a tile, the shade under it, and how far it floats. */
     val rim = 2.dp
     val lip = 1.dp
     val lift = 3.dp
-    val statusRow = 40.dp
-    val hintRow = 44.dp
-    val dock = 56.dp
+    /** Every floating bar is this high and keeps this far from the edge of the screen. */
+    val bar = 42.dp
+    val barMargin = 12.dp
+
+    /** What the bars take from the top and the bottom of a screen, with their margins. */
+    val statusRow = 60.dp
+    val hintRow = 62.dp
+    val dock = 52.dp
+    val dockRoom = 68.dp
     val tabs = 52.dp
     val touch = 48.dp
-    val gap = 10.dp
-    val marginStage = 24.dp
+    val gap = 12.dp
+    val marginStage = 36.dp
     val marginHands = 16.dp
     val iconXs = 16.dp
     val iconSm = 20.dp
     val iconMd = 24.dp
     val iconLg = 48.dp
-    val focusStroke = 3.5.dp
+    val focusStroke = 5.dp
 
-    /** The solid line on both sides of the outline, which keeps it clear of any art. */
-    val focusGap = 1.5.dp
+    /** How far the ring reaches in over the edge of the piece it holds, so the two are one thing. */
+    val focusBite = 1.dp
+
+    /** How far the ring stands out around a piece. */
+    val focusReach = 4.dp
     val dot = 6.dp
     val pill = 3.dp
     val sheetWidth = 416.dp

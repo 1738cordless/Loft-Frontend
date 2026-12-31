@@ -6,9 +6,9 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.tileFrame
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Size
@@ -172,11 +173,13 @@ private fun BoxScope.ShelfTile(
     val focused = index == items.focus
     // The outline goes around the art itself. In a grid all art stands on one line, like boxes on a shelf.
     val cover = fitted(cell, items.shapeOf(index))
+    val frame = tileFrame(minOf(cover.width, cover.height))
     CoverTile(
         items.group + items.idOf(index), places, current = focused, focused = focused, resting = resting,
         radius = coverRadius(cover), onTap = { items.onTap(index) }, onLongPress = { items.onHold(index) },
         modifier = if (cover == cell) Modifier else Modifier.align(align).size(cover), hue = items.hueOf(index),
-    ) { items.cover(this, index, cover) }
+        frame = frame,
+    ) { items.cover(this, index, DpSize(cover.width - frame * 2, cover.height - frame * 2)) }
 }
 
 @Composable

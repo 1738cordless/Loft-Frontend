@@ -28,7 +28,7 @@ private val SmallestGridCover = 64.dp
 private val LeastLargeCover = 112.dp
 
 /** How far the focus outline reaches past a cover, and a little air. */
-internal val OutlineRoom = Size.focusGap + Size.focusStroke
+internal val OutlineRoom = Size.focusReach
 private val EdgeRoom = OutlineRoom + Space.x1
 
 /** Even the closest leaves room for a focused cover to grow without its outline touching a neighbour. */
@@ -85,7 +85,7 @@ internal fun gridMetrics(width: Dp, height: Dp, aspect: Float, look: ShelfLook, 
     val gap = look.gap.dp
     val room = width - Size.marginHands * 2
     val under = if (look.titles) GridTitleTop + titleLine else 0.dp
-    val largest = (height * 0.5f).coerceAtLeast(LeastLargeCover)
+    val largest = (height * 0.44f).coerceAtLeast(LeastLargeCover)
     // Squared, because the last steps are the ones that take a whole column away.
     val wanted = lerp(SmallestGridCover, largest, look.sizeFraction * look.sizeFraction) * sqrt(aspect)
     var columns = ((room + gap) / (wanted + gap)).roundToInt().coerceAtLeast(1)

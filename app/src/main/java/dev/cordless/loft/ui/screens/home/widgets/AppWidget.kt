@@ -26,7 +26,9 @@ import dev.cordless.loft.core.launch.AppRef
 import dev.cordless.loft.core.launch.InstalledApps
 import dev.cordless.loft.core.launch.LaunchPreference
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.RaisedMark
 import dev.cordless.loft.ui.components.RowItem
+import dev.cordless.loft.ui.components.Scene
 import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.text
@@ -36,7 +38,6 @@ import dev.cordless.loft.ui.screens.home.shelves.Tile
 import dev.cordless.loft.ui.screens.home.shelves.TileSize
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
-import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Space
 import dev.cordless.loft.ui.theme.SystemHues
 import dev.cordless.loft.ui.theme.asAccent
@@ -83,7 +84,7 @@ class AppWidget(
     override fun Content(tile: Tile, box: TileBox, live: Boolean) {
         val state = state(tile)
         val square = minOf(box.width, box.height)
-        if (box.size.cols == box.size.rows) return Art(tile, state, square, Radius.lg)
+        if (box.size.cols == box.size.rows) return Art(tile, state, square, 0.dp)
         val hue = tint(tile) ?: SystemHues.last()
         val words = @Composable { modifier: Modifier, align: TextAlign ->
             Column(modifier, Arrangement.Center, if (align == TextAlign.Center) Alignment.CenterHorizontally else Alignment.Start) {
@@ -93,7 +94,7 @@ class AppWidget(
                 }
             }
         }
-        Box(Modifier.fillMaxSize().paper(hue, Radius.lg)) {
+        GlazeBlock(hue) {
             if (box.size == TileSize.Wide) {
                 Row(Modifier.fillMaxSize()) {
                     Art(tile, state, square, 0.dp)
@@ -110,9 +111,7 @@ class AppWidget(
 
     @Composable
     override fun Ground(tile: Tile) {
-        val ref = tile.app
-        val hue = tint(tile) ?: SystemHues.last()
-        if (ref == null || !isHere(ref)) MarkWash(hue, icon) else StageWash(hue) { size -> AppIcon(apps, ref, StageMark, Radius.lg, size) }
+        Scene(tint(tile) ?: SystemHues.last())
     }
 
     @Composable
@@ -130,7 +129,7 @@ class AppWidget(
         )
         Box(Modifier.size(size).graphicsLayer { scaleX = scale; scaleY = scale }, Alignment.Center) {
             val ref = tile.app
-            if (ref == null || (state is WidgetState.Error && !isHere(ref))) MarkTile(icon, SystemHues.last(), size)
+            if (ref == null || (state is WidgetState.Error && !isHere(ref))) GlazeBlock(SystemHues.last()) { RaisedMark(icon, size * 0.5f, Modifier.align(Alignment.Center)) }
             else AppIcon(apps, ref, size, radius)
         }
     }

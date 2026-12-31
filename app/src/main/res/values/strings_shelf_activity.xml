@@ -8,7 +8,7 @@
     <string name="shelf_choose">Choose game</string>
     <string name="shelf_week">Last 7 days</string>
     <string name="shelf_week_about">Daily playtime over the last seven days, including today.</string>
-    <string name="shelf_week_empty">No playtime in the last 7 days</string>
+    <string name="shelf_week_empty">Nothing played this week</string>
     <string name="shelf_today">Today: %1$s</string>
     <string name="shelf_under_minute">&lt;1m</string>
     <string name="shelf_minutes">%1$dm</string>

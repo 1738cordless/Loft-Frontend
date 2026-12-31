@@ -13,8 +13,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
-import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.OnScene
+import dev.cordless.loft.ui.components.RaisedMark
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.UiText
@@ -26,27 +27,28 @@ import dev.cordless.loft.ui.shell.LocalStageInsets
 import dev.cordless.loft.ui.shell.StageCaption
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
+import dev.cordless.loft.ui.theme.OffFace
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 
 /** A live drawing of the focused setting, and one line about it on the bar in the corner. */
 @Composable
-fun SettingsStage(model: SettingsModel, modifier: Modifier) {
+fun SettingsStage(model: SettingsModel, modifier: Modifier) = OnScene(model.hue, modifier) {
     val single = LocalSingleScreen.current
     if (!single) {
-        Box(modifier) {
+        Box(Modifier.fillMaxSize()) {
             TakeTurns(
                 model.preview,
                 Modifier.fillMaxSize().padding(top = Size.statusRow, bottom = CaptionRoom)
                     .padding(horizontal = Size.marginStage * 2, vertical = Space.x4),
                 Alignment.Center, grow = 0.94f,
             ) { Drawing(it, model, compact = false) }
-            model.focused?.let { StageCaption(it) }
+            model.focused?.let { row -> OffFace { StageCaption(row) } }
         }
-        return
+        return@OnScene
     }
     Row(
-        modifier.padding(LocalStageInsets.current).padding(horizontal = if (single) Size.marginHands else Size.marginStage),
+        Modifier.fillMaxSize().padding(LocalStageInsets.current).padding(horizontal = Size.marginStage),
         Arrangement.spacedBy(Space.x6),
         Alignment.CenterVertically,
     ) {
@@ -111,6 +113,6 @@ private fun Drawing(preview: Preview, model: SettingsModel, compact: Boolean) {
 }
 
 @Composable
-private fun Mark(icon: Int) = IconPlate(icon, Loft.colors.accent, MarkSize)
+private fun Mark(icon: Int) = RaisedMark(icon, MarkSize)
 
 private val MarkSize = 96.dp

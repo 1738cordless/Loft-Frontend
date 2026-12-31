@@ -20,54 +20,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.cordless.loft.ui.components.IconPlate
+import dev.cordless.loft.ui.components.Lift
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.RaisedMark
+import dev.cordless.loft.ui.components.channel
+import dev.cordless.loft.ui.components.drawSolid
 import dev.cordless.loft.ui.components.focusTarget
 import dev.cordless.loft.ui.components.onTap
+import dev.cordless.loft.ui.components.piece
 import dev.cordless.loft.ui.components.pressScale
-import dev.cordless.loft.ui.components.puffyPanel
 import dev.cordless.loft.ui.theme.Loft
-import dev.cordless.loft.ui.theme.LoftColors
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.OnFace
 import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
-
-/** The theme's own paper with a breath of [hue] in it, and the line around it. */
-internal fun paperOf(hue: Color, colors: LoftColors) = lerp(colors.bgRaised, hue, if (colors.isLight) 0.11f else 0.2f)
-internal fun paperEdgeOf(hue: Color, colors: LoftColors) = lerp(paperOf(hue, colors), hue, 0.45f)
-
-/** A sheet of tinted paper with a clean edge and a thin lower side. */
-internal fun Modifier.paper(hue: Color, colors: LoftColors, radius: Dp, flat: Boolean = false) = drawBehind {
-    block(paperOf(hue, colors), if (flat) paperOf(hue, colors) else paperEdgeOf(hue, colors), radius, flat)
-}
-
-/** A solid block in one colour: only for what is chosen and for the one main thing to do. */
-internal fun Modifier.solidBlock(hue: Color, colors: LoftColors, radius: Dp) = drawBehind {
-    block(hue, lerp(hue, if (colors.isLight) colors.shade else Color.White, 0.18f), radius, false)
-}
-
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.block(face: Color, edge: Color, radius: Dp, flat: Boolean) {
-    val corner = CornerRadius(radius.toPx())
-    val line = Size.edge.toPx()
-    if (!flat) drawRoundRect(lerp(edge, Color.Black, 0.12f), Offset(0f, Size.rim.toPx()), size, corner)
-    drawRoundRect(face, cornerRadius = corner)
-    if (!flat) {
-        drawRoundRect(
-            edge, Offset(line / 2, line / 2), androidx.compose.ui.geometry.Size(size.width - line, size.height - line),
-            CornerRadius(corner.x - line / 2), Stroke(line),
-        )
-    }
-}
+import dev.cordless.loft.ui.theme.SystemHues
 
 internal enum class BoxLook { Paper, Solid, Quiet }
 
@@ -82,7 +58,6 @@ internal fun ChoiceBox(
     radius: Dp = Radius.lg,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val colors = Loft.colors
     val press = pressScale(focused)
     Box(
         modifier
@@ -91,13 +66,8 @@ internal fun ChoiceBox(
                 scaleX = press()
                 scaleY = scaleX
             }
-            .then(
-                when (look) {
-                    BoxLook.Paper -> Modifier.paper(hue, colors, radius)
-                    BoxLook.Solid -> Modifier.solidBlock(hue, colors, radius)
-                    BoxLook.Quiet -> Modifier.drawBehind { block(colors.surface, colors.edge, radius, false) }
-                },
-            )
+            .piece(radius, if (look == BoxLook.Quiet) Lift.Low else Lift.Tile)
+            .drawBehind { if (look == BoxLook.Solid) drawSolid(radius.toPx().coerceAtMost(size.minDimension / 2), hue) }
             .onTap(onTap = onTap),
     ) { if (look == BoxLook.Solid) OnFace { content() } else content() }
 }
@@ -110,7 +80,7 @@ internal fun MainBox(@DrawableRes icon: Int, label: String, focused: Boolean, co
         BoxLook.Solid,
     ) {
         Row(Modifier.align(Alignment.Center), Arrangement.spacedBy(Space.x3), Alignment.CenterVertically) {
-            LoftIcon(icon, size = if (compact) Size.iconMd else Space.x8, tint = Color.White)
+            RaisedMark(icon, if (compact) Size.iconMd else Space.x8)
             LoftText(label, if (compact) Loft.type.headline else Loft.type.title)
             value?.let { LoftText(it, Loft.type.body) }
         }
@@ -130,7 +100,7 @@ internal fun QuietBox(
     ) {
         if (tall && icon != null) {
             Column(Modifier.align(Alignment.Center), Arrangement.spacedBy(Space.x1), Alignment.CenterHorizontally) {
-                LoftIcon(icon, size = Size.iconMd, tint = tone)
+                IconPlate(icon, hue ?: SystemHues.last(), Space.x8)
                 LoftText(label, Loft.type.label)
             }
         } else {
@@ -165,7 +135,6 @@ internal fun BigPanel(
                 alpha = (up.value * 3).coerceIn(0f, 1f)
                 if (!reduced) translationY = (1f - up.value) * Space.x12.toPx() * 2
             }
-            .puffyPanel(Radius.lg)
             .padding(horizontal = Space.x4, vertical = if (compact) Space.x3 else Space.x4),
         content = content,
     )
@@ -193,19 +162,18 @@ private const val STEPS = 3
 /** Words in the middle of the page about how things stand, with a mark in the clear colour. */
 @Composable
 internal fun Notice(@DrawableRes icon: Int, hue: Color, words: String, modifier: Modifier, compact: Boolean) {
-    val colors = Loft.colors
     if (compact) {
         Row(modifier.fillMaxWidth(), Arrangement.spacedBy(Space.x4), Alignment.CenterVertically) {
-            LoftIcon(icon, size = Size.iconLg, tint = colors.ringFor(hue))
+            IconPlate(icon, hue, Space.x12)
             LoftText(words, Loft.type.body, Modifier.weight(1f), maxLines = 3)
         }
         return
     }
     Column(
-        modifier.fillMaxWidth().paper(hue, colors, Radius.lg, flat = true).padding(horizontal = Space.x6),
+        modifier.fillMaxWidth().channel(Radius.md).padding(horizontal = Space.x6),
         Arrangement.spacedBy(Space.x3, Alignment.CenterVertically), Alignment.CenterHorizontally,
     ) {
-        LoftIcon(icon, size = Size.iconLg, tint = colors.ringFor(hue))
+        IconPlate(icon, hue, Space.x12)
         LoftText(words, Loft.type.body, maxLines = 3, align = TextAlign.Center)
     }
 }

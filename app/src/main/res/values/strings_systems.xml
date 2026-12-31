@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="systems_no_games">No games here yet.</string>
-    <string name="systems_failed">Loft can\'t read its list of systems.</string>
+    <string name="systems_failed">Loft can\'t read its list of platforms.</string>
     <string name="systems_failed_fix">Install Loft again to put it right.</string>
 
     <plurals name="systems_games">
@@ -33,7 +33,7 @@
     <string name="systems_art_missing">Missing only</string>
     <string name="systems_art_all">All games</string>
 
-    <string name="systems_view_about">A row of large covers, a cross of systems and games, or a grid.</string>
+    <string name="systems_view_about">A row of large covers, a cross of platforms and games, or a grid.</string>
     <string name="systems_view_carousel">Carousel</string>
     <string name="systems_view_cross">Cross (XMB)</string>
     <string name="systems_view_grid">Grid</string>
@@ -55,7 +55,7 @@
     <string name="systems_sort_favourites">Favourites first</string>
 
     <string name="systems_play_on">Screen</string>
-    <string name="systems_play_on_about">Which screen games open on. Default follows your Screens setting; dual-screen systems let the emulator decide.</string>
+    <string name="systems_play_on_about">Which screen games open on. Default follows your Screens setting; dual-screen platforms let the emulator decide.</string>
     <string name="systems_play_default">Default</string>
     <string name="systems_play_ask">Ask every time</string>
     <string name="systems_play_top">Top screen</string>

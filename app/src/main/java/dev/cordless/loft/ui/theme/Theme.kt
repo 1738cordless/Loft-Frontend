@@ -45,5 +45,13 @@ fun LoftTheme(reduceMotion: Boolean, choice: ThemeChoice = ThemeChoice.Shiro, co
 fun OnFace(content: @Composable () -> Unit) {
     val theme = LocalTheme.current
     val printed = remember(theme) { theme.copy(colors = theme.colors.onFace()) }
-    CompositionLocalProvider(LocalTheme provides printed, content = content)
+    val plain = LocalPlainTheme.current ?: theme
+    CompositionLocalProvider(LocalTheme provides printed, LocalPlainTheme provides plain, content = content)
 }
+
+/** The theme's own colours again, for a piece of porcelain that lies on something coloured. */
+@Composable
+fun OffFace(content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalTheme provides (LocalPlainTheme.current ?: LocalTheme.current), LocalPlainTheme provides null, content = content)
+
+private val LocalPlainTheme = staticCompositionLocalOf<LoftThemeSpec?> { null }

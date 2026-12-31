@@ -51,14 +51,12 @@ class ClockWidget(private val status: DeviceStatus, private val openOptions: (Ti
     @Composable
     override fun Content(tile: Tile, box: TileBox, live: Boolean) {
         val type = Loft.type
-        val muted = Loft.colors.textSecondary
-        val mark = Loft.colors.ringFor(hue)
         PaperBlock(icon, hue, min(box.width, box.height) * 1.05f) {
             Box(Modifier.fillMaxSize().padding(bottom = Band)) {
                 when (box.size) {
                     TileSize.Small -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Figures(digits, box.width * 0.33f)
-                        LoftText(shortDay(), type.label, color = muted)
+                        Figures(digits, box.width * 0.29f)
+                        LoftText(shortDay(), type.label)
                     }
                     TileSize.Wide -> Row(
                         Modifier.fillMaxSize().padding(horizontal = Space.x3), Arrangement.SpaceBetween, Alignment.CenterVertically,
@@ -73,7 +71,7 @@ class ClockWidget(private val status: DeviceStatus, private val openOptions: (Ti
                     TileSize.Tall -> Column(Modifier.fillMaxSize().padding(box.padding), Arrangement.SpaceBetween) {
                         Column {
                             Figures(digits.substringBefore(':'), box.width * 0.56f)
-                            Figures(digits.substringAfter(':'), box.width * 0.56f, mark)
+                            Figures(digits.substringAfter(':'), box.width * 0.56f)
                         }
                         Column {
                             LoftText(shortDay(), type.label)
@@ -81,7 +79,7 @@ class ClockWidget(private val status: DeviceStatus, private val openOptions: (Ti
                         }
                     }
                     TileSize.Large -> Column(Modifier.fillMaxSize().padding(box.padding), Arrangement.SpaceBetween) {
-                        LoftIcon(icon, size = Space.x8, tint = mark)
+                        LoftIcon(icon, size = Space.x8, tint = Color.White)
                         Column {
                             Figures(digits, box.width * 0.33f)
                             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
@@ -132,9 +130,9 @@ class ClockWidget(private val status: DeviceStatus, private val openOptions: (Ti
             status.isCharging -> colors.success
             level <= 10 -> colors.danger
             level <= 20 -> colors.warning
-            else -> colors.ringFor(hue)
+            else -> Color.White
         }
-        val track = colors.paperEdge(hue)
+        val track = Color.White.copy(alpha = 0.34f)
         Box(
             modifier.fillMaxWidth().height(Band).drawBehind {
                 drawRect(track, alpha = 0.5f)

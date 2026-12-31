@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.ui.components.RowItem
+import dev.cordless.loft.ui.components.Scene
 import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.home.shelves.Tile
@@ -73,7 +74,7 @@ interface LoftWidget {
 
     /** What covers the whole stage behind the poster. */
     @Composable
-    fun Ground(tile: Tile) = MarkWash(tint(tile) ?: hue, icon)
+    fun Ground(tile: Tile): Unit = Scene(tint(tile) ?: hue)
 
     /** What the stage shows while the tile is focused. */
     @Composable

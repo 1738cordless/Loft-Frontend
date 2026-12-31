@@ -2,7 +2,6 @@ package dev.cordless.loft.ui.screens.update
 
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -10,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -29,15 +27,17 @@ import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.core.update.UpdateState
 import dev.cordless.loft.core.update.Updater
-import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.OnScene
 import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.get
-import dev.cordless.loft.ui.screens.setup.paper
+import dev.cordless.loft.ui.components.piece
+import dev.cordless.loft.ui.screens.home.widgets.MarkTile
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.shell.LocalStageInsets
 import dev.cordless.loft.ui.theme.Loft
+import dev.cordless.loft.ui.theme.OffFace
 import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
@@ -59,8 +59,8 @@ fun UpdateStage(updater: Updater, time: String, about: UiText?, onFirstRow: Bool
     val single = LocalSingleScreen.current
     val margin = if (single) Size.marginHands else Size.marginStage
     val sight = Sight(iconFor(state), hueFor(state), words.headline, if (single && !onFirstRow) about ?: words.detail else words.detail)
-    Row(
-        modifier.padding(LocalStageInsets.current).padding(horizontal = margin, vertical = if (single) Space.x2 else Space.x4),
+    OnScene(sight.hue, modifier) { Row(
+        Modifier.fillMaxSize().padding(LocalStageInsets.current).padding(horizontal = margin, vertical = if (single) Space.x2 else Space.x4),
         Arrangement.spacedBy(Space.x6),
     ) {
         Column(Modifier.weight(0.5f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -71,8 +71,8 @@ fun UpdateStage(updater: Updater, time: String, about: UiText?, onFirstRow: Bool
                 }
             }
         }
-        if (notes.isNotEmpty()) TakeTurns(notes, Modifier.weight(0.5f).fillMaxHeight()) { Notes(it, single) }
-    }
+        if (notes.isNotEmpty()) TakeTurns(notes, Modifier.weight(0.5f).fillMaxHeight()) { OffFace { Notes(it, single) } }
+    } }
 }
 
 private data class Sight(val icon: Int, val hue: Color, val headline: UiText, val detail: UiText)
@@ -101,9 +101,7 @@ private fun Standing(sight: Sight, single: Boolean, beside: Boolean) {
     ) {
         if (!single) {
             val side = if (beside) SmallPicture else Picture
-            Box(Modifier.padding(bottom = Space.x3).size(side).paper(sight.hue, colors, Radius.lg), Alignment.Center) {
-                LoftIcon(sight.icon, size = side * 0.5f, tint = colors.ringFor(sight.hue))
-            }
+            MarkTile(sight.icon, sight.hue, side, Modifier.padding(bottom = Space.x3))
         }
         LoftText(
             sight.headline.get(), if (single) Loft.type.headline else if (beside) Loft.type.title else Loft.type.display,
@@ -126,7 +124,7 @@ private fun Notes(notes: List<String>, single: Boolean) {
     val dot = colors.ringFor(colors.accent)
     val style = if (single) Loft.type.label else Loft.type.body
     WholeItems(
-        Modifier.fillMaxSize().paper(colors.accent, colors, Radius.lg).padding(if (single) Space.x3 else Space.x4),
+        Modifier.fillMaxSize().piece(Radius.lg).padding(if (single) Space.x3 else Space.x4),
         gap = if (single) Space.x1 else Space.x2,
     ) {
         LoftText(stringResource(R.string.update_notes), if (single) Loft.type.body else Loft.type.headline)

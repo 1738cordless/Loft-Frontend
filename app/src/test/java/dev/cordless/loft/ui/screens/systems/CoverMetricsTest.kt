@@ -13,11 +13,11 @@ import org.junit.Test
 
 /** Nothing may clip or touch an edge on any screen Loft is made for, at any size and cover shape. */
 class CoverMetricsTest {
-    /** The hands below the header: the two dual-screen shapes, then a Retroid Pocket 5. */
+    /** The inside of the tray: the two dual-screen shapes, then a Retroid Pocket 5. */
     private val areas = listOf(
-        472.dp to 411.dp - 52.dp - HandsHeader,
-        620.dp to 350.dp - 52.dp - HandsHeader,
-        731.dp to 208.dp - HandsHeader,
+        472.dp - Size.barMargin * 2 to 411.dp - Size.dockRoom,
+        620.dp - Size.barMargin * 2 to 350.dp - Size.dockRoom,
+        731.dp - Size.barMargin * 2 to 208.dp - 36.dp,
     )
     private val aspects = listOf(0.58f, 0.71f, SYSTEM_ASPECT, 0.98f, 1f, 1.38f)
     private val line = 18.dp

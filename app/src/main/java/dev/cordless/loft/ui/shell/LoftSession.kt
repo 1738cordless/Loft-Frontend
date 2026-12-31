@@ -109,6 +109,9 @@ class LoftSession(private val app: AppContainer) {
 
     fun focusContent() { dockFocused = false }
 
+    /** With two screens the dock lies by the hinge, over the tray; sharing one, it lies along the lower edge. */
+    private val towardsDock get() = if (app.roles.isDual) PadAction.Up else PadAction.Down
+
     private fun handle(event: PadEvent): PadResult {
         if (place.route(event.action) == PadAction.Swap) return if (event.isRepeat) PadResult.Quiet else swap()
         menu?.takeIf { menuOpen }?.let { return handleMenu(it, event) }
@@ -116,7 +119,7 @@ class LoftSession(private val app: AppContainer) {
 
         val result = screen.onPad(event)
         if (place == Place.Setup && result == PadResult.Ignored && event.action != PadAction.Menu) return PadResult.Quiet
-        if (place != Place.Setup && result == PadResult.Edge && event.action == PadAction.Down && !event.isRepeat) {
+        if (place != Place.Setup && result == PadResult.Edge && event.action == towardsDock && !event.isRepeat) {
             dockFocused = true
             return PadResult.Moved
         }
@@ -147,9 +150,10 @@ class LoftSession(private val app: AppContainer) {
     private fun handleDock(event: PadEvent): PadResult = when (event.action) {
         PadAction.Left, PadAction.PrevTab -> stepPlace(-1)
         PadAction.Right, PadAction.NextTab -> stepPlace(1)
-        PadAction.Up, PadAction.Open, PadAction.Back -> leaveDock(event.action, place, dockPlace, ::focusContent, ::show)
+        PadAction.Open, PadAction.Back -> leaveDock(event.action, place, dockPlace, ::focusContent, ::show)
         PadAction.Menu -> { openStartMenu(); PadResult.Opened }
-        PadAction.Down -> PadResult.Edge
+        PadAction.Up, PadAction.Down ->
+            if (event.action == towardsDock) PadResult.Edge else leaveDock(event.action, place, dockPlace, ::focusContent, ::show)
         else -> PadResult.Quiet
     }
 

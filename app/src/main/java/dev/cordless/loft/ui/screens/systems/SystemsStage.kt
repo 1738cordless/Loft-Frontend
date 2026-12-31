@@ -31,24 +31,24 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import coil3.compose.asPainter
 import dev.cordless.loft.R
-import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.data.scrape.CachedMedia
 import dev.cordless.loft.data.scrape.MediaCache
 import dev.cordless.loft.data.scrape.MediaKey
 import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.data.scrape.platformArtId
+import dev.cordless.loft.ui.components.ConsoleScene
 import dev.cordless.loft.ui.components.LoftText
-import dev.cordless.loft.ui.components.ScreenEdge
 import dev.cordless.loft.ui.components.TakeTurns
+import dev.cordless.loft.ui.components.consoleOf
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.shell.LocalStageInsets
 import dev.cordless.loft.ui.theme.Loft
@@ -69,7 +69,7 @@ internal data class Subject(val systemId: String, val gameId: String?) {
  * marquee the name is set large in its place; without a background the platform's own paper fills in.
  */
 @Composable
-internal fun SystemsStage(state: LibraryState, onPress: (PadAction) -> Unit, modifier: Modifier) {
+internal fun SystemsStage(state: LibraryState, modifier: Modifier) {
     if (state.loading != Loading.Ready) return Box(modifier)
     val now = subjectOf(state) ?: return EmptyStage(modifier)
     val subject = rested(now)
@@ -82,7 +82,6 @@ internal fun SystemsStage(state: LibraryState, onPress: (PadAction) -> Unit, mod
             Marquee(art, state, DpSize(maxWidth, maxHeight))
         }
     }
-    if (LocalSingleScreen.current) Box(modifier) { NameBar(state, ScreenEdge.TopStart, onPress, Modifier.align(Alignment.TopStart)) }
 }
 
 private fun LibraryState.lookOf(subject: Subject): ShelfLook =
@@ -176,25 +175,12 @@ private fun Ground(art: StageArt, state: LibraryState) {
     }
 }
 
-/** The platform's paper over the whole screen, with its mark printed on it larger than the screen. */
+/** The console itself, standing in the light of its own colour. */
 @Composable
 private fun Wash(art: StageArt, state: LibraryState) {
     val system = state.entry(art.subject.systemId)?.system ?: return
     val dress = state.dressOf(system)
-    val dark = art.isDark(!Loft.colors.isLight)
-    val print = painterResource(dress.mark.icon)
-    Box(
-        Modifier.fillMaxSize().drawBehind {
-            drawRect(facePaper(dress.hue, dark))
-            markPattern(print, patternInk(dress.hue, dark), seedOf(system.id))
-        },
-    )
-}
-
-/** Paper follows the theme, except under a marquee that could not be seen on it. */
-private fun StageArt.isDark(themeIsDark: Boolean): Boolean {
-    val brightness = logo?.media?.brightness ?: return themeIsDark
-    return if (themeIsDark) brightness > DARK_LOGO else brightness > PALE_LOGO
+    ConsoleScene(dress.hue, consoleOf(system.id), dress.mark.icon)
 }
 
 /** One even shade over the background, only as strong as the marquee or the name in front of it needs. */
@@ -224,21 +210,27 @@ internal fun scrimFor(hero: Float?, hasLogo: Boolean, logo: Float?): Float {
 private fun Marquee(art: StageArt, state: LibraryState, screen: DpSize) {
     val isSingle = LocalSingleScreen.current
     TakeTurns(art, Modifier.fillMaxSize().padding(LocalStageInsets.current), Alignment.Center, grow = 0.96f, contentKey = { it.subject to it.logo?.media }) { shown ->
-        BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
+        // Beside the console while that is what stands behind it, and in the middle of a picture.
+        val aside = shown.hero == null
+        BoxWithConstraints(
+            Modifier.fillMaxSize().padding(horizontal = if (aside) Size.marginStage else 0.dp), if (aside) Alignment.CenterStart else Alignment.Center,
+        ) {
             // The lower part of a single screen starts right below, so there the marquee may use what is left.
             val tall = if (isSingle) maxHeight * 0.84f else screen.height * MARQUEE_HEIGHT
             if (shown.logo != null) {
                 val context = LocalContext.current
                 val painter = remember(shown.logo) { shown.logo.image.asPainter(context) }
-                val size = marqueeSize(shown.logo.shape, DpSize(screen.width * MARQUEE_WIDTH, tall), LocalDensity.current.density)
+                val size = marqueeSize(shown.logo.shape, DpSize(screen.width * if (aside) ASIDE_WIDTH else MARQUEE_WIDTH, tall), LocalDensity.current.density)
                 // The thin lower side everything in Loft has. It also keeps a white marquee apart from a white sky.
                 Image(
                     painter, contentDescription = null, Modifier.size(size).offset(y = Size.rim), contentScale = ContentScale.Fit,
-                    alpha = LOGO_SIDE, colorFilter = ColorFilter.tint(Loft.colors.scrim),
+                    alpha = LOGO_SIDE,
+                    // A marquee that is dark itself gets a light side, or it would sink into the deep end of the scene.
+                    colorFilter = ColorFilter.tint(if (aside && (shown.logo.media.brightness ?: 1f) < DARK_LOGO) Color.White else Loft.colors.scrim),
                 )
                 Image(painter, contentDescription = nameOf(shown.subject, state), Modifier.size(size), contentScale = ContentScale.Fit)
             } else {
-                BigName(shown, state, DpSize(screen.width * NAME_WIDTH, if (isSingle) maxHeight * 0.92f else screen.height * 0.6f))
+                BigName(shown, state, aside, DpSize(screen.width * if (aside) ASIDE_WIDTH else NAME_WIDTH, if (isSingle) maxHeight * 0.92f else screen.height * 0.6f))
             }
         }
     }
@@ -252,16 +244,17 @@ internal fun marqueeSize(picture: IntSize, room: DpSize, density: Float): DpSize
 
 /** The name where a marquee would be: as large as it can be in two even lines. */
 @Composable
-private fun BigName(art: StageArt, state: LibraryState, room: DpSize) {
+private fun BigName(art: StageArt, state: LibraryState, aside: Boolean, room: DpSize) {
     val name = nameOf(art.subject, state)
     val display = Loft.type.display
     val styles = remember(display) {
         NameSizes.map { display.copy(fontSize = display.fontSize * it, lineHeight = display.lineHeight * it, lineBreak = LineBreak.Heading) }
     }
-    val hue = state.hueOf(art.subject.systemId)
-    val color = if (art.hero != null) Color.White else inkOn(facePaper(hue, art.isDark(!Loft.colors.isLight)), hue, WORD_CONTRAST)
-    val block = fittingBlock(name, room, styles, mostLines = 2)
-    LoftText(block.text, block.style, Modifier.widthIn(max = room.width), color, maxLines = block.lines, align = TextAlign.Center)
+    val block = fittingBlock(name, room, styles, mostLines = if (aside) 3 else 2)
+    LoftText(
+        block.text, block.style, Modifier.widthIn(max = room.width), Color.White, maxLines = block.lines,
+        align = if (aside) TextAlign.Start else TextAlign.Center,
+    )
 }
 
 private fun nameOf(subject: Subject, state: LibraryState): String {
@@ -296,6 +289,7 @@ private fun <T> rested(value: T): T {
 private const val MARQUEE_WIDTH = 0.6f
 private const val MARQUEE_HEIGHT = 0.45f
 private const val NAME_WIDTH = 0.7f
+private const val ASIDE_WIDTH = 0.46f
 
 /** Screen pixels for one pixel of a picture, before it looks soft. */
 private const val SHARP = 1.6f
@@ -303,9 +297,8 @@ private const val SHARP = 1.6f
 /** Steps of the display style. */
 private val NameSizes = listOf(2f, 1.7f, 1.4f, 1.15f, 0.9f, 0.7f)
 
-/** How bright a marquee is on average, below or above which it needs help to be seen. */
+/** How bright a marquee is on average, below which it needs help to be seen. */
 private const val DARK_LOGO = 0.3f
-private const val PALE_LOGO = 0.72f
 
 /** White names are large, so this keeps them readable even on a white background. */
 internal const val NAME_SCRIM = 0.48f

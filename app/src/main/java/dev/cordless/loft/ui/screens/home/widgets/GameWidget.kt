@@ -3,10 +3,8 @@ package dev.cordless.loft.ui.screens.home.widgets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import dev.cordless.loft.AppContainer
@@ -19,7 +17,6 @@ import dev.cordless.loft.ui.screens.home.LaunchMoment
 import dev.cordless.loft.ui.screens.home.shelves.GamePin
 import dev.cordless.loft.ui.screens.home.shelves.Tile
 import dev.cordless.loft.ui.screens.home.shelves.TileSize
-import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.SystemHues
 
 internal class GameWidget(private val app: AppContainer, private val moment: LaunchMoment) : LoftWidget {
@@ -51,9 +48,8 @@ internal class GameWidget(private val app: AppContainer, private val moment: Lau
     @Composable
     override fun Art(tile: Tile, size: Dp) {
         val pin = tile.game ?: return
-        val radius = blockRadius(size)
-        Box(Modifier.size(size).clip(RoundedCornerShape(radius))) {
-            LibraryPicture(pin.id, SquareArt, Modifier.fillMaxSize(), ContentScale.Crop) { GamePaper(pin.title, lookOf(tile), size, radius, titled = false) }
+        Box(Modifier.size(size)) {
+            LibraryPicture(pin.id, SquareArt, Modifier.fillMaxSize(), ContentScale.Crop) { GamePaper(pin.title, lookOf(tile), size, titled = false) }
         }
     }
 
@@ -65,7 +61,7 @@ internal class GameWidget(private val app: AppContainer, private val moment: Lau
             box.size.cols > box.size.rows -> WideArt
             else -> TallArt
         }
-        GameBlock(pin.id, pin.title, lookOf(tile), kinds, minOf(box.width, box.height), Radius.md, Modifier.fillMaxSize().artEdge(Radius.md))
+        GameBlock(pin.id, pin.title, lookOf(tile), kinds, minOf(box.width, box.height), Modifier.fillMaxSize())
     }
 
     @Composable

@@ -18,7 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import dev.cordless.loft.core.settings.GlyphStyle
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Size
@@ -103,18 +103,30 @@ fun Glyph(button: PadButton, modifier: Modifier = Modifier, color: Color = Loft.
     }
 }
 
+/** A shoulder button as the little key it is, sitting on the corner of whatever it switches. */
+@Composable
+fun KeyCap(button: PadButton, modifier: Modifier = Modifier) {
+    val isNintendo = LocalGlyphStyle.current == GlyphStyle.Nintendo
+    val letters = if (button == PadButton.L1) (if (isNintendo) "L" else "LB") else (if (isNintendo) "R" else "RB")
+    Box(modifier.piece(CapRadius, Lift.Low).defaultMinSize(minWidth = Space.x6).padding(horizontal = Space.x1 + Size.lip, vertical = Size.lip), Alignment.Center) {
+        LoftText(letters, Loft.type.caption, color = Loft.colors.textSecondary)
+    }
+}
+
+private val CapRadius = 6.dp
+
 /** A glyph and one verb. */
 data class Hint(val button: PadButton, val verb: UiText, val onTap: (() -> Unit)? = null)
 
 @Composable
-fun HintRow(hints: List<Hint>, modifier: Modifier = Modifier, isTight: Boolean = false, margin: Dp = Size.marginStage) {
+fun HintRow(hints: List<Hint>, modifier: Modifier = Modifier, isTight: Boolean = false) {
     if (hints.isEmpty()) return
     // Screens list the most useful first; on screen the buttons always stand in the same order.
     var shown = hints.take(3).sortedBy { it.button }.map { it to it.verb.get() }
     // On a narrow screen a hint is left out rather than cut short.
     while (isTight && shown.size > 1 && shown.sumOf { HINT_ALONE + it.second.length } > TIGHT_ROOM) shown = shown.dropLast(1)
     Row(
-        modifier.edgeBar(ScreenEdge.BottomEnd).height(Size.hintRow).padding(start = Space.x4, end = margin),
+        modifier.edgeBar(ScreenEdge.BottomEnd).height(Size.bar).padding(start = Space.x3, end = Space.x4),
         Arrangement.spacedBy(Space.x4), Alignment.CenterVertically,
     ) {
         shown.forEach { (hint, verb) ->

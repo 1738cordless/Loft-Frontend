@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -36,6 +37,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Size
@@ -79,7 +81,7 @@ private class Cursor {
     private var inset = 0f
     private var ring = Color.Unspecified to Color.Unspecified
     private var wantedRing = ring
-    var keyline = Color.Unspecified
+    var glow = 0f
     private var alpha = 0f
     private var angle = 0f
 
@@ -155,13 +157,24 @@ private class Cursor {
         picture
         if (alpha <= 0f || target.isEmpty) return
         val stroke = Size.focusStroke.toPx()
-        val gap = Size.focusGap.toPx() + stroke / 2
+        val gap = stroke / 2 - Size.focusBite.toPx()
         val rect = motion.rectFor(target).inflate(gap)
         val corner = CornerRadius((motion.radiusFor(radius * scale) + gap).coerceAtMost(rect.minDimension / 2))
         val brush = sweep(rect)
-        // A solid line on both sides, so the outline stays crisp on art of any colour.
-        drawRoundRect(keyline, rect.topLeft, rect.size, corner, Stroke(stroke + Size.focusGap.toPx() * 2), alpha)
+        val outer = rect.inflate(stroke / 2)
+        with(SoftShadow) {
+            // A little of its own light falls on what is around it, never on the thing it holds.
+            val light = lerp(ring.first, ring.second, 0.5f)
+            softShadow(outer, corner.x + stroke / 2, GLOW.toPx(), light, alpha * glow, hollow = true)
+        }
         drawRoundRect(brush, rect.topLeft, rect.size, corner, alpha, Stroke(stroke))
+        // The same thin light on its upper side that every piece has.
+        val line = Size.hairline.toPx()
+        val lit = outer.deflate(line / 2)
+        drawRoundRect(
+            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0f)), lit.top, lit.top + lit.height * 0.3f),
+            lit.topLeft, lit.size, CornerRadius(corner.x + stroke / 2 - line / 2), alpha, Stroke(line),
+        )
     }
 
     private fun sweep(rect: Rect): ShaderBrush {
@@ -175,6 +188,7 @@ private class Cursor {
     }
 
     private companion object {
+        val GLOW = 9.dp
         const val SEEN = 0.05f
         const val FADE_IN = 0.09f
         const val FADE_OUT = 0.12f
@@ -192,10 +206,10 @@ fun CursorHost(modifier: Modifier = Modifier, content: @Composable BoxScope.() -
     val cursor = remember { Cursor() }
     val reduced = Loft.reduceMotion
     val padInUse = LocalPadInUse.current
-    val keyline = Loft.colors.bgRaised
+    val glow = if (Loft.colors.isLight) 0.5f else 0.75f
     SideEffect {
         cursor.reduced = reduced
-        cursor.keyline = keyline
+        cursor.glow = glow
     }
     LaunchedEffect(padInUse) { cursor.wanted = padInUse }
     LaunchedEffect(cursor) {
@@ -244,7 +258,7 @@ fun AnimatedVisibilityScope.CursorFollows(content: @Composable () -> Unit) {
 @Composable
 fun Modifier.focusTarget(focused: Boolean, radius: Dp, scale: Float = Motion.FOCUS_SCALE, hue: Color? = null, snug: Boolean = false): Modifier {
     val cursor = LocalCursor.current ?: return this
-    val insetPx = if (snug) with(LocalDensity.current) { (Size.focusGap + Size.focusStroke / 2).toPx() } else 0f
+    val insetPx = if (snug) with(LocalDensity.current) { Size.focusReach.toPx() } else 0f
     val radiusPx = with(LocalDensity.current) { radius.toPx() } - insetPx
     val colors = Loft.colors
     val color = if (hue == colors.danger) colors.danger to colors.danger else colors.outlineNear to colors.outlineFar

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -26,10 +25,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
-import dev.cordless.loft.ui.components.LoftIcon
+import dev.cordless.loft.ui.components.Bundled
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.OnScene
+import dev.cordless.loft.ui.components.RaisedMark
 import dev.cordless.loft.ui.components.TakeTurns
+import dev.cordless.loft.ui.components.Well
+import dev.cordless.loft.ui.components.consoleOf
 import dev.cordless.loft.ui.components.get
+import dev.cordless.loft.ui.components.piece
+import dev.cordless.loft.ui.components.tileFrame
+import dev.cordless.loft.ui.screens.home.widgets.MarkTile
 import dev.cordless.loft.ui.screens.systems.icon
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.shell.LocalStageInsets
@@ -44,7 +50,7 @@ import java.text.NumberFormat
 /** The stage: the wordmark, then what the focused box means, then the platforms as they arrive. */
 @Composable
 internal fun SetupStage(screen: SetupScreen, modifier: Modifier) {
-    TakeTurns(screen.sight, modifier, Alignment.Center, contentKey = { it.page.scene }) { sight ->
+    OnScene(screen.tint ?: Loft.colors.accent, modifier) { TakeTurns(screen.sight, Modifier.fillMaxSize(), Alignment.Center, contentKey = { it.page.scene }) { sight ->
         when (sight.page.scene) {
             Scene.Wordmark -> WelcomeStage(plays = screen.isNew) { screen.isNew = false }
             Scene.Arriving -> remember { screen.show }?.let { Arriving(it) }
@@ -60,7 +66,7 @@ internal fun SetupStage(screen: SetupScreen, modifier: Modifier) {
             }
             Scene.Help -> Help(screen, sight)
         }
-    }
+    } }
 }
 
 private enum class Scene { Wordmark, Help, Arriving, Library, FolderNames }
@@ -99,9 +105,7 @@ private fun Help(screen: SetupScreen, sight: SetupSight) = StageRoom {
             Modifier.fillMaxSize(), Arrangement.spacedBy(Space.x2, Alignment.CenterVertically), Alignment.CenterHorizontally,
         ) {
             if (!single) {
-                Box(Modifier.padding(bottom = Space.x4).size(Picture).paper(hue, colors, Radius.lg), Alignment.Center) {
-                    LoftIcon(item.icon ?: R.drawable.ic_folder, size = Picture * 0.5f, tint = colors.ringFor(hue))
-                }
+                MarkTile(item.icon ?: R.drawable.ic_folder, hue, Picture, Modifier.padding(bottom = Space.x4))
             }
             // On a single screen the box right below already says its name.
             if (!single) LoftText(item.label.get(), Loft.type.display, align = TextAlign.Center, maxLines = 2)
@@ -159,7 +163,7 @@ private fun SystemGrid(systems: List<FoundSystem>, slots: Int, showGames: Boolea
 private const val SLOT = 0.55f
 private fun radiusFor(side: Dp) = if (side < Size.feature) Radius.sm else Radius.lg
 
-/** A platform on its own tinted paper: a large mark in its colour, its short name, and how many games. */
+/** A platform as the tile it will be on its shelf, with how many games there are once that is known. */
 @Composable
 private fun SystemSquare(system: FoundSystem, side: Dp, showGames: Boolean, arrives: Boolean) {
     val colors = Loft.colors
@@ -168,7 +172,7 @@ private fun SystemSquare(system: FoundSystem, side: Dp, showGames: Boolean, arri
     val landed = remember { Animatable(if (arrives) 0f else 1f) }
     LaunchedEffect(Unit) { if (landed.value < 1f) landed.animateTo(1f, if (reduced) Motion.fast() else Motion.land()) }
     val isSmall = side < Size.feature
-    Column(
+    Box(
         Modifier
             .size(side)
             .graphicsLayer {
@@ -176,18 +180,22 @@ private fun SystemSquare(system: FoundSystem, side: Dp, showGames: Boolean, arri
                 alpha = (p * 4).coerceIn(0f, 1f)
                 if (!reduced) translationY = (p - 1f) * Space.x12.toPx()
             }
-            .paper(hue, colors, radiusFor(side)),
-        Arrangement.Center, Alignment.CenterHorizontally,
+            .piece(radiusFor(side)),
     ) {
-        LoftIcon(system.mark.icon, size = side * if (showGames) 0.34f else 0.42f, tint = colors.ringFor(hue))
-        if (side >= SmallestWithName) {
-            LoftText(system.shortName, if (isSmall) Loft.type.caption else Loft.type.headline, Modifier.padding(horizontal = Space.x1))
-        }
-        if (showGames && side >= SmallestWithName) {
-            LoftText(
-                remember(system.games) { NumberFormat.getIntegerInstance().format(system.games) },
-                if (isSmall) Loft.type.caption else Loft.type.body, color = colors.textSecondary,
-            )
+        Well(radiusFor(side), tileFrame(side), hue) {
+            val console = consoleOf(system.id)
+            val named = side >= SmallestWithName && (showGames || console == null)
+            Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
+                if (console != null) Bundled(console.tile, Modifier.size(side * if (named) 0.62f else 0.86f))
+                else RaisedMark(system.mark.icon, side * 0.42f, Modifier.padding(bottom = Space.x1))
+                if (named) {
+                    LoftText(
+                        if (console == null && !showGames) system.shortName
+                        else remember(system.games) { NumberFormat.getIntegerInstance().format(system.games) },
+                        if (isSmall) Loft.type.caption else Loft.type.headline, Modifier.padding(horizontal = Space.x1),
+                    )
+                }
+            }
         }
     }
 }

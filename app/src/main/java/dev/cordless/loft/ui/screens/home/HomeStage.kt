@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,7 +25,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -38,10 +38,12 @@ import dev.cordless.loft.core.device.DeviceStatus
 import dev.cordless.loft.core.launch.InstalledApp
 import dev.cordless.loft.core.launch.InstalledApps
 import dev.cordless.loft.data.catalog.Game
+import dev.cordless.loft.ui.components.Lift
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.Scene
 import dev.cordless.loft.ui.components.TakeTurns
-import dev.cordless.loft.ui.components.lifted
-import dev.cordless.loft.ui.components.puffy
+import dev.cordless.loft.ui.components.Well
+import dev.cordless.loft.ui.components.piece
 import dev.cordless.loft.ui.screens.home.shelves.Tile
 import dev.cordless.loft.ui.screens.home.shelves.TileSize
 import dev.cordless.loft.ui.screens.home.widgets.AppIcon
@@ -55,10 +57,7 @@ import dev.cordless.loft.ui.screens.home.widgets.LoftWidget
 import dev.cordless.loft.ui.screens.home.widgets.Poster
 import dev.cordless.loft.ui.screens.home.widgets.StageArea
 import dev.cordless.loft.ui.screens.home.widgets.TileBox
-import dev.cordless.loft.ui.screens.home.widgets.StageMark
-import dev.cordless.loft.ui.screens.home.widgets.StageWash
 import dev.cordless.loft.ui.screens.home.widgets.hueOf
-import dev.cordless.loft.ui.screens.home.widgets.stageGround
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
@@ -110,7 +109,7 @@ internal fun <T : Any> StageLayers(shown: T?, key: (T) -> Any, modifier: Modifie
     val reduced = Loft.reduceMotion
     Box(modifier.fillMaxSize()) {
         AnimatedContent(
-            shown, Modifier.fillMaxSize().stageGround(),
+            shown, Modifier.fillMaxSize().clipToBounds(),
             transitionSpec = {
                 val time = if (reduced) Motion.FAST else Motion.SLOW
                 // The old one stays whole underneath until the new one covers it.
@@ -153,10 +152,11 @@ internal fun HomeStage(subject: Subject?, arriving: Tile?, widgets: HomeWidgets,
         ground = { shown ->
             when (shown) {
                 is Subject.OnShelf -> widgets.of(shown.tile).Ground(shown.tile)
-                is Subject.NewWidget -> StageWash(shown.widget.hue)
-                is Subject.NewApp -> StageWash(apps.hueOf(shown.app.ref)) { size -> AppIcon(apps, shown.app.ref, StageMark, Radius.lg, size) }
+                is Subject.NewWidget -> Scene(shown.widget.hue)
+                is Subject.NewApp -> Scene(apps.hueOf(shown.app.ref))
                 is Subject.NewGame -> GameGround(shown.game.id, shown.look)
-                else -> Unit
+                Subject.EmptySpace -> Scene(Loft.colors.accent, at = 0.5f)
+                is Subject.AddTo, Subject.NoApps -> Scene(Loft.colors.accent)
             }
         },
         poster = { shown ->
@@ -207,10 +207,10 @@ private fun WidgetPreview(widget: LoftWidget) {
     StageArea {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.weight(1f)) { LiveTile(widget, previewTile(widget, widget.firstSize), widget.firstSize) }
-            LoftText(name, Loft.type.display, Modifier.padding(top = Space.x3))
+            LoftText(name, Loft.type.display, Modifier.padding(top = Space.x3), Color.White)
             LoftText(
                 about, Loft.type.body, Modifier.padding(top = Space.x1).widthIn(max = 420.dp),
-                Loft.colors.textSecondary, maxLines = 2, align = TextAlign.Center,
+                Color.White, maxLines = 2, align = TextAlign.Center,
             )
         }
     }
@@ -235,16 +235,14 @@ private fun LiveTile(widget: LoftWidget, tile: Tile, size: TileSize) = BoxWithCo
     Box(
         Modifier
             .size(width, height)
-            .lifted(Radius.lg)
-            .puffy(Loft.colors.bgRaised, Loft.colors, Radius.lg)
-            .clip(RoundedCornerShape(Radius.lg)),
+            .piece(Radius.lg, Lift.Float),
     ) {
-        TakeTurns(size, Modifier.fillMaxSize()) { now ->
-            val box = TileBox(now, span(now.cols), span(now.rows), isCompact = false)
+        Well(Radius.lg, Size.frame) { TakeTurns(size, Modifier.fillMaxSize()) { now ->
+            val box = TileBox(now, span(now.cols) - Size.frame * 2, span(now.rows) - Size.frame * 2, isCompact = false)
             Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).size(box.width, box.height)) {
                 widget.Content(tile.copy(size = now), box, live = false)
             }
-        }
+        } }
     }
 }
 

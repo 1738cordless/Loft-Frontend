@@ -276,7 +276,7 @@ private fun StandingTile(
         ) { size ->
             // Laid out at its final size from the start: the tile's edges move, its content never stretches.
             val room = metrics.size(size)
-            val box = TileBox(size, room.width.dp, room.height.dp, metrics.isCompact)
+            val box = TileBox(size, room.width.dp - Size.frame * 2, room.height.dp - Size.frame * 2, metrics.isCompact)
             Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).size(box.width, box.height)) {
                 if (tile == null) AddTile(box, focused) else actions.content(tile, box, isLive)
             }

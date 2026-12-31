@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadAction
@@ -18,6 +18,7 @@ import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.shell.LoftScreen
+import dev.cordless.loft.ui.shell.Nameplate
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Space
 
@@ -32,6 +33,8 @@ class SettingsScreen(private val app: AppContainer) : LoftScreen {
         model.sections.focusOn(Section.Art.name)
         model.open(Section.Art)
     }
+
+    override val nameplate = Nameplate(text(R.string.place_settings))
 
     override val hints: List<Hint>
         get() = if (model.editingKey) emptyList() else listOfNotNull(

@@ -26,6 +26,7 @@ import dev.cordless.loft.R
 import dev.cordless.loft.ui.components.BoxBlock
 import dev.cordless.loft.ui.components.BoxHues
 import dev.cordless.loft.ui.components.FocusArea
+import dev.cordless.loft.ui.components.Lift
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.puffyPanel
@@ -59,7 +60,7 @@ private fun Key(key: PadKey, focused: Boolean, modifier: Modifier, onTap: () -> 
         PadKey.Delete -> BoxHues.Files
         PadKey.Done -> BoxHues.Play
     }
-    BoxBlock(focused, hue, onTap, modifier.height(KeyHeight), solid = key == PadKey.Done, radius = Radius.sm, crate = false) {
+    BoxBlock(focused, hue, onTap, modifier.height(KeyHeight), solid = key == PadKey.Done, radius = Radius.sm, lift = Lift.Low) {
         when (key) {
             is PadKey.Letter -> LoftText(key.char.uppercase(), Loft.type.headline, Modifier.align(Alignment.Center))
             is PadKey.Space -> LoftText(stringResource(R.string.key_space), Loft.type.label, Modifier.align(Alignment.Center))

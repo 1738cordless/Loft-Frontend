@@ -1,7 +1,6 @@
 package dev.cordless.loft.ui.screens.setup
 
 import android.text.format.Formatter
-import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,9 +45,9 @@ import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.get
+import dev.cordless.loft.ui.components.piece
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.theme.Loft
-import dev.cordless.loft.ui.theme.LoftColors
 import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
@@ -152,7 +151,7 @@ private class Page(val screen: SetupScreen, val sight: SetupSight, val focused: 
         Row(modifier.fillMaxWidth(), Arrangement.spacedBy(Gap)) {
             Parts.forEach { (icon, label, hue) ->
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().paper(SystemHues[hue], colors, Radius.lg, flat = true),
+                    Modifier.weight(1f).fillMaxHeight().piece(Radius.md),
                     Arrangement.spacedBy(Space.x3, Alignment.CenterVertically), Alignment.CenterHorizontally,
                 ) {
                     LoftIcon(icon, size = Size.iconLg, tint = colors.ringFor(SystemHues[hue]))
@@ -266,7 +265,7 @@ private class Page(val screen: SetupScreen, val sight: SetupSight, val focused: 
     private fun Summary(modifier: Modifier) {
         val colors = Loft.colors
         Column(
-            modifier.fillMaxWidth().paper(SystemHues[0], colors, Radius.lg, flat = true),
+            modifier.fillMaxWidth().piece(Radius.md),
             Arrangement.Center, Alignment.CenterHorizontally,
         ) {
             LoftText(total, Loft.type.display.copy(fontSize = Figure, lineHeight = Figure))

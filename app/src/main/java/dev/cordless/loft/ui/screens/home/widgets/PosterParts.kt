@@ -4,7 +4,6 @@ import android.text.format.DateFormat
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -12,34 +11,25 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.lerp
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -49,13 +39,16 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.core.device.DeviceStatus
 import dev.cordless.loft.data.scrape.MediaKind
+import dev.cordless.loft.ui.components.ConsoleScene
 import dev.cordless.loft.ui.components.LibraryPicture
-import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.subjectX
+import dev.cordless.loft.ui.components.SUBJECT_Y
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.shell.LocalStageInsets
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
+import dev.cordless.loft.ui.theme.OnFace
 import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
@@ -63,14 +56,8 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private const val WASH_LIGHT = 0.2f
-private const val WASH_DARK = 0.24f
-private const val BLOCK_ALPHA = 0.13f
-private const val FAINT_MARK = 0.12f
-
-/** How large the one thing on the stage is, with a screen of its own and when it shares one. */
-internal val StageMark = 176.dp
-private val StageMarkSingle = 72.dp
+/** The size app icons are read at for the stage. */
+internal val StageMark = 200.dp
 
 /** The part of the stage that is clear of the status row and the hints. */
 @Composable
@@ -79,65 +66,6 @@ fun StageArea(content: @Composable () -> Unit) {
         Modifier.fillMaxSize().padding(LocalStageInsets.current).padding(horizontal = Size.marginStage),
         Alignment.Center,
     ) { content() }
-}
-
-/** On a shared screen the ground of the stage melts into the backdrop instead of ending in a line. */
-@Composable
-internal fun Modifier.stageGround(): Modifier {
-    if (!LocalSingleScreen.current) return clipToBounds()
-    return clipToBounds().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-        drawContent()
-        drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), size.height * 0.55f, size.height), blendMode = BlendMode.DstIn)
-    }
-}
-
-/** Where the large faint blocks lie: the middle as a share of the stage, and the side as a share of its height. */
-private class Lying(val x: Float, val y: Float, val side: Float)
-
-private val Blocks = listOf(
-    Lying(0.88f, 0.24f, 0.92f), Lying(0.09f, 0.86f, 0.74f), Lying(0.17f, 0.24f, 0.3f), Lying(0.72f, 0.93f, 0.26f), Lying(0.36f, 0.02f, 0.2f),
-)
-
-/**
- * The ground behind something without wide art: its own colour over the whole screen, with a few very
- * large blocks lying on it and its [mark] faintly on two of them.
- */
-@Composable
-internal fun StageWash(hue: Color, mark: (@Composable (Dp) -> Unit)? = null) {
-    val colors = Loft.colors
-    val wash = lerp(if (colors.isLight) colors.skyFar else colors.skyNear, hue, if (colors.isLight) WASH_LIGHT else WASH_DARK)
-    BoxWithConstraints(
-        Modifier.fillMaxSize().drawBehind {
-            drawRect(wash)
-            Blocks.forEach { block ->
-                val side = block.side * size.height
-                val middle = Offset(block.x * size.width, block.y * size.height)
-                rotate(LEAN, middle) {
-                    drawRoundRect(
-                        hue, Offset(middle.x - side / 2, middle.y - side / 2), androidx.compose.ui.geometry.Size(side, side),
-                        CornerRadius(side * 0.12f), alpha = BLOCK_ALPHA,
-                    )
-                }
-            }
-        },
-    ) {
-        if (mark == null) return@BoxWithConstraints
-        Blocks.take(2).forEach { block ->
-            val side = maxHeight * block.side * 0.56f
-            Box(
-                Modifier.offset(maxWidth * block.x - side / 2, maxHeight * block.y - side / 2).requiredSize(side)
-                    .graphicsLayer { rotationZ = LEAN; alpha = FAINT_MARK },
-                Alignment.Center,
-            ) { mark(side) }
-        }
-    }
-}
-
-/** The same with one of Loft's own marks. */
-@Composable
-internal fun MarkWash(hue: Color, @DrawableRes icon: Int) {
-    val tint = Loft.colors.ringFor(hue)
-    StageWash(hue) { size -> LoftIcon(icon, size = size, tint = tint) }
 }
 
 /** 0 at rest and 1 once a launch has filled the screen. It goes back by itself. */
@@ -177,77 +105,65 @@ internal fun StageName(text: String, room: Dp, modifier: Modifier = Modifier, co
 
 private val NameSizes = listOf(60, 52, 44, 36, 30)
 
-/**
- * The poster of anything that is not a game: its mark, large, and its name. With a stage of its own it
- * stands centred; sharing one screen, the mark sits beside the name because there is only a strip of height.
- * Opening it lets a block in its colour grow out of the mark until it fills the screen.
- */
+/** What a poster says, on its deep side: a name and at most one line, in white. */
 @Composable
-internal fun Poster(title: String, line: String?, hue: Color, launching: Boolean = false, art: @Composable (size: Dp) -> Unit) {
-    val single = LocalSingleScreen.current
-    val growth = launchGrowth(launching)
-    val face = hue.asWordFace()
-    val whole = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    var mark by remember { mutableStateOf(Rect.Zero) }
-    val side = if (single) StageMarkSingle else StageMark
-    val picture = @Composable {
-        Box(
-            Modifier.onGloballyPositioned { at -> whole[0]?.takeIf { it.isAttached }?.let { mark = it.localBoundingBoxOf(at, clipBounds = false) } },
-        ) {
-            Box(Modifier.graphicsLayer { val s = 1f + 0.18f * growth(); scaleX = s; scaleY = s }) { art(side) }
-        }
-    }
-    val fading = Modifier.graphicsLayer { alpha = (1f - growth() * 2f).coerceAtLeast(0f) }
-    Box(
-        Modifier.fillMaxSize().onGloballyPositioned { whole[0] = it }.drawBehind {
-            val p = growth()
-            if (p <= 0f || mark.isEmpty) return@drawBehind
-            val now = lerp(mark, Rect(Offset.Zero, size), p)
-            drawRoundRect(face, now.topLeft, now.size, CornerRadius(Radius.lg.toPx() * (1f - p)))
-        },
-    ) {
-        StageArea {
-            BoxWithConstraints(contentAlignment = Alignment.Center) {
-                if (single) {
-                    val room = maxWidth - side - Space.x6
-                    Row(horizontalArrangement = Arrangement.spacedBy(Space.x6), verticalAlignment = Alignment.CenterVertically) {
-                        picture()
-                        Column(fading) {
-                            StageName(title, room, largest = 36, lines = if (line == null) 2 else 1, align = TextAlign.Start)
-                            line?.let { LoftText(it, Loft.type.body, color = Loft.colors.textSecondary) }
-                        }
-                    }
-                } else {
-                    val room = maxWidth
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        picture()
-                        Column(fading.padding(top = Space.x4), horizontalAlignment = Alignment.CenterHorizontally) {
-                            StageName(title, room, largest = 44, lines = 1)
-                            line?.let {
-                                LoftText(
-                                    it, Loft.type.body, Modifier.padding(top = Space.x1).widthIn(max = LineWidth),
-                                    Loft.colors.textSecondary, maxLines = 2, align = TextAlign.Center,
-                                )
-                            }
-                        }
-                    }
-                }
+internal fun PosterWords(title: String, line: String?, modifier: Modifier = Modifier) = OnFace {
+    StageArea {
+        BoxWithConstraints(Modifier.fillMaxSize(), Alignment.CenterStart) {
+            val single = LocalSingleScreen.current
+            val room = maxWidth * WORDS_WIDE
+            Column(modifier) {
+                StageName(title, room, largest = if (single) 36 else 60, lines = if (single) 2 else 3, align = TextAlign.Start)
+                line?.let { LoftText(it, if (single) Loft.type.body else Loft.type.headline, Modifier.padding(top = Space.x2).widthIn(max = room), maxLines = 3) }
             }
         }
     }
 }
 
-private val LineWidth = 440.dp
+private const val WORDS_WIDE = 0.5f
 
-/** A poster whose mark is one of Loft's icons. */
+/**
+ * The poster of anything that is not a game: its name on the deep side of the scene and its picture
+ * standing in the light. Opening it lets the scene's colour grow out of the picture until it fills the screen.
+ */
 @Composable
-internal fun IconPoster(@DrawableRes icon: Int, title: String, line: String, hue: Color = Loft.colors.accent) =
-    Poster(title, line, hue) { size -> MarkTile(icon, hue, size) }
+internal fun Poster(title: String, line: String?, hue: Color, launching: Boolean = false, framed: Boolean = true, art: @Composable (size: Dp) -> Unit) {
+    val growth = launchGrowth(launching)
+    val face = hue.asWordFace()
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val side = minOf(maxHeight * 0.58f, StageMark)
+        val left = maxWidth * subjectX - side / 2
+        val top = maxHeight * SUBJECT_Y - side / 2
+        Box(
+            Modifier.fillMaxSize().drawBehind {
+                val p = growth()
+                if (p <= 0f) return@drawBehind
+                val mark = Rect(Offset(left.toPx(), top.toPx()), androidx.compose.ui.geometry.Size(side.toPx(), side.toPx()))
+                val now = lerp(mark, Rect(Offset.Zero, size), p)
+                drawRoundRect(face, now.topLeft, now.size, CornerRadius(Radius.lg.toPx() * (1f - p)))
+            },
+        )
+        Box(
+            Modifier.offset(left, top).size(side).graphicsLayer {
+                val s = 1f + 0.18f * growth()
+                scaleX = s
+                scaleY = s
+                rotationZ = LEAN / 2 * (1f - growth())
+            },
+        ) { if (framed) FramedArt(side) { art(it) } else art(side) }
+        PosterWords(title, line, Modifier.graphicsLayer { alpha = (1f - growth() * 2f).coerceAtLeast(0f) })
+    }
+}
 
-/** The ground of a game: its wide art over the whole screen, or a wash in the colour of its platform. */
+/** A poster whose picture is one of Loft's marks. */
+@Composable
+internal fun IconPoster(@DrawableRes icon: Int, title: String, line: String?, hue: Color = Loft.colors.accent) =
+    Poster(title, line, hue, framed = false) { size -> MarkTile(icon, hue, size) }
+
+/** The ground of a game: its wide art over the whole screen, or the console it was made for. */
 @Composable
 internal fun GameGround(id: String, look: GameLook, launching: Boolean = false) {
-    if (artOf(id, HeroOnly) == null) return MarkWash(look.hue, look.icon)
+    if (artOf(id, HeroOnly) == null) return ConsoleScene(look.hue, look.console, look.icon)
     val growth = launchGrowth(launching)
     val named = artOf(id, LogoOnly) == null
     val wash = Loft.colors.paper(look.hue)
@@ -274,22 +190,27 @@ private const val SHADE_LOGO = 0.16f
 @Composable
 internal fun GamePoster(id: String, title: String, launching: Boolean = false, note: String? = null) {
     val growth = launchGrowth(launching)
-    val onArt = artOf(id, HeroOnly) != null
-    StageArea {
+    // Beside the console while there is no picture behind it, and in the middle of one that there is.
+    if (artOf(id, HeroOnly) == null && artOf(id, LogoOnly) == null) {
+        return PosterWords(title, note, Modifier.graphicsLayer { val s = 1f + 0.08f * growth(); scaleX = s; scaleY = s })
+    }
+    val aside = artOf(id, HeroOnly) == null
+    OnFace { StageArea {
         BoxWithConstraints(
-            Modifier.graphicsLayer { val s = 1f + 0.14f * growth(); scaleX = s; scaleY = s }, contentAlignment = Alignment.Center,
+            Modifier.fillMaxSize().graphicsLayer { val s = 1f + 0.14f * growth(); scaleX = s; scaleY = s },
+            contentAlignment = if (aside) Alignment.CenterStart else Alignment.Center,
         ) {
             val room = maxWidth
             val name = @Composable {
-                StageName(title, room * 0.86f, color = if (onArt) Color.White else Loft.colors.textPrimary, largest = if (LocalSingleScreen.current) 36 else 60)
+                StageName(title, room * 0.86f, largest = if (LocalSingleScreen.current) 36 else 60)
             }
-            val size = DpSize(maxWidth * 0.58f, maxHeight * 0.62f)
+            val size = DpSize(maxWidth * if (aside) 0.46f else 0.58f, maxHeight * 0.62f)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 if (artOf(id, LogoOnly) == null) name() else LibraryPicture(id, LogoOnly, Modifier.size(size))
-                note?.let { LoftText(it, Loft.type.body, Modifier.padding(top = Space.x2), if (onArt) Color.White else Loft.colors.textSecondary) }
+                note?.let { LoftText(it, Loft.type.body, Modifier.padding(top = Space.x2)) }
             }
         }
-    }
+    } }
 }
 
 /** The time, as large as the screen likes it, and the day. For a space with nothing in it yet. */
@@ -300,7 +221,7 @@ internal fun ClockPoster(status: DeviceStatus, line: String? = null) {
     val figures = with(LocalDensity.current) { (if (single) 64.dp else 148.dp).toSp() }
     val face = type.display.copy(fontSize = figures, lineHeight = figures * 0.9f)
     val half = status.time.substringAfter(' ', "")
-    StageArea {
+    OnFace { StageArea {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Row {
                 LoftText(status.time.substringBefore(' '), face, Modifier.alignByBaseline())
@@ -309,7 +230,7 @@ internal fun ClockPoster(status: DeviceStatus, line: String? = null) {
             LoftText(longDate(status), if (single) type.body else type.display, color = Loft.colors.textSecondary)
             line?.let { LoftText(it, type.body, Modifier.padding(top = Space.x2), Loft.colors.textSecondary) }
         }
-    }
+    } }
 }
 
 /** "Wednesday, December 30", in the order the player's language has it. */

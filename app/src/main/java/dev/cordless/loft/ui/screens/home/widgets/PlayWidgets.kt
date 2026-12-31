@@ -14,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -28,13 +27,14 @@ import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.RowItem
+import dev.cordless.loft.ui.components.Scene
 import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.home.shelves.Tile
 import dev.cordless.loft.ui.screens.home.shelves.TileSize
 import dev.cordless.loft.ui.theme.Loft
+import dev.cordless.loft.ui.theme.OnFace
 import dev.cordless.loft.ui.theme.Radius
-import dev.cordless.loft.ui.theme.Shapes
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 import dev.cordless.loft.ui.theme.SystemHues
@@ -118,10 +118,10 @@ internal abstract class PlayWidget(
         val list = games.orEmpty()
         val first = list.firstOrNull() ?: return
         if (direct) return JumpBackIn(first, box)
-        Box(Modifier.fillMaxSize().artEdge(Radius.lg)) {
+        Box(Modifier.fillMaxSize()) {
             Mosaic(mosaic(box.size.cols, box.size.rows, list.size)) { index, side ->
                 val game = list[index]
-                GameBlock(game.id, game.title, lookOf(game), SquareArt, side, Radius.sm, Modifier.fillMaxSize())
+                GameBlock(game.id, game.title, lookOf(game), SquareArt, side, Modifier.fillMaxSize())
             }
             CornerMark(icon, Alignment.TopStart, hue.asWordFace(), Size.iconSm)
         }
@@ -134,9 +134,9 @@ internal abstract class PlayWidget(
         val look = lookOf(game)
         val hasArt = artOf(game.id, kinds) != null
         val hasWords = box.size.cols > 1
-        Box(Modifier.fillMaxSize().artEdge(Radius.lg)) {
+        Box(Modifier.fillMaxSize()) {
             GameBlock(
-                game.id, game.title, look, kinds, minOf(box.width, box.height), Radius.lg,
+                game.id, game.title, look, kinds, minOf(box.width, box.height),
                 Modifier.fillMaxSize().then(if (hasWords && hasArt) Modifier.wordShade() else Modifier),
             )
             Row(
@@ -146,7 +146,7 @@ internal abstract class PlayWidget(
                 if (hasWords && (hasArt || minOf(box.width, box.height) < Size.feature)) {
                     LoftText(
                         game.title, if (box.size == TileSize.Large) Loft.type.headline else Loft.type.label, Modifier.weight(1f),
-                        if (hasArt) Color.White else Loft.colors.textPrimary, maxLines = 2,
+                        Color.White, maxLines = 2,
                     )
                 }
                 PlayMark()
@@ -166,7 +166,7 @@ internal abstract class PlayWidget(
     @Composable
     override fun Ground(tile: Tile) {
         val first = shownGame()
-        if (first == null || !ready) MarkWash(hue, icon) else GameGround(first.id, lookOf(first))
+        if (first == null || !ready) Scene(hue) else GameGround(first.id, lookOf(first))
     }
 
     @Composable
@@ -188,8 +188,8 @@ internal abstract class PlayWidget(
 
     /** For the page that lists several games: the page says the name, so this is the picture alone. */
     @Composable
-    private fun GameCover(game: LibraryGame) = Box(Modifier.size(StageMark).clip(Shapes.lg)) {
-        GameBlock(game.id, game.title, lookOf(game), SquareArt, StageMark, Radius.lg, Modifier.fillMaxSize())
+    private fun GameCover(game: LibraryGame) = FramedArt(StageMark) { side ->
+        GameBlock(game.id, game.title, lookOf(game), SquareArt, side, Modifier.fillMaxSize())
     }
 }
 
@@ -245,7 +245,7 @@ internal class PlaytimeWidget(activity: ShelfActivity) : PlayWidget(activity, R.
         val week = activity.week ?: return
         val isLarge = box.size == TileSize.Large
         val narrow = box.size.cols == 1
-        Box(Modifier.fillMaxSize().paper(hue, Radius.lg)) {
+        GlazeBlock(hue) {
             WeekBars(week, Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(if (box.size == TileSize.Wide) 0.28f else if (isLarge) 0.34f else 0.46f))
             Column(Modifier.fillMaxSize().padding(horizontal = if (narrow) Space.x2 else Space.x3, vertical = Space.x2)) {
                 LoftText(duration(week.total), if (narrow) Loft.type.label else Loft.type.title)
@@ -265,8 +265,8 @@ internal class PlaytimeWidget(activity: ShelfActivity) : PlayWidget(activity, R.
     /** On the stage the same bars stand on the lower edge of the whole screen. */
     @Composable
     override fun Ground(tile: Tile) {
-        val week = activity.week.takeIf { ready } ?: return MarkWash(hue, icon)
-        StageWash(hue)
+        val week = activity.week.takeIf { ready } ?: return Scene(hue)
+        Scene(hue, at = 0.5f)
         Box(Modifier.fillMaxSize()) { WeekBars(week, Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.5f)) }
     }
 
@@ -274,19 +274,19 @@ internal class PlaytimeWidget(activity: ShelfActivity) : PlayWidget(activity, R.
     override fun ReadyPoster() {
         val week = activity.week ?: return
         val today = stringResource(R.string.shelf_today, duration(week.days.last().played))
-        StageArea {
+        OnFace { StageArea {
             Column(Modifier.fillMaxSize().padding(top = Space.x6), horizontalAlignment = Alignment.CenterHorizontally) {
                 StageName(duration(week.total), Size.sheetWidth, lines = 1)
                 LoftText(stringResource(R.string.home_two_facts, stringResource(R.string.shelf_week), today), Loft.type.headline)
             }
-        }
+        } }
     }
 
     /** One block for each day, today in the strong colour. Every day keeps a foot, so the week stays readable. */
     @Composable
     private fun WeekBars(week: ShelfWeek, modifier: Modifier) {
-        val strong = Loft.colors.ringFor(hue)
-        val soft = Loft.colors.paperEdge(hue)
+        val strong = Color.White
+        val soft = Color.White.copy(alpha = 0.34f)
         val shares = remember(week) { barShares(week.days.map { it.played }) }
         Box(
             modifier.drawBehind {

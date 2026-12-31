@@ -29,6 +29,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size as DrawSize
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
@@ -39,11 +41,14 @@ import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.core.settings.HapticLevel
 import dev.cordless.loft.core.settings.ThemeChoice
+import dev.cordless.loft.ui.components.Lift
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.puffy
+import dev.cordless.loft.ui.components.softLift
+import dev.cordless.loft.ui.screens.home.widgets.StageName
 import dev.cordless.loft.ui.theme.AllThemes
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
@@ -65,11 +70,11 @@ fun ThemesPreview(chosen: ThemeChoice, height: Dp) = Row(
         val ring = Loft.colors.focusRing
         val shown by animateFloatAsState(if (theme.id == chosen) 1f else 0f, Motion.fast(), label = "chosen theme")
         Column(
-            card.drawBehind {
+            card.softLift(Radius.lg, Lift.Float).drawBehind {
                 val corner = Radius.lg.toPx()
                 val stroke = Size.focusStroke.toPx()
-                val away = Size.focusGap.toPx() + stroke / 2
-                drawRoundRect(colors.skyNear, cornerRadius = CornerRadius(corner))
+                val away = stroke / 2 - Size.focusBite.toPx()
+                drawRoundRect(Brush.verticalGradient(listOf(colors.trayTop, colors.trayLow)), cornerRadius = CornerRadius(corner))
                 drawRoundRect(
                     ring, Offset(-away, -away), DrawSize(size.width + away * 2, size.height + away * 2),
                     CornerRadius(corner + away), Stroke(stroke), shown,
@@ -116,16 +121,16 @@ fun MotionPreview(reduced: Boolean) {
         val top = (size.height - tile) / 2
         val corner = Radius.md.toPx()
         fun leftOf(index: Float) = left + index * (tile + gap)
-        val rim = Size.rim.toPx()
+        val rim = Size.frame.toPx()
         repeat(TILES) {
             val at = Offset(leftOf(it.toFloat()), top)
-            drawRoundRect(colors.rim, at, DrawSize(tile, tile), CornerRadius(corner))
+            drawRoundRect(Color.White, at, DrawSize(tile, tile), CornerRadius(corner))
             drawRoundRect(
-                SystemHues[it * 3 % SystemHues.size], at + Offset(rim, rim), DrawSize(tile - rim * 2, tile - rim * 2), CornerRadius(corner - rim),
+                SystemHues[(it * 3 + 1) % SystemHues.size], at + Offset(rim, rim), DrawSize(tile - rim * 2, tile - rim * 2), CornerRadius(corner - rim),
             )
         }
         val stroke = Size.focusStroke.toPx()
-        val away = Size.focusGap.toPx() + stroke / 2
+        val away = stroke / 2 - Size.focusBite.toPx()
         fun outline(index: Float, alpha: Float) = drawRoundRect(
             colors.focusRing,
             Offset(leftOf(index) - away, top - away),
@@ -220,7 +225,7 @@ fun splitVersion(name: String): Pair<String, String?> {
 fun VersionPreview(version: String, lastChecked: UiText) {
     val (number, build) = splitVersion(version)
     Column(Modifier.fillMaxHeight(), Arrangement.spacedBy(Space.x1, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-        LoftText(number, Loft.type.display)
+        StageName(number, Size.sheetWidth, largest = 72, lines = 1)
         build?.let { LoftText(stringResource(R.string.settings_build, it), Loft.type.label, color = Loft.colors.textSecondary) }
         LoftText(lastChecked.get(), Loft.type.label, color = Loft.colors.textMuted)
     }

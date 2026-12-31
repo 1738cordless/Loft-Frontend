@@ -22,6 +22,7 @@ import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.ui.components.BoxGrid
 import dev.cordless.loft.ui.components.CursorFollows
+import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.arrive
@@ -98,7 +99,7 @@ private fun PaneContent(pane: Pane, model: SettingsModel, onResult: (PadResult) 
     if (pane.page != null) {
         ReadingPane(model.readingOf(pane.page), hasFocus && model.level == Level.Reading, modifier) { ReaderText(pane.page) }
     } else {
-        Box(modifier, Alignment.Center) {
+        Box(modifier, Alignment.TopCenter) {
             BoxGrid(model.listOf(section), onResult, active = hasFocus && model.level == Level.Rows, hue = section.hue, columns = SettingsModel.COLUMNS)
         }
     }
@@ -108,12 +109,12 @@ private fun PaneContent(pane: Pane, model: SettingsModel, onResult: (PadResult) 
 @Composable
 private fun PaneTitle(title: String, section: Section, onBack: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(Size.touch).onTap { onBack() }.padding(horizontal = Space.x2 + Space.x3),
+        Modifier.fillMaxWidth().padding(top = Space.x2).height(Size.touch).onTap { onBack() }.padding(horizontal = Space.x3),
         Arrangement.spacedBy(Space.x3),
         Alignment.CenterVertically,
     ) {
         LoftIcon(R.drawable.ic_caret_left, tint = Loft.colors.textSecondary)
-        LoftIcon(section.icon, tint = Loft.colors.ringFor(section.hue))
+        IconPlate(section.icon, section.hue, Space.x8)
         LoftText(title, Loft.type.headline)
     }
 }

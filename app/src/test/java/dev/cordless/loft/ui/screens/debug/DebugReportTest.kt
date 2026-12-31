@@ -20,6 +20,7 @@ class DebugReportTest {
         when (words) {
             is UiText.Raw -> words.value
             is UiText.Res -> names[words.id] ?: "?"
+            is UiText.Count -> words.count.toString()
         }
     }
     private val screen = ScreenInfo(

@@ -1,5 +1,6 @@
 package dev.cordless.loft.ui.screens.update
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import dev.cordless.loft.R
 import dev.cordless.loft.core.update.InstalledApp
@@ -24,13 +27,13 @@ import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.get
+import dev.cordless.loft.ui.components.piece
 import dev.cordless.loft.ui.components.rememberBlockProgress
 import dev.cordless.loft.ui.screens.setup.BigPanel
 import dev.cordless.loft.ui.screens.setup.BoxLook
 import dev.cordless.loft.ui.screens.setup.ChoiceBox
 import dev.cordless.loft.ui.screens.setup.MainBox
 import dev.cordless.loft.ui.screens.setup.QuietBox
-import dev.cordless.loft.ui.screens.setup.paper
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
@@ -78,14 +81,20 @@ private fun RowItem.words(): String {
 private fun ColumnScope.Versions(app: InstalledApp, state: UpdateState) {
     val colors = Loft.colors
     val build = state.build
-    Row(
-        Modifier.weight(1f).fillMaxWidth().paper(colors.accent, colors, Radius.lg, flat = true),
-        Arrangement.spacedBy(Space.x3, Alignment.CenterHorizontally), Alignment.CenterVertically,
+    Column(
+        Modifier.weight(1f).fillMaxWidth().piece(Radius.md),
+        Arrangement.spacedBy(Space.x3, Alignment.CenterVertically), Alignment.CenterHorizontally,
     ) {
-        LoftText(app.label(build), if (build == null) Loft.type.display else Loft.type.title, color = if (build == null) colors.textPrimary else colors.textSecondary)
-        if (build != null) {
-            LoftIcon(R.drawable.ic_caret_right, size = Size.iconMd, tint = colors.ringFor(colors.accent))
-            LoftText(build.label(app), Loft.type.display)
+        Image(
+            painterResource(R.drawable.loft_wordmark), stringResource(R.string.app_name), Modifier.height(Space.x12),
+            colorFilter = ColorFilter.tint(colors.textPrimary),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.x3), verticalAlignment = Alignment.CenterVertically) {
+            LoftText(app.label(build), Loft.type.title, color = colors.textSecondary)
+            if (build != null) {
+                LoftIcon(R.drawable.ic_caret_right, size = Size.iconMd, tint = colors.ringFor(colors.accent))
+                LoftText(build.label(app), Loft.type.title)
+            }
         }
     }
 }

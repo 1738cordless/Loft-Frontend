@@ -77,7 +77,7 @@ internal fun CrossView(state: LibraryState, actions: LibraryActions, active: Boo
                         CROSS + def.id, actions.places, current, focused = current && onSystems, Resting.Behind,
                         coverRadius(plate), onTap = { actions.tapSystem(def.id) }, onLongPress = { actions.holdSystem(def.id) },
                         hue = state.hueOf(def.id),
-                    ) { SystemCover(def, state.dressOf(def), plate) }
+                    ) { (metrics.plate - Size.frame * 2).let { SystemCover(def, state.dressOf(def), DpSize(it, it)) } }
                 }
             }
             Box(Modifier.padding(top = metrics.beam).fillMaxSize().clipToBounds()) {

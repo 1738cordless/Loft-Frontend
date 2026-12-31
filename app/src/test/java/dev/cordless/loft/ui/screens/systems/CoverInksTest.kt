@@ -5,6 +5,9 @@ import androidx.compose.ui.graphics.compositeOver
 import dev.cordless.loft.ui.theme.AllThemes
 import dev.cordless.loft.ui.theme.LoftThemeSpec
 import dev.cordless.loft.ui.theme.SystemHues
+import dev.cordless.loft.ui.theme.asPlate
+import dev.cordless.loft.ui.theme.glaze
+import dev.cordless.loft.ui.theme.wordGlaze
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -22,13 +25,12 @@ class CoverInksTest {
     }
 
     @Test
-    fun `marks and names read on the paper of every platform, light and dark`() {
-        for (hue in SystemHues) for (dark in listOf(true, false)) {
-            val paper = facePaper(hue, dark)
-            assertTrue(contrast(inkOn(paper, hue, MARK_CONTRAST), paper) >= MARK_CONTRAST)
-            val ink = inkOn(paper, hue, WORD_CONTRAST)
-            assertTrue(contrast(ink, paper) >= WORD_CONTRAST)
-            assertTrue("large names stay clear of the print behind them", contrast(ink, patternInk(hue, dark)) >= 3.5f)
+    fun `white marks and words read on the glaze of every platform, light and dark`() {
+        for (hue in SystemHues) for (dim in listOf(true, false)) {
+            val (top, low) = hue.wordGlaze(dim)
+            for (ground in listOf(top, low)) assertTrue("$hue $dim ${contrast(Color.White, ground)}", contrast(Color.White, ground) >= WORD_CONTRAST)
+            // A console brings its own shade, so there only the lower end has to hold a white shape.
+            assertTrue(contrast(Color.White, hue.asPlate().glaze(dim).second) >= MARK_CONTRAST)
         }
     }
 

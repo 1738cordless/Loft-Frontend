@@ -17,12 +17,14 @@ import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.SheetFace
+import dev.cordless.loft.ui.components.counted
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.home.widgets.PhotoPicker
 import dev.cordless.loft.ui.screens.home.widgets.PictureStore
 import dev.cordless.loft.ui.shell.LoftScreen
-import kotlinx.coroutines.launch
+import dev.cordless.loft.ui.shell.Nameplate
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 
 /** Systems, and the games inside each one, in whichever view the player likes. */
 class SystemsScreen(private val app: AppContainer) : LoftScreen {
@@ -92,6 +94,17 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
                 hint(PadButton.B, R.string.hint_back, PadAction.Back),
                 hint(PadButton.Start, R.string.hint_menu, PadAction.Menu),
             )
+        }
+
+    /** The stage only shows a marquee, so the name and the place in the list stand over the tray. */
+    override val nameplate: Nameplate?
+        get() {
+            val entry = state.system ?: return null
+            val id = entry.system.id
+            val game = state.game.takeIf { state.level != Level.Systems }
+                ?: return Nameplate(text(entry.system.name.takeIf { it.length <= LONGEST_NAME } ?: entry.system.shortName), counted(R.plurals.systems_games, entry.games.size))
+            val place = text(R.string.platforms_place, entry.system.shortName, state.gameIndex(id) + 1, state.games(id).size)
+            return Nameplate(text(game.title), place) { actions.press(PadAction.Back) }
         }
 
     override val tint: Color? get() = state.system?.let { state.hueOf(it.system.id) }
@@ -173,7 +186,7 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
     private fun hint(button: PadButton, verb: Int, action: PadAction) = Hint(button, text(verb)) { actions.press(action) }
 
     @Composable
-    override fun Stage(modifier: Modifier) = WithPictures { SystemsStage(state, actions::press, modifier) }
+    override fun Stage(modifier: Modifier) = WithPictures { SystemsStage(state, modifier) }
 
     @Composable
     override fun Hands(modifier: Modifier) {
@@ -185,3 +198,6 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
     private fun WithPictures(content: @Composable () -> Unit) =
         CompositionLocalProvider(LocalCoverPictures provides pictures) { ProvideArt(content) }
 }
+
+/** Letters that fit beside the dock. A longer platform goes by its short name there. */
+private const val LONGEST_NAME = 18

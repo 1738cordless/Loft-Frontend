@@ -80,7 +80,7 @@ class PictureWidget(private val store: PictureStore, private val choose: (Tile) 
                     with(density) { box.width.roundToPx() }, with(density) { box.height.roundToPx() },
                     fill = true,
                 ) { store.report(tile.id, PictureProblem.Unreadable) }
-                PictureView(picture, live, Modifier.fillMaxSize().artEdge(Radius.lg))
+                PictureView(picture, live, Modifier.fillMaxSize())
             }
         }
     }
@@ -94,10 +94,6 @@ class PictureWidget(private val store: PictureStore, private val choose: (Tile) 
             Modifier.size(size).clip(RoundedCornerShape(blockRadius(size))),
         )
     }
-
-    /** Its own picture says more than a wash would. */
-    @Composable
-    override fun Ground(tile: Tile) = if (state(tile) is WidgetState.Ready) StageWash(hue) else MarkWash(hue, icon)
 
     /** The picture itself, whole and as large as it can be without going soft. */
     @Composable

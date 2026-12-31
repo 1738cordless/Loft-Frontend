@@ -83,6 +83,9 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
 
     val focused: RowItem? get() = if (level == Level.Sections) sections.focused else listOf(section).focused
 
+    /** The colour the stage takes on: that of the part of the settings in focus. */
+    val hue: Color get() = focused?.hue ?: BoxHues.Look
+
     fun rowById(id: String?): RowItem? =
         sections.items.firstOrNull { it.id == id } ?: lists.values.firstNotNullOfOrNull { list -> list.items.firstOrNull { it.id == id } }
 

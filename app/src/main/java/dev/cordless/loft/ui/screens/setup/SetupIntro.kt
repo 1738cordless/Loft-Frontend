@@ -30,9 +30,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.ui.components.LoftText
-import dev.cordless.loft.ui.shell.CRATE_TURN
-import dev.cordless.loft.ui.shell.CrateGap
-import dev.cordless.loft.ui.shell.CrateSize
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.shell.LocalStageInsets
 import dev.cordless.loft.ui.theme.Loft
@@ -41,6 +38,8 @@ import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 import dev.cordless.loft.ui.theme.SystemHues
+import dev.cordless.loft.ui.theme.asPlate
+import dev.cordless.loft.ui.theme.glaze
 
 /** One box of the backdrop that takes on a colour. [row] and [column] count from the middle of the screen. */
 private class Crate(val row: Int, val column: Int, val hue: Int)
@@ -56,6 +55,9 @@ private val Letters = listOf(
     "M260,196 L260,84 A36,36 0 0,1 296,48 L298,48 M214,116 L392,116",
     "M346,66 L346,158 A38,38 0 0,0 384,196 L388,196",
 )
+private const val CRATE_TURN = -14f
+private val CrateSize = 128.dp
+private val CrateGap = 20.dp
 private const val WORD_WIDTH = 372f
 private const val WORD_HEIGHT = 195f
 private const val WORD_LEFT = 39f
@@ -111,7 +113,7 @@ private fun Crates(shown: (Int) -> Float) {
             val box = CrateSize.toPx()
             val pitch = box + CrateGap.toPx()
             val corner = CornerRadius(Radius.lg.toPx())
-            val line = Size.edge.toPx()
+            val line = Size.frame.toPx()
             val middle = Offset(size.width / 2, size.height / 2)
             onDrawBehind {
                 rotate(CRATE_TURN) {
@@ -122,10 +124,11 @@ private fun Crates(shown: (Int) -> Float) {
                         val shift = if (crate.row % 2 == 0) 0f else pitch / 2
                         val side = if (crate.column < 0) -1 else 1
                         val at = Offset(middle.x + crate.column * pitch + shift + side * (1f - p) * size.width * 0.7f, middle.y + crate.row * pitch)
-                        drawRoundRect(paperOf(hue, colors), at, androidx.compose.ui.geometry.Size(box, box), corner)
+                        val (top, low) = hue.asPlate().glaze(!colors.isLight)
+                        drawRoundRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top, low), at.y, at.y + box), at, androidx.compose.ui.geometry.Size(box, box), corner)
                         drawRoundRect(
-                            paperEdgeOf(hue, colors), Offset(at.x + line / 2, at.y + line / 2),
-                            androidx.compose.ui.geometry.Size(box - line, box - line), corner, style = Stroke(line),
+                            colors.pieceTop, Offset(at.x + line / 2, at.y + line / 2), androidx.compose.ui.geometry.Size(box - line, box - line),
+                            corner, style = Stroke(line),
                         )
                     }
                 }

@@ -24,11 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size as DrawSize
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -154,7 +150,7 @@ fun Sheet(spec: MenuSpec, closing: Boolean, onGone: () -> Unit, onResult: (PadRe
             label = "sheet",
         ) { page ->
             CursorFollows {
-                Column(Modifier.fillMaxWidth().heightIn(max = tallest).clip(if (single) RoundedCornerShape(Radius.lg) else TrayShape).pagePanel(growsFromEdge = !single).onTap { }) {
+                Column(Modifier.fillMaxWidth().heightIn(max = tallest).tray(Radius.lg, open = !single).clip(if (single) RoundedCornerShape(Radius.lg) else TrayShape).onTap { }) {
                     val face = page.faceNow()
                     if (page.showsTitle) SheetTitle(face, page, onResult)
                     val inside = PaddingValues(start = Space.x3, end = Space.x3, top = if (page.showsTitle) Space.x1 else Space.x3, bottom = Space.x4)
@@ -180,27 +176,10 @@ private const val SCRIM = 0.6f
 private const val SOLID_AFTER = 5f
 private const val STARTS_AT = 0.9f
 private const val LONG_TITLE = 18
-private val PageMargin = Space.x2
+private val PageMargin = Size.gap
 private val HeaderRoom = 60.dp
 private val HeaderArt = 40.dp
 private val TabSide = 36.dp
-
-/** The tray boxes lie in: the ground of the theme itself, so they stand out from it as they do from Home. */
-@Composable
-private fun Modifier.pagePanel(growsFromEdge: Boolean): Modifier {
-    val colors = Loft.colors
-    return drawBehind {
-        val corner = CornerRadius(Radius.lg.toPx())
-        val line = Size.rim.toPx()
-        // Drawn longer than the screen, so no line runs along the edge it grows from.
-        val high = size.height + if (growsFromEdge) corner.x else 0f
-        drawRoundRect(colors.skyNear, size = DrawSize(size.width, high), cornerRadius = corner)
-        drawRoundRect(
-            colors.edge, Offset(line / 2, line / 2), DrawSize(size.width - line, high - line),
-            CornerRadius(corner.x - line / 2), Stroke(line),
-        )
-    }
-}
 
 private val TrayShape = RoundedCornerShape(topStart = Radius.lg, topEnd = Radius.lg)
 
@@ -233,7 +212,7 @@ private fun SheetTitle(face: SheetFace, page: MenuSpec, onResult: (PadResult) ->
                 val open = index == page.list.tab
                 BoxBlock(
                     false, face.hue ?: colors.accent, { onResult(page.list.openTab(index)) }, Modifier.size(TabSide),
-                    solid = open, radius = Radius.sm, crate = false, outlined = false,
+                    solid = open, radius = Radius.sm, lift = Lift.Low, outlined = false,
                 ) {
                     LoftIcon(
                         tab.icon ?: R.drawable.ic_grid, Modifier.align(Alignment.Center), Size.iconSm,

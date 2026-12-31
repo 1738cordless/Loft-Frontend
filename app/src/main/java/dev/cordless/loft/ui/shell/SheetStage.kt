@@ -21,12 +21,14 @@ import androidx.compose.ui.unit.dp
 import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.RowItem
+import dev.cordless.loft.ui.components.Scene
 import dev.cordless.loft.ui.components.ScreenEdge
 import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.edgeBar
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.theme.Loft
+import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 
@@ -53,6 +55,7 @@ internal fun SheetStage(session: LoftSession, shown: () -> Float) {
 @Composable
 private fun Subject(face: SheetFace, row: RowItem?) {
     val poster = face.poster
+    if (poster == null || !face.fillsStage) Scene(row?.hue ?: face.hue ?: Loft.colors.accent, at = 0.5f)
     Box(
         if (face.fillsStage) {
             Modifier.fillMaxSize()
@@ -85,8 +88,8 @@ internal fun BoxScope.StageCaption(row: RowItem) {
 @Composable
 private fun CaptionBar(row: RowItem, width: Dp) {
     Box(
-        Modifier.edgeBar(ScreenEdge.BottomStart).heightIn(min = Size.hintRow)
-            .padding(start = Size.marginStage, end = Space.x6, top = Space.x2, bottom = Space.x2),
+        Modifier.edgeBar(ScreenEdge.BottomStart, Radius.lg).heightIn(min = Size.bar)
+            .padding(start = Space.x4 + Space.x1, end = Space.x6, top = Space.x2, bottom = Space.x2),
         Alignment.CenterStart,
     ) {
         TakeTurns(row, contentKey = { it.id }) { said ->
@@ -99,7 +102,7 @@ private fun CaptionBar(row: RowItem, width: Dp) {
 }
 
 /** What the bar takes from the lower end of the stage. */
-internal val CaptionRoom = 80.dp
+internal val CaptionRoom = 92.dp
 private val CaptionWidth = 336.dp
 private val CaptionLeast = 160.dp
 private const val CAPTION_LINES = 4

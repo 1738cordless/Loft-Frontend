@@ -1,7 +1,6 @@
 package dev.cordless.loft.ui.screens.androidapps
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,13 +14,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.core.launch.InstalledApp
 import dev.cordless.loft.core.launch.InstalledApps
+import dev.cordless.loft.ui.components.ConsoleScene
 import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.LoftTile
+import dev.cordless.loft.ui.components.Scene
 import dev.cordless.loft.ui.components.TakeTurns
+import dev.cordless.loft.ui.components.consoleOf
 import dev.cordless.loft.ui.screens.home.BlockGrid
 import dev.cordless.loft.ui.screens.home.EdgeTab
 import dev.cordless.loft.ui.screens.home.EdgeTabs
@@ -29,15 +32,11 @@ import dev.cordless.loft.ui.screens.home.StageLayers
 import dev.cordless.loft.ui.screens.home.rested
 import dev.cordless.loft.ui.screens.home.widgets.AppIcon
 import dev.cordless.loft.ui.screens.home.widgets.MarkTile
-import dev.cordless.loft.ui.screens.home.widgets.MarkWash
 import dev.cordless.loft.ui.screens.home.widgets.Poster
-import dev.cordless.loft.ui.screens.home.widgets.StageMark
-import dev.cordless.loft.ui.screens.home.widgets.StageWash
-import dev.cordless.loft.ui.screens.home.widgets.artEdge
+import dev.cordless.loft.ui.screens.home.widgets.PosterWords
 import dev.cordless.loft.ui.screens.home.widgets.hueOf
 import dev.cordless.loft.ui.shell.LocalHandsActive
 import dev.cordless.loft.ui.theme.Loft
-import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 import dev.cordless.loft.ui.theme.SystemHues
@@ -68,8 +67,8 @@ internal fun AndroidStage(subject: AndroidSubject, apps: InstalledApps, launchin
         key = { if (it is AndroidSubject.App) it.item.key else it }, modifier,
         ground = { shown ->
             when (shown) {
-                is AndroidSubject.App -> StageWash(apps.hueOf(shown.item.ref)) { size -> AppIcon(apps, shown.item.ref, StageMark, Radius.lg, size) }
-                is AndroidSubject.Category -> MarkWash(shown.group.hue, shown.group.icon)
+                is AndroidSubject.App -> Scene(apps.hueOf(shown.item.ref))
+                is AndroidSubject.Category -> ConsoleScene(shown.group.hue, consoleOf(if (shown.group == AppGroup.Apps) "androidapps" else "androidgames").takeIf { shown.group != AppGroup.Emulators }, shown.group.icon)
             }
         },
         poster = { shown ->
@@ -77,11 +76,10 @@ internal fun AndroidStage(subject: AndroidSubject, apps: InstalledApps, launchin
                 is AndroidSubject.App -> Poster(
                     shown.item.title, shown.failure?.let { stringResource(it) }, apps.hueOf(shown.item.ref), launching,
                 ) { size -> AppIcon(apps, shown.item.ref, size) }
-                is AndroidSubject.Category -> Poster(
+                is AndroidSubject.Category -> PosterWords(
                     stringResource(shown.group.label),
                     if (shown.isLoading) stringResource(R.string.android_loading) else if (shown.isEmpty) stringResource(R.string.android_empty) else null,
-                    shown.group.hue,
-                ) { size -> MarkTile(shown.group.icon, shown.group.hue, size) }
+                )
             }
         },
     )
@@ -122,7 +120,7 @@ internal fun AndroidHands(
                     focused = hands && isCurrent && slot == focus, onTap = { onItem(item, false) }, onLongPress = { onItem(item, true) },
                     modifier = place.size(side).semantics { contentDescription = item.title }, hue = apps.hueOf(item.ref),
                 ) {
-                    Box(Modifier.fillMaxSize().artEdge(Radius.md)) { AppIcon(apps, item.ref, side, Radius.md) }
+                    AppIcon(apps, item.ref, side - Size.frame * 2, 0.dp)
                 }
             }
         }

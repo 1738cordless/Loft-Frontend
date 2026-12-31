@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -26,12 +25,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.lerp
-import dev.cordless.loft.ui.theme.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -42,14 +35,16 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.zIndex
 import dev.cordless.loft.ui.components.LocalOnTouch
 import dev.cordless.loft.ui.components.LocalPadInUse
+import dev.cordless.loft.ui.components.Well
 import dev.cordless.loft.ui.components.domino
 import dev.cordless.loft.ui.components.focusTarget
-import dev.cordless.loft.ui.components.lifted
 import dev.cordless.loft.ui.components.onTap
+import dev.cordless.loft.ui.components.piece
 import dev.cordless.loft.ui.components.pressScale
 import dev.cordless.loft.ui.shell.LocalHandsActive
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
+import dev.cordless.loft.ui.theme.Size
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sign
@@ -227,10 +222,10 @@ internal fun CoverTile(
     onLongPress: () -> Unit,
     modifier: Modifier = Modifier,
     hue: Color? = null,
+    frame: Dp = Size.frame,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val reduced = Loft.reduceMotion
-    val colors = Loft.colors
     // Under a finger a grid shows no focus, but a carousel keeps the front cover in front.
     val raised = current && (resting != Resting.Level || LocalPadInUse.current && LocalHandsActive.current)
     val scale by animateFloatAsState(
@@ -255,16 +250,9 @@ internal fun CoverTile(
                 scaleY = s
                 this.alpha = alpha
             }
-            .lifted(radius)
-            .drawBehind {
-                // The lower side of the block, so it has some thickness.
-                val side = lerp(colors.edge, colors.shade, if (colors.isLight) 0.35f else 0.6f)
-                drawRoundRect(side, Offset(0f, Size.lip.toPx() * 2), size, CornerRadius(radius.toPx()))
-            }
-            .clip(RoundedCornerShape(radius))
+            .piece(radius)
             .onTap(onLongPress, onTap),
-        content = content,
-    )
+    ) { Well(radius, frame, content = content) }
 }
 
 /** Files this cover's position under [key] for as long as it is on screen. */

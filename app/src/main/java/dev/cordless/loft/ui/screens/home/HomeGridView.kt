@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -26,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -44,12 +42,14 @@ import dev.cordless.loft.ui.components.LocalOnTouch
 import dev.cordless.loft.ui.components.LocalPadInUse
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftTile
+import dev.cordless.loft.ui.components.Well
+import dev.cordless.loft.ui.components.channel
+import dev.cordless.loft.ui.components.piece
 import dev.cordless.loft.ui.screens.home.shelves.Tile
 import dev.cordless.loft.ui.screens.home.shelves.TileSize
 import dev.cordless.loft.ui.screens.home.widgets.CornerMark
 import dev.cordless.loft.ui.screens.home.widgets.HomeWidgets
 import dev.cordless.loft.ui.screens.home.widgets.TileBox
-import dev.cordless.loft.ui.screens.home.widgets.artEdge
 import dev.cordless.loft.ui.shell.LocalHandsActive
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.theme.Loft
@@ -150,7 +150,8 @@ internal fun HomeGridView(
     }
 }
 
-private fun boxFor(edge: Dp) = TileBox(TileSize.Small, edge, edge, isCompact = false)
+/** What is left of a place for the picture, inside the frame of its tile. */
+private fun boxFor(edge: Dp) = (edge - Size.frame * 2).let { TileBox(TileSize.Small, it, it, isCompact = false) }
 
 /** One pin. It slides to a new place, grows into an empty one, and steps back while another is being carried. */
 @Composable
@@ -187,7 +188,7 @@ private fun PinnedTile(
         radius = Radius.md,
         hue = widget.tint(tile),
     ) {
-        Box(Modifier.fillMaxSize().artEdge(Radius.md)) { widget.Content(tile, boxFor(edge), live = false) }
+        widget.Content(tile, boxFor(edge), live = false)
         if (held) {
             CornerMark(if (grid.swapping) R.drawable.ic_swap else R.drawable.ic_move, Alignment.BottomEnd)
         }
@@ -209,12 +210,12 @@ private fun LeavingTile(tile: Tile, widgets: HomeWidgets, edge: Dp, onGone: () -
             scaleX = s
             scaleY = s
             alpha = left.value
-        }.clip(RoundedCornerShape(Radius.md)),
-    ) { widgets.of(tile).Content(tile, boxFor(edge), live = false) }
+        }.piece(Radius.md),
+    ) { Well(Radius.md, Size.frame) { widgets.of(tile).Content(tile, boxFor(edge), live = false) } }
 }
 
 /**
- * A space with nothing in it: one small faint mark, so the screen stays calm. It opens up into a clear
+ * A space with nothing in it: a shallow well, waiting for a tile. It opens up into a clear
  * place while something is being carried, and shows a quiet plus when it has focus.
  */
 @Composable
@@ -233,6 +234,7 @@ private fun EmptyCell(grid: HomeGrid, slot: Int, carrying: () -> Float, onCell: 
         focused = focused, onTap = { onCell(slot, false) }, radius = Radius.md, solid = false,
         modifier = Modifier.fillMaxSize().semantics { contentDescription = label },
     ) {
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (colors.isLight) 0.5f else 0.42f }.channel(Radius.md))
         Box(
             Modifier.fillMaxSize().drawBehind {
                 val open = carrying()
@@ -247,11 +249,6 @@ private fun EmptyCell(grid: HomeGrid, slot: Int, carrying: () -> Float, onCell: 
                         corner, Stroke(width), alpha = open,
                     )
                 }
-                val dot = Size.dot.toPx()
-                drawRoundRect(
-                    mark, Offset(center.x - dot / 2, center.y - dot / 2), androidx.compose.ui.geometry.Size(dot, dot),
-                    CornerRadius(Size.rim.toPx()), alpha = 0.28f * (1f - on) * (1f - open),
-                )
             },
             Alignment.Center,
         ) {

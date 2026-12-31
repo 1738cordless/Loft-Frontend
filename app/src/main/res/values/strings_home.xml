@@ -34,8 +34,8 @@
     <string name="home_choose">Choose</string>
     <string name="home_place_here">Place here</string>
     <string name="home_cancel">Cancel</string>
-    <string name="home_see_systems">See systems</string>
-    <string name="home_see_systems_about">Browse your systems and their games.</string>
+    <string name="home_see_systems">See platforms</string>
+    <string name="home_see_systems_about">Browse your platforms and their games.</string>
 
     <!-- A tile's menu -->
     <string name="home_move">Move</string>
@@ -89,8 +89,8 @@
     <string name="home_battery_charging">%1$d%% battery, charging</string>
     <string name="home_two_facts">%1$s · %2$s</string>
 
-    <string name="home_systems">Systems</string>
-    <string name="home_systems_about">Browse your games by the system they were made for.</string>
+    <string name="home_systems">Platforms</string>
+    <string name="home_systems_about">Browse your games by the platform they were made for.</string>
     <string name="home_systems_short">Browse games</string>
 
     <string name="home_continue">Continue playing</string>

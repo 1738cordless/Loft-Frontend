@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -18,20 +17,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.data.catalog.SystemMark
 import dev.cordless.loft.ui.components.LoftText
-import dev.cordless.loft.ui.components.ScreenEdge
 import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.onTap
 import dev.cordless.loft.ui.components.puffyPanel
 import dev.cordless.loft.ui.shell.LocalHandsActive
-import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Radius
@@ -71,34 +66,21 @@ private fun Failed(modifier: Modifier) = Column(
 private fun Library(state: LibraryState, actions: LibraryActions, detail: DetailActions, modifier: Modifier) {
     val active = LocalHandsActive.current
     val level = state.level
-    // On the bottom screen tiles run on under the name bar and on both sides of the dock, to the very edge.
-    val covered = if (LocalSingleScreen.current) Covered() else Covered(HandsHeader, Size.dock)
-    Box(modifier.reachBelow(covered.bottom)) {
+    val covered = Covered()
+    Box(modifier) {
         ExpandingLayers(
             open = level == Level.Detail,
             cover = { state.game?.let { actions.places.find(GAMES + it.id) ?: actions.places.find(CROSS + it.id) } },
-            paper = Loft.colors.skyNear,
+            paper = Loft.colors.trayLow,
             base = {
-                Box(Modifier.fillMaxSize()) {
-                    Levels(state, actions, active, covered)
-                    if (covered.top > 0.dp) NameBar(state, ScreenEdge.TopCenter, actions::press, Modifier.align(Alignment.TopCenter))
-                }
+                Levels(state, actions, active, covered)
             },
             top = {
-                Box(Modifier.padding(bottom = covered.bottom)) {
-                    GameDetailHands(state, detail, active && level == Level.Detail, actions::finish)
-                }
+                GameDetailHands(state, detail, active && level == Level.Detail, actions::finish)
             },
         )
         PlaceBadge(state)
     }
-}
-
-/** Draws [more] below its own place, behind what comes after it there. */
-private fun Modifier.reachBelow(more: Dp) = layout { measurable, constraints ->
-    val extra = more.roundToPx()
-    val placed = measurable.measure(constraints.copy(minHeight = constraints.minHeight + extra, maxHeight = constraints.maxHeight + extra))
-    layout(placed.width, placed.height - extra) { placed.place(0, 0) }
 }
 
 /** The shelf of systems, and the open system growing out of its cover. */

@@ -20,7 +20,7 @@ data class ShelfMetrics(val width: Float, val height: Float) {
 
     val margin = Sizes.marginHands.value
     val gap = Sizes.gap.value
-    val top = if (isCompact) Space.x1.value else Space.x2.value
+    val top = if (isCompact) Space.x1.value else Space.x3.value
 
     /** Space above the tiles (to the shelf's name) and below them (to its edge). The outline lives here. */
     val air = if (isCompact) Space.x2.value else Space.x2.value + 2f
@@ -53,7 +53,7 @@ data class ShelfMetrics(val width: Float, val height: Float) {
 
     /** Big tiles grow by less, so the outline never reaches the shelf's name, its edge or a neighbour. */
     fun focusScale(size: TileSize): Float {
-        val room = (air - Sizes.focusGap.value - Sizes.focusStroke.value - Space.x1.value).coerceAtLeast(0f)
+        val room = (air - Sizes.focusReach.value - Space.x1.value).coerceAtLeast(0f)
         val longest = size(size).maxDimension
         return minOf(Motion.FOCUS_SCALE, 1 + room * 2 / longest)
     }
