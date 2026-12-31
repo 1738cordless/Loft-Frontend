@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -78,6 +79,8 @@ internal fun BlockGrid(
     val height = with(density) { heightPx.toDp() }
     val grid = rememberLazyGridState(initialFirstVisibleItemIndex = (focus - columns).coerceAtLeast(0))
     val entering = rememberEntrance()
+    // Read once: a grid that is scrolled while it opens must not draw all of its blocks again.
+    val firstSeen = remember(grid) { grid.firstVisibleItemIndex }
     val reduced = Loft.reduceMotion
     val pad = LocalPadInUse.current
     LaunchedEffect(focus, count, columns, active, pad) { if (focus >= 0 && active && pad) grid.keepInView(focus, columns, reduced) }
@@ -100,7 +103,7 @@ internal fun BlockGrid(
             userScrollEnabled = count != null,
         ) {
             if (count == null) items(columns * rows) { Skeleton(Radius.md, Modifier.size(width, height)) }
-            else items(count, key) { index -> Box { block(index, width, height, Modifier.domino(if (entering) index - grid.firstVisibleItemIndex else null)) } }
+            else items(count, key) { index -> Box { block(index, width, height, Modifier.domino(if (entering) index - firstSeen else null)) } }
         }
     }
 }

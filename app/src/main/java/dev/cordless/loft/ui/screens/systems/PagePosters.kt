@@ -204,7 +204,7 @@ internal fun PlatformPoster(rowId: String?, state: LibraryState, actions: Librar
 
 /** Start on the shelf of platforms: the library in one line. */
 @Composable
-private fun LibraryScene(state: LibraryState) = BoxWithConstraints(Modifier.fillMaxSize().padding(LocalStageInsets.current), Alignment.Center) {
+private fun LibraryScene(state: LibraryState) = Box(Modifier.fillMaxSize().padding(LocalStageInsets.current), Alignment.Center) {
     val games = state.systems.sumOf { it.games.size }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         LoftText(pluralStringResource(R.plurals.systems_games, games, games), Loft.type.display)

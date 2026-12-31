@@ -1,5 +1,6 @@
 package dev.cordless.loft.ui.screens.systems
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -63,7 +64,8 @@ internal class HiddenPages(private val app: AppContainer) {
                 SheetFace(
                     text(R.string.menu_hidden), where, BoxHues.Quiet,
                     poster = { row ->
-                        app.library.index.value?.game(row.orEmpty())?.let { GameScene(it.id, it.title, systems[it.systemId]?.name.orEmpty()) }
+                        val index by app.library.index.collectAsState()
+                        index?.game(row.orEmpty())?.let { GameScene(it.id, it.title, systems[it.systemId]?.name.orEmpty()) }
                     },
                     fillsStage = true,
                 )
