@@ -8,8 +8,6 @@
         <item quantity="one">%1$d game</item>
         <item quantity="other">%1$d games</item>
     </plurals>
-    <string name="systems_position">%1$d of %2$d</string>
-    <string name="systems_facts">%1$s · %2$s</string>
     <string name="systems_fact_ask">Asks which screen</string>
     <string name="systems_fact_top">Played on the top screen</string>
     <string name="systems_fact_bottom">Played on the bottom screen</string>
@@ -35,7 +33,6 @@
     <string name="systems_art_missing">Missing only</string>
     <string name="systems_art_all">All games</string>
 
-    <string name="systems_view">View</string>
     <string name="systems_view_about">A row of large covers, a cross of systems and games, or a grid.</string>
     <string name="systems_view_carousel">Carousel</string>
     <string name="systems_view_cross">Cross (XMB)</string>
@@ -57,7 +54,6 @@
     <string name="systems_sort_most">Most games</string>
     <string name="systems_sort_favourites">Favourites first</string>
 
-    <string name="systems_starting">Starting games</string>
     <string name="systems_play_on">Screen</string>
     <string name="systems_play_on_about">Which screen games open on. Default follows your Screens setting; dual-screen systems let the emulator decide.</string>
     <string name="systems_play_default">Default</string>
@@ -66,14 +62,7 @@
     <string name="systems_play_bottom">Bottom screen</string>
     <string name="systems_play_emulator">Emulator decides</string>
     <string name="systems_platform">Platform</string>
-    <string name="systems_customize">Customize platform</string>
-    <string name="systems_customize_about">Its cover, colour, icon, layout and the screen its games open on.</string>
-    <string name="systems_cover_choose">Choose a cover picture</string>
-    <string name="systems_cover_change">Change the cover picture</string>
     <string name="systems_cover_about">Put a picture of your own on this platform\'s cover.</string>
-    <string name="systems_cover_note">From your pictures, up to 8 MB</string>
-    <string name="systems_cover_plain">Use Loft\'s own cover</string>
-    <string name="systems_cover_plain_about">Go back to the coloured cover with its icon.</string>
     <string name="systems_colour">Colour</string>
     <string name="systems_colour_about">Used for the cover, the outline and the light behind everything.</string>
     <string name="systems_mark">Icon</string>
@@ -81,7 +70,5 @@
     <string name="systems_mark_controller">Controller</string>
     <string name="systems_mark_disc">Disc</string>
     <string name="systems_mark_handheld">Handheld</string>
-    <string name="systems_its_games">Its games</string>
-    <string name="systems_reset">Reset this platform</string>
     <string name="systems_reset_about">Its look and choices go back to how they came. Your favourites stay.</string>
 </resources>

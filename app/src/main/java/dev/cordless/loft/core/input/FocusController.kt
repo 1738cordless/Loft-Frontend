@@ -39,8 +39,16 @@ class FocusController(
     private var stickDirection: PadAction? = null
     private var hatDirection: PadAction? = null
     private val stickButtons = mutableSetOf<Int>()
+    private val held = HeldButtons()
+
+    /** Wait for this right before another app is opened. See [HeldButtons]. */
+    suspend fun buttonsReleased() = held.released()
 
     fun onKey(event: KeyEvent): Boolean {
+        when (event.action) {
+            KeyEvent.ACTION_DOWN -> held.down(event.keyCode)
+            KeyEvent.ACTION_UP -> held.up(event.keyCode)
+        }
         if (event.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBL || event.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBR) {
             return onStickButton(event)
         }
@@ -113,6 +121,7 @@ class FocusController(
 
     /** Forget everything held. Called when Loft loses focus, so nothing keeps scrolling behind a game. */
     fun reset() {
+        held.clear()
         open.cancel()
         repeater.stop()
         leftStick.reset()

@@ -97,6 +97,7 @@ internal class GameHandoff(
             var started = false
             try {
                 val result = library.player.play(file.toGame(game.id, system.id), catalog, system.emulators, display, incomplete) {
+                    app.focus.buttonsReleased()
                     if (!mayLaunch()) return@play false
                     app.lastAppLaunchAt = SystemClock.uptimeMillis()
                     app.keepSecondScreen = shouldKeepSecondScreen(display, app.mainDisplayId)
@@ -137,6 +138,7 @@ internal class GameHandoff(
             var started = false
             try {
                 val target = library.appTarget(game)
+                app.focus.buttonsReleased()
                 if (app.session.place != page || app.session.menuOpen || app.roles != roles || app.host?.hasWindowFocus() != true) return@launch
                 when (target) {
                     AppTarget.NotInstalled -> appFailure(game, screen, R.string.launch_app_gone)

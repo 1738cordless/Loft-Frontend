@@ -4,7 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-/** The app being opened right now. Its icon swells on both screens, then settles by itself. */
+/** What is being opened right now. It swells on both screens and fills the stage, then settles by itself. */
 class LaunchMoment {
     var tileId by mutableStateOf<String?>(null)
 

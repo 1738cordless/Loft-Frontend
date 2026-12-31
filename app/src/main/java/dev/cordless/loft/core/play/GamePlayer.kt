@@ -97,7 +97,7 @@ class GamePlayer(
         preferred: List<String>,
         displayId: Int?,
         allowIncomplete: Boolean = false,
-        beforeStart: () -> Boolean = { true },
+        beforeStart: suspend () -> Boolean = { true },
     ): PlayResult {
         choices.awaitLoaded()
         log.awaitLoaded()

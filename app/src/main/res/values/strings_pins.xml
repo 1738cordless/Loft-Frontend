@@ -2,12 +2,7 @@
 <resources>
     <string name="pin_home">Pin to Home</string>
     <string name="pin_about">Use an empty space or jump to the existing pin.</string>
-    <string name="pin_apps">Android apps</string>
     <string name="pin_games">Games</string>
-    <string name="pin_range">%1$d–%2$d of %3$d</string>
-    <string name="pin_previous">Previous games</string>
-    <string name="pin_next">More games</string>
     <string name="pin_full">Home is full</string>
     <string name="pin_full_help">Remove a shortcut from Home to make space.</string>
-    <string name="pin_empty">Select the folder that contains your platform folders.</string>
 </resources>

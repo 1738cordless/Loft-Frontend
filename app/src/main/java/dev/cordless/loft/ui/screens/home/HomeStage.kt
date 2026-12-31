@@ -1,8 +1,13 @@
 package dev.cordless.loft.ui.screens.home
 
+import android.os.SystemClock
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -16,7 +21,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,8 +34,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import dev.cordless.loft.R
+import dev.cordless.loft.core.device.DeviceStatus
 import dev.cordless.loft.core.launch.InstalledApp
 import dev.cordless.loft.core.launch.InstalledApps
+import dev.cordless.loft.data.catalog.Game
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.lifted
@@ -36,23 +45,30 @@ import dev.cordless.loft.ui.components.puffy
 import dev.cordless.loft.ui.screens.home.shelves.Tile
 import dev.cordless.loft.ui.screens.home.shelves.TileSize
 import dev.cordless.loft.ui.screens.home.widgets.AppIcon
+import dev.cordless.loft.ui.screens.home.widgets.ClockPoster
+import dev.cordless.loft.ui.screens.home.widgets.GameGround
+import dev.cordless.loft.ui.screens.home.widgets.GameLook
+import dev.cordless.loft.ui.screens.home.widgets.GamePoster
 import dev.cordless.loft.ui.screens.home.widgets.HomeWidgets
 import dev.cordless.loft.ui.screens.home.widgets.IconPoster
 import dev.cordless.loft.ui.screens.home.widgets.LoftWidget
 import dev.cordless.loft.ui.screens.home.widgets.Poster
 import dev.cordless.loft.ui.screens.home.widgets.StageArea
 import dev.cordless.loft.ui.screens.home.widgets.TileBox
-import dev.cordless.loft.ui.screens.home.widgets.WordmarkPoster
+import dev.cordless.loft.ui.screens.home.widgets.StageMark
+import dev.cordless.loft.ui.screens.home.widgets.StageWash
+import dev.cordless.loft.ui.screens.home.widgets.hueOf
+import dev.cordless.loft.ui.screens.home.widgets.stageGround
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
-import dev.cordless.loft.ui.theme.OnFace
 import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
+import kotlinx.coroutines.delay
 
 /** What the stage is about. [key] decides when it changes: a tile that only changed size does not. */
-sealed interface Subject {
+internal sealed interface Subject {
     val key: String
 
     data object EmptySpace : Subject {
@@ -75,39 +91,89 @@ sealed interface Subject {
         override val key get() = "app ${app.key}"
     }
 
+    /** [note] is the name of the file, for two games with the same title. */
+    data class NewGame(val game: Game, val look: GameLook, val note: String?) : Subject {
+        override val key get() = "game ${game.id}"
+    }
+
     data object NoApps : Subject {
         override val key get() = "no apps"
     }
 }
 
 /**
- * Posters take turns. While a new tile is on its way down to the shelf, [arriving] is the only thing
- * here, and its poster follows once it has landed.
+ * Two layers. The ground covers the whole screen and one flows into the next; what stands on it takes
+ * turns, so two names are never on top of each other.
  */
 @Composable
-fun HomeStage(subject: Subject?, arriving: Tile?, widgets: HomeWidgets, apps: InstalledApps, live: Boolean, modifier: Modifier) {
+internal fun <T : Any> StageLayers(shown: T?, key: (T) -> Any, modifier: Modifier, ground: @Composable (T) -> Unit, poster: @Composable (T) -> Unit) {
+    val reduced = Loft.reduceMotion
+    Box(modifier.fillMaxSize()) {
+        AnimatedContent(
+            shown, Modifier.fillMaxSize().stageGround(),
+            transitionSpec = {
+                val time = if (reduced) Motion.FAST else Motion.SLOW
+                // The old one stays whole underneath until the new one covers it.
+                fadeIn(tween(time, easing = Motion.Standard)) togetherWith fadeOut(tween(Motion.LEAVE, time)) using null
+            },
+            contentKey = { it?.let(key) }, label = "ground",
+        ) { it?.let { subject -> ground(subject) } }
+        TakeTurns(shown, Modifier.fillMaxSize(), grow = 0.95f, contentKey = { it?.let(key) }) { it?.let { subject -> poster(subject) } }
+    }
+}
+
+/**
+ * Follows [value] at once after a single move, but while moves come quickly it waits until they rest,
+ * so the stage never flashes through everything a held direction passes.
+ */
+@Composable
+internal fun <T> rested(value: T): T {
+    var shown by remember { mutableStateOf(value) }
+    val lastMove = remember { longArrayOf(0) }
+    LaunchedEffect(value) {
+        val now = SystemClock.uptimeMillis()
+        val isFast = now - lastMove[0] < Motion.REST
+        lastMove[0] = now
+        if (isFast) delay(Motion.REST)
+        shown = value
+    }
+    return shown
+}
+
+/**
+ * What Home puts on the stage. While a new tile is on its way down to the shelf, [arriving] is the only
+ * thing here, and its poster follows once it has landed.
+ */
+@Composable
+internal fun HomeStage(subject: Subject?, arriving: Tile?, widgets: HomeWidgets, apps: InstalledApps, status: DeviceStatus, live: Boolean, modifier: Modifier) {
     // On one screen the shelf is right below, so the tile itself is all there is to see.
     arriving?.takeUnless { LocalSingleScreen.current }?.let { tile -> key(tile.id) { FallingArt { size -> widgets.of(tile).Art(tile, size) } } }
-    TakeTurns(if (arriving == null) subject else null, modifier, grow = 0.95f, contentKey = { it?.key }) { shown ->
-        Box(Modifier.fillMaxSize()) {
+    StageLayers(
+        if (arriving == null) subject else null, { it.key }, modifier,
+        ground = { shown ->
             when (shown) {
-                null -> Unit
-                Subject.EmptySpace -> WordmarkPoster(stringResource(R.string.home_grid_line))
+                is Subject.OnShelf -> widgets.of(shown.tile).Ground(shown.tile)
+                is Subject.NewWidget -> StageWash(shown.widget.hue)
+                is Subject.NewApp -> StageWash(apps.hueOf(shown.app.ref)) { size -> AppIcon(apps, shown.app.ref, StageMark, Radius.lg, size) }
+                is Subject.NewGame -> GameGround(shown.game.id, shown.look)
+                else -> Unit
+            }
+        },
+        poster = { shown ->
+            when (shown) {
+                Subject.EmptySpace -> ClockPoster(status)
                 is Subject.OnShelf -> widgets.of(shown.tile).Poster(shown.tile, live)
                 is Subject.AddTo -> IconPoster(
                     R.drawable.ic_shelf, stringResource(R.string.home_add_to, stringResource(shown.shelfName)),
                     stringResource(R.string.home_add_about),
                 )
                 is Subject.NewWidget -> WidgetPreview(shown.widget)
-                is Subject.NewApp -> Poster(
-                    shown.app.ref.label, shown.app.kind ?: stringResource(R.string.home_app_opens),
-                ) { size -> AppIcon(apps, shown.app.ref, size, Radius.lg) }
-                is Subject.NoApps -> IconPoster(
-                    R.drawable.ic_app, stringResource(R.string.home_apps), stringResource(R.string.home_apps_about),
-                )
+                is Subject.NewApp -> Poster(shown.app.ref.label, null, apps.hueOf(shown.app.ref)) { size -> AppIcon(apps, shown.app.ref, size) }
+                is Subject.NewGame -> GamePoster(shown.game.id, shown.game.title, note = shown.note)
+                Subject.NoApps -> IconPoster(R.drawable.ic_app, stringResource(R.string.home_apps), stringResource(R.string.home_apps_about))
             }
-        }
-    }
+        },
+    )
 }
 
 /** Hangs for a breath, then drops off the lower edge, towards the shelf on the other screen. */
@@ -141,7 +207,7 @@ private fun WidgetPreview(widget: LoftWidget) {
     StageArea {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.weight(1f)) { LiveTile(widget, previewTile(widget, widget.firstSize), widget.firstSize) }
-            LoftText(name, Loft.type.title, Modifier.padding(top = Space.x4))
+            LoftText(name, Loft.type.display, Modifier.padding(top = Space.x3))
             LoftText(
                 about, Loft.type.body, Modifier.padding(top = Space.x1).widthIn(max = 420.dp),
                 Loft.colors.textSecondary, maxLines = 2, align = TextAlign.Center,
@@ -166,19 +232,17 @@ private fun LiveTile(widget: LoftWidget, tile: Tile, size: TileSize) = BoxWithCo
     val reduced = Loft.reduceMotion
     val width by animateDpAsState(span(size.cols), Motion.settle(reduced), label = "tile width")
     val height by animateDpAsState(span(size.rows), Motion.settle(reduced), label = "tile height")
-    val sized = tile.copy(size = size)
     Box(
         Modifier
             .size(width, height)
             .lifted(Radius.lg)
-            .puffy(widget.face(sized) ?: if (Loft.colors.isLight) Loft.colors.bgRaised else Loft.colors.surface, Loft.colors, Radius.lg)
+            .puffy(Loft.colors.bgRaised, Loft.colors, Radius.lg)
             .clip(RoundedCornerShape(Radius.lg)),
     ) {
         TakeTurns(size, Modifier.fillMaxSize()) { now ->
             val box = TileBox(now, span(now.cols), span(now.rows), isCompact = false)
-            val content = @Composable { widget.Content(tile.copy(size = now), box, live = false) }
             Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).size(box.width, box.height)) {
-                if (widget.face(tile.copy(size = now)) == null) content() else OnFace(content)
+                widget.Content(tile.copy(size = now), box, live = false)
             }
         }
     }

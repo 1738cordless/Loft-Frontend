@@ -1,25 +1,37 @@
 package dev.cordless.loft.ui.screens.home.picker
 
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.launch.InstalledApp
+import dev.cordless.loft.data.catalog.Game
+import dev.cordless.loft.data.catalog.SystemEntry
+import dev.cordless.loft.ui.screens.home.pageStep
 import dev.cordless.loft.ui.screens.home.widgets.LoftWidget
 
-enum class PickerSection { Widgets, Apps }
+enum class PickerSection { Widgets, Apps, Games }
 
-/** What can be added to a shelf, and which of it has focus. Each section remembers its place. */
-class PickerState(val widgets: List<LoftWidget>, private val readApps: () -> List<InstalledApp>?) {
+/** One tab of the picker. Games have one for each platform. */
+data class PickerTab(val section: PickerSection, val systemId: String? = null)
+
+/** What can be added to Home, and which of it has focus. Each tab remembers its place. */
+class PickerState(
+    val widgets: List<LoftWidget>,
+    private val readPlatforms: () -> List<SystemEntry> = { emptyList() },
+    private val readApps: () -> List<InstalledApp>?,
+) {
     /** The shelf being filled, or null while the picker is closed. */
     var shelfId by mutableStateOf<String?>(null)
         private set
-    var section by mutableStateOf(PickerSection.Widgets)
-        private set
+    private var chosen by mutableStateOf(PickerTab(PickerSection.Widgets))
+    private var isForGrid by mutableStateOf(false)
+    private val places = mutableStateMapOf<PickerTab, Int>()
 
-    private var widgetFocus by mutableIntStateOf(0)
-    private var appFocus by mutableIntStateOf(0)
+    /** True while the tabs have focus instead of the things below them. */
+    var onTabs by mutableStateOf(false)
+        private set
 
     /** Set by the view, which knows how many tiles fit. */
     var columns = 1
@@ -27,45 +39,82 @@ class PickerState(val widgets: List<LoftWidget>, private val readApps: () -> Lis
 
     val isOpen get() = shelfId != null
 
+    /** Shelves hold widgets and apps, the grid holds apps and games. */
+    val tabs: List<PickerTab>
+        get() = if (isForGrid) {
+            listOf(PickerTab(PickerSection.Apps)) + readPlatforms().filter { it.games.isNotEmpty() }.map { PickerTab(PickerSection.Games, it.system.id) }
+        } else {
+            listOf(PickerTab(PickerSection.Widgets), PickerTab(PickerSection.Apps))
+        }
+
+    /** A platform can disappear while the picker is open; the first tab never does. */
+    val tab: PickerTab get() = chosen.takeIf { it in tabs } ?: tabs.first()
+    val section get() = tab.section
+
     /** Null while the apps are still being read. */
     val apps: List<InstalledApp>? get() = readApps()
-    val count: Int get() = if (section == PickerSection.Widgets) widgets.size else apps?.size ?: 0
+    fun games(tab: PickerTab): List<Game> = readPlatforms().firstOrNull { it.system.id == tab.systemId }?.games.orEmpty()
+    fun count(tab: PickerTab): Int = when (tab.section) {
+        PickerSection.Widgets -> widgets.size
+        PickerSection.Apps -> apps?.size ?: 0
+        PickerSection.Games -> games(tab).size
+    }
+    val count: Int get() = count(tab)
 
     /** Follows the list when it changes underneath, for example when an app is removed. */
-    val focus: Int get() = (if (section == PickerSection.Widgets) widgetFocus else appFocus).coerceAtMost((count - 1).coerceAtLeast(0))
+    val focus: Int get() = (places[tab] ?: 0).coerceAtMost((count - 1).coerceAtLeast(0))
 
     val focusedWidget: LoftWidget? get() = widgets.getOrNull(focus).takeIf { section == PickerSection.Widgets }
     val focusedApp: InstalledApp? get() = if (section == PickerSection.Apps) apps?.getOrNull(focus) else null
+    val focusedGame: Game? get() = if (section == PickerSection.Games) games(tab).getOrNull(focus) else null
 
-    fun open(shelf: String, preferApps: Boolean) {
+    fun open(shelf: String, preferApps: Boolean, forGrid: Boolean = false) {
+        // The grid is filled one space at a time, so it opens where the last thing came from.
+        val goesOn = forGrid && isForGrid && chosen.section != PickerSection.Widgets
         shelfId = shelf
-        section = if (preferApps) PickerSection.Apps else PickerSection.Widgets
+        isForGrid = forGrid
+        onTabs = false
+        if (!goesOn) chosen = PickerTab(if (preferApps || forGrid) PickerSection.Apps else PickerSection.Widgets)
     }
 
     fun close() {
         shelfId = null
     }
 
-    fun show(target: PickerSection): Boolean {
-        if (section == target) return false
-        section = target
+    fun show(target: PickerTab): Boolean {
+        if (tab == target || target !in tabs) return false
+        chosen = target
         return true
     }
 
+    fun show(target: PickerSection): Boolean = show(PickerTab(target))
+
+    fun stepTab(by: Int): Boolean = tabs.getOrNull(tabs.indexOf(tab) + by)?.let(::show) == true
+
     fun focusOn(index: Int) {
-        if (section == PickerSection.Widgets) widgetFocus = index else appFocus = index
+        onTabs = false
+        places[tab] = index
     }
 
     fun step(direction: PadAction): Boolean {
-        focusOn(gridStep(focus, count, columns, direction) ?: return false)
+        if (onTabs) {
+            when (direction) {
+                PadAction.Left -> return stepTab(-1)
+                PadAction.Right -> return stepTab(1)
+                PadAction.Down -> if (count > 0) onTabs = false else return false
+                else -> return false
+            }
+            return true
+        }
+        val next = gridStep(focus, count, columns, direction)
+        // Above the first row are the tabs, for anyone who never finds L and R.
+        if (next == null && direction == PadAction.Up) onTabs = true else focusOn(next ?: return false)
         return true
     }
 
     /** L2 and R2 jump a screenful, stopping at the first and last item. */
     fun page(by: Int): Boolean {
-        val target = (focus + by * columns * rowsInView).coerceIn(0, (count - 1).coerceAtLeast(0))
-        if (target == focus) return false
-        focusOn(target)
+        focusOn(pageStep(focus, count, columns, rowsInView, by) ?: return false)
         return true
     }
 }

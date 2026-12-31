@@ -1,7 +1,6 @@
 package dev.cordless.loft.ui.screens.home.widgets
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,25 +8,23 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.data.library.LibraryGame
 import dev.cordless.loft.data.scrape.MediaKind
-import dev.cordless.loft.ui.components.IconPlate
-import dev.cordless.loft.ui.components.LibraryPicture
+import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.RowItem
@@ -41,17 +38,6 @@ import dev.cordless.loft.ui.theme.Shapes
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 import dev.cordless.loft.ui.theme.SystemHues
-
-private val covers = listOf(MediaKind.Cover, MediaKind.Icon, MediaKind.TitleScreen)
-
-@Composable
-private fun Cover(game: LibraryGame, modifier: Modifier) = key(game.id) {
-    Box(modifier, Alignment.Center) {
-        LibraryPicture(game.id, covers, Modifier.fillMaxSize()) {
-            LoftText(game.title, Loft.type.label, maxLines = 2, align = TextAlign.Center)
-        }
-    }
-}
 
 @Composable
 private fun duration(millis: Long): String {
@@ -78,7 +64,6 @@ internal abstract class PlayWidget(
         else -> WidgetState.Empty(text(invitation))
     }
 
-    override fun face(tile: Tile) = if (ready) null else super.face(tile)
     override fun verb(tile: Tile) = text(when {
         games.isNullOrEmpty() -> R.string.home_see_systems
         direct -> R.string.shelf_play
@@ -97,7 +82,7 @@ internal abstract class PlayWidget(
         session.openMenu(MenuSpec({
             SheetFace(text(title), hue = hue, poster = { row ->
                 val game = games?.firstOrNull { it.id == row }
-                if (game == null) Poster(tile, false) else GamePoster(game)
+                if (game == null) MarkTile(icon, hue, StageMark) else GameCover(game)
             })
         }) {
             val current = games.orEmpty()
@@ -116,6 +101,8 @@ internal abstract class PlayWidget(
         return PadResult.Opened
     }
 
+    private fun lookOf(game: LibraryGame) = activity.app.library.lookOf(game.systemId)
+
     @Composable
     override fun Content(tile: Tile, box: TileBox, live: Boolean) {
         when (state(tile)) {
@@ -125,30 +112,61 @@ internal abstract class PlayWidget(
         }
     }
 
+    /** Art from edge to edge: one game with a play mark, or as many games as the tile has cells. */
     @Composable
     protected open fun Filled(box: TileBox) {
         val list = games.orEmpty()
         val first = list.firstOrNull() ?: return
-        if (box.size == TileSize.Small) return Cover(first, Modifier.fillMaxSize().padding(Space.x1))
-        if (direct && box.size == TileSize.Wide) {
-            Row(Modifier.fillMaxSize().padding(box.padding), Arrangement.spacedBy(Space.x2), Alignment.CenterVertically) {
-                Cover(first, Modifier.width(box.innerHeight).fillMaxHeight())
-                LoftText(first.title, Loft.type.label, Modifier.weight(1f), maxLines = 2)
+        if (direct) return JumpBackIn(first, box)
+        Box(Modifier.fillMaxSize().artEdge(Radius.lg)) {
+            Mosaic(mosaic(box.size.cols, box.size.rows, list.size)) { index, side ->
+                val game = list[index]
+                GameBlock(game.id, game.title, lookOf(game), SquareArt, side, Radius.sm, Modifier.fillMaxSize())
             }
-            return
+            CornerMark(icon, Alignment.TopStart, hue.asWordFace(), Size.iconSm)
         }
-        Column(Modifier.fillMaxSize().padding(box.padding), Arrangement.spacedBy(Space.x1)) {
-            val count = if (direct || box.size == TileSize.Tall) 1 else 3
-            Row(Modifier.fillMaxWidth().weight(1f), Arrangement.spacedBy(Space.x2)) {
-                list.take(count).forEach { Cover(it, Modifier.weight(1f).fillMaxHeight()) }
-            }
-            if (box.size != TileSize.Wide) {
-                LoftText(if (direct || box.size == TileSize.Tall) first.title else stringResource(title), Loft.type.label)
-                if (box.size == TileSize.Large) {
-                    LoftText(if (direct) activity.platform(first) else first.title, Loft.type.label, color = Loft.colors.textSecondary)
+    }
+
+    /** One wide picture, the name of the game on it, and a small solid play block. */
+    @Composable
+    private fun JumpBackIn(game: LibraryGame, box: TileBox) {
+        val kinds = if (box.size == TileSize.Wide) WideArt else if (box.size == TileSize.Large) BigArt else TallArt
+        val look = lookOf(game)
+        val hasArt = artOf(game.id, kinds) != null
+        val hasWords = box.size.cols > 1
+        Box(Modifier.fillMaxSize().artEdge(Radius.lg)) {
+            GameBlock(
+                game.id, game.title, look, kinds, minOf(box.width, box.height), Radius.lg,
+                Modifier.fillMaxSize().then(if (hasWords && hasArt) Modifier.wordShade() else Modifier),
+            )
+            Row(
+                Modifier.fillMaxSize().padding(box.padding), Arrangement.spacedBy(Space.x2, Alignment.End), Alignment.Bottom,
+            ) {
+                // Without art the paper of a tall enough tile already carries the name.
+                if (hasWords && (hasArt || minOf(box.width, box.height) < Size.feature)) {
+                    LoftText(
+                        game.title, if (box.size == TileSize.Large) Loft.type.headline else Loft.type.label, Modifier.weight(1f),
+                        if (hasArt) Color.White else Loft.colors.textPrimary, maxLines = 2,
+                    )
                 }
+                PlayMark()
             }
         }
+    }
+
+    @Composable
+    private fun PlayMark() {
+        val face = Loft.colors.accent
+        Box(
+            Modifier.size(Size.iconMd).drawBehind { drawRoundRect(face, cornerRadius = CornerRadius(Radius.sm.toPx() * 0.8f)) },
+            Alignment.Center,
+        ) { LoftIcon(R.drawable.ic_play, size = Size.iconXs, tint = Color.White) }
+    }
+
+    @Composable
+    override fun Ground(tile: Tile) {
+        val first = shownGame()
+        if (first == null || !ready) MarkWash(hue, icon) else GameGround(first.id, lookOf(first))
     }
 
     @Composable
@@ -160,21 +178,22 @@ internal abstract class PlayWidget(
         }
     }
 
-    @Composable
-    protected open fun ReadyPoster() {
-        games?.firstOrNull()?.let { GamePoster(it) }
-    }
+    /** The game the stage is about, if it is about one. */
+    protected open fun shownGame(): LibraryGame? = games?.firstOrNull()
 
     @Composable
-    private fun GamePoster(game: LibraryGame) {
-        val history by activity.app.library.plays.history.collectAsState()
-        val time = history.of(game.id).played
-        val line = stringResource(R.string.home_two_facts, stringResource(title), activity.platform(game))
-        Poster(game.title, if (time > 0) stringResource(R.string.home_two_facts, line, duration(time)) else line) { size ->
-            Cover(game, Modifier.size(size))
-        }
+    protected open fun ReadyPoster() {
+        shownGame()?.let { GamePoster(it.id, it.title) }
+    }
+
+    /** For the page that lists several games: the page says the name, so this is the picture alone. */
+    @Composable
+    private fun GameCover(game: LibraryGame) = Box(Modifier.size(StageMark).clip(Shapes.lg)) {
+        GameBlock(game.id, game.title, lookOf(game), SquareArt, StageMark, Radius.lg, Modifier.fillMaxSize())
     }
 }
+
+private val BigArt = listOf(MediaKind.Hero, MediaKind.Cover, MediaKind.TitleScreen, MediaKind.Icon)
 
 internal class ContinueWidget(activity: ShelfActivity) : PlayWidget(activity, R.string.shelf_continue_empty) {
     override val id = "continue_playing"
@@ -218,55 +237,75 @@ internal class PlaytimeWidget(activity: ShelfActivity) : PlayWidget(activity, R.
     override val games get() = activity.week?.leaders?.map { it.game }
     override val ready get() = (activity.week?.total ?: 0L) > 0L
 
+    override fun shownGame(): LibraryGame? = null
+
+    /** The bars stand on the lower edge of the tile and reach from side to side. */
     @Composable
     override fun Filled(box: TileBox) {
         val week = activity.week ?: return
+        val isLarge = box.size == TileSize.Large
         val narrow = box.size.cols == 1
-        Column(Modifier.fillMaxSize().padding(if (narrow) Space.x1 else box.padding), Arrangement.spacedBy(Space.x1)) {
-            if (box.size == TileSize.Tall) IconPlate(icon, hue, Space.x8)
-            if (narrow) {
-                LoftText(duration(week.total), Loft.type.label, maxLines = 2)
-            } else {
-                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Space.x2)) {
-                    LoftText(duration(week.total), Loft.type.label, Modifier.alignByBaseline())
-                    LoftText(stringResource(R.string.shelf_week), Loft.type.label, Modifier.weight(1f).alignByBaseline(), Loft.colors.textSecondary)
-                }
-            }
-            WeekBars(week, Modifier.fillMaxWidth().weight(1f))
-            if (box.size == TileSize.Large) {
-                week.leaders.forEach { entry ->
-                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Space.x1), Alignment.CenterVertically) {
-                        Cover(entry.game, Modifier.size(Size.iconSm))
-                        LoftText(entry.game.title, Loft.type.label, Modifier.weight(1f))
-                        LoftText(duration(entry.millis), Loft.type.label)
+        Box(Modifier.fillMaxSize().paper(hue, Radius.lg)) {
+            WeekBars(week, Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(if (box.size == TileSize.Wide) 0.28f else if (isLarge) 0.34f else 0.46f))
+            Column(Modifier.fillMaxSize().padding(horizontal = if (narrow) Space.x2 else Space.x3, vertical = Space.x2)) {
+                LoftText(duration(week.total), if (narrow) Loft.type.label else Loft.type.title)
+                if (box.size != TileSize.Small) LoftText(stringResource(R.string.shelf_week), Loft.type.label, color = Loft.colors.textSecondary, maxLines = 2)
+                if (isLarge) {
+                    week.leaders.take(2).forEach { entry ->
+                        Row(Modifier.fillMaxWidth().padding(top = Space.x1), Arrangement.spacedBy(Space.x1), Alignment.CenterVertically) {
+                            LoftText(entry.game.title, Loft.type.label, Modifier.weight(1f))
+                            LoftText(duration(entry.millis), Loft.type.label, color = Loft.colors.textSecondary)
+                        }
                     }
                 }
             }
         }
     }
 
+    /** On the stage the same bars stand on the lower edge of the whole screen. */
+    @Composable
+    override fun Ground(tile: Tile) {
+        val week = activity.week.takeIf { ready } ?: return MarkWash(hue, icon)
+        StageWash(hue)
+        Box(Modifier.fillMaxSize()) { WeekBars(week, Modifier.align(Alignment.BottomStart).fillMaxWidth().fillMaxHeight(0.5f)) }
+    }
+
     @Composable
     override fun ReadyPoster() {
         val week = activity.week ?: return
         val today = stringResource(R.string.shelf_today, duration(week.days.last().played))
-        val line = stringResource(R.string.home_two_facts, stringResource(R.string.shelf_week), today)
-        Poster(duration(week.total), line) { size -> WeekBars(week, Modifier.size(size)) }
-    }
-
-    @Composable
-    private fun WeekBars(week: ShelfWeek, modifier: Modifier) {
-        val peak = week.days.maxOf { it.played }.coerceAtLeast(1L)
-        Row(modifier, Arrangement.spacedBy(Space.x1), Alignment.Bottom) {
-            week.days.forEachIndexed { index, day ->
-                val color = when {
-                    day.played == 0L -> Loft.colors.line
-                    index == week.days.lastIndex -> Loft.colors.accent
-                    else -> Loft.colors.textSecondary
-                }
-                val height = if (day.played == 0L) Modifier.height(Size.pill)
-                    else Modifier.heightIn(min = Space.x1).fillMaxHeight((day.played.toFloat() / peak).coerceIn(0f, 1f))
-                Box(Modifier.weight(1f).then(height).background(color, Shapes.sm))
+        StageArea {
+            Column(Modifier.fillMaxSize().padding(top = Space.x6), horizontalAlignment = Alignment.CenterHorizontally) {
+                StageName(duration(week.total), Size.sheetWidth, lines = 1)
+                LoftText(stringResource(R.string.home_two_facts, stringResource(R.string.shelf_week), today), Loft.type.headline)
             }
         }
     }
+
+    /** One block for each day, today in the strong colour. Every day keeps a foot, so the week stays readable. */
+    @Composable
+    private fun WeekBars(week: ShelfWeek, modifier: Modifier) {
+        val strong = Loft.colors.ringFor(hue)
+        val soft = Loft.colors.paperEdge(hue)
+        val shares = remember(week) { barShares(week.days.map { it.played }) }
+        Box(
+            modifier.drawBehind {
+                val seam = Size.rim.toPx()
+                val wide = (size.width - seam * (shares.size - 1)) / shares.size
+                shares.forEachIndexed { index, share ->
+                    val tall = (size.height * share).coerceAtLeast(Size.dot.toPx())
+                    drawRect(
+                        if (index == shares.lastIndex) strong else soft, Offset(index * (wide + seam), size.height - tall),
+                        androidx.compose.ui.geometry.Size(wide, tall),
+                    )
+                }
+            },
+        )
+    }
+}
+
+/** Each day as a share of the longest one. A week without any play is seven zeros, not a division by nothing. */
+internal fun barShares(played: List<Long>): List<Float> {
+    val peak = (played.maxOrNull() ?: 0L).coerceAtLeast(1L)
+    return played.map { (it.toFloat() / peak).coerceIn(0f, 1f) }
 }

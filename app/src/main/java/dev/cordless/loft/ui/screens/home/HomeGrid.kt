@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.launch.AppRef
 import dev.cordless.loft.core.launch.LaunchPreference
@@ -12,12 +13,21 @@ import dev.cordless.loft.ui.screens.home.shelves.GridLayout
 import dev.cordless.loft.ui.screens.home.shelves.Tile
 import dev.cordless.loft.ui.screens.home.shelves.TileSize
 import dev.cordless.loft.ui.screens.home.widgets.AppWidget
+import kotlin.math.abs
 
 /** Three continuous rows. Each four-column section keeps its original twelve saved slot IDs. */
 internal class HomeGrid(private val save: (GridLayout) -> Unit) {
     private var layout by mutableStateOf(GridLayout())
     private var source by mutableStateOf<Int?>(null)
     var cursor by mutableIntStateOf(0)
+        private set
+
+    /** The pin that was put down a moment ago, until its entrance has been seen. */
+    var added by mutableStateOf<String?>(null)
+        private set
+
+    /** What was taken off a moment ago and where it stood, until it has been seen leaving. */
+    var removed by mutableStateOf<Pair<Int, Tile>?>(null)
         private set
 
     val enabled get() = layout.enabled
@@ -74,6 +84,15 @@ internal class HomeGrid(private val save: (GridLayout) -> Unit) {
     /** A horizontal swipe changes the window, never the selected row or saved layout. */
     fun panTarget(first: Int, columns: Int) = slot(first.coerceIn(0, COLUMNS - columns) + columns / 2, row)
 
+    /** How many cells away [from] lies seen from [to], or null when it is too far off to be watched. */
+    fun travel(from: Int, to: Int, columns: Int): Offset? {
+        fun columnOf(slot: Int) = slot / PER_PAGE * SECTION + slot % SECTION
+        fun rowOf(slot: Int) = slot % PER_PAGE / SECTION
+        val across = columnOf(from) - columnOf(to)
+        if (abs(across) >= columns) return null
+        return Offset(across.toFloat(), (rowOf(from) - rowOf(to)).toFloat())
+    }
+
     fun step(action: PadAction): Boolean = when (action) {
         PadAction.PrevPage -> goTo(page - 1)
         PadAction.NextPage -> goTo(page + 1)
@@ -86,6 +105,8 @@ internal class HomeGrid(private val save: (GridLayout) -> Unit) {
 
     private fun slotOf(app: AppRef) = layout.pins.entries.firstOrNull { it.value.app?.isSameApp(app) == true }?.key
     fun contains(app: AppRef) = slotOf(app) != null
+
+    fun containsGame(id: String) = layout.pins.values.any { it.game?.id == id }
 
     private fun slotOf(tile: Tile) = when {
         tile.app != null -> slotOf(tile.app)
@@ -117,7 +138,12 @@ internal class HomeGrid(private val save: (GridLayout) -> Unit) {
         if (moving || focused != null) return
         if (tile.app == null && tile.game == null) return
         val old = slotOf(tile)
-        if (old == null) edit(layout.pins + (cursor to tile)) else move(old)
+        if (old == null) {
+            added = tile.id
+            edit(layout.pins + (cursor to tile))
+        } else {
+            move(old)
+        }
     }
 
     fun lift() {
@@ -148,7 +174,17 @@ internal class HomeGrid(private val save: (GridLayout) -> Unit) {
         edit(layout.pins + (cursor to tile.copy(opensOn = screen)))
     }
 
-    fun remove() = edit(layout.pins - cursor)
+    fun remove() {
+        if (moving) return
+        removed = focused?.let { cursor to it }
+        edit(layout.pins - cursor)
+    }
+
+    /** The view has shown the last change, so it is not shown again when the grid comes back. */
+    fun settled() {
+        added = null
+        removed = null
+    }
 
     fun toggleLayout() {
         cancel()

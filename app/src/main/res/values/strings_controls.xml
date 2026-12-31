@@ -2,8 +2,6 @@
 <resources>
     <string name="control_system_emulator">Default emulator for this platform.</string>
     <string name="control_game_emulator">Only this ROM. Other games keep their platform default.</string>
-    <string name="control_logo">Use marquee</string>
     <string name="control_logo_help">Show the logo above the covers. Use the name when there’s no logo.</string>
-    <string name="control_background">Show background</string>
     <string name="control_background_help">Follow the focused cover with its artwork.</string>
 </resources>

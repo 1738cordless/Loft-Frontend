@@ -42,6 +42,7 @@ object Size {
     val statusRow = 40.dp
     val hintRow = 44.dp
     val dock = 56.dp
+    val tabs = 52.dp
     val touch = 48.dp
     val gap = 10.dp
     val marginStage = 24.dp

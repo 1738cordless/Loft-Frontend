@@ -11,7 +11,6 @@ import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.launch.LaunchPreference
-import dev.cordless.loft.core.settings.JsonStore
 import dev.cordless.loft.data.scrape.ArtworkTarget
 import dev.cordless.loft.ui.components.Hint
 import dev.cordless.loft.ui.components.MenuSpec
@@ -27,9 +26,7 @@ import kotlinx.coroutines.flow.filterNotNull
 
 /** Systems, and the games inside each one, in whichever view the player likes. */
 class SystemsScreen(private val app: AppContainer) : LoftScreen {
-    private val store = JsonStore(
-        app.context.filesDir.resolve("systems_look.json"), LibraryPrefs.serializer(), LibraryPrefs(), app.io,
-    )
+    private val store = app.library.looks
     private val state = LibraryState(SystemClock::uptimeMillis, store::update, app.library::placeOf) { id, on ->
         app.library.marks.update { it.withFavourite(id, on) }
     }

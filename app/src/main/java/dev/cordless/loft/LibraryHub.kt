@@ -37,6 +37,7 @@ import dev.cordless.loft.data.scrape.ArtworkLibrary
 import dev.cordless.loft.ui.screens.androidapps.AppChoices
 import dev.cordless.loft.ui.screens.androidapps.appGames
 import dev.cordless.loft.ui.screens.setup.LibrarySetup
+import dev.cordless.loft.ui.screens.systems.LibraryPrefs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -90,6 +91,9 @@ internal class LibraryHub(private val app: AppContainer) {
 
     /** What the player said about installed apps. The Android screen and the Android games both go by it. */
     val appChoices = JsonStore(context.filesDir.resolve("android-apps.json"), AppChoices.serializer(), AppChoices(), app.io)
+
+    /** How the player dressed the platforms. Home shows the same colours and marks. */
+    val looks = JsonStore(context.filesDir.resolve("systems_look.json"), LibraryPrefs.serializer(), LibraryPrefs(), app.io)
 
     /** The app behind each game that is one and is installed, by game id. */
     private var appRefs by mutableStateOf(emptyMap<String, AppRef>())

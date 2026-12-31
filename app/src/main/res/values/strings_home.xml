@@ -1,14 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="home_grid">Home grid</string>
-    <string name="home_grid_line">Pick any space to add a game or app.</string>
     <string name="home_grid_add">Add a game or app</string>
     <string name="home_grid_open">Open · Hold to move</string>
     <string name="home_grid_cell">Empty space %1$d</string>
     <string name="home_grid_swap">Swap</string>
     <string name="home_grid_here">Move here</string>
     <string name="home_grid_move">Choose a space or swap places with another shortcut.</string>
-    <string name="home_grid_remove">Remove from Home</string>
     <string name="home_grid_remove_about">Your games and apps stay where they are.</string>
     <string name="home_show_shelves">Show shelves</string>
     <string name="home_show_grid">Show grid</string>
@@ -116,14 +114,9 @@
 
     <string name="home_app">App</string>
     <string name="home_app_about">Opens this app.</string>
-    <string name="home_app_opens">Ready to open.</string>
-    <string name="home_opens_ask">Asks which screen</string>
-    <string name="home_opens_top">Opens on the top screen</string>
-    <string name="home_opens_bottom">Opens on the bottom screen</string>
     <string name="home_app_missing">This app isn\'t installed any more. Press Select to take it off the shelf.</string>
     <!-- One word: it has to fit a 60 dp tile. -->
     <string name="home_app_missing_word">Missing</string>
-    <string name="home_app_missing_short">Not installed</string>
     <string name="home_app_refused">Couldn\'t open this app. Try opening it from Android once.</string>
     <string name="home_customize_about">Size, place and everything else about this.</string>
     <string name="home_show">Show</string>

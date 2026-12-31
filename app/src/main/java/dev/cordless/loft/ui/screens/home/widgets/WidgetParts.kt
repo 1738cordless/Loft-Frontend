@@ -21,8 +21,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.screens.home.shelves.TileSize
@@ -33,37 +31,31 @@ import dev.cordless.loft.ui.theme.Space
 
 private const val SHIMMER_ALPHA = 0.06f
 
-/** What a widget shows while it has nothing yet: its icon and one friendly line, laid out for its size. */
+/** What a widget shows while it has nothing yet: paper with its mark, and one friendly line when there is room. */
 @Composable
 fun Invitation(@DrawableRes icon: Int, hue: Color, name: String, line: String, box: TileBox) {
     val colors = Loft.colors
-    val plate = if (box.isCompact) Space.x8 else box.height.coerceAtMost(PlateMost)
-    when (box.size) {
-        TileSize.Small -> TileIcon(icon, box)
-        TileSize.Wide -> Row(
-            Modifier.fillMaxSize().padding(horizontal = Space.x3), Arrangement.spacedBy(Space.x3), Alignment.CenterVertically,
-        ) {
-            IconPlate(icon, hue, plate)
-            // There is no room for the name as well, and the stage says it.
-            LoftText(line, Loft.type.caption, Modifier.weight(1f), colors.textSecondary, maxLines = 3)
-        }
-        else -> Column(Modifier.fillMaxSize().padding(box.padding), Arrangement.SpaceBetween) {
-            IconPlate(icon, hue, plate)
-            Column {
-                // One column is too narrow for most names, and half a word helps nobody.
-                if (box.size != TileSize.Tall) LoftText(name, Loft.type.label)
-                LoftText(line, Loft.type.caption, color = colors.textSecondary, maxLines = 4)
+    val mark = colors.ringFor(hue)
+    PaperBlock(icon, hue, minOf(box.width, box.height) * 1.05f) {
+        when (box.size) {
+            TileSize.Small -> LoftIcon(icon, Modifier.align(Alignment.Center), box.height * 0.5f, mark)
+            TileSize.Wide -> Row(
+                Modifier.fillMaxSize().padding(horizontal = Space.x3), Arrangement.spacedBy(Space.x3), Alignment.CenterVertically,
+            ) {
+                LoftIcon(icon, size = box.height * 0.46f, tint = mark)
+                // There is no room for the name as well, and the stage says it.
+                LoftText(line, Loft.type.label, Modifier.weight(1f), colors.textPrimary, maxLines = 3)
+            }
+            else -> Column(Modifier.fillMaxSize().padding(box.padding), Arrangement.SpaceBetween) {
+                LoftIcon(icon, size = Size.iconLg, tint = mark)
+                Column {
+                    // One column is too narrow for most names, and half a word helps nobody.
+                    if (box.size != TileSize.Tall) LoftText(name, Loft.type.headline)
+                    LoftText(line, Loft.type.label, color = colors.textSecondary, maxLines = 4)
+                }
             }
         }
     }
-}
-
-private val PlateMost = 44.dp
-
-/** The smallest tile is a plate of its own: one large white mark. The stage says its name. */
-@Composable
-fun TileIcon(@DrawableRes icon: Int, box: TileBox) = Box(Modifier.fillMaxSize(), Alignment.Center) {
-    LoftIcon(icon, size = box.height * 0.5f, tint = Color.White)
 }
 
 /** A quiet block in the shape of what is on its way, with a slow, faint shimmer. */
@@ -87,29 +79,3 @@ fun Skeleton(radius: Dp, modifier: Modifier = Modifier) {
         },
     )
 }
-
-/** Whole days of the week as thin bars. With no play time they are resting stubs. */
-@Composable
-fun RestingWeek(modifier: Modifier = Modifier) {
-    val color = Loft.colors.textMuted
-    Row(modifier, Arrangement.spacedBy(Space.x1)) {
-        repeat(DAYS_IN_WEEK) {
-            Box(
-                Modifier
-                    .weight(1f)
-                    .drawBehind {
-                        val height = Size.pill.toPx()
-                        drawRoundRect(
-                            color,
-                            size = androidx.compose.ui.geometry.Size(size.width, height),
-                            cornerRadius = CornerRadius(height / 2),
-                            alpha = 0.5f,
-                        )
-                    }
-                    .padding(bottom = Size.pill),
-            )
-        }
-    }
-}
-
-private const val DAYS_IN_WEEK = 7

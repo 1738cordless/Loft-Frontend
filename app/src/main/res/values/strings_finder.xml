@@ -13,7 +13,6 @@
     <string name="find_failed">Couldn’t get artwork. Try again.</string>
     <string name="find_dimensions">%1$d × %2$d</string>
     <string name="find_one_help">Choose a SteamGridDB image or use a local file.</string>
-    <string name="find_game">Scrape this game</string>
     <string name="find_bulk_help">Send titles to SteamGridDB on unmetered internet. ROM files stay on this device.</string>
     <string name="find_account">SteamGridDB</string>
     <string name="find_account_help">Manage your personal key. No key is needed for local files.</string>
@@ -34,7 +33,6 @@
     <string name="find_imported">%1$d saved · %2$d skipped · %3$d failed</string>
     <string name="find_count">%1$d of %2$d</string>
     <string name="find_all">All games</string>
-    <string name="find_get">Scrape artwork</string>
     <string name="find_progress">Downloads</string>
     <string name="find_replace">Download</string>
     <string name="find_protection">Refresh automatic matches or only fill gaps. Your hand-picked art stays.</string>
@@ -50,7 +48,5 @@
     <string name="find_pause">Pause</string>
     <string name="find_resume">Resume</string>
     <string name="find_stop">Stop download</string>
-    <string name="find_platform">Platform artwork</string>
-    <string name="find_system_games">Scrape games on this platform</string>
     <string name="find_system_help">Choose the assets to fetch for all games on this platform.</string>
 </resources>

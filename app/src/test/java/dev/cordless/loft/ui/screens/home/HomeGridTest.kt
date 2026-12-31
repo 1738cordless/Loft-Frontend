@@ -1,5 +1,6 @@
 package dev.cordless.loft.ui.screens.home
 
+import androidx.compose.ui.geometry.Offset
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.launch.AppRef
 import dev.cordless.loft.core.launch.LaunchPreference
@@ -186,5 +187,31 @@ class HomeGridTest {
         val document = LoftJson.encodeToJsonElement(HomeLayout.serializer(), upgraded).jsonObject
         assertEquals("{}", document["grid"]?.jsonObject?.get("pins").toString())
         assertEquals("true", document["grid"]?.jsonObject?.get("enabled").toString())
+    }
+
+    @Test fun `what came and what went is known until the screen has shown it`() {
+        grid.focus(2)
+        grid.pin(a)
+        assertEquals("a", grid.added)
+        grid.settled()
+        assertEquals(null, grid.added)
+        grid.remove()
+        assertEquals(2 to a, grid.removed)
+        grid.settled()
+        assertEquals(null, grid.removed)
+    }
+
+    @Test fun `a pin is only watched on its way when it stays in view`() {
+        // Four across on each page, three down.
+        assertEquals(Offset(-1f, 0f), grid.travel(from = 0, to = 1, columns = 4))
+        assertEquals(Offset(0f, 2f), grid.travel(from = 8, to = 0, columns = 4))
+        assertEquals(Offset(1f, 0f), grid.travel(from = 12, to = 3, columns = 4))
+        assertEquals(null, grid.travel(from = 12, to = 0, columns = 4))
+    }
+
+    @Test fun `a game on the grid is found by its id`() {
+        grid.pin(Tile("g", "game", game = GamePin("one", "gba", "One")))
+        assertEquals(true, grid.containsGame("one"))
+        assertEquals(false, grid.containsGame("two"))
     }
 }
