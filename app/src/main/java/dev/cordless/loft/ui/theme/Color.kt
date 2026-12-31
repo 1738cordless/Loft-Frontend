@@ -22,6 +22,8 @@ data class LoftColors(
     val rim: Color,
     val shade: Color,
     val line: Color,
+    /** The thin line around tiles, panels and bars that gives each of them a clean edge. */
+    val edge: Color,
     val textPrimary: Color,
     val textSecondary: Color,
     val textMuted: Color,
@@ -29,6 +31,9 @@ data class LoftColors(
     val accent: Color,
     val accentLamp: Color,
     val focusRing: Color,
+    /** The two ends of the outline. It is the same everywhere, so the eye always knows it. */
+    val outlineNear: Color,
+    val outlineFar: Color,
     val success: Color,
     val warning: Color,
     val danger: Color,
@@ -37,7 +42,7 @@ data class LoftColors(
     /** Empty grid cells sit directly on the sky, not on an opaque surface. */
     val gridOutline get() = if (isLight) lerp(line, textSecondary, 0.24f) else line
 
-    /** The outline borrows the colour of what it holds, deepened on white and lifted on black. */
+    /** A colour of the library made strong enough for a mark or a line: deepened on white, lifted on black. */
     fun ringFor(hue: Color?): Color = when {
         hue == null -> focusRing
         isLight -> lerp(hue, Color.Black, 0.14f)
@@ -63,14 +68,17 @@ val ShiroColors = LoftColors(
     surface = Color(0xFFF0F1F7),
     surfaceFocused = Color(0xFFFFFFFF),
     rim = Color(0xFFFFFFFF),
-    shade = Color(0xFF7F86AC),
+    shade = Color(0xFF6B7296),
     line = Color(0xFFD3D6E4),
+    edge = Color(0xFFDADDE9),
     textPrimary = Color(0xFF2A2D3E),
     textSecondary = Color(0xFF4E5369),
     textMuted = Color(0xFF555A71),
     accent = Color(0xFF3B78EE),
     accentLamp = Color(0xFFBF5B08),
     focusRing = Color(0xFF2B6FE3),
+    outlineNear = Color(0xFF0A84CB),
+    outlineFar = Color(0xFF8A4DF5),
     success = Color(0xFF16805A),
     warning = Color(0xFFAD5E00),
     danger = Color(0xFFCB2F42),
@@ -90,12 +98,15 @@ val KuroColors = LoftColors(
     rim = Color(0xFF3A3E4E),
     shade = Color(0xFF000000),
     line = Color(0xFF454A5C),
+    edge = Color(0xFF363A49),
     textPrimary = Color(0xFFF5F7FF),
     textSecondary = Color(0xFFCDD1DE),
     textMuted = Color(0xFFA8ADBE),
     accent = Color(0xFF3B78EE),
     accentLamp = Color(0xFFFFCF7A),
     focusRing = Color(0xFF9CC0FF),
+    outlineNear = Color(0xFF4FCBFF),
+    outlineFar = Color(0xFFA97BFF),
     success = Color(0xFF7FE0AE),
     warning = Color(0xFFFFC46B),
     danger = Color(0xFFFF9DA6),
@@ -129,19 +140,4 @@ fun Color.asPlate(): Color {
     var face = copy(alpha = 1f)
     while (face.luminance() > ICON_READS_BELOW) face = lerp(face, Color.Black, 0.06f)
     return face
-}
-
-/** The colour next door on the wheel, for the far end of the outline: blue runs to violet, orange to pink. */
-fun Color.neighbour(): Color {
-    val most = maxOf(red, green, blue)
-    val least = minOf(red, green, blue)
-    if (most - least < 0.02f) return this
-    val span = most - least
-    val turn = when (most) {
-        red -> ((green - blue) / span + 6f) % 6f
-        green -> (blue - red) / span + 2f
-        else -> (red - green) / span + 4f
-    } * 60f
-    val warm = turn < 60f || turn > 300f
-    return Color.hsv((turn + if (warm) 320f else 45f) % 360f, span / most, most)
 }

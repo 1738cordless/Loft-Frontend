@@ -42,6 +42,11 @@ class ContrastTest {
     }
 
     @Test
+    fun `both ends of the outline can be seen on every background`() = check(3f) {
+        mapOf("near" to it.outlineNear, "far" to it.outlineFar)
+    }
+
+    @Test
     fun `cut letters stay readable on filled button glyphs`() = AllThemes.forEach {
         assertTrue(contrast(it.colors.bgRaised, it.colors.textPrimary) >= 4.5f)
         assertTrue("${it.id}", contrast(it.colors.bgRaised, it.colors.focusRing) >= 4.5f)

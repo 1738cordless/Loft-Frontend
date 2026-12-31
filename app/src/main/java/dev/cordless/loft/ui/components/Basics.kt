@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
@@ -75,16 +76,17 @@ fun LoftIcon(
 }
 
 /**
- * Loft's one material: a soft pillow with a pale rim, a little paler at the top where light falls.
- * Its shadow comes from [lifted].
+ * Loft's one material: a solid block with a clean edge, a little paler at the top where light falls and
+ * a thin lower side, so it looks like something you could press. Its shadow comes from [lifted].
  */
 fun Modifier.puffy(face: Color, colors: LoftColors, radius: Dp, rim: Dp = Size.rim): Modifier = drawBehind {
     val corner = radius.toPx().coerceAtMost(size.minDimension / 2)
     val edge = rim.toPx()
-    drawRoundRect(lerp(colors.rim, colors.shade, 0.3f), Offset(0f, Size.lip.toPx()), size, CornerRadius(corner))
-    drawRoundRect(colors.rim, cornerRadius = CornerRadius(corner))
+    val rimColor = lerp(if (colors.isLight) colors.rim else colors.edge, face, if (colors.isLight) 0f else 0.4f)
+    drawRoundRect(lerp(rimColor, colors.shade, 0.35f), Offset(0f, Size.lip.toPx() * 2), size, CornerRadius(corner))
+    drawRoundRect(rimColor, cornerRadius = CornerRadius(corner))
     drawRoundRect(
-        Brush.verticalGradient(listOf(lerp(face, Color.White, if (colors.isLight) 0.16f else 0.06f), face)),
+        Brush.verticalGradient(listOf(lerp(face, Color.White, if (colors.isLight) 0.1f else 0.06f), face)),
         Offset(edge, edge), androidx.compose.ui.geometry.Size(size.width - edge * 2, size.height - edge * 2),
         CornerRadius((corner - edge).coerceAtLeast(0f)),
     )
@@ -93,7 +95,7 @@ fun Modifier.puffy(face: Color, colors: LoftColors, radius: Dp, rim: Dp = Size.r
 /** A coloured plate with a white icon: how Loft shows what something is. */
 @Composable
 fun IconPlate(@DrawableRes icon: Int, hue: Color, size: Dp, modifier: Modifier = Modifier) {
-    val radius = size * 0.3f
+    val radius = size * 0.24f
     Box(
         modifier.size(size).lifted(radius, Size.lift / 2).puffy(hue, Loft.colors, radius, Size.lip * 2),
         Alignment.Center,
@@ -113,8 +115,12 @@ fun Modifier.puffyPanel(radius: Dp): Modifier {
     val colors = Loft.colors
     return lifted(radius).drawBehind {
         val corner = CornerRadius(radius.toPx().coerceAtMost(size.minDimension / 2))
-        drawRoundRect(lerp(colors.bgRaised, colors.shade, 0.3f), Offset(0f, Size.lip.toPx()), size, corner)
+        val line = Size.edge.toPx()
         drawRoundRect(colors.bgRaised, cornerRadius = corner)
+        drawRoundRect(
+            colors.edge, Offset(line / 2, line / 2), androidx.compose.ui.geometry.Size(size.width - line, size.height - line),
+            CornerRadius((corner.x - line / 2).coerceAtLeast(0f)), Stroke(line),
+        )
     }
 }
 

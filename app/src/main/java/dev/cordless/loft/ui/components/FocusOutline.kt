@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.Dp
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Size
-import dev.cordless.loft.ui.theme.neighbour
 import kotlin.math.exp
 import kotlinx.coroutines.flow.collectLatest
 
@@ -78,8 +77,9 @@ private class Cursor {
     private var radius = 0f
     private var scale = 1f
     private var inset = 0f
-    private var ring = Color.Unspecified
-    private var wantedRing = Color.Unspecified
+    private var ring = Color.Unspecified to Color.Unspecified
+    private var wantedRing = ring
+    var keyline = Color.Unspecified
     private var alpha = 0f
     private var angle = 0f
 
@@ -90,7 +90,7 @@ private class Cursor {
     /** Where the cursor was when it changed hands, until its new place has been measured for good. */
     private var leaving: Pair<Rect, Float>? = null
 
-    fun hold(by: Any, at: LayoutCoordinates, radiusPx: Float, itemScale: Float, insetPx: Float, color: Color) {
+    fun hold(by: Any, at: LayoutCoordinates, radiusPx: Float, itemScale: Float, insetPx: Float, colors: Pair<Color, Color>) {
         val place = placeOf(at, itemScale, insetPx) ?: return
         val isNew = owner !== by
         if (isNew) {
@@ -106,8 +106,8 @@ private class Cursor {
         radius = radiusPx
         scale = itemScale
         inset = insetPx
-        wantedRing = color
-        if (ring == Color.Unspecified || alpha <= SEEN) ring = color
+        wantedRing = colors
+        if (ring.first == Color.Unspecified || alpha <= SEEN) ring = colors
         // Both the change of hands and the layout that follows it start from the same picture.
         leaving?.let { (from, corner) -> motion.travel(from, corner, target, radius * scale) }
         isAwake = true
@@ -138,7 +138,8 @@ private class Cursor {
         val shows = wanted && owner != null
         val fade = if (shows) FADE_IN else FADE_OUT
         alpha = (alpha + (if (shows) 1 else -1) * seconds / fade).coerceIn(0f, 1f)
-        ring = lerp(ring, wantedRing, 1 - exp(-seconds * COLOUR_SPEED))
+        val change = 1 - exp(-seconds * COLOUR_SPEED)
+        ring = lerp(ring.first, wantedRing.first, change) to lerp(ring.second, wantedRing.second, change)
         spin *= exp(-seconds * SPIN_FADES)
         drift = (drift - seconds).coerceAtLeast(0f)
         if (!reduced) angle = (angle + (spin + DRIFT * drift.coerceAtMost(1f)) * seconds) % 360f
@@ -158,14 +159,14 @@ private class Cursor {
         val rect = motion.rectFor(target).inflate(gap)
         val corner = CornerRadius((motion.radiusFor(radius * scale) + gap).coerceAtMost(rect.minDimension / 2))
         val brush = sweep(rect)
-        // The same line once more, wide and faint: it lifts the cursor off covers of its own colour.
-        drawRoundRect(brush, rect.topLeft, rect.size, corner, alpha * HALO, Stroke(stroke + Size.focusHalo.toPx() * 2))
+        // A solid line on both sides, so the outline stays crisp on art of any colour.
+        drawRoundRect(keyline, rect.topLeft, rect.size, corner, Stroke(stroke + Size.focusGap.toPx() * 2), alpha)
         drawRoundRect(brush, rect.topLeft, rect.size, corner, alpha, Stroke(stroke))
     }
 
     private fun sweep(rect: Rect): ShaderBrush {
-        val near = ring.toArgb()
-        val far = ring.neighbour().toArgb()
+        val near = ring.first.toArgb()
+        val far = ring.second.toArgb()
         val shader = SweepGradient(rect.center.x, rect.center.y, intArrayOf(near, far, near), null)
         shader.setLocalMatrix(Matrix().apply { setRotate(angle, rect.center.x, rect.center.y) })
         return object : ShaderBrush() {
@@ -182,7 +183,6 @@ private class Cursor {
         const val SPIN_FADES = 5f
         const val DRIFT = 46f
         const val DRIFT_TIME = 6f
-        const val HALO = 0.18f
     }
 }
 
@@ -192,7 +192,11 @@ fun CursorHost(modifier: Modifier = Modifier, content: @Composable BoxScope.() -
     val cursor = remember { Cursor() }
     val reduced = Loft.reduceMotion
     val padInUse = LocalPadInUse.current
-    SideEffect { cursor.reduced = reduced }
+    val keyline = Loft.colors.bgRaised
+    SideEffect {
+        cursor.reduced = reduced
+        cursor.keyline = keyline
+    }
     LaunchedEffect(padInUse) { cursor.wanted = padInUse }
     LaunchedEffect(cursor) {
         snapshotFlow { cursor.isAwake }.collectLatest { awake ->
@@ -233,7 +237,8 @@ fun AnimatedVisibilityScope.CursorFollows(content: @Composable () -> Unit) {
 
 /**
  * Marks an item the cursor can land on. Put it before any scaling of the item itself. [scale] is the
- * size the item grows to when focused. A [snug] cursor lies on the edge of the item instead of around
+ * size the item grows to when focused. The outline looks the same everywhere, except that something
+ * which cannot be undone turns it to the warning colour. A [snug] cursor lies on the edge of the item instead of around
  * it, for rows that stand close together.
  */
 @Composable
@@ -241,7 +246,8 @@ fun Modifier.focusTarget(focused: Boolean, radius: Dp, scale: Float = Motion.FOC
     val cursor = LocalCursor.current ?: return this
     val insetPx = if (snug) with(LocalDensity.current) { (Size.focusGap + Size.focusStroke / 2).toPx() } else 0f
     val radiusPx = with(LocalDensity.current) { radius.toPx() } - insetPx
-    val color = Loft.colors.ringFor(hue)
+    val colors = Loft.colors
+    val color = if (hue == colors.danger) colors.danger to colors.danger else colors.outlineNear to colors.outlineFar
     val grow = if (Loft.reduceMotion) 1f else scale
     val holds = focused && LocalMayHold.current
     val key = remember { Any() }

@@ -10,7 +10,18 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
 /** How far a scan has come. The totals are not known until it ends, so there is no percentage to show. */
-data class ScanProgress(val folders: Int = 0, val files: Int = 0, val games: Int = 0, val systemId: String? = null)
+data class ScanProgress(
+    val folders: Int = 0,
+    val files: Int = 0,
+    val games: Int = 0,
+    val systemId: String? = null,
+    /** Systems that are read, and how many folders of systems were found. The total is 0 until that is known. */
+    val systemsDone: Int = 0,
+    val systemsTotal: Int = 0,
+) {
+    /** 0 to 1, or null while it is still finding out how much there is. */
+    val share: Float? get() = if (systemsTotal > 0) systemsDone.toFloat() / systemsTotal else null
+}
 
 /** What keeps a strange folder from filling the memory or never ending. */
 data class ScanLimits(

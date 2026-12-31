@@ -32,7 +32,22 @@ data class SystemDef(
     val playOn: PlayOn = PlayOn.Top,
     val mark: SystemMark = SystemMark.Controller,
     val emulators: List<String> = emptyList(),
+    /** A file inside a folder that makes the whole folder one game, such as PS3_GAME/PARAM.SFO. */
+    val folderGame: String? = null,
+    /** Games may be files without any ending, named by a long number. */
+    val bareFiles: Boolean = false,
+    /** A file ending in .app names an Android app and opens that app. */
+    val appFiles: Boolean = false,
+    /** Apps put on the device by these stores belong to this system. */
+    val appInstallers: List<String> = emptyList(),
+    /** Android apps that belong here without any file in a folder. */
+    val installedApps: InstalledKind? = null,
 )
+
+@Serializable
+enum class InstalledKind {
+    @SerialName("games") Games,
+}
 
 @Serializable
 data class SystemCatalog(val schemaVersion: Int, val systems: List<SystemDef>)

@@ -7,7 +7,8 @@
       "shortName": "NES",
       "folders": [
         "nes",
-        "famicom"
+        "famicom",
+        "nintendo"
       ],
       "extensions": [
         "nes",
@@ -31,7 +32,8 @@
       "shortName": "SNES",
       "folders": [
         "snes",
-        "sfc"
+        "sfc",
+        "superfamicom"
       ],
       "extensions": [
         "sfc",
@@ -77,7 +79,9 @@
       "name": "GameCube",
       "shortName": "GC",
       "folders": [
-        "gc"
+        "gc",
+        "gamecube",
+        "ngc"
       ],
       "extensions": [
         "rvz",
@@ -101,7 +105,8 @@
       "name": "Game Boy",
       "shortName": "GB",
       "folders": [
-        "gb"
+        "gb",
+        "gameboy"
       ],
       "extensions": [
         "gb",
@@ -123,7 +128,8 @@
       "name": "Game Boy Advance",
       "shortName": "GBA",
       "folders": [
-        "gba"
+        "gba",
+        "gameboyadvance"
       ],
       "extensions": [
         "gba",
@@ -144,7 +150,8 @@
       "name": "Nintendo DS",
       "shortName": "DS",
       "folders": [
-        "nds"
+        "nds",
+        "ds"
       ],
       "extensions": [
         "nds",
@@ -165,7 +172,9 @@
       "name": "Nintendo 3DS",
       "shortName": "3DS",
       "folders": [
-        "n3ds"
+        "n3ds",
+        "3ds",
+        "new3ds"
       ],
       "extensions": [
         "3ds",
@@ -190,7 +199,9 @@
       "shortName": "MD",
       "folders": [
         "megadrive",
-        "genesis"
+        "genesis",
+        "md",
+        "segagenesis"
       ],
       "extensions": [
         "md",
@@ -215,7 +226,10 @@
       "name": "PlayStation",
       "shortName": "PS1",
       "folders": [
-        "psx"
+        "psx",
+        "ps1",
+        "psone",
+        "playstation1"
       ],
       "extensions": [
         "chd",
@@ -256,6 +270,26 @@
       ]
     },
     {
+      "id": "ps3",
+      "mark": "disc",
+      "folderGame": "PS3_GAME/PARAM.SFO",
+      "name": "PlayStation 3",
+      "shortName": "PS3",
+      "folders": [
+        "ps3"
+      ],
+      "extensions": [
+        "iso",
+        "ps3"
+      ],
+      "coverAspect": 0.87,
+      "playOn": "top",
+      "emulators": [
+        "armsx3",
+        "aps3e"
+      ]
+    },
+    {
       "id": "psp",
       "mark": "handheld",
       "name": "PlayStation Portable",
@@ -277,12 +311,36 @@
       ]
     },
     {
+      "id": "psvita",
+      "mark": "handheld",
+      "folderGame": "sce_sys/param.sfo",
+      "name": "PlayStation Vita",
+      "shortName": "VITA",
+      "folders": [
+        "psvita",
+        "psv",
+        "vita"
+      ],
+      "extensions": [
+        "psvita",
+        "vpk",
+        "zip",
+        "pkg"
+      ],
+      "coverAspect": 0.78,
+      "playOn": "top",
+      "emulators": [
+        "vita3k"
+      ]
+    },
+    {
       "id": "switch",
       "mark": "handheld",
       "name": "Nintendo Switch",
       "shortName": "NSW",
       "folders": [
-        "switch"
+        "switch",
+        "nsw"
       ],
       "extensions": [
         "xci",
@@ -299,6 +357,27 @@
       "emulators": [
         "eden",
         "eden-duo",
+        "prism-native"
+      ]
+    },
+    {
+      "id": "switch2",
+      "mark": "handheld",
+      "name": "Nintendo Switch 2",
+      "shortName": "NSW2",
+      "folders": [
+        "switch2",
+        "nsw2",
+        "ns2"
+      ],
+      "extensions": [
+        "nup",
+        "nsp",
+        "nutshell"
+      ],
+      "coverAspect": 0.62,
+      "playOn": "top",
+      "emulators": [
         "prism-native"
       ]
     },
@@ -354,7 +433,8 @@
       "name": "Game Boy Color",
       "shortName": "GBC",
       "folders": [
-        "gbc"
+        "gbc",
+        "gameboycolor"
       ],
       "extensions": [
         "gbc",
@@ -376,7 +456,8 @@
       "name": "Virtual Boy",
       "shortName": "VB",
       "folders": [
-        "virtualboy"
+        "virtualboy",
+        "vb"
       ],
       "extensions": [
         "vb",
@@ -418,7 +499,8 @@
       "name": "Master System",
       "shortName": "SMS",
       "folders": [
-        "mastersystem"
+        "mastersystem",
+        "sms"
       ],
       "extensions": [
         "sms",
@@ -440,7 +522,8 @@
       "name": "Game Gear",
       "shortName": "GG",
       "folders": [
-        "gamegear"
+        "gamegear",
+        "gg"
       ],
       "extensions": [
         "gg",
@@ -461,7 +544,8 @@
       "shortName": "MCD",
       "folders": [
         "segacd",
-        "megacd"
+        "megacd",
+        "scd"
       ],
       "extensions": [
         "chd",
@@ -482,7 +566,8 @@
       "name": "Mega Drive 32X",
       "shortName": "32X",
       "folders": [
-        "sega32x"
+        "sega32x",
+        "32x"
       ],
       "extensions": [
         "32x",
@@ -527,7 +612,8 @@
       "name": "Dreamcast",
       "shortName": "DC",
       "folders": [
-        "dreamcast"
+        "dreamcast",
+        "dc"
       ],
       "extensions": [
         "chd",
@@ -544,12 +630,38 @@
       ]
     },
     {
+      "id": "xbox360",
+      "mark": "disc",
+      "bareFiles": true,
+      "name": "Xbox 360",
+      "shortName": "360",
+      "folders": [
+        "xbox360",
+        "x360"
+      ],
+      "extensions": [
+        "iso",
+        "xex",
+        "zar"
+      ],
+      "coverAspect": 0.71,
+      "playOn": "top",
+      "emulators": [
+        "ax360e",
+        "xendroid"
+      ]
+    },
+    {
       "id": "pcengine",
       "name": "PC Engine",
       "shortName": "PCE",
       "folders": [
         "pcengine",
-        "tg16"
+        "tg16",
+        "pce",
+        "turbografx16",
+        "pcenginecd",
+        "tgcd"
       ],
       "extensions": [
         "pce",
@@ -616,7 +728,8 @@
       "name": "WonderSwan",
       "shortName": "WS",
       "folders": [
-        "wonderswan"
+        "wonderswan",
+        "ws"
       ],
       "extensions": [
         "ws",
@@ -636,7 +749,8 @@
       "name": "WonderSwan Color",
       "shortName": "WSC",
       "folders": [
-        "wonderswancolor"
+        "wonderswancolor",
+        "wsc"
       ],
       "extensions": [
         "wsc",
@@ -656,7 +770,8 @@
       "name": "Atari 2600",
       "shortName": "2600",
       "folders": [
-        "atari2600"
+        "atari2600",
+        "2600"
       ],
       "extensions": [
         "a26",
@@ -676,7 +791,8 @@
       "name": "Atari 7800",
       "shortName": "7800",
       "folders": [
-        "atari7800"
+        "atari7800",
+        "7800"
       ],
       "extensions": [
         "a78",
@@ -696,7 +812,8 @@
       "name": "Atari Lynx",
       "shortName": "LYNX",
       "folders": [
-        "atarilynx"
+        "atarilynx",
+        "lynx"
       ],
       "extensions": [
         "lnx",
@@ -709,6 +826,578 @@
       "emulators": [
         "lynx-emu",
         "retroarch:handy"
+      ]
+    },
+    {
+      "id": "steam",
+      "name": "Steam",
+      "shortName": "STEAM",
+      "folders": [
+        "steam",
+        "steamgames"
+      ],
+      "extensions": [
+        "steam",
+        "pcgame",
+        "desktop"
+      ],
+      "coverAspect": 0.67,
+      "playOn": "top",
+      "emulators": [
+        "gamenative",
+        "droiddeck",
+        "gamehub-lite",
+        "winlator-cmod"
+      ]
+    },
+    {
+      "id": "epic",
+      "appFiles": true,
+      "appInstallers": [
+        "com.epicgames.portal"
+      ],
+      "name": "Epic Games",
+      "shortName": "EPIC",
+      "folders": [
+        "epic",
+        "epicgames",
+        "epicgamesstore",
+        "egs"
+      ],
+      "extensions": [
+        "epic",
+        "pcgame",
+        "desktop",
+        "app"
+      ],
+      "coverAspect": 0.75,
+      "playOn": "top",
+      "emulators": [
+        "gamenative",
+        "droiddeck",
+        "winlator-cmod"
+      ]
+    },
+    {
+      "id": "gog",
+      "name": "GOG",
+      "shortName": "GOG",
+      "folders": [
+        "gog",
+        "goggames"
+      ],
+      "extensions": [
+        "gog",
+        "pcgame",
+        "desktop"
+      ],
+      "coverAspect": 0.72,
+      "playOn": "top",
+      "emulators": [
+        "gamenative",
+        "droiddeck",
+        "winlator-cmod"
+      ]
+    },
+    {
+      "id": "windows",
+      "name": "Windows",
+      "shortName": "WIN",
+      "folders": [
+        "windows",
+        "pcgames",
+        "windowsgames"
+      ],
+      "extensions": [
+        "desktop",
+        "steam",
+        "epic",
+        "gog",
+        "amazon",
+        "pcgame"
+      ],
+      "coverAspect": 0.71,
+      "playOn": "top",
+      "emulators": [
+        "winlator-cmod",
+        "gamenative",
+        "droiddeck"
+      ]
+    },
+    {
+      "id": "pc",
+      "name": "IBM PC",
+      "shortName": "PC",
+      "folders": [
+        "pc",
+        "ibmpc",
+        "dos",
+        "msdos"
+      ],
+      "extensions": [
+        "dosz",
+        "exe",
+        "com",
+        "bat",
+        "conf",
+        "iso",
+        "chd",
+        "cue",
+        "m3u",
+        "m3u8",
+        "zip"
+      ],
+      "coverAspect": 0.8,
+      "playOn": "top",
+      "emulators": [
+        "retroarch:dosbox_pure"
+      ]
+    },
+    {
+      "id": "androidgames",
+      "mark": "handheld",
+      "appFiles": true,
+      "installedApps": "games",
+      "name": "Android Games",
+      "shortName": "ANDROID",
+      "folders": [
+        "androidgames"
+      ],
+      "extensions": [
+        "app"
+      ],
+      "coverAspect": 1,
+      "playOn": "top",
+      "emulators": []
+    },
+    {
+      "id": "androidapps",
+      "mark": "handheld",
+      "appFiles": true,
+      "name": "Android Apps",
+      "shortName": "APPS",
+      "folders": [
+        "androidapps"
+      ],
+      "extensions": [
+        "app"
+      ],
+      "coverAspect": 1,
+      "playOn": "top",
+      "emulators": []
+    },
+    {
+      "id": "arcade",
+      "name": "Arcade",
+      "shortName": "ARC",
+      "folders": [
+        "arcade",
+        "mame",
+        "fbneo",
+        "fba",
+        "cps",
+        "cps1",
+        "cps2",
+        "cps3"
+      ],
+      "extensions": [
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 0.75,
+      "playOn": "top",
+      "emulators": [
+        "retroarch:fbneo",
+        "retroarch:mamearcade",
+        "retroarch:mame2003_plus"
+      ]
+    },
+    {
+      "id": "neogeo",
+      "name": "Neo Geo",
+      "shortName": "NEO",
+      "folders": [
+        "neogeo"
+      ],
+      "extensions": [
+        "neo",
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 0.72,
+      "playOn": "top",
+      "emulators": [
+        "retroarch:fbneo",
+        "retroarch:geolith"
+      ]
+    },
+    {
+      "id": "neogeocd",
+      "mark": "disc",
+      "name": "Neo Geo CD",
+      "shortName": "NGCD",
+      "folders": [
+        "neogeocd"
+      ],
+      "extensions": [
+        "chd",
+        "cue"
+      ],
+      "coverAspect": 0.98,
+      "playOn": "top",
+      "emulators": [
+        "retroarch:neocd"
+      ]
+    },
+    {
+      "id": "3do",
+      "mark": "disc",
+      "name": "3DO",
+      "shortName": "3DO",
+      "folders": [
+        "3do"
+      ],
+      "extensions": [
+        "chd",
+        "cue",
+        "iso"
+      ],
+      "coverAspect": 0.7,
+      "playOn": "top",
+      "emulators": [
+        "retroarch:opera"
+      ]
+    },
+    {
+      "id": "sg-1000",
+      "name": "SG-1000",
+      "shortName": "SG",
+      "folders": [
+        "sg-1000"
+      ],
+      "extensions": [
+        "sg",
+        "bin",
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 0.72,
+      "playOn": "top",
+      "emulators": [
+        "retroarch:genesis_plus_gx"
+      ]
+    },
+    {
+      "id": "supergrafx",
+      "name": "SuperGrafx",
+      "shortName": "SGX",
+      "folders": [
+        "supergrafx",
+        "sgx"
+      ],
+      "extensions": [
+        "sgx",
+        "pce",
+        "cue",
+        "chd"
+      ],
+      "coverAspect": 0.9,
+      "playOn": "top",
+      "emulators": [
+        "retroarch:mednafen_supergrafx"
+      ]
+    },
+    {
+      "id": "pcfx",
+      "mark": "disc",
+      "name": "PC-FX",
+      "shortName": "PCFX",
+      "folders": [
+        "pcfx"
+      ],
+      "extensions": [
+        "chd",
+        "cue",
+        "ccd"
+      ],
+      "coverAspect": 0.98,
+      "playOn": "top",
+      "emulators": [
+        "retroarch:mednafen_pcfx"
+      ]
+    },
+    {
+      "id": "pokemini",
+      "mark": "handheld",
+      "name": "Pokémon Mini",
+      "shortName": "PM",
+      "folders": [
+        "pokemini",
+        "pokemonmini"
+      ],
+      "extensions": [
+        "min",
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 1,
+      "playOn": "top",
+      "emulators": [
+        "retroarch:pokemini"
+      ]
+    },
+    {
+      "id": "atari5200",
+      "name": "Atari 5200",
+      "shortName": "5200",
+      "folders": [
+        "atari5200",
+        "5200"
+      ],
+      "extensions": [
+        "a52",
+        "bin",
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 0.72,
+      "playOn": "top",
+      "emulators": [
+        "retroarch:a5200",
+        "retroarch:atari800"
+      ]
+    },
+    {
+      "id": "atarijaguar",
+      "name": "Atari Jaguar",
+      "shortName": "JAG",
+      "folders": [
+        "atarijaguar",
+        "jaguar"
+      ],
+      "extensions": [
+        "j64",
+        "jag",
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 0.72,
+      "playOn": "top",
+      "emulators": [
+        "retroarch:virtualjaguar"
+      ]
+    },
+    {
+      "id": "colecovision",
+      "name": "ColecoVision",
+      "shortName": "CV",
+      "folders": [
+        "colecovision",
+        "coleco"
+      ],
+      "extensions": [
+        "col",
+        "cv",
+        "bin",
+        "rom",
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 0.72,
+      "playOn": "top",
+      "emulators": [
+        "retroarch:gearcoleco",
+        "retroarch:bluemsx"
+      ]
+    },
+    {
+      "id": "intellivision",
+      "name": "Intellivision",
+      "shortName": "INTV",
+      "folders": [
+        "intellivision",
+        "intv"
+      ],
+      "extensions": [
+        "int",
+        "bin",
+        "rom",
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 0.72,
+      "playOn": "top",
+      "emulators": [
+        "retroarch:freeintv"
+      ]
+    },
+    {
+      "id": "vectrex",
+      "name": "Vectrex",
+      "shortName": "VEC",
+      "folders": [
+        "vectrex"
+      ],
+      "extensions": [
+        "vec",
+        "bin",
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 0.72,
+      "playOn": "top",
+      "emulators": [
+        "retroarch:vecx"
+      ]
+    },
+    {
+      "id": "msx",
+      "name": "MSX",
+      "shortName": "MSX",
+      "folders": [
+        "msx",
+        "msx1",
+        "msx2"
+      ],
+      "extensions": [
+        "rom",
+        "mx1",
+        "mx2",
+        "dsk",
+        "cas",
+        "m3u",
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 0.72,
+      "playOn": "top",
+      "emulators": [
+        "retroarch:bluemsx",
+        "retroarch:fmsx"
+      ]
+    },
+    {
+      "id": "c64",
+      "name": "Commodore 64",
+      "shortName": "C64",
+      "folders": [
+        "c64",
+        "commodore64"
+      ],
+      "extensions": [
+        "d64",
+        "d71",
+        "d81",
+        "g64",
+        "t64",
+        "tap",
+        "prg",
+        "crt",
+        "nib",
+        "m3u",
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 0.8,
+      "playOn": "top",
+      "emulators": [
+        "retroarch:vice_x64"
+      ]
+    },
+    {
+      "id": "amiga",
+      "name": "Amiga",
+      "shortName": "AMIGA",
+      "folders": [
+        "amiga",
+        "amiga500",
+        "amiga600",
+        "amiga1200",
+        "amigacd32"
+      ],
+      "extensions": [
+        "adf",
+        "adz",
+        "dms",
+        "ipf",
+        "hdf",
+        "lha",
+        "chd",
+        "cue",
+        "iso",
+        "m3u",
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 0.8,
+      "playOn": "top",
+      "emulators": [
+        "retroarch:puae"
+      ]
+    },
+    {
+      "id": "zxspectrum",
+      "name": "ZX Spectrum",
+      "shortName": "ZX",
+      "folders": [
+        "zxspectrum",
+        "spectrum"
+      ],
+      "extensions": [
+        "tzx",
+        "tap",
+        "z80",
+        "sna",
+        "szx",
+        "trd",
+        "scl",
+        "dsk",
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 0.8,
+      "playOn": "top",
+      "emulators": [
+        "retroarch:fuse"
+      ]
+    },
+    {
+      "id": "amstradcpc",
+      "name": "Amstrad CPC",
+      "shortName": "CPC",
+      "folders": [
+        "amstradcpc",
+        "cpc"
+      ],
+      "extensions": [
+        "dsk",
+        "sna",
+        "cdt",
+        "cpr",
+        "m3u",
+        "zip",
+        "7z"
+      ],
+      "coverAspect": 0.8,
+      "playOn": "top",
+      "emulators": [
+        "retroarch:cap32"
+      ]
+    },
+    {
+      "id": "scummvm",
+      "name": "ScummVM",
+      "shortName": "SCUMM",
+      "folders": [
+        "scummvm"
+      ],
+      "extensions": [
+        "scummvm"
+      ],
+      "coverAspect": 0.8,
+      "playOn": "top",
+      "emulators": [
+        "retroarch:scummvm"
       ]
     }
   ]

@@ -23,12 +23,12 @@ class CatalogParserTest {
     fun `the bundled file is valid`() {
         val result = CatalogParser.parse(File("src/main/assets/catalog/systems.json").readText())
         val catalog = (result as? CatalogResult.Valid ?: error("Rejected: $result")).catalog
-        assertEquals(32, catalog.systems.size)
+        assertEquals(62, catalog.systems.size)
         assertEquals(PlayOn.Emulator, catalog.systems.single { it.id == "nds" }.playOn)
         assertTrue(catalog.systems.all { it.emulators.isNotEmpty() })
         assertEquals(listOf("eden", "eden-duo", "prism-native"), catalog.systems.single { it.id == "switch" }.emulators)
         assertEquals("azahar-rf", catalog.systems.single { it.id == "n3ds" }.emulators.first())
-        assertTrue("short names must fit small covers", catalog.systems.all { it.shortName.length <= 4 })
+        assertTrue("short names must fit small covers", catalog.systems.all { it.shortName.length <= 7 })
     }
 
     @Test

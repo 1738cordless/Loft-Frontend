@@ -15,9 +15,9 @@ object Space {
 }
 
 object Radius {
-    val sm = 12.dp
-    val md = 16.dp
-    val lg = 20.dp
+    val sm = 8.dp
+    val md = 12.dp
+    val lg = 18.dp
 
     /** Rounds any shape until its ends are half circles. */
     val full = 100.dp
@@ -32,13 +32,16 @@ object Shapes {
 object Size {
     val hairline = 1.dp
 
+    /** The line around tiles, panels and bars. */
+    val edge = 1.5.dp
+
     /** The pale edge of a tile, the shade under it, and how far it floats. */
-    val rim = 3.dp
+    val rim = 2.dp
     val lip = 1.dp
-    val lift = 5.dp
-    val statusRow = 44.dp
-    val hintRow = 48.dp
-    val dock = 44.dp
+    val lift = 3.dp
+    val statusRow = 40.dp
+    val hintRow = 44.dp
+    val dock = 56.dp
     val touch = 48.dp
     val gap = 10.dp
     val marginStage = 24.dp
@@ -47,11 +50,10 @@ object Size {
     val iconSm = 20.dp
     val iconMd = 24.dp
     val iconLg = 48.dp
-    val focusStroke = 4.dp
-    val focusGap = 2.dp
+    val focusStroke = 3.5.dp
 
-    /** How far the faint second line of the cursor reaches on both sides. */
-    val focusHalo = 3.dp
+    /** The solid line on both sides of the outline, which keeps it clear of any art. */
+    val focusGap = 1.5.dp
     val dot = 6.dp
     val pill = 3.dp
     val sheetWidth = 416.dp
