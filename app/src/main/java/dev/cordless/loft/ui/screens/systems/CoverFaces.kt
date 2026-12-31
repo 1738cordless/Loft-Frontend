@@ -40,6 +40,7 @@ import dev.cordless.loft.ui.theme.LoftColors
 import dev.cordless.loft.ui.theme.ShiroColors
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
+import kotlin.math.roundToInt
 
 /** Paper for a platform without art: nearly white, or nearly black, with a breath of its colour. */
 internal fun facePaper(hue: Color, dark: Boolean): Color =
@@ -88,16 +89,21 @@ internal fun seedOf(systemId: String): Int = systemId.sumOf { it.code }
 
 /**
  * One mark, printed far too large and running off the edge. [seed] picks where it lies and how it is
- * turned, so two platforms with the same mark still have a picture of their own.
+ * turned, so two platforms with the same mark still have a picture of their own. With an [icon] the
+ * print is shared between tiles, which is what a shelf of them wants.
  */
-internal fun DrawScope.markPattern(mark: Painter, ink: Color, seed: Int) = clipRect {
+internal fun DrawScope.markPattern(mark: Painter, ink: Color, seed: Int, icon: Int? = null) = clipRect {
     val long = size.minDimension
     fun stamp(share: Float, x: Float, y: Float, turn: Float) {
         val side = long * share
         val at = Offset(size.width * x, size.height * y)
         rotate(turn, at) {
             translate(at.x - side / 2, at.y - side / 2) {
-                with(mark) { draw(androidx.compose.ui.geometry.Size(side, side), colorFilter = ColorFilter.tint(ink)) }
+                if (icon == null) {
+                    with(mark) { draw(androidx.compose.ui.geometry.Size(side, side), colorFilter = ColorFilter.tint(ink)) }
+                } else {
+                    drawImage(with(MarkPrints) { printOf(icon, mark, side.roundToInt().coerceAtLeast(1)) }, colorFilter = ColorFilter.tint(ink))
+                }
             }
         }
     }
@@ -121,7 +127,7 @@ internal fun PlatformFace(name: String, seed: Int, hue: Color, @DrawableRes icon
     val print = painterResource(icon)
     val small = minOf(size.width, size.height)
     val hasName = small >= NamedFace * LocalDensity.current.fontScale
-    Box(Modifier.fillMaxSize().drawBehind { drawRect(paper); markPattern(print, pattern, seed) }) {
+    Box(Modifier.fillMaxSize().drawBehind { drawRect(paper); markPattern(print, pattern, seed, icon) }) {
         LoftIcon(
             icon, Modifier.align(Alignment.Center).padding(bottom = if (hasName) small * 0.1f else 0.dp),
             size = small * if (hasName) 0.5f else 0.56f, tint = remember(paper, hue) { inkOn(paper, hue, MARK_CONTRAST) },
@@ -139,7 +145,8 @@ internal fun PlatformFace(name: String, seed: Int, hue: Color, @DrawableRes icon
 }
 
 private val NamedFace = 76.dp
-private val RoomyFace = 136.dp
+private val RoomyFace = 128.dp
+private val LargeFace = 176.dp
 
 /** A game without art: the front of a plain box, with its title set like one. */
 @Composable
@@ -152,7 +159,7 @@ internal fun GameFace(title: String, shortName: String, hue: Color, @DrawableRes
     val scale = LocalDensity.current.fontScale
     val type = Loft.type
     // Always the lower corner here: the title has the top.
-    Box(Modifier.fillMaxSize().drawBehind { drawRect(paper); markPattern(print, pattern, 0) }) {
+    Box(Modifier.fillMaxSize().drawBehind { drawRect(paper); markPattern(print, pattern, 0, icon) }) {
         if (size.width < WordedBox * scale || size.height < WordedBox * scale) {
             val mark = shortMark(title)
             LoftText(
@@ -161,12 +168,19 @@ internal fun GameFace(title: String, shortName: String, hue: Color, @DrawableRes
             )
             return@Box
         }
-        val inset = if (size.width >= RoomyFace) Space.x4 else Space.x2 + Size.lip
+        val inset = if (size.width >= RoomyFace) Space.x3 else Space.x2 + Size.lip
         val foot = with(LocalDensity.current) { type.label.lineHeight.toDp() }
         val room = DpSize(size.width - inset * 2, size.height - inset * 2 - foot - Space.x1)
         Column(Modifier.fillMaxSize().padding(inset), Arrangement.SpaceBetween) {
-            val style = fittingBlock(title, room, if (size.width >= RoomyFace) listOf(type.display, type.title, type.headline, type.body, type.label) else listOf(type.headline, type.body, type.label))
-            LoftText(title, style.style, maxLines = style.lines, color = Loft.colors.textPrimary)
+            val small = minOf(size.width, size.height)
+            val styles = remember(type, small >= RoomyFace, small >= LargeFace) {
+                listOfNotNull(
+                    type.display.takeIf { small >= LargeFace }, type.title.takeIf { small >= RoomyFace },
+                    type.headline, type.body, type.label,
+                )
+            }
+            val style = fittingBlock(title, room, styles)
+            LoftText(style.text, style.style, maxLines = style.lines, color = Loft.colors.textPrimary)
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Space.x1), Alignment.CenterVertically) {
                 LoftIcon(icon, size = Size.iconXs, tint = ink)
                 if (shortName.isNotEmpty()) LoftText(shortName, type.label, color = ink)

@@ -13,6 +13,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -25,9 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -53,6 +53,8 @@ import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.shell.LocalStageInsets
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
+import dev.cordless.loft.ui.theme.Size
+import kotlin.math.abs
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -193,30 +195,27 @@ private fun StageArt.isDark(themeIsDark: Boolean): Boolean {
     return if (themeIsDark) brightness > DARK_LOGO else brightness > PALE_LOGO
 }
 
-/** Quiets a busy picture behind the marquee, and more so behind words. The edges keep their full strength. */
+/** One even shade over the background, only as strong as the marquee or the name in front of it needs. */
 @Composable
 private fun Scrim(art: StageArt) {
     val colors = Loft.colors
-    val isDarkLogo = (art.logo?.media?.brightness ?: 1f) < DARK_LOGO
-    val wanted = when {
-        art.hero == null -> 0f
-        art.logo == null -> NAME_SCRIM
-        isDarkLogo -> DARK_LOGO_SCRIM
-        else -> LOGO_SCRIM
-    }
-    val shown = animateFloatAsState(wanted, tween(Motion.SLOW, easing = Motion.Standard), label = "scrim")
+    val need = if (art.hero == null) 0f else scrimFor(art.hero.media.brightness, art.logo != null, art.logo?.media?.brightness)
+    val shown = animateFloatAsState(abs(need), tween(Motion.SLOW, easing = Motion.Standard), label = "scrim")
     // Keeps its colour while it leaves.
     val tone = remember { arrayOf(colors.scrim) }
-    if (wanted > 0f) tone[0] = if (isDarkLogo) Color.White else colors.scrim
+    if (need != 0f) tone[0] = if (need < 0f) Color.White else colors.scrim
     val ink = tone[0]
-    Box(
-        Modifier.fillMaxSize().drawWithCache {
-            val brush = Brush.radialGradient(
-                0f to ink, SCRIM_CORE to ink, 1f to ink.copy(alpha = SCRIM_EDGE), radius = size.width * 0.62f,
-            )
-            onDrawBehind { if (shown.value > 0f) drawRect(brush, alpha = shown.value) }
-        },
-    )
+    Box(Modifier.fillMaxSize().drawBehind { if (shown.value > 0f) drawRect(ink, alpha = shown.value) })
+}
+
+/** How much to darken a background, or below zero how much to lighten it. Brightness runs from 0 to 1. */
+internal fun scrimFor(hero: Float?, hasLogo: Boolean, logo: Float?): Float {
+    if (!hasLogo) return NAME_SCRIM
+    val front = logo ?: return LOGO_SCRIM / 2
+    val behind = hero ?: MIDDLE
+    // Away from the marquee, whichever side it is on. Even a dark picture has bright spots, so a little always stays.
+    val strength = if (abs(front - behind) >= APART) LOGO_SCRIM / 3 else LOGO_SCRIM
+    return if (front >= MIDDLE) strength else -strength
 }
 
 @Composable
@@ -228,13 +227,16 @@ private fun Marquee(art: StageArt, state: LibraryState, screen: DpSize) {
             val tall = if (isSingle) maxHeight * 0.84f else screen.height * MARQUEE_HEIGHT
             if (shown.logo != null) {
                 val context = LocalContext.current
+                val painter = remember(shown.logo) { shown.logo.image.asPainter(context) }
+                val size = marqueeSize(shown.logo.shape, DpSize(screen.width * MARQUEE_WIDTH, tall), LocalDensity.current.density)
+                // The thin lower side everything in Loft has. It also keeps a white marquee apart from a white sky.
                 Image(
-                    remember(shown.logo) { shown.logo.image.asPainter(context) }, contentDescription = nameOf(shown.subject, state),
-                    Modifier.size(marqueeSize(shown.logo.shape, DpSize(screen.width * MARQUEE_WIDTH, tall), LocalDensity.current.density)),
-                    contentScale = ContentScale.Fit,
+                    painter, contentDescription = null, Modifier.size(size).offset(y = Size.rim), contentScale = ContentScale.Fit,
+                    alpha = LOGO_SIDE, colorFilter = ColorFilter.tint(Loft.colors.scrim),
                 )
+                Image(painter, contentDescription = nameOf(shown.subject, state), Modifier.size(size), contentScale = ContentScale.Fit)
             } else {
-                BigName(shown, state, DpSize(screen.width * NAME_WIDTH, if (isSingle) maxHeight else screen.height * 0.6f))
+                BigName(shown, state, DpSize(screen.width * NAME_WIDTH, if (isSingle) maxHeight * 0.92f else screen.height * 0.6f))
             }
         }
     }
@@ -257,7 +259,7 @@ private fun BigName(art: StageArt, state: LibraryState, room: DpSize) {
     val hue = state.hueOf(art.subject.systemId)
     val color = if (art.hero != null) Color.White else inkOn(facePaper(hue, art.isDark(!Loft.colors.isLight)), hue, WORD_CONTRAST)
     val block = fittingBlock(name, room, styles, mostLines = 2)
-    LoftText(name, block.style, Modifier.widthIn(max = room.width), color, maxLines = block.lines, align = TextAlign.Center)
+    LoftText(block.text, block.style, Modifier.widthIn(max = room.width), color, maxLines = block.lines, align = TextAlign.Center)
 }
 
 private fun nameOf(subject: Subject, state: LibraryState): String {
@@ -303,8 +305,9 @@ private val NameSizes = listOf(2f, 1.7f, 1.4f, 1.15f, 0.9f, 0.7f)
 private const val DARK_LOGO = 0.3f
 private const val PALE_LOGO = 0.72f
 
-internal const val NAME_SCRIM = 0.6f
-private const val LOGO_SCRIM = 0.28f
-private const val DARK_LOGO_SCRIM = 0.42f
-private const val SCRIM_CORE = 0.6f
-private const val SCRIM_EDGE = 0.2f
+/** White names are large, so this keeps them readable even on a white background. */
+internal const val NAME_SCRIM = 0.48f
+private const val LOGO_SCRIM = 0.32f
+private const val LOGO_SIDE = 0.5f
+private const val APART = 0.45f
+private const val MIDDLE = 0.5f

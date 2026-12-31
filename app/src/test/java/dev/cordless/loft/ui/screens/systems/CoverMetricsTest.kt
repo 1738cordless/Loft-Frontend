@@ -147,4 +147,12 @@ class CoverMetricsTest {
         assertEquals("R", shortMark("Race 19940"))
         assertEquals("", shortMark(""))
     }
+
+    @Test
+    fun `a title that is too long loses whole words, never half of one`() {
+        assertEquals("Short name", wholeWords("Short name") { it.length <= 12 })
+        assertEquals("The Voyage of\u2026", wholeWords("The Voyage of Captain") { it.length <= 16 })
+        assertEquals("Stonebridge\u2026", wholeWords("Stonebridge - The Lantern") { it.length <= 14 })
+        assertEquals("Extraordinary", wholeWords("Extraordinary") { it.length <= 5 })
+    }
 }

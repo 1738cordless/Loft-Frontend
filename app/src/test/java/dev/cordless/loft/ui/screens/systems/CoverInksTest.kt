@@ -36,8 +36,17 @@ class CoverInksTest {
     fun `a white name reads on the brightest background`() {
         for (theme in AllThemes) {
             val behind = theme.colors.scrim.copy(alpha = NAME_SCRIM).compositeOver(Color.White)
-            assertTrue("${theme.id}", contrast(Color.White, behind) >= WORD_CONTRAST)
+            assertTrue("${theme.id}", contrast(Color.White, behind) >= MARK_CONTRAST)
         }
+    }
+
+    @Test
+    fun `a background is dimmed most when the marquee would get lost in it`() {
+        assertTrue("white on dark barely needs any", scrimFor(0.2f, true, 0.95f) in 0.01f..0.12f)
+        assertTrue("dark on pale neither", scrimFor(0.9f, true, 0.1f) in -0.12f..-0.01f)
+        assertTrue("white on pale gets darker", scrimFor(0.8f, true, 0.95f) > 0.25f)
+        assertTrue("dark on dark gets paler", scrimFor(0.2f, true, 0.1f) < -0.25f)
+        assertTrue("a name always gets its shade", scrimFor(null, false, null) == NAME_SCRIM)
     }
 
     private fun everyThemeAndHue(contrastOf: (LoftThemeSpec, Color) -> Float) {

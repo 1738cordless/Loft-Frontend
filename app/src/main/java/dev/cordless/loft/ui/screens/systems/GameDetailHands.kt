@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -35,6 +37,7 @@ import androidx.compose.ui.unit.min
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.data.catalog.SystemDef
 import dev.cordless.loft.data.play.GamePlay
 import dev.cordless.loft.loft
 import dev.cordless.loft.ui.components.FocusArea
@@ -96,7 +99,7 @@ internal fun GameDetailHands(state: LibraryState, actions: DetailActions, active
     val hue = state.hueOf(entry.system.id)
     val art = rememberArt(game.id, GameArt).firstOrNull()?.aspect
     val history by LocalContext.current.loft.library.plays.history.collectAsState()
-    val facts = factsOf(entry.system.name, history.of(game.id))
+    val facts = factsOf(entry.system, history.of(game.id))
     val isFavourite = state.isFavourite(game)
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = Size.marginHands + Space.x1, vertical = Space.x4)) {
         val isWide = maxWidth > maxHeight * 2.4f
@@ -139,12 +142,13 @@ internal fun GameDetailHands(state: LibraryState, actions: DetailActions, active
 private val ActionHeight = 96.dp
 private val LowActionHeight = 68.dp
 
-private class FactBox(val label: String, val value: String)
+/** [short] says the same when there is no room for [value]. */
+private class FactBox(val label: String, val value: String, val short: String = value)
 
 /** Only what is known. A game that was never played says so once instead of showing three zeros. */
 @Composable
-private fun factsOf(platform: String, play: GamePlay): List<FactBox> = buildList {
-    add(FactBox(stringResource(R.string.platforms_fact_platform), platform))
+private fun factsOf(system: SystemDef, play: GamePlay): List<FactBox> = buildList {
+    add(FactBox(stringResource(R.string.platforms_fact_platform), system.name, system.shortName))
     val label = stringResource(R.string.platforms_fact_last)
     if (play.times == 0) {
         add(FactBox(label, stringResource(R.string.platforms_fact_never)))
@@ -188,7 +192,15 @@ private fun RowScope.Fact(fact: FactBox) {
             .padding(horizontal = Space.x3, vertical = Space.x2),
     ) {
         LoftText(fact.label, Loft.type.label, color = colors.textMuted)
-        LoftText(fact.value, Loft.type.body)
+        BoxWithConstraints {
+            val measurer = rememberTextMeasurer(cacheSize = 0)
+            val style = Loft.type.body
+            val room = constraints.maxWidth
+            val value = remember(fact.value, style, room) {
+                if (measurer.measure(fact.value, style, maxLines = 1, softWrap = false).size.width <= room) fact.value else fact.short
+            }
+            LoftText(value, style)
+        }
     }
 }
 

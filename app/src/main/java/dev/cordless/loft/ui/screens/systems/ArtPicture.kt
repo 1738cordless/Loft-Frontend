@@ -5,8 +5,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -28,10 +32,6 @@ import dev.cordless.loft.data.scrape.MediaKey
 import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.loft
 import dev.cordless.loft.ui.theme.Motion
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 
 /** What a tile shows, in order. Platforms look best with their square icon, games with their box. */
 internal val PlatformArt = listOf(MediaKind.Icon, MediaKind.Cover)
@@ -40,23 +40,39 @@ internal val GameArt = listOf(MediaKind.Cover, MediaKind.Icon, MediaKind.TitleSc
 /** Width divided by height, or null when it was never measured. */
 internal val CachedMedia.aspect: Float? get() = if (width > 0 && height > 0) width.toFloat() / height else null
 
-@Composable
-internal fun rememberMediaCache(): MediaCache? {
-    val context = LocalContext.current
-    val volume by context.loft.library.artwork.volume.collectAsState()
-    return volume?.cache
+/** The art index, followed once for a whole screen, so a tile that scrolls in only has to look something up. */
+internal class ArtIndex(val cache: MediaCache, private val state: State<Map<MediaKey, CachedMedia>>) {
+    val all get() = state.value
 }
 
-/** Something read from the art index. It follows the index, and [read] runs away from the main thread after the first time. */
+private val LocalArtIndex = compositionLocalOf<ArtIndex?> { null }
+
+@Composable
+internal fun ProvideArt(content: @Composable () -> Unit) = CompositionLocalProvider(LocalArtIndex provides collectArt(), content = content)
+
+@Composable
+private fun collectArt(): ArtIndex? {
+    val context = LocalContext.current
+    val volume by context.loft.library.artwork.volume.collectAsState()
+    val cache = volume?.cache ?: return null
+    return key(cache) {
+        val state = cache.state.collectAsState()
+        remember { ArtIndex(cache, state) }
+    }
+}
+
+@Composable
+private fun artIndex(): ArtIndex? = LocalArtIndex.current ?: collectArt()
+
+@Composable
+internal fun rememberMediaCache(): MediaCache? = artIndex()?.cache
+
+/** Something read from the art index. Whoever asks is only drawn again when the answer changes. */
 @Composable
 internal fun <T> rememberFromArt(vararg about: Any?, nothing: T, read: (Map<MediaKey, CachedMedia>) -> T): T {
-    val cache = rememberMediaCache() ?: return nothing
+    val index = artIndex() ?: return nothing
     // As one list: spread out, the compiler does not see them change.
-    return key(cache, about.asList()) {
-        val first = remember { read(cache.state.value) }
-        val flow = remember { cache.state.map(read).distinctUntilChanged().flowOn(Dispatchers.Default) }
-        flow.collectAsState(first).value
-    }
+    return key(index, about.asList()) { remember { derivedStateOf { read(index.all) } }.value }
 }
 
 /** The art there is for [id], best first. */

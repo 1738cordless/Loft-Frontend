@@ -185,5 +185,5 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
 
     @Composable
     private fun WithPictures(content: @Composable () -> Unit) =
-        CompositionLocalProvider(LocalCoverPictures provides pictures, content = content)
+        CompositionLocalProvider(LocalCoverPictures provides pictures) { ProvideArt(content) }
 }

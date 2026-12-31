@@ -27,7 +27,8 @@ import dev.cordless.loft.ui.theme.Space
 
 /** How much of the hands the bar takes. */
 internal val HandsHeader = 36.dp
-private val LongestName = 280.dp
+private val LongestName = 244.dp
+private val LongestTitle = 204.dp
 
 /**
  * The name of what has focus and where it is in the list, since the stage may only show a marquee. It
@@ -48,7 +49,7 @@ internal fun NameBar(state: LibraryState, edge: ScreenEdge, onPress: (PadAction)
         Arrangement.spacedBy(Space.x2), Alignment.CenterVertically,
     ) {
         if (!onShelf) LoftIcon(R.drawable.ic_caret_left, size = Size.iconXs, tint = colors.textMuted)
-        LoftText(game?.title ?: entry.system.name, Loft.type.body, Modifier.widthIn(max = LongestName))
+        LoftText(game?.title ?: entry.system.name, Loft.type.body, Modifier.widthIn(max = if (game == null) LongestName else LongestTitle))
         val place = if (game == null) {
             pluralStringResource(R.plurals.systems_games, entry.games.size, entry.games.size)
         } else {

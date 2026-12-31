@@ -47,6 +47,7 @@ import dev.cordless.loft.ui.components.focusTarget
 import dev.cordless.loft.ui.components.lifted
 import dev.cordless.loft.ui.components.onTap
 import dev.cordless.loft.ui.components.pressScale
+import dev.cordless.loft.ui.shell.LocalHandsActive
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import kotlin.math.abs
@@ -109,8 +110,8 @@ internal fun CoverField(
     keyOf: (Int) -> String,
     onFocus: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    /** For a field that ends below something without an edge of its own. */
-    fadesAtTop: Boolean = false,
+    /** Covers that leave at the top are gone by the time they pass this line, so nothing is cut there. */
+    fadeLine: Dp? = null,
     cover: @Composable BoxScope.(Int) -> Unit,
 ) {
     val reduced = Loft.reduceMotion
@@ -187,7 +188,7 @@ internal fun CoverField(
                             )
                         }
                         .requiredSize(with(density) { plan.width(index).toDp() }, with(density) { plan.height(index).toDp() })
-                        .then(if (fadesAtTop) Modifier.fadeAtTop(plan, index) { position.value } else Modifier)
+                        .then(if (fadeLine != null) Modifier.fadeAtTop(plan, index, fadeLine) { position.value } else Modifier)
                         .domino(if (isEntering) abs(index - focus) * 2 else null),
                 ) { cover(index) }
             }
@@ -195,9 +196,8 @@ internal fun CoverField(
     }
 }
 
-/** Covers leaving at the top fade away, so they never meet the header with a hard cut. */
-private fun Modifier.fadeAtTop(plan: FieldPlan, index: Int, at: () -> Float) = graphicsLayer {
-    val over = -plan.top(index, at())
+private fun Modifier.fadeAtTop(plan: FieldPlan, index: Int, line: Dp, at: () -> Float) = graphicsLayer {
+    val over = line.toPx() - plan.top(index, at())
     alpha = (1f - over / (plan.height(index) * 0.7f)).coerceIn(0f, 1f)
 }
 
@@ -232,7 +232,7 @@ internal fun CoverTile(
     val reduced = Loft.reduceMotion
     val colors = Loft.colors
     // Under a finger a grid shows no focus, but a carousel keeps the front cover in front.
-    val raised = current && (LocalPadInUse.current || resting != Resting.Level)
+    val raised = current && (resting != Resting.Level || LocalPadInUse.current && LocalHandsActive.current)
     val scale by animateFloatAsState(
         when {
             reduced -> 1f

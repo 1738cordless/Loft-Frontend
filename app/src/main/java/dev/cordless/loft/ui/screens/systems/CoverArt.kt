@@ -19,6 +19,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -153,7 +155,7 @@ internal fun fittingStyle(text: String, width: Dp, vararg styles: TextStyle): Te
     }
 }
 
-internal class FittedBlock(val style: TextStyle, val lines: Int)
+internal class FittedBlock(val text: String, val style: TextStyle, val lines: Int)
 
 /** The largest of [styles] in which the whole [text] fits [room] over a few lines without breaking a word. */
 @Composable
@@ -166,8 +168,22 @@ internal fun fittingBlock(text: String, room: DpSize, styles: List<TextStyle>, m
         fun linesOf(style: TextStyle) = (height / with(density) { style.lineHeight.toPx() }).toInt().coerceIn(1, mostLines)
         val fits = styles.firstOrNull { style ->
             val laid = measurer.measure(text, style, maxLines = linesOf(style), constraints = Constraints(maxWidth = width))
-            !laid.hasVisualOverflow && laid.multiParagraph.intrinsics.minIntrinsicWidth <= width
-        } ?: styles.last()
-        FittedBlock(fits, linesOf(fits))
+            !laid.hasVisualOverflow && laid.size.height <= height && laid.multiParagraph.intrinsics.minIntrinsicWidth <= width
+            // Even the smallest one breaks a word in two here, so at least it breaks where a reader would.
+        } ?: styles.last().copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph)
+        val lines = linesOf(fits)
+        val shown = wholeWords(text) { !measurer.measure(it, fits, maxLines = lines, constraints = Constraints(maxWidth = width)).hasVisualOverflow }
+        FittedBlock(shown, fits, lines)
     }
+}
+
+/** As many whole words of [text] as [fits] allows, with an ellipsis when some had to go. */
+internal fun wholeWords(text: String, fits: (String) -> Boolean): String {
+    if (fits(text)) return text
+    val words = text.split(' ')
+    for (kept in words.size - 1 downTo 1) {
+        val shorter = words.take(kept).joinToString(" ").trimEnd(',', '-', ':', ' ') + "\u2026"
+        if (fits(shorter)) return shorter
+    }
+    return text
 }

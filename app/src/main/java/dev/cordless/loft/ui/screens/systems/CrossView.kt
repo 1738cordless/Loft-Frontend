@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.data.catalog.Game
 import dev.cordless.loft.data.catalog.SystemMark
@@ -146,6 +147,7 @@ private fun HangingGames(
             plan, focus, "cross/$systemId", actions.places,
             keyOf = { games[it].id },
             onFocus = { actions.dragToGame(systemId, games[it].id) },
+            fadeLine = 0.dp,
         ) { index ->
             val game = games[index]
             HangingGame(

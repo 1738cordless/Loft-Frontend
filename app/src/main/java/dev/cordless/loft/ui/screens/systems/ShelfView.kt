@@ -149,7 +149,7 @@ private fun GridShelf(items: ShelfItems, look: ShelfLook, places: CoverPlaces, a
     FocusArea(Modifier.fillMaxSize(), active) {
         CoverField(
             plan, items.focus, items.name + "/grid", places, items.idOf, items.onFocus, Modifier.clipToBounds(),
-            fadesAtTop = covered.top == 0.dp,
+            fadeLine = covered.top,
         ) { index ->
             ShelfTile(items, index, places, Resting.Level, cover, Alignment.BottomCenter)
             if (look.titles) {
