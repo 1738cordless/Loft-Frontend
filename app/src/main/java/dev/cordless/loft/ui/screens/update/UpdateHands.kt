@@ -3,6 +3,7 @@ package dev.cordless.loft.ui.screens.update
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -17,8 +18,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.core.update.InstalledApp
+import dev.cordless.loft.core.update.UpdateBuild
 import dev.cordless.loft.core.update.UpdateState
 import dev.cordless.loft.core.update.megabytes
 import dev.cordless.loft.ui.components.BlockBar
@@ -77,24 +81,40 @@ private fun RowItem.words(): String {
     return stringResource(R.string.update_label_value, label.get(), value.get())
 }
 
+/** Loft's name over its version, or beside it where the boxes below leave little height. */
 @Composable
-private fun ColumnScope.Versions(app: InstalledApp, state: UpdateState) {
-    val colors = Loft.colors
-    val build = state.build
-    Column(
-        Modifier.weight(1f).fillMaxWidth().piece(Radius.md),
-        Arrangement.spacedBy(Space.x3, Alignment.CenterVertically), Alignment.CenterHorizontally,
-    ) {
-        Image(
-            painterResource(R.drawable.loft_wordmark), stringResource(R.string.app_name), Modifier.height(Space.x12),
-            colorFilter = ColorFilter.tint(colors.textPrimary),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.x3), verticalAlignment = Alignment.CenterVertically) {
-            LoftText(app.label(build), Loft.type.title, color = colors.textSecondary)
-            if (build != null) {
-                LoftIcon(R.drawable.ic_caret_right, size = Size.iconMd, tint = colors.ringFor(colors.accent))
-                LoftText(build.label(app), Loft.type.title)
+private fun ColumnScope.Versions(app: InstalledApp, state: UpdateState) =
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().piece(Radius.md), Alignment.Center) {
+        if (maxHeight < RoomForBoth) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.x6), verticalAlignment = Alignment.CenterVertically) {
+                Wordmark(Space.x8)
+                Numbers(app, state.build)
             }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.x3), horizontalAlignment = Alignment.CenterHorizontally) {
+                Wordmark(Space.x12)
+                Numbers(app, state.build)
+            }
+        }
+    }
+
+private val RoomForBoth = 116.dp
+
+@Composable
+private fun Wordmark(height: Dp) = Image(
+    painterResource(R.drawable.loft_wordmark), stringResource(R.string.app_name), Modifier.height(height),
+    colorFilter = ColorFilter.tint(Loft.colors.textPrimary),
+)
+
+/** The version that is here, and the one it can become. */
+@Composable
+private fun Numbers(app: InstalledApp, build: UpdateBuild?) {
+    val colors = Loft.colors
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.x3), verticalAlignment = Alignment.CenterVertically) {
+        LoftText(app.label(build), Loft.type.title, color = if (build == null) colors.textPrimary else colors.textSecondary)
+        if (build != null) {
+            LoftIcon(R.drawable.ic_caret_right, size = Size.iconMd, tint = colors.ringFor(colors.accent))
+            LoftText(build.label(app), Loft.type.title)
         }
     }
 }

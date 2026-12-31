@@ -2,6 +2,10 @@
 
 What changed for players, newest first.
 
+## 0.6.1 — Loft Dev
+
+- The Updates page shows both versions in full. They were cut off when an update was waiting.
+
 ## 0.6.0 — Loft Dev
 
 ### Menus
