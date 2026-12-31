@@ -1,16 +1,14 @@
 package dev.cordless.loft.ui.screens.settings
 
-import androidx.compose.foundation.layout.width
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -72,13 +70,9 @@ private val Tiles = listOf(
 
 private fun tile(left: Float, top: Float, wide: Float, high: Float) = Rect(Offset(left, top), androidx.compose.ui.geometry.Size(wide, high))
 
-/** The theme in use on its own box: over the name where the box is square, beside it where it is wide. */
+/** The theme in use on its own box, above the name: its screens one over the other, or side by side where the box is low. */
 @Composable
 internal fun ThemeInBox(recipe: ThemeRecipe) = BoxWithConstraints(Modifier.fillMaxSize()) {
-    val isWide = maxWidth > maxHeight * 1.4f
-    ThemePicture(
-        recipe,
-        if (isWide) Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(maxWidth * 0.46f).padding(Space.x1)
-        else Modifier.fillMaxSize().padding(start = Space.x2, end = Space.x2, top = Space.x2, bottom = Space.x12),
-    )
+    val isLow = maxWidth > maxHeight * 1.4f
+    ThemePicture(recipe, Modifier.fillMaxSize().padding(start = Space.x2, end = Space.x2, top = Space.x2, bottom = Space.x12), isWide = isLow)
 }

@@ -92,26 +92,29 @@ internal fun launchGrowth(launching: Boolean): () -> Float {
 
 /** The largest size in which a name stands on [lines] lines without being cut. */
 @Composable
-internal fun StageName(words: String, room: Dp, modifier: Modifier = Modifier, color: Color = Loft.colors.textPrimary, largest: Int = 60, lines: Int = 2, align: TextAlign = TextAlign.Center) {
+internal fun StageName(words: String, room: Dp, modifier: Modifier = Modifier, color: Color = Loft.colors.textPrimary, largest: Int = 60, lines: Int = 2, high: Dp = Dp.Infinity, align: TextAlign = TextAlign.Center) {
     val text = words.asName()
     val measurer = rememberTextMeasurer(cacheSize = 0)
     val density = LocalDensity.current
     val base = Loft.type.display
-    val style = remember(text, room, density, base, largest) {
+    val style = remember(text, room, density, base, largest, high) {
         // Sized in dp, so a larger system font cannot push the name off a stage it already fills.
-        val sizes = NameSizes.filter { it <= largest }
+        val sizes = (if (high < Dp.Infinity) NameSizes + LowSizes else NameSizes).filter { it <= largest }
         val width = with(density) { room.roundToPx() }
         fun styled(size: Int) = with(density) { base.copy(fontSize = size.dp.toSp(), lineHeight = (size * 1.12f).dp.toSp(), textAlign = align) }
         sizes.firstOrNull { size ->
             val laid = measurer.measure(text, styled(size), constraints = Constraints(maxWidth = width))
             // A word that had to be broken in two does not fit, whatever the number of lines says.
-            laid.lineCount <= lines && (0 until laid.lineCount - 1).all { text[laid.getLineEnd(it) - 1].let { c -> c.isWhitespace() || c == '-' } }
+            laid.lineCount <= lines && laid.lineCount * size * 1.12f <= high.value && (0 until laid.lineCount - 1).all { text[laid.getLineEnd(it) - 1].let { c -> c.isWhitespace() || c == '-' } }
         }.let { styled(it ?: sizes.last()) }
     }
     LoftText(text, style, modifier.widthIn(max = room), color, maxLines = lines, align = align)
 }
 
 private val NameSizes = listOf(60, 52, 44, 36, 30)
+
+/** For a stage that shares one screen, where two smaller lines are better than one that is cut. */
+private val LowSizes = listOf(26, 22)
 
 private val RoomForLine = 128.dp
 
@@ -124,8 +127,12 @@ internal fun PosterWords(title: String, line: String?, modifier: Modifier = Modi
             // The margins on both sides are already gone from this width.
             val room = maxWidth * (calmWidth + 0.04f)
             val hasRoom = !single || maxHeight >= RoomForLine
+            val high = if (!single) Dp.Infinity else if (hasRoom && line != null) maxHeight - Space.x8 else maxHeight
             Column(modifier) {
-                StageName(title, room, largest = if (single) 36 else 60, lines = if (single) 2 else 3, align = TextAlign.Start)
+                StageName(
+                    title, room, largest = if (single) 36 else 60, lines = if (single) 2 else 3,
+                    high = high, align = TextAlign.Start,
+                )
                 // A low stage has room for a long name or for the line under a short one.
                 line?.takeIf { hasRoom }?.let { LoftText(it, if (single) Loft.type.body else Loft.type.headline, Modifier.padding(top = Space.x2).widthIn(max = room), Loft.colors.textSecondary, maxLines = 3) }
             }

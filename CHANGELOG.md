@@ -31,6 +31,7 @@ What changed for players, newest first.
 
 - All three ways to make a theme can be seen with their names at once, and every tab of the theme maker fits.
 - Covers for a platform are now looked for as squares, like the platforms themselves.
+- Platforms on Home show their picture right after Loft starts. They could stay blank until you visited another tab.
 - Some words in setup were cut off or ran over the corner of the picture.
 
 ## 0.5.0 — Loft Dev

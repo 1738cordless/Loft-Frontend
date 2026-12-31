@@ -427,6 +427,15 @@ internal class HomeGrid(
             // A small library leaves room for something else that is worth a look.
             if (platforms.size <= 2) put(4, Tile(id(), ClockWidget.ID, TileSize.Wide))
             if (games.size <= 1) put(8, Tile(id(), PlaytimeWidget.ID, TileSize.Wide))
+            // The second page, which stands beside the first one on a wide screen.
+            if (platforms.size <= SECTION) return@buildMap
+            put(PER_PAGE, Tile(id(), ClockWidget.ID, TileSize.Wide))
+            shelf(PER_PAGE + 2, 4)
+            shelf(PER_PAGE + 3, 5)
+            game(PER_PAGE + 4, 3, TileSize.Large)
+            put(PER_PAGE + 6, Tile(id(), SystemsWidget.ID))
+            shelf(PER_PAGE + 7, 6)
+            put(PER_PAGE + 10, Tile(id(), PlaytimeWidget.ID, TileSize.Wide))
         }
     }
 }

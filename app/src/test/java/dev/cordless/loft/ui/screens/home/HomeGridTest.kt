@@ -357,6 +357,18 @@ class HomeGridTest {
         assertEquals(true, saves.last().seeded)
     }
 
+    @Test fun `a large library fills a second page, and nothing on it overlaps`() {
+        val ids = (1..9).map { "p$it" }
+        val first = HomeGrid.firstPins(ids.map { ShelfPin(it, it) }, ids.map { GamePin("game $it", it, it) }, "continue_playing")
+        val fresh = HomeGrid(isWidget = { true }) { saves.add(it) }
+        fresh.load(GridLayout())
+        fresh.seed(first)
+        val again = HomeGrid(isWidget = { true }) { saves.add(it) }
+        again.load(saves.last())
+        first.forEach { (slot, tile) -> assertEquals(tile, again.at(slot)) }
+        assertEquals(24, first.values.sumOf { it.size.cols * it.size.rows })
+    }
+
     @Test fun `before there are games home shows widgets, and gives way to games only while it is untouched`() {
         val first = HomeGrid.firstPins(listOf(ShelfPin("gba", "gba")), listOf(GamePin("one", "gba", "One")), "continue_playing")
         val fresh = HomeGrid(isWidget = { true }) { saves.add(it) }

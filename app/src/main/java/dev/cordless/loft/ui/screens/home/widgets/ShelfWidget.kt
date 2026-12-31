@@ -84,15 +84,16 @@ internal class ShelfWidget(private val app: AppContainer) : LoftWidget {
     override fun verb(tile: Tile) = text(R.string.hint_open)
     override fun open(tile: Tile): PadResult = tile.shelf?.let { app.extras.openShelf(it.id) }?.takeIf { it != PadResult.Edge } ?: PadResult.Failed
 
+    /**
+     * Has to give something back: only then is it the caller that is drawn again when the library arrives.
+     * One without a result would redraw nothing but itself, and the tile would stay empty.
+     */
     @Composable
-    private fun Follow() {
-        library.groups.collectAsState()
-        library.snapshot.collectAsState()
-    }
+    private fun follow(): Any? = library.groups.collectAsState().value to library.snapshot.collectAsState().value
 
     @Composable
     override fun Content(tile: Tile, box: TileBox, live: Boolean) {
-        Follow()
+        follow()
         when (state(tile)) {
             WidgetState.Loading -> Skeleton(blockRadius(minOf(box.width, box.height)), Modifier.fillMaxSize())
             WidgetState.Ready -> Covers(tile, box.size.cols, box.size.rows)
@@ -115,14 +116,14 @@ internal class ShelfWidget(private val app: AppContainer) : LoftWidget {
 
     @Composable
     override fun Art(tile: Tile, size: Dp) {
-        Follow()
+        follow()
         if (state(tile) != WidgetState.Ready) return MarkTile(look(tile).icon, tint(tile), size)
         FramedArt(size) { Covers(tile, 1, 1) }
     }
 
     @Composable
     override fun BoxArt(tile: Tile) {
-        Follow()
+        follow()
         if (state(tile) == WidgetState.Ready) Covers(tile, 2, 2) else PictureInMark(tile)
     }
 
@@ -134,7 +135,7 @@ internal class ShelfWidget(private val app: AppContainer) : LoftWidget {
 
     @Composable
     override fun Poster(tile: Tile, live: Boolean) {
-        Follow()
+        follow()
         val games = entry(tile)?.games.orEmpty().size
         val line = if (games > 0) counted(R.plurals.systems_games, games) else (state(tile) as? WidgetState.Error)?.let { text(R.string.more_shelf_gone) }
         Poster(name(tile).get(), line?.get(), tint(tile), framed = false) { size -> Art(tile, size) }
