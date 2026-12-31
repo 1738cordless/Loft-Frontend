@@ -18,7 +18,6 @@ import dev.cordless.loft.core.launch.LaunchDecision
 import dev.cordless.loft.core.launch.LaunchOutcome
 import dev.cordless.loft.core.launch.LaunchScreen
 import dev.cordless.loft.core.launch.decideAppLaunch
-import dev.cordless.loft.core.settings.JsonStore
 import dev.cordless.loft.ui.components.Hint
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.PadButton
@@ -38,9 +37,7 @@ import kotlinx.coroutines.launch
 class AndroidScreen(private val app: AppContainer) : LoftScreen {
     private val apps = app.installedApps
     private val launcher = AppLauncher(app)
-    private val choices = JsonStore(
-        app.context.filesDir.resolve("android-apps.json"), AppChoices.serializer(), AppChoices(), app.io,
-    )
+    private val choices = app.library.appChoices
     private var ready by mutableStateOf(false)
     private var group by mutableStateOf(AppGroup.Apps)
     private var inside by mutableStateOf(false)

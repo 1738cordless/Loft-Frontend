@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Starting games that are not plain files: shortcuts, Android apps and games kept by an emulator. -->
+<resources>
+    <string name="launch_no_id">No game ID in this file</string>
+    <string name="launch_no_id_help">The first line should be the game’s title ID or store number.</string>
+    <string name="launch_app_gone">This app isn’t on your device</string>
+    <string name="launch_app_unreadable">This file doesn’t name an app</string>
+    <string name="launch_app_refused">Android couldn’t open this app</string>
+    <string name="launch_app_other_screen">Let Android choose the screen</string>
+    <string name="launch_kind_shortcut">Shortcut</string>
+    <string name="launch_kind_folder">Game folder</string>
+    <string name="launch_kind_app">Android app</string>
+</resources>

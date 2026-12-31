@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.Dp
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.data.library.isInstalledAppId
 import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.ui.components.LibraryPicture
 import dev.cordless.loft.ui.components.LoftText
@@ -36,8 +37,12 @@ internal class GameWidget(private val app: AppContainer) : LoftWidget {
     override fun state(tile: Tile): WidgetState {
         val pin = tile.game ?: return WidgetState.Error(text(R.string.library_not_here))
         val index = app.library.index.value ?: return WidgetState.Loading
-        return if (index.game(index.currentId(pin.id)) == null) WidgetState.Error(text(R.string.library_not_here))
-        else WidgetState.Ready
+        return when {
+            index.game(index.currentId(pin.id)) != null -> WidgetState.Ready
+            !isInstalledAppId(pin.id) -> WidgetState.Error(text(R.string.library_not_here))
+            app.library.appsReady -> WidgetState.Error(text(R.string.launch_app_gone))
+            else -> WidgetState.Loading
+        }
     }
 
     override fun name(tile: Tile) = tile.game?.let { text(it.title) } ?: text(title)

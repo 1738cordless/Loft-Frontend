@@ -10,6 +10,7 @@ import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.play.toGame
+import dev.cordless.loft.data.browse.EntryKind
 import dev.cordless.loft.data.browse.GameFacts
 import dev.cordless.loft.data.browse.RomDetails
 import dev.cordless.loft.data.browse.romDetails
@@ -187,7 +188,7 @@ internal class GamePages(private val app: AppContainer) {
             library.marks.awaitLoaded()
             library.added.awaitLoaded()
             val facts = GameFacts(library.plays.history.value, library.marks.state.value, library.added.state.value)
-            val rom = romDetails(index, facts, gameId, System.currentTimeMillis()) ?: return@load null
+            val rom = romDetails(index, facts, gameId, System.currentTimeMillis(), library.isApp(gameId)) ?: return@load null
             val system = library.systems.firstOrNull { it.id == rom.systemId }
             val face = SheetFace(text(rom.name.title.ifBlank { rom.title }), text(R.string.gp_details))
             lateinit var page: MenuSpec
@@ -206,8 +207,14 @@ internal class GamePages(private val app: AppContainer) {
                 field(R.string.gp_name, rom.title)
                 field(R.string.gp_platform, system?.name ?: rom.systemId)
                 field(R.string.gp_file, rom.fileName)
-                field(R.string.gp_type, if (rom.isShortcut) word(R.string.gp_shortcut) else rom.format)
-                if (rom.isShortcut) field(R.string.gp_size, word(R.string.gp_managed))
+                val fromPrism = rom.isShortcut && rom.format == "NUTSHELL"
+                field(R.string.gp_type, when (rom.kind) {
+                    EntryKind.File -> rom.format
+                    EntryKind.Shortcut -> word(if (fromPrism) R.string.gp_shortcut else R.string.launch_kind_shortcut)
+                    EntryKind.Folder -> word(R.string.launch_kind_folder)
+                    EntryKind.App -> word(R.string.launch_kind_app)
+                })
+                if (fromPrism) field(R.string.gp_size, word(R.string.gp_managed))
                 else field(if (game.isComplete) R.string.gp_size else R.string.gp_found_size, size(rom.size))
                 field(R.string.gp_folder, rom.folders.joinToString(" / "))
                 date(R.string.gp_modified, rom.modified)

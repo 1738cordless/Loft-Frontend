@@ -1,18 +1,40 @@
 package dev.cordless.loft.data.browse
 
+import dev.cordless.loft.data.emulators.extensionOf
+import dev.cordless.loft.data.emulators.shortcutEndings
 import dev.cordless.loft.data.library.GameFile
 import dev.cordless.loft.data.library.GameIndex
+import dev.cordless.loft.data.library.isInstalledApp
 import dev.cordless.loft.data.library.isShortcut
 import dev.cordless.loft.data.library.titleIdOf
 import dev.cordless.loft.data.scrape.CleanName
 import dev.cordless.loft.data.scrape.cleanName
+
+/** The ending of the file inside a game that is a folder. */
+private const val FOLDER_GAME = "sfo"
+
+/** What stands behind an entry. Only a [File] has a size worth showing. */
+enum class EntryKind {
+    File,
+
+    /** A small file that stands for a game an emulator or another app keeps itself. */
+    Shortcut,
+
+    /** A whole folder is the game. */
+    Folder,
+
+    /** An Android app, with or without a file that names it. */
+    App,
+}
 
 /** Everything Loft can say about one game's file, for the ROM details page. Null means not known: leave the row out. */
 data class RomDetails(
     val gameId: String,
     val systemId: String,
     val title: String,
+    /** Empty for an app without a file. For a game that is a folder it is the folder's name. */
     val fileName: String,
+    val kind: EntryKind,
     /** The ending in capitals, such as CHD. */
     val format: String?,
     /** From the folder the player chose down to the one the file is in. */
@@ -24,8 +46,6 @@ data class RomDetails(
     /** The discs and tracks that belong to it. */
     val parts: List<GameFile>,
     val missingParts: Int,
-    /** The file is a shortcut from an emulator that keeps the game itself, so there is no size to show. */
-    val isShortcut: Boolean,
     val titleId: String?,
     /** Regions, languages, version, disc and the like, read from the file's name. */
     val name: CleanName,
@@ -36,30 +56,48 @@ data class RomDetails(
     val lastPlayed: Long?,
     val isFavourite: Boolean,
     val isHidden: Boolean,
-)
+) {
+    val isShortcut get() = kind == EntryKind.Shortcut
+}
 
-/** Null when the game is no longer in the library. [now] keeps a wrong clock from showing a day in the future. */
-fun romDetails(index: GameIndex, facts: GameFacts, gameId: String, now: Long): RomDetails? {
+/**
+ * Null when the game is no longer in the library. [now] keeps a wrong clock from showing a day in the future. [isApp]
+ * is for a file that names an Android app, which only its system can tell.
+ */
+fun romDetails(index: GameIndex, facts: GameFacts, gameId: String, now: Long, isApp: Boolean = false): RomDetails? {
     val game = index.game(gameId) ?: return null
-    val isShortcut = isShortcut(game.file.name)
+    val ending = extensionOf(game.file.name)
+    val kind = when {
+        isApp || game.isInstalledApp -> EntryKind.App
+        ending == FOLDER_GAME -> EntryKind.Folder
+        ending in shortcutEndings || isShortcut(game.file.name) -> EntryKind.Shortcut
+        else -> EntryKind.File
+    }
+    val inside = generateSequence(index.folders.getOrNull(game.file.folder)) { folder -> folder.parent?.let(index.folders::getOrNull) }
+        .map { it.name }.toList().asReversed()
+    // The file Loft found is one folder further in than the game.
+    val folders = if (kind == EntryKind.Folder) inside.dropLast(1) else inside
     val files = listOf(game.file) + game.parts
-    val isSizeKnown = !isShortcut && !game.partsUnknown && files.all { it.size >= 0 }
+    val isSizeKnown = kind == EntryKind.File && !game.partsUnknown && files.all { it.size >= 0 }
     val play = facts.plays.of(gameId)
     return RomDetails(
         gameId = gameId,
         systemId = game.systemId,
         title = game.title,
-        fileName = game.file.name,
-        format = game.file.name.substringAfterLast('.', "").uppercase().ifEmpty { null },
-        folders = generateSequence(index.folders.getOrNull(game.file.folder)) { folder -> folder.parent?.let(index.folders::getOrNull) }
-            .map { it.name }.toList().asReversed(),
+        fileName = when {
+            game.isInstalledApp -> ""
+            kind == EntryKind.Folder -> folders.lastOrNull().orEmpty()
+            else -> game.file.name
+        },
+        kind = kind,
+        format = ending.uppercase().ifEmpty { null },
+        folders = folders,
         size = if (isSizeKnown) files.sumOf { it.size } else null,
         modified = game.file.modified.takeIf { it > 0 },
         parts = game.parts,
         missingParts = game.missingParts,
-        isShortcut = isShortcut,
         titleId = titleIdOf(game.file.name),
-        name = cleanName(game.file.name.substringBeforeLast('.')),
+        name = cleanName(if (kind == EntryKind.Folder || game.isInstalledApp) game.title else game.file.name.substringBeforeLast('.')),
         addedAt = facts.added.addedAt(gameId),
         timesPlayed = play.times,
         played = play.played,

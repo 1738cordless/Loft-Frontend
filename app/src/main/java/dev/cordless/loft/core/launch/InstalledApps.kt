@@ -26,12 +26,18 @@ import dev.cordless.loft.core.device.DebugLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.Collator
 
-/** [kind] is Android's own word for the app's category ("Game", "Video"), when it has one. */
-data class InstalledApp(val ref: AppRef, val kind: String?, val isGame: Boolean = false) {
+/**
+ * [kind] is Android's own word for the app's category ("Game", "Video"), when it has one. [installer] is the store
+ * that put it here, when Android knows.
+ */
+data class InstalledApp(val ref: AppRef, val kind: String?, val isGame: Boolean = false, val installer: String? = null) {
     val key get() = "${ref.packageName}/${ref.activity}"
 }
 
@@ -48,6 +54,11 @@ class InstalledApps(private val context: Context, private val main: CoroutineSco
     /** Null until the first look has finished. */
     var all by mutableStateOf<List<InstalledApp>?>(null)
         private set
+
+    private val found = MutableStateFlow<List<InstalledApp>?>(null)
+
+    /** The same as [all], for work that is not drawing. */
+    val listed: StateFlow<List<InstalledApp>?> = found.asStateFlow()
 
     /** Rises whenever an app is added, updated or removed, so icons on screen are read again. */
     var changes by mutableIntStateOf(0)
@@ -81,7 +92,9 @@ class InstalledApps(private val context: Context, private val main: CoroutineSco
     fun refresh() {
         loading?.cancel()
         loading = main.launch {
-            all = withContext(Dispatchers.IO) { read() }
+            val now = withContext(Dispatchers.IO) { read() }
+            all = now
+            found.value = now
         }
     }
 
@@ -109,6 +122,7 @@ class InstalledApps(private val context: Context, private val main: CoroutineSco
     private fun read(): List<InstalledApp> {
         val launchers = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val byName = Collator.getInstance()
+        val installers = mutableMapOf<String, String?>()
         val found = packages.queryIntentActivities(launchers, 0)
             .filter { it.activityInfo.packageName != context.packageName }
             .map { info ->
@@ -116,13 +130,26 @@ class InstalledApps(private val context: Context, private val main: CoroutineSco
                 InstalledApp(
                     AppRef(activity.packageName, activity.name, info.loadLabel(packages).toString().trim()),
                     ApplicationInfo.getCategoryTitle(context, activity.applicationInfo.category)?.toString(),
-                    isGame = activity.applicationInfo.category == ApplicationInfo.CATEGORY_GAME,
+                    isGame = isGame(activity.applicationInfo),
+                    installer = installers.getOrPut(activity.packageName) { installerOf(activity.packageName) },
                 )
             }
             .distinctBy { it.key }
             .sortedWith { a, b -> byName.compare(a.ref.label, b.ref.label) }
         DebugLog.add("Apps", "${found.size} apps can be opened")
         return found
+    }
+
+    // Older games only carry the flag that came before categories.
+    @Suppress("DEPRECATION")
+    private fun isGame(info: ApplicationInfo) =
+        info.category == ApplicationInfo.CATEGORY_GAME || info.flags and ApplicationInfo.FLAG_IS_GAME != 0
+
+    private fun installerOf(packageName: String): String? = try {
+        packages.getInstallSourceInfo(packageName).installingPackageName
+    } catch (_: PackageManager.NameNotFoundException) {
+        // Removed while the list was being read.
+        null
     }
 
     /**
