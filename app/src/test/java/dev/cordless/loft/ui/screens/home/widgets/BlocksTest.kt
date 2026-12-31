@@ -2,7 +2,7 @@ package dev.cordless.loft.ui.screens.home.widgets
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import dev.cordless.loft.ui.theme.AllThemes
+import dev.cordless.loft.ui.theme.SampleThemes
 import dev.cordless.loft.ui.theme.SystemHues
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -15,7 +15,7 @@ class BlocksTest {
     }
 
     @Test
-    fun `words and marks can be read on paper of every colour`() = AllThemes.forEach { theme ->
+    fun `words and marks can be read on paper of every colour`() = SampleThemes.forEach { theme ->
         val colors = theme.colors
         SystemHues.forEach { hue ->
             val paper = colors.paper(hue)

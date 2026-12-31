@@ -1,5 +1,6 @@
 package dev.cordless.loft.ui.screens.home.widgets
 
+import dev.cordless.loft.ui.components.asName
 import android.text.format.DateFormat
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
@@ -36,14 +37,20 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.core.device.DeviceStatus
+import dev.cordless.loft.core.settings.MarqueePlace
+import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.ui.components.ConsoleScene
 import dev.cordless.loft.ui.components.LibraryPicture
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.calmWidth
 import dev.cordless.loft.ui.components.subjectX
-import dev.cordless.loft.ui.components.SUBJECT_Y
+import dev.cordless.loft.ui.components.subjectY
+import dev.cordless.loft.ui.screens.systems.icon
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.shell.LocalStageInsets
 import dev.cordless.loft.ui.theme.Loft
@@ -85,7 +92,8 @@ internal fun launchGrowth(launching: Boolean): () -> Float {
 
 /** The largest size in which a name stands on [lines] lines without being cut. */
 @Composable
-internal fun StageName(text: String, room: Dp, modifier: Modifier = Modifier, color: Color = Loft.colors.textPrimary, largest: Int = 60, lines: Int = 2, align: TextAlign = TextAlign.Center) {
+internal fun StageName(words: String, room: Dp, modifier: Modifier = Modifier, color: Color = Loft.colors.textPrimary, largest: Int = 60, lines: Int = 2, align: TextAlign = TextAlign.Center) {
+    val text = words.asName()
     val measurer = rememberTextMeasurer(cacheSize = 0)
     val density = LocalDensity.current
     val base = Loft.type.display
@@ -105,22 +113,25 @@ internal fun StageName(text: String, room: Dp, modifier: Modifier = Modifier, co
 
 private val NameSizes = listOf(60, 52, 44, 36, 30)
 
-/** What a poster says, on its deep side: a name and at most one line, in white. */
+private val RoomForLine = 128.dp
+
+/** What a poster says, on its quiet side: a name and at most one line. */
 @Composable
-internal fun PosterWords(title: String, line: String?, modifier: Modifier = Modifier) = OnFace {
+internal fun PosterWords(title: String, line: String?, modifier: Modifier = Modifier) {
     StageArea {
         BoxWithConstraints(Modifier.fillMaxSize(), Alignment.CenterStart) {
             val single = LocalSingleScreen.current
-            val room = maxWidth * WORDS_WIDE
+            // The margins on both sides are already gone from this width.
+            val room = maxWidth * (calmWidth + 0.04f)
+            val hasRoom = !single || maxHeight >= RoomForLine
             Column(modifier) {
                 StageName(title, room, largest = if (single) 36 else 60, lines = if (single) 2 else 3, align = TextAlign.Start)
-                line?.let { LoftText(it, if (single) Loft.type.body else Loft.type.headline, Modifier.padding(top = Space.x2).widthIn(max = room), maxLines = 3) }
+                // A low stage has room for a long name or for the line under a short one.
+                line?.takeIf { hasRoom }?.let { LoftText(it, if (single) Loft.type.body else Loft.type.headline, Modifier.padding(top = Space.x2).widthIn(max = room), Loft.colors.textSecondary, maxLines = 3) }
             }
         }
     }
 }
-
-private const val WORDS_WIDE = 0.5f
 
 /**
  * The poster of anything that is not a game: its name on the deep side of the scene and its picture
@@ -129,11 +140,11 @@ private const val WORDS_WIDE = 0.5f
 @Composable
 internal fun Poster(title: String, line: String?, hue: Color, launching: Boolean = false, framed: Boolean = true, art: @Composable (size: Dp) -> Unit) {
     val growth = launchGrowth(launching)
-    val face = hue.asWordFace()
+    val face = Loft.colors.solidOf(hue).first
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val side = minOf(maxHeight * 0.58f, StageMark)
         val left = maxWidth * subjectX - side / 2
-        val top = maxHeight * SUBJECT_Y - side / 2
+        val top = maxHeight * subjectY - side / 2
         Box(
             Modifier.fillMaxSize().drawBehind {
                 val p = growth()
@@ -163,15 +174,16 @@ internal fun IconPoster(@DrawableRes icon: Int, title: String, line: String?, hu
 /** The ground of a game: its wide art over the whole screen, or the console it was made for. */
 @Composable
 internal fun GameGround(id: String, look: GameLook, launching: Boolean = false) {
-    if (artOf(id, HeroOnly) == null) return ConsoleScene(look.hue, look.console, look.icon)
+    if (artOf(id, HeroOnly) == null) return InLightOf(id) { ConsoleScene(look.hue, look.console, look.icon) }
     val growth = launchGrowth(launching)
     val named = artOf(id, LogoOnly) == null
     val wash = Loft.colors.paper(look.hue)
+    val depth = Loft.recipe.shadeScale
     Box(
         Modifier.fillMaxSize().drawWithContent {
             drawContent()
             // Only as dark as the name on top of it needs, and a launch clears it.
-            val shade = (if (named) SHADE_NAME else SHADE_LOGO) * (1f - growth())
+            val shade = ((if (named) SHADE_NAME else SHADE_LOGO) * depth).coerceAtMost(DARKEST) * (1f - growth())
             drawRect(Color.Black, alpha = shade)
         },
     ) {
@@ -183,8 +195,17 @@ internal fun GameGround(id: String, look: GameLook, launching: Boolean = false) 
 
 private val HeroOnly = listOf(MediaKind.Hero)
 private val LogoOnly = listOf(MediaKind.Logo)
+private const val DARKEST = 0.8f
 private const val SHADE_NAME = 0.5f
 private const val SHADE_LOGO = 0.16f
+
+/** Where the theme puts a marquee on a picture. */
+internal val MarqueePlace.alignment: Alignment
+    get() = when (this) {
+        MarqueePlace.Middle -> Alignment.Center
+        MarqueePlace.Corner -> Alignment.BottomStart
+        MarqueePlace.Low -> Alignment.BottomCenter
+    }
 
 /** The marquee of a game, or its name set large. Nothing else. */
 @Composable
@@ -195,23 +216,29 @@ internal fun GamePoster(id: String, title: String, launching: Boolean = false, n
         return PosterWords(title, note, Modifier.graphicsLayer { val s = 1f + 0.08f * growth(); scaleX = s; scaleY = s })
     }
     val aside = artOf(id, HeroOnly) == null
-    OnFace { StageArea {
+    val place = Loft.recipe.marquee
+    val scale = Loft.recipe.marqueeSize.scale
+    OverPicture(!aside) { StageArea {
         BoxWithConstraints(
             Modifier.fillMaxSize().graphicsLayer { val s = 1f + 0.14f * growth(); scaleX = s; scaleY = s },
-            contentAlignment = if (aside) Alignment.CenterStart else Alignment.Center,
+            contentAlignment = if (aside) Alignment.CenterStart else place.alignment,
         ) {
             val room = maxWidth
             val name = @Composable {
-                StageName(title, room * 0.86f, largest = if (LocalSingleScreen.current) 36 else 60)
+                StageName(title, room * 0.86f, largest = if (LocalSingleScreen.current) 36 else 60, align = if (place == MarqueePlace.Corner) TextAlign.Start else TextAlign.Center)
             }
-            val size = DpSize(maxWidth * if (aside) 0.46f else 0.58f, maxHeight * 0.62f)
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            val size = DpSize(maxWidth * if (aside) 0.42f else 0.58f * scale, maxHeight * (0.62f * scale).coerceAtMost(0.9f))
+            Column(horizontalAlignment = if (place == MarqueePlace.Corner && !aside) Alignment.Start else Alignment.CenterHorizontally) {
                 if (artOf(id, LogoOnly) == null) name() else LibraryPicture(id, LogoOnly, Modifier.size(size))
                 note?.let { LoftText(it, Loft.type.body, Modifier.padding(top = Space.x2)) }
             }
         }
     } }
 }
+
+/** White words over a picture, and the ones of the theme on its own ground. */
+@Composable
+private fun OverPicture(isPicture: Boolean, content: @Composable () -> Unit) = if (isPicture) OnFace(content) else content()
 
 /** The time, as large as the screen likes it, and the day. For a space with nothing in it yet. */
 @Composable
@@ -221,7 +248,7 @@ internal fun ClockPoster(status: DeviceStatus, line: String? = null) {
     val figures = with(LocalDensity.current) { (if (single) 64.dp else 148.dp).toSp() }
     val face = type.display.copy(fontSize = figures, lineHeight = figures * 0.9f)
     val half = status.time.substringAfter(' ', "")
-    OnFace { StageArea {
+    StageArea {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Row {
                 LoftText(status.time.substringBefore(' '), face, Modifier.alignByBaseline())
@@ -230,12 +257,12 @@ internal fun ClockPoster(status: DeviceStatus, line: String? = null) {
             LoftText(longDate(status), if (single) type.body else type.display, color = Loft.colors.textSecondary)
             line?.let { LoftText(it, type.body, Modifier.padding(top = Space.x2), Loft.colors.textSecondary) }
         }
-    } }
+    }
 }
 
 /** "Wednesday, December 30", in the order the player's language has it. */
 @Composable
-private fun longDate(status: DeviceStatus): String = remember(status.date) {
+internal fun longDate(status: DeviceStatus): String = remember(status.date) {
     val locale = Locale.getDefault()
     LocalDate.now().format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale))
 }

@@ -4,6 +4,13 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.coerceAtMost
+import androidx.compose.ui.unit.coerceIn
+import dev.cordless.loft.core.settings.IconKind
+import dev.cordless.loft.core.settings.KuroRecipe
+import dev.cordless.loft.core.settings.ShiroRecipe
+import dev.cordless.loft.core.settings.SurfaceKind
+import dev.cordless.loft.ui.components.get
 
 /** Colour roles. Screens name a role, never a value, so a theme can swap the whole set. */
 @Immutable
@@ -45,6 +52,19 @@ data class LoftColors(
     val trayLow: Color,
     /** Light caught by an upper edge. */
     val glint: Color,
+    /** The accent as a fill that carries white words, from its one end to the other: what is chosen or switched on. */
+    val solidNear: Color,
+    val solidFar: Color,
+    /** A block that carries white words when marks are black and white. */
+    val plateTop: Color,
+    val plateLow: Color,
+    /** The small plate an icon stands on then, and the icon itself. */
+    val chipTop: Color,
+    val chipLow: Color,
+    val chipInk: Color,
+    val icons: IconKind,
+    val kind: SurfaceKind,
+    val paleCards: Boolean,
 ) {
     /** Empty grid cells sit directly on the sky, not on an opaque surface. */
     val gridOutline get() = if (isLight) lerp(line, textSecondary, 0.24f) else line
@@ -52,8 +72,36 @@ data class LoftColors(
     /** A colour of the library made strong enough for a mark or a line: deepened on white, lifted on black. */
     fun ringFor(hue: Color?): Color = when {
         hue == null -> focusRing
-        isLight -> lerp(hue, Color.Black, 0.14f)
+        hue == danger -> danger
+        icons != IconKind.Colour -> focusRing
+        isLight -> lerp(hue, Color.Black, 0.17f)
         else -> lerp(hue, Color.White, 0.3f)
+    }
+
+    /** A block of [hue], or of what this theme uses in its place, from its lit corner to its deep one. With [words] white ones can be read on it. */
+    fun plateOf(hue: Color, words: Boolean = true): Pair<Color, Color> = when {
+        hue == danger -> hue.wordGlaze(!isLight)
+        icons == IconKind.Mono -> plateTop to plateLow
+        icons == IconKind.Accent || hue == accent -> solidNear to solidFar
+        words -> hue.wordGlaze(!isLight)
+        else -> hue.asPlate().glaze(!isLight)
+    }
+
+    /** The small plate of one icon, and the colour of the icon on it. */
+    fun chipOf(hue: Color): Triple<Color, Color, Color> {
+        if (icons == IconKind.Mono && hue != danger) return Triple(chipTop, chipLow, chipInk)
+        val (bright, low) = plateOf(hue, words = false)
+        // The shine may be as bright as it likes above the icon, but not behind it.
+        var top = bright
+        repeat(12) { if (lerp(top, low, ICON_STARTS).luminance() > ICON_READS_BELOW) top = lerp(top, low, 0.16f) }
+        return Triple(top, low, Color.White)
+    }
+
+    /** What is chosen or switched on. It is the accent everywhere, unless everything has a colour of its own. */
+    fun solidOf(hue: Color): Pair<Color, Color> = when {
+        hue == danger -> hue.wordGlaze()
+        icons == IconKind.Colour && hue != accent -> hue.wordGlaze()
+        else -> solidNear to solidFar
     }
 
     /** The same roles for anything printed on a coloured tile. */
@@ -64,71 +112,9 @@ data class LoftColors(
     )
 }
 
-/** Shiro, white: pearl, white rims and soft shade. */
-val ShiroColors = LoftColors(
-    isLight = true,
-    skyFar = Color(0xFFF1F3F9),
-    skyNear = Color(0xFFE3E6F0),
-    dots = Color(0xFFC9CEE0),
-    bgBase = Color(0xFFF5F6FA),
-    bgRaised = Color(0xFFFFFFFF),
-    surface = Color(0xFFF0F1F7),
-    surfaceFocused = Color(0xFFFFFFFF),
-    rim = Color(0xFFFFFFFF),
-    shade = Color(0xFF3F4872),
-    line = Color(0xFFD3D6E4),
-    edge = Color(0xFFDADDE9),
-    textPrimary = Color(0xFF2A2D3E),
-    textSecondary = Color(0xFF4E5369),
-    textMuted = Color(0xFF555A71),
-    accent = Color(0xFF3B78EE),
-    accentLamp = Color(0xFFBF5B08),
-    focusRing = Color(0xFF2B6FE3),
-    outlineNear = Color(0xFF0A84CB),
-    outlineFar = Color(0xFF8A4DF5),
-    success = Color(0xFF16805A),
-    warning = Color(0xFFAD5E00),
-    danger = Color(0xFFCB2F42),
-    scrim = Color(0xFF10183A),
-    pieceTop = Color(0xFFFFFFFF),
-    pieceLow = Color(0xFFEDEFF7),
-    trayTop = Color(0xFFFAFBFE),
-    trayLow = Color(0xFFE4E7F1),
-    glint = Color(0xFFFFFFFF),
-)
-
-/** Kuro, black: the same cushions with the lights out, dark enough for screens that switch black pixels off. */
-val KuroColors = LoftColors(
-    isLight = false,
-    skyFar = Color(0xFF090A10),
-    skyNear = Color(0xFF141723),
-    dots = Color(0xFF242A3C),
-    bgBase = Color(0xFF07080C),
-    bgRaised = Color(0xFF222633),
-    surface = Color(0xFF282C3A),
-    surfaceFocused = Color(0xFF363B4C),
-    rim = Color(0xFF3A3E4E),
-    shade = Color(0xFF000000),
-    line = Color(0xFF454A5C),
-    edge = Color(0xFF363A49),
-    textPrimary = Color(0xFFF5F7FF),
-    textSecondary = Color(0xFFCDD1DE),
-    textMuted = Color(0xFFA8ADBE),
-    accent = Color(0xFF3B78EE),
-    accentLamp = Color(0xFFFFCF7A),
-    focusRing = Color(0xFF9CC0FF),
-    outlineNear = Color(0xFF4FCBFF),
-    outlineFar = Color(0xFFA97BFF),
-    success = Color(0xFF7FE0AE),
-    warning = Color(0xFFFFC46B),
-    danger = Color(0xFFFF9DA6),
-    scrim = Color(0xFF000000),
-    pieceTop = Color(0xFF3B4053),
-    pieceLow = Color(0xFF272B39),
-    trayTop = Color(0xFF212532),
-    trayLow = Color(0xFF151823),
-    glint = Color(0xFF68708C),
-)
+/** Shiro, white, and Kuro, black: the two themes Loft comes with. */
+val ShiroColors = paletteOf(ShiroRecipe)
+val KuroColors = paletteOf(KuroRecipe)
 
 /**
  * Eight clear colours for icon plates, covers and the outline. They carry white icons, never words:
@@ -205,6 +191,9 @@ fun Color.glaze(dim: Boolean = false): Pair<Color, Color> {
 }
 
 private const val BLUE = 236f
+
+/** How far down its plate an icon begins: it takes up a little over half of it. */
+internal const val ICON_STARTS = 0.22f
 
 /** The same glaze, deep enough all the way up to carry white words. */
 fun Color.wordGlaze(dim: Boolean = false): Pair<Color, Color> {

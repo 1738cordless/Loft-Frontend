@@ -19,6 +19,10 @@ internal fun movedGames(before: GameIndex?, after: GameIndex): Map<String, Strin
     val singles = new.associateBy { it.systemId to it.file.documentId }
     gone.forEach { old -> old.parts.firstOrNull()?.let { singles[old.systemId to it.documentId] }?.let { moves.putIfAbsent(old.id, it.id) } }
 
+    // The same file under a platform the player picked for its folder.
+    val files = new.groupBy { after.treeOf(it.file) to it.file.documentId }
+    gone.forEach { old -> files[before.treeOf(old.file) to old.file.documentId]?.singleOrNull()?.let { moves.putIfAbsent(old.id, it.id) } }
+
     fun pair(isSame: (LibraryGame, LibraryGame) -> Boolean = { _, _ -> true }, keyOf: (GameIndex, LibraryGame) -> Any?) {
         gone.removeAll { it.id in moves }
         val taken = moves.values.toSet()

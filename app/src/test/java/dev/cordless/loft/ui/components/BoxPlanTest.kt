@@ -1,5 +1,6 @@
 package dev.cordless.loft.ui.components
 
+import org.junit.Assert.assertFalse
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadAction.Down
 import dev.cordless.loft.core.input.PadAction.Left
@@ -127,6 +128,12 @@ class BoxPlanTest {
     @Test
     fun `choices stand in one line while they fit and in even lines after that`() {
         assertEquals(listOf(1, 2, 4, 3, 3, 4, 4), listOf(1, 2, 4, 5, 6, 8, 12).map { optionColumns(it, 4) })
+    }
+
+    @Test
+    fun `boxes stand in one line only where the line is long enough for them`() {
+        assertTrue(fitsInLine(760f, 8, 84f, 10f))
+        assertFalse("they would be slivers", fitsInLine(440f, 8, 84f, 10f))
     }
 
     @Test

@@ -1,5 +1,7 @@
 package dev.cordless.loft.ui.shell
 
+import android.os.Debug
+import android.provider.Settings
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
@@ -14,6 +16,7 @@ import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.UiText
+import dev.cordless.loft.ui.components.get
 
 /** The model of a place, with the shadow and the rim each theme needs. */
 internal enum class PlaceModel(@param:DrawableRes val onLight: Int, @param:DrawableRes val onDark: Int) {
@@ -33,6 +36,7 @@ enum class Place(@param:StringRes val label: Int, @param:DrawableRes val icon: I
     Android(R.string.place_android, R.drawable.ic_grid, true, PlaceModel.Apps),
     Setup(R.string.setup_title, R.drawable.ic_folder, false),
     Settings(R.string.place_settings, R.drawable.ic_settings, false),
+    Themes(R.string.place_themes, R.drawable.ic_palette, false),
     Debug(R.string.place_debug, R.drawable.ic_bug, false),
     Update(R.string.update_title, R.drawable.ic_update, false),
     ;
@@ -68,6 +72,12 @@ interface LoftScreen : PadHandler {
 
     /** What has focus, in words, for the bar beside the dock. Null for nothing to say. */
     val nameplate: Nameplate? get() = null
+
+    /** False while what is on the hands lies straight on the ground instead of in the tray. */
+    val hasTray: Boolean get() = true
+
+    /** True while L and R turn pages on this screen, so the dock does not claim them too. */
+    val turnsPages: Boolean get() = false
 
     /** The mood of the focused thing, washed faintly over both backdrops. Null for none. */
     val tint: Color? get() = null

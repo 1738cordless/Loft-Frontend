@@ -19,7 +19,6 @@ import dev.cordless.loft.data.emulators.LaunchOptions
 import dev.cordless.loft.data.emulators.extensionOf
 import dev.cordless.loft.data.library.GameIndex
 import dev.cordless.loft.data.library.LibraryGame
-import dev.cordless.loft.data.scrape.Region
 import dev.cordless.loft.ui.components.BoxHues
 import dev.cordless.loft.ui.components.BoxSpan
 import dev.cordless.loft.ui.components.MenuSpec
@@ -240,14 +239,7 @@ internal class GamePages(private val app: AppContainer) {
             FactGroup(
                 word(R.string.gp_tags),
                 listOf(
-                    word(R.string.gp_region) to name.regions.joinToString { region ->
-                        when (region) {
-                            Region.Usa -> word(R.string.gp_usa)
-                            Region.UnitedKingdom -> word(R.string.gp_uk)
-                            Region.HongKong -> word(R.string.gp_hk)
-                            else -> region.name
-                        }
-                    },
+                    word(R.string.gp_region) to name.regions.joinToString { regionName(context, it) },
                     word(R.string.gp_languages) to name.languages.joinToString { Locale.forLanguageTag(it).displayLanguage },
                     word(R.string.gp_revision) to name.revision,
                     word(R.string.gp_year) to name.year?.toString(),

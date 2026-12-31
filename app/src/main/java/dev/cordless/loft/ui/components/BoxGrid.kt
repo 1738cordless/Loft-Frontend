@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.coerceAtLeast
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.ui.screens.home.label
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Radius
@@ -63,9 +65,10 @@ private class BoxMetrics(val columns: Int, val isFlat: Boolean, val cellWidth: D
 private val LabelRoom = 26.dp
 
 private fun metricsFor(state: RowListState, width: Dp, height: Dp, fixed: Int?): BoxMetrics {
-    // A composed page needs its three rows. Without room for them its boxes stand in a single line instead.
+    // A composed page needs all of its rows, three at most. Without room for them its boxes stand in a single line instead.
     val rowsInRoom = ((height + Size.gap) / (BoxSize.least + Size.gap)).toInt()
-    val flat = rowsInRoom < if (fixed != null) COMPOSED_ROWS else 2
+    val needed = if (fixed != null) (0 until state.tabs.size.coerceAtLeast(1)).maxOf { state.planOf(it, fixed, false).rows }.coerceIn(1, COMPOSED_ROWS) else 2
+    val flat = rowsInRoom < needed && (fixed == null || fitsInLine(width.value, state.cellsInLine(), BoxSize.least.value, Size.gap.value))
     val columns = if (fixed != null) { if (flat) state.cellsInLine() else fixed } else boxColumns(width.value, BoxSize.ideal.value, Size.gap.value)
     val cell = (width - Size.gap * (columns - 1)) / columns
     val plans = (0 until state.tabs.size.coerceAtLeast(1)).map { state.planOf(it, columns, flat) }

@@ -15,8 +15,8 @@
     <string name="systems_play">Play</string>
     <string name="systems_play_about">Start this game on the chosen screen.</string>
 
-    <string name="systems_favourite">Favourite</string>
-    <string name="systems_favourite_about">Find this game again in Favourites.</string>
+    <string name="systems_favourite">Favorite</string>
+    <string name="systems_favourite_about">Find this game again in Favorites.</string>
     <string name="systems_about_game">About this game</string>
     <string name="systems_about_game_about">See its cover and what Loft knows about it.</string>
 
@@ -52,7 +52,7 @@
     <string name="systems_sort_name">A to Z</string>
     <string name="systems_sort_name_reversed">Z to A</string>
     <string name="systems_sort_most">Most games</string>
-    <string name="systems_sort_favourites">Favourites first</string>
+    <string name="systems_sort_favourites">Favorites first</string>
 
     <string name="systems_play_on">Screen</string>
     <string name="systems_play_on_about">Which screen games open on. Default follows your Screens setting; dual-screen platforms let the emulator decide.</string>
@@ -63,12 +63,12 @@
     <string name="systems_play_emulator">Emulator decides</string>
     <string name="systems_platform">Platform</string>
     <string name="systems_cover_about">Put a picture of your own on this platform\'s cover.</string>
-    <string name="systems_colour">Colour</string>
+    <string name="systems_colour">Color</string>
     <string name="systems_colour_about">Used for the cover, the outline and the light behind everything.</string>
     <string name="systems_mark">Icon</string>
     <string name="systems_mark_about">The mark on the cover while there is no picture on it.</string>
     <string name="systems_mark_controller">Controller</string>
     <string name="systems_mark_disc">Disc</string>
     <string name="systems_mark_handheld">Handheld</string>
-    <string name="systems_reset_about">Its look and choices go back to how they came. Your favourites stay.</string>
+    <string name="systems_reset_about">Its look and choices go back to how they came. Your favorites stay.</string>
 </resources>

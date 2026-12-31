@@ -26,7 +26,9 @@ class LoftSettingsTest {
 
     @Test
     fun `fields from a newer version are ignored`() {
-        assertEquals(LoftSettings(reduceMotion = true), read("""{"reduceMotion":true,"theme":"dusk","nested":{"a":[1]}}"""))
+        val read = read("""{"reduceMotion":true,"theme":"dusk","nested":{"a":[1]}}""")
+        assertEquals("the theme is remembered for when it is back", LoftSettings(reduceMotion = true, theme = "dusk"), read)
+        assertEquals(ShiroRecipe, read.recipe)
     }
 
     @Test

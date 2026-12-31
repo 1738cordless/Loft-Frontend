@@ -24,6 +24,9 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.coerceAtMost
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.data.catalog.Game
@@ -32,12 +35,16 @@ import dev.cordless.loft.data.catalog.SystemMark
 import dev.cordless.loft.data.scrape.platformArtId
 import dev.cordless.loft.ui.components.RaisedMark
 import dev.cordless.loft.ui.components.consoleOf
+import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.innerRadius
+import dev.cordless.loft.ui.components.rimOf
+import dev.cordless.loft.ui.components.title
 import dev.cordless.loft.ui.screens.home.widgets.CornerMark
 import dev.cordless.loft.ui.screens.home.widgets.GlazeBlock
 import dev.cordless.loft.ui.screens.home.widgets.PictureStore
 import dev.cordless.loft.ui.screens.home.widgets.PictureView
 import dev.cordless.loft.ui.screens.home.widgets.rememberPicture
+import dev.cordless.loft.ui.theme.Cut
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.LoftColors
 import dev.cordless.loft.ui.theme.Radius
@@ -50,6 +57,9 @@ internal fun hueAt(index: Int): Color = SystemHues[index % SystemHues.size]
 internal fun paperFor(hue: Color, colors: LoftColors) = lerp(colors.skyNear, hue, 0.1f)
 
 /** Small covers get the small corner, so the rounding never eats the words. */
+/** The corner of a platform's card, always the same share of its side. */
+internal fun cardRadius(side: Dp): Dp = (side * 0.2f * Cut.corners).coerceAtMost(side * 0.46f)
+
 internal fun coverRadius(size: DpSize): Dp = if (minOf(size.width, size.height) < 80.dp) Radius.sm else Radius.md
 
 /** Everything about a cover that the player can change. */
@@ -73,8 +83,8 @@ internal val SystemMark.icon
 internal fun SystemCover(system: SystemDef, dress: SystemDress, size: DpSize, modifier: Modifier = Modifier) {
     val pictures = LocalCoverPictures.current
     val art = rememberArt(platformArtId(system.id), PlatformArt)
-    FilledTile(size, modifier) {
-        val waiting = facePaper(dress.hue, !Loft.colors.isLight)
+    FilledTile(size, modifier, cardRadius(minOf(size.width, size.height))) {
+        val waiting = Loft.colors.plateOf(dress.hue).second
         if (dress.picture != null && pictures != null) {
             OwnPicture(pictures, dress.picture, size, waiting)
         } else {
@@ -97,7 +107,7 @@ internal fun GameCover(
 ) {
     val art = rememberArt(game.id, GameArt)
     FilledTile(size, modifier) {
-        ArtPicture(art, facePaper(hue, !Loft.colors.isLight), Modifier.fillMaxSize()) {
+        ArtPicture(art, Loft.colors.plateOf(hue).second, Modifier.fillMaxSize()) {
             GameFace(game.title, shortName, hue, mark.icon, consoleOf(game.systemId), size)
         }
     }
@@ -111,8 +121,8 @@ internal fun BlankGameCover(hue: Color, size: DpSize, modifier: Modifier = Modif
 
 /** Only cut to shape: the tile it lies in brings the frame. */
 @Composable
-private fun FilledTile(size: DpSize, modifier: Modifier, content: @Composable () -> Unit) =
-    Box(modifier.size(size).clip(RoundedCornerShape(innerRadius(coverRadius(size), Size.frame)))) { content() }
+private fun FilledTile(size: DpSize, modifier: Modifier, radius: Dp = coverRadius(size), content: @Composable () -> Unit) =
+    Box(modifier.size(size).clip(RoundedCornerShape(innerRadius(radius, Size.frame)))) { content() }
 
 @Composable
 private fun OwnPicture(pictures: PictureStore, name: String, size: DpSize, waiting: Color) = key(name) {
@@ -177,4 +187,12 @@ internal fun wholeWords(text: String, fits: (String) -> Boolean): String {
         if (fits(shorter)) return shorter
     }
     return text
+}
+
+/** The frame around a platform's card, while the card is Loft's own. */
+@Composable
+internal fun cardRim(system: SystemDef, dress: SystemDress): Color? {
+    if (consoleOf(system.id) == null) return null
+    if (dress.picture != null || rememberArt(platformArtId(system.id), PlatformArt).isNotEmpty()) return null
+    return rimOf(dress.hue)
 }

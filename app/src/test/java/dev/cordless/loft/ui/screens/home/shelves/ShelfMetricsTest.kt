@@ -13,9 +13,10 @@ class ShelfMetricsTest {
 
     @Test
     fun `cells come out at the sizes the design was checked for`() {
-        assertEquals(74f, screens[0].cell)
-        assertEquals(104f, screens[1].cell)
+        assertEquals(96f, screens[0].cell)
+        assertEquals(111f, screens[1].cell)
         assertEquals(76f, screens[2].cell)
+        assertTrue(screens.all { it.cell <= 132f })
     }
 
     @Test

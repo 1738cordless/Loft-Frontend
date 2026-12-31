@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtMost
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.Lift
@@ -37,6 +39,7 @@ import dev.cordless.loft.ui.components.focusTarget
 import dev.cordless.loft.ui.components.onTap
 import dev.cordless.loft.ui.components.piece
 import dev.cordless.loft.ui.components.pressScale
+import dev.cordless.loft.ui.components.title
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.OnFace
@@ -59,6 +62,7 @@ internal fun ChoiceBox(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val press = pressScale(focused)
+    val colors = Loft.colors
     Box(
         modifier
             .focusTarget(focused, radius, scale = 1f)
@@ -67,7 +71,7 @@ internal fun ChoiceBox(
                 scaleY = scaleX
             }
             .piece(radius, if (look == BoxLook.Quiet) Lift.Low else Lift.Tile)
-            .drawBehind { if (look == BoxLook.Solid) drawSolid(radius.toPx().coerceAtMost(size.minDimension / 2), hue) }
+            .drawBehind { if (look == BoxLook.Solid) drawSolid(radius.toPx().coerceAtMost(size.minDimension / 2), colors, hue) }
             .onTap(onTap = onTap),
     ) { if (look == BoxLook.Solid) OnFace { content() } else content() }
 }

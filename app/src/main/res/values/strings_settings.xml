@@ -16,10 +16,16 @@
 
     <!-- Look -->
     <string name="settings_theme">Theme</string>
-    <string name="settings_theme_about">Shiro is light, Kuro is dark. Your layout stays as it is.</string>
+    <string name="settings_theme_about">Colors, background, shapes and outline. Make your own too.</string>
+    <string name="settings_intro">Intro</string>
+    <string name="settings_intro_about">The letters of Loft when it starts. Any button skips them.</string>
+    <string name="settings_rest">Idle screen</string>
+    <string name="settings_rest_about">The clock and your art while nobody plays.</string>
+    <string name="settings_rest_minutes">%1$d minutes</string>
+    <string name="rest_wake">Press any button</string>
     <string name="settings_theme_shiro">Shiro</string>
     <string name="settings_theme_kuro">Kuro</string>
-    <string name="settings_buttons">Button layout</string>
+    <string name="settings_buttons">Buttons</string>
     <string name="settings_buttons_about">Match the labels on your controller. The bottom button always opens and the right button goes back.</string>
     <string name="settings_buttons_nintendo">Nintendo</string>
     <string name="settings_buttons_xbox">Xbox</string>

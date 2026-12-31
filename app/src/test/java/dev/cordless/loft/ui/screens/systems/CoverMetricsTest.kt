@@ -156,3 +156,56 @@ class CoverMetricsTest {
         assertEquals("Extraordinary", wholeWords("Extraordinary") { it.length <= 5 })
     }
 }
+
+class SpotlightPlanTest {
+    @Test
+    fun `every style leaves the one in front straight, and treats both sides the same`() {
+        for (kind in dev.cordless.loft.core.settings.ShelfKind.entries) {
+            val plan = SpotlightPlan(count = 20, big = 200f, small = 110f, gap = 20f, anchor = 300f, middle = 200f, viewport = 600f, kind = kind)
+            org.junit.Assert.assertEquals(0f, plan.turn(5, 5f), 0f)
+            org.junit.Assert.assertEquals(0f, plan.lean(5, 5f), 0f)
+            org.junit.Assert.assertEquals(100f, plan.top(5, 5f), 0f)
+            for (step in 1..3) {
+                org.junit.Assert.assertEquals(plan.turn(5 - step, 5f), -plan.turn(5 + step, 5f), 0.001f)
+                org.junit.Assert.assertEquals(plan.lean(5 - step, 5f), -plan.lean(5 + step, 5f), 0.001f)
+                org.junit.Assert.assertEquals(plan.top(5 - step, 5f), plan.top(5 + step, 5f), 0.001f)
+                org.junit.Assert.assertTrue(plan.left(5 + step, 5f) > plan.left(4 + step, 5f))
+            }
+        }
+    }
+
+    private val plan = SpotlightPlan(count = 20, big = 200f, small = 110f, gap = 20f, anchor = 300f, middle = 200f, viewport = 600f)
+    private fun middleOf(index: Int, at: Float) = plan.left(index, at) + plan.width(index) / 2
+
+    @Test
+    fun `the one in front is large and in the middle, the others small at even distances`() {
+        org.junit.Assert.assertEquals(300f, middleOf(5, 5f), 0.01f)
+        org.junit.Assert.assertEquals(1f, plan.scale(5, 5f), 0.001f)
+        org.junit.Assert.assertEquals(0.55f, plan.scale(6, 5f), 0.001f)
+        org.junit.Assert.assertEquals("a gap between the large one and its neighbour", 20f, middleOf(6, 5f) - 55f - (300f + 100f), 0.01f)
+        org.junit.Assert.assertEquals("and the same between two small ones", 20f, middleOf(7, 5f) - middleOf(6, 5f) - 110f, 0.01f)
+        org.junit.Assert.assertEquals(300f - middleOf(4, 5f), middleOf(6, 5f) - 300f, 0.01f)
+    }
+
+    @Test
+    fun `nothing jumps or overlaps on the way from one to the next`() {
+        var before = middleOf(6, 5f)
+        for (step in 1..100) {
+            val at = 5f + step / 100f
+            val now = middleOf(6, at)
+            org.junit.Assert.assertTrue(now < before && before - now < 5f)
+            before = now
+            val room = middleOf(6, at) - middleOf(5, at) - 100f * (plan.scale(5, at) + plan.scale(6, at))
+            org.junit.Assert.assertTrue("$at $room", room >= 0f)
+        }
+    }
+
+    @Test
+    fun `whatever can be seen is there to be drawn`() {
+        val shown = plan.window(5f)
+        for (i in 0 until 20) {
+            val half = 100f * plan.scale(i, 5f)
+            if (middleOf(i, 5f) + half > 0 && middleOf(i, 5f) - half < 600) org.junit.Assert.assertTrue("$i", i in shown)
+        }
+    }
+}

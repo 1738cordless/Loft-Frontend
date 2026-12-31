@@ -36,6 +36,13 @@ object Motion {
     /** The stage waits this long after the last move before it changes its art. */
     const val REST = 150L
 
+    /** Screens at rest: how long one picture stays, and how slowly it gives way to the next. */
+    const val REST_EACH = 14_000L
+    const val REST_IN = 900
+
+    /** The moving ground: this long for each dp, slow enough to notice only when nothing else happens. */
+    const val DRIFT = 170
+
     val Standard = CubicBezierEasing(0.2f, 0f, 0f, 1f)
     val Decelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
     val Accelerate = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
@@ -68,7 +75,6 @@ object Motion {
     fun <T> fast(): FiniteAnimationSpec<T> = tween(FAST, easing = Standard)
     fun <T> base(): FiniteAnimationSpec<T> = tween(BASE, easing = Standard)
     fun <T> enter(): FiniteAnimationSpec<T> = tween(SLOW, easing = Decelerate)
-    fun <T> sheetIn(): FiniteAnimationSpec<T> = tween(BASE, easing = Decelerate)
     fun <T> exit(): FiniteAnimationSpec<T> = tween(EXIT, easing = Accelerate)
     fun <T> back(): FiniteAnimationSpec<T> = tween(BACK, easing = Accelerate)
 }

@@ -26,18 +26,23 @@ import dev.cordless.loft.ui.shell.LoftRoot
 /** What both screens have in common: draw the shared session and pass every input to it. */
 abstract class LoftActivity : ComponentActivity() {
     protected val app: AppContainer by lazy { loft }
-    private val romFolder = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+    private val romFolder = folderPicker { uri, flags -> app.library.folders.choose(uri, flags) }
+
+    private fun folderPicker(onPicked: (uri: String, flags: Int) -> Unit) = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         app.keepSecondScreen = false
         if (result.resultCode != RESULT_OK) return@registerForActivityResult
         val intent = result.data ?: return@registerForActivityResult
         val uri = intent.data ?: return@registerForActivityResult
-        if (uri.scheme == "content") app.library.folders.choose(uri.toString(), intent.flags)
+        if (uri.scheme == "content") onPicked(uri.toString(), intent.flags)
     }
 
     private val artworkPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         app.keepSecondScreen = false
         app.session.artwork.picked(result.data?.data?.takeIf { result.resultCode == RESULT_OK })
     }
+
+    /** One of its own, so an answer that comes after a restart still knows that the folder joins the others. */
+    private val moreFolder = folderPicker { uri, flags -> app.library.folders.add(uri, flags) }
 
     internal fun chooseArtwork(folder: Boolean): Boolean {
         val intent = if (folder) Intent(Intent.ACTION_OPEN_DOCUMENT_TREE) else
@@ -56,14 +61,14 @@ abstract class LoftActivity : ComponentActivity() {
         }
     }
 
-    internal fun chooseRomFolder(): Boolean {
+    internal fun chooseRomFolder(adds: Boolean = false): Boolean {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
             Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
                 Intent.FLAG_GRANT_PREFIX_URI_PERMISSION,
         )
         return try {
             app.keepSecondScreen = true
-            romFolder.launch(intent)
+            (if (adds) moreFolder else romFolder).launch(intent)
             true
         } catch (_: ActivityNotFoundException) {
             app.keepSecondScreen = false
@@ -109,6 +114,7 @@ abstract class LoftActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         currentScreenId = resolveDisplayId()
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        hideSystemBars()
         onBackPressedDispatcher.addCallback(
             this,
             object : OnBackPressedCallback(true) {
@@ -164,6 +170,14 @@ abstract class LoftActivity : ComponentActivity() {
         if (isTopResumedActivity) refreshScreenId()
     }
 
+    /** A touch that wakes resting screens does nothing else, up to the moment the finger leaves. */
+    private var isWaking = false
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) isWaking = app.attention.touched()
+        return isWaking || super.dispatchTouchEvent(event)
+    }
+
     override fun onPause() {
         app.focus.reset()
         super.onPause()
@@ -171,6 +185,7 @@ abstract class LoftActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        app.attention.window(this, hasFocus)
         if (hasFocus) {
             refreshScreenId()
             app.host = this

@@ -148,6 +148,11 @@ private fun closed(cells: List<BoxCell>, columns: Int): List<BoxCell> {
 fun boxColumns(width: Float, ideal: Float, gap: Float): Int =
     ((width + gap) / (ideal + gap)).roundToInt().coerceIn(FEWEST, MOST)
 
+/** Whether [cells] boxes can stand in one line of [width] without getting narrower than [least]. If not, the page scrolls instead. */
+internal fun fitsInLine(width: Float, cells: Int, least: Float, gap: Float): Boolean = (width - gap * (cells - 1)) / cells >= least * NARROWEST
+
+private const val NARROWEST = 0.9f
+
 /** Choices of one thing: a single line while they fit, else two even ones. */
 fun optionColumns(count: Int, most: Int): Int = when {
     count <= most -> count.coerceAtLeast(1)

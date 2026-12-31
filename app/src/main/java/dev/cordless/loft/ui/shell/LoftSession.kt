@@ -19,17 +19,21 @@ import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.SheetFace
+import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.text
-import dev.cordless.loft.ui.components.themeRow
 import dev.cordless.loft.ui.screens.androidapps.AndroidScreen
 import dev.cordless.loft.ui.screens.debug.DebugScreen
 import dev.cordless.loft.ui.screens.home.HomeScreen
+import dev.cordless.loft.ui.screens.home.label
+import dev.cordless.loft.ui.screens.search.SearchPage
 import dev.cordless.loft.ui.screens.settings.SettingsScreen
 import dev.cordless.loft.ui.screens.setup.SetupScreen
-import dev.cordless.loft.ui.screens.search.SearchPage
 import dev.cordless.loft.ui.screens.systems.ArtworkPages
 import dev.cordless.loft.ui.screens.systems.GroupPages
 import dev.cordless.loft.ui.screens.systems.SystemsScreen
+import dev.cordless.loft.ui.screens.systems.icon
+import dev.cordless.loft.ui.screens.systems.step
+import dev.cordless.loft.ui.screens.themes.ThemesScreen
 import dev.cordless.loft.ui.screens.update.UpdateScreen
 import dev.cordless.loft.ui.theme.SystemHues
 
@@ -62,6 +66,7 @@ class LoftSession(private val app: AppContainer) {
         Place.Android to AndroidScreen(app),
         Place.Setup to SetupScreen(app),
         Place.Settings to SettingsScreen(app),
+        Place.Themes to ThemesScreen(app),
         Place.Debug to DebugScreen(app),
         Place.Update to UpdateScreen(app),
     )
@@ -96,6 +101,8 @@ class LoftSession(private val app: AppContainer) {
     fun screenAt(place: Place): LoftScreen = screens.getValue(place)
 
     fun onPad(event: PadEvent) {
+        if (!app.intro.isOver) return app.intro.skip()
+        if (app.attention.touched()) return
         if (event.action == PadAction.Open && !event.isRepeat) presses++
         val result = handle(event)
         // Holding a direction against the end of a list bumps once, not on every repeat.
@@ -266,15 +273,20 @@ class LoftSession(private val app: AppContainer) {
     }
 
     /** Start: what has focus and what can be done with it, then Loft itself. */
-    fun openStartMenu() = openMenu(MenuSpec(::startFace) { startRows(screen.subjectRows(), loftRows()) })
+    fun openStartMenu() = openMenu(MenuSpec(::startFace) {
+        val subject = screen.subjectRows()
+        startRows(subject, loftRows(isTight = subject.size > ROOMY && subject.none { it is RowItem.Header }))
+    })
 
     private fun startFace(): SheetFace = screen.subject() ?: SheetFace(
         text(place.label), text(R.string.app_name), SystemHues[0],
         art = { size -> IconPlate(place.icon, SystemHues[0], size) },
     )
 
-    private fun loftRows(): List<RowItem> = buildList {
+    /** Search and Settings are wide where there is room. After a long subject they are boxes like the others, so the page stays short. */
+    private fun loftRows(isTight: Boolean): List<RowItem> = buildList {
         val settings = app.settings.value
+        val span = if (isTight) BoxSpan.One else BoxSpan.Wide
         if (app.updater.updateReady) {
             add(
                 RowItem.Action(
@@ -283,7 +295,7 @@ class LoftSession(private val app: AppContainer) {
             )
         }
         if (app.library.index.value?.games?.isNotEmpty() == true) {
-            add(RowItem.Action("search", text(R.string.search), text(R.string.search_about), R.drawable.ic_search, hue = BoxHues.Screen, span = BoxSpan.Wide) {
+            add(RowItem.Action("search", text(R.string.search), text(R.string.search_about), R.drawable.ic_search, hue = BoxHues.Screen, span = span) {
                 val parent = menu
                 search.open { parent?.let(::openMenu) }
             })
@@ -292,11 +304,17 @@ class LoftSession(private val app: AppContainer) {
             add(
                 RowItem.Action(
                     "settings", text(R.string.place_settings), text(R.string.quick_settings_about), R.drawable.ic_settings,
-                    hue = BoxHues.Quiet, span = BoxSpan.Wide,
+                    hue = BoxHues.Quiet, span = span,
                 ) { openFromMenu(Place.Settings) },
             )
         }
-        add(themeRow(settings.theme) { theme -> app.settings.update { it.copy(theme = theme) } })
+        if (place != Place.Themes) {
+            add(
+                RowItem.Action("theme", text(R.string.place_themes), text(R.string.settings_theme_about), R.drawable.ic_palette, hue = BoxHues.Look) {
+                    openFromMenu(Place.Themes)
+                },
+            )
+        }
         add(
             RowItem.Toggle(
                 "sounds", text(R.string.quick_sounds), text(R.string.quick_sounds_about),
@@ -326,6 +344,9 @@ class LoftSession(private val app: AppContainer) {
         return PadResult.Opened
     }
 }
+
+/** How many boxes a screen can bring before the page gets tight. */
+private const val ROOMY = 4
 
 /**
  * Start in one page: first what can be done with what has focus, then Loft itself. A screen that has more

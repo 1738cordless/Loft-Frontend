@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
@@ -22,10 +23,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
+import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.tileFrame
@@ -51,6 +54,10 @@ internal class ShelfItems(
     val onColumns: (Int) -> Unit,
     /** The colour of the platform a cover belongs to. The cursor takes it on. */
     val hueOf: (Int) -> Color,
+    /** The frame of a cover that brings its own colour for it. */
+    val rimOf: @Composable (Int) -> Color? = { null },
+    /** True for squares, which stand one large in front of the others in a row. */
+    val spotlight: Boolean = false,
     /** Width divided by height of the real art on a cover. Null for one that fills its whole place. */
     val shapeOf: @Composable (Int) -> Float? = { null },
     val cover: @Composable BoxScope.(Int, DpSize) -> Unit,
@@ -79,6 +86,8 @@ internal fun ShelfView(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (isGrid) {
             GridShelf(items, look, places, active, maxWidth, maxHeight, covered)
+        } else if (items.spotlight) {
+            SpotlightShelf(items, look, places, active, maxWidth, maxHeight, covered)
         } else {
             CarouselShelf(items, look, places, active, maxWidth, maxHeight, covered)
         }
@@ -117,6 +126,40 @@ private fun CarouselShelf(items: ShelfItems, look: ShelfLook, places: CoverPlace
                         .wrapContentSize(Alignment.TopStart, unbounded = true)
                         .graphicsLayer { alpha = shown }
                         .widthIn(max = titleWidth),
+                )
+            }
+        }
+    }
+}
+
+/** One large square in the middle and smaller ones running off to both sides, straight on the ground. */
+@Composable
+private fun SpotlightShelf(items: ShelfItems, look: ShelfLook, places: CoverPlaces, active: Boolean, width: Dp, height: Dp, covered: Covered) {
+    val density = LocalDensity.current
+    val fraction by animateFloatAsState(look.sizeFraction, Motion.focus(Loft.reduceMotion), label = "square size")
+    val room = height - covered.top - covered.bottom
+    val kind = Loft.recipe.shelf
+    val metrics = spotlightMetrics(width, room, look, labelLine(), fraction, kind)
+    val plan = remember(items.count, metrics, covered, room, width, density, kind) {
+        with(density) {
+            SpotlightPlan(
+                items.count, metrics.big.toPx(), metrics.small.toPx(), metrics.gap.toPx(),
+                width.toPx() / 2, (covered.top + room / 2).toPx(), width.toPx(), kind,
+            )
+        }
+    }
+    val square = DpSize(metrics.big, metrics.big)
+    FocusArea(Modifier.fillMaxSize(), active) {
+        CoverField(plan, items.focus, items.name + "/spot", places, items.idOf, items.onFocus) { index ->
+            val focused = index == items.focus
+            ShelfTile(items, index, places, Resting.Spotlight, square, Alignment.Center, cardRadius(metrics.big))
+            if (look.titles) {
+                val shown by animateFloatAsState(if (focused) 1f else 0f, Motion.fast(), label = "title")
+                LoftText(
+                    items.titleOf(index), Loft.type.headline,
+                    Modifier.offset(y = metrics.big + GridTitleTop).wrapContentSize(Alignment.TopCenter, unbounded = true)
+                        .graphicsLayer { alpha = shown }.width(width * 0.8f),
+                    align = TextAlign.Center,
                 )
             }
         }
@@ -168,7 +211,7 @@ private fun GridShelf(items: ShelfItems, look: ShelfLook, places: CoverPlaces, a
 
 @Composable
 private fun BoxScope.ShelfTile(
-    items: ShelfItems, index: Int, places: CoverPlaces, resting: Resting, cell: DpSize, align: Alignment,
+    items: ShelfItems, index: Int, places: CoverPlaces, resting: Resting, cell: DpSize, align: Alignment, radius: Dp? = null,
 ) {
     val focused = index == items.focus
     // The outline goes around the art itself. In a grid all art stands on one line, like boxes on a shelf.
@@ -176,9 +219,9 @@ private fun BoxScope.ShelfTile(
     val frame = tileFrame(minOf(cover.width, cover.height))
     CoverTile(
         items.group + items.idOf(index), places, current = focused, focused = focused, resting = resting,
-        radius = coverRadius(cover), onTap = { items.onTap(index) }, onLongPress = { items.onHold(index) },
+        radius = radius ?: if (items.spotlight) cardRadius(minOf(cover.width, cover.height)) else coverRadius(cover), onTap = { items.onTap(index) }, onLongPress = { items.onHold(index) },
         modifier = if (cover == cell) Modifier else Modifier.align(align).size(cover), hue = items.hueOf(index),
-        frame = frame,
+        frame = frame, rim = items.rimOf(index),
     ) { items.cover(this, index, DpSize(cover.width - frame * 2, cover.height - frame * 2)) }
 }
 

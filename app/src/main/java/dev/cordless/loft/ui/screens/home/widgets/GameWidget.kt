@@ -1,10 +1,13 @@
 package dev.cordless.loft.ui.screens.home.widgets
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import dev.cordless.loft.AppContainer
@@ -45,10 +48,20 @@ internal class GameWidget(private val app: AppContainer, private val moment: Lau
     override fun verb(tile: Tile) = text(R.string.systems_play)
     override fun open(tile: Tile) = tile.game?.let { app.session.playGame(it.id, tile.opensOn) } ?: PadResult.Edge
 
+    /** The game itself, from edge to edge. */
+    @Composable
+    override fun BoxArt(tile: Tile) {
+        val pin = tile.game ?: return
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val side = minOf(maxWidth, maxHeight)
+            LibraryPicture(pin.id, SquareArt, Modifier.fillMaxSize(), ContentScale.Crop) { GamePaper(pin.title, lookOf(tile), side, titled = false) }
+        }
+    }
+
     @Composable
     override fun Art(tile: Tile, size: Dp) {
         val pin = tile.game ?: return
-        Box(Modifier.size(size)) {
+        Box(Modifier.size(size).clip(RoundedCornerShape(blockRadius(size)))) {
             LibraryPicture(pin.id, SquareArt, Modifier.fillMaxSize(), ContentScale.Crop) { GamePaper(pin.title, lookOf(tile), size, titled = false) }
         }
     }

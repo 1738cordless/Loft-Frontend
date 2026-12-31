@@ -65,6 +65,12 @@ data class GamePin(val id: String, val systemId: String, val title: String) {
     companion object { const val WIDGET = "game" }
 }
 
+/** A platform or collection. [id] is that of its shelf, and [title] only for the time after it is gone. */
+@Serializable
+data class ShelfPin(val id: String, val title: String) {
+    companion object { const val WIDGET = "shelf" }
+}
+
 @Serializable
 data class Tile(
     val id: String,
@@ -75,6 +81,7 @@ data class Tile(
     val opensOn: LaunchPreference? = null,
     val picture: String? = null,
     val game: GamePin? = null,
+    val shelf: ShelfPin? = null,
 )
 
 @Serializable

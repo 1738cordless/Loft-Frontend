@@ -3,31 +3,46 @@ package dev.cordless.loft.ui.screens.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
+import dev.cordless.loft.core.settings.recipe
+import dev.cordless.loft.loft
+import dev.cordless.loft.ui.components.Lift
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.OnScene
-import dev.cordless.loft.ui.components.RaisedMark
 import dev.cordless.loft.ui.components.RowItem
+import dev.cordless.loft.ui.components.SCENE_LEAN
 import dev.cordless.loft.ui.components.TakeTurns
+import dev.cordless.loft.ui.components.ThemePicture
 import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.get
+import dev.cordless.loft.ui.components.piece
 import dev.cordless.loft.ui.components.text
+import dev.cordless.loft.ui.components.title
+import dev.cordless.loft.ui.screens.home.label
+import dev.cordless.loft.ui.screens.home.widgets.MarkTile
+import dev.cordless.loft.ui.screens.library.Measure
+import dev.cordless.loft.ui.screens.library.MeasureBoard
 import dev.cordless.loft.ui.shell.CaptionRoom
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.shell.LocalStageInsets
 import dev.cordless.loft.ui.shell.StageCaption
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
-import dev.cordless.loft.ui.theme.OffFace
+import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 
@@ -43,7 +58,7 @@ fun SettingsStage(model: SettingsModel, modifier: Modifier) = OnScene(model.hue,
                     .padding(horizontal = Size.marginStage * 2, vertical = Space.x4),
                 Alignment.Center, grow = 0.94f,
             ) { Drawing(it, model, compact = false) }
-            model.focused?.let { row -> OffFace { StageCaption(row) } }
+            model.focused?.let { row -> StageCaption(row) }
         }
         return@OnScene
     }
@@ -96,12 +111,15 @@ private fun Drawing(preview: Preview, model: SettingsModel, compact: Boolean) {
     val saved = model.host.saved
     BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
         when (preview) {
-            Preview.Themes -> ThemesPreview(saved.theme, maxHeight)
+            Preview.Themes -> ThemePicture(saved.recipe, Modifier.fillMaxSize(), isWide = !compact)
             Preview.Buttons -> ButtonsPreview(saved.glyphs, maxWidth, maxHeight)
             Preview.Motion -> MotionPreview(saved.reduceMotion)
+            Preview.Rest -> RestPreview(saved.restAfter, LocalContext.current.loft.status.time.substringBefore(' '))
             Preview.Level -> LevelPreview(saved.soundVolume, saved.soundsOn)
             Preview.Pulse -> PulsePreview(saved.haptics, model.host.canVibrate, model.pulse)
             Preview.Panels -> PanelsPreview(model, maxWidth, maxHeight)
+            Preview.Folders -> Lines((model.host as? AppSettingsHost)?.folderLines.orEmpty(), R.drawable.ic_folder, compact)
+            Preview.Pictures -> Lines((model.host as? AppSettingsHost)?.pictureLines.orEmpty(), R.drawable.ic_image, compact)
             Preview.Art -> Mark(R.drawable.ic_art)
             Preview.Version -> VersionPreview(model.host.version, model.host.lastChecked)
             Preview.Wordmark -> WordmarkPreview(model.host.version, compact)
@@ -112,7 +130,19 @@ private fun Drawing(preview: Preview, model: SettingsModel, compact: Boolean) {
     }
 }
 
+/** What the library is made of, on a board. Without anything to measure the sign has to do. */
 @Composable
-private fun Mark(icon: Int) = RaisedMark(icon, MarkSize)
+private fun BoxWithConstraintsScope.Lines(lines: List<Measure>, icon: Int, compact: Boolean) {
+    if (lines.isEmpty()) return Mark(icon)
+    val wide = minOf(maxWidth, maxHeight * BOARD_SHAPE)
+    Box(Modifier.size(wide, wide / BOARD_SHAPE).piece(Radius.lg, Lift.Float).padding(if (compact) Space.x3 else Space.x6)) { MeasureBoard(lines, icon) }
+}
 
-private val MarkSize = 96.dp
+private const val BOARD_SHAPE = 1.7f
+
+@Composable
+private fun Mark(icon: Int) = BoxWithConstraints(contentAlignment = Alignment.Center) {
+    MarkTile(icon, Loft.colors.accent, minOf(maxHeight, MarkSize), Modifier.graphicsLayer { rotationZ = SCENE_LEAN / 2 })
+}
+
+private val MarkSize = 168.dp

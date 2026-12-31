@@ -9,7 +9,7 @@ import dev.cordless.loft.core.settings.GlyphStyle
 import dev.cordless.loft.core.settings.HapticLevel
 import dev.cordless.loft.core.settings.LoftSettings
 import dev.cordless.loft.core.settings.SecondScreen
-import dev.cordless.loft.core.settings.ThemeChoice
+import dev.cordless.loft.core.settings.ThemeRecipe
 import dev.cordless.loft.data.scrape.KeyState
 import dev.cordless.loft.data.scrape.KeyStatus
 import dev.cordless.loft.ui.components.MenuSpec
@@ -114,7 +114,7 @@ class SettingsModelTest {
 
     @Test
     fun `left stays among open choices, and B closes them first and the section after that`() {
-        enter(Section.Look, Rows.THEME)
+        enter(Section.Look, Rows.BUTTONS)
         press(PadAction.Open)
         assertEquals(PadResult.Edge, press(PadAction.Left))
         assertEquals(Level.Rows, model.level)
@@ -135,9 +135,6 @@ class SettingsModelTest {
 
     @Test
     fun `changes apply at once`() {
-        enter(Section.Look, Rows.THEME)
-        choose(1)
-        assertEquals(ThemeChoice.Kuro, host.saved.theme)
         enter(Section.Look, Rows.BUTTONS)
         choose(1)
         assertEquals(GlyphStyle.Xbox, host.saved.glyphs)
@@ -255,8 +252,9 @@ class SettingsModelTest {
 
     @Test
     fun `reset asks first and preserves completed setup, storage and update time`() {
-        val kept = LoftSettings(lastUpdateCheck = 42, setupDone = true, mediaVolume = "card", mediaLimitMb = 2048)
-        host.saved = kept.copy(soundsOn = false, glyphs = GlyphStyle.Xbox)
+        val own = ThemeRecipe("own-1", "Harbour", near = 20)
+        val kept = LoftSettings(themes = listOf(own), lastUpdateCheck = 42, setupDone = true, mediaVolume = "card", mediaLimitMb = 2048)
+        host.saved = kept.copy(theme = own.id, soundsOn = false, glyphs = GlyphStyle.Xbox)
         enter(Section.About, Rows.RESET)
         assertEquals(PadResult.Opened, press(PadAction.Open))
         val menu = host.menu
@@ -330,7 +328,9 @@ class SettingsModelTest {
     @Test
     fun `the verb matches what A does`() {
         assertEquals(R.string.hint_open, model.verb)
-        enter(Section.Look)
+        enter(Section.Look, Rows.THEME)
+        assertEquals(R.string.hint_open, model.verb)
+        enter(Section.Look, Rows.BUTTONS)
         assertEquals(R.string.hint_change, model.verb)
         enter(Section.Screens, Rows.SWAP)
         assertEquals(R.string.settings_verb_swap, model.verb)

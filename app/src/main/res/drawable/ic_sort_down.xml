@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Phosphor Icons, "sort-descending" (Bold), MIT -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="256" android:viewportHeight="256">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="24" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M48,64H104 M48,128H120 M48,192H184 M184,144V48 M144,88L184,48L224,88"/>
+</vector>

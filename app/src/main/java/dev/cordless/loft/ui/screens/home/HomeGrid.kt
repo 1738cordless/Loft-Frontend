@@ -5,11 +5,14 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.coerceIn
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.launch.AppRef
 import dev.cordless.loft.core.launch.LaunchPreference
+import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.screens.home.shelves.GamePin
 import dev.cordless.loft.ui.screens.home.shelves.GridLayout
+import dev.cordless.loft.ui.screens.home.shelves.ShelfPin
 import dev.cordless.loft.ui.screens.home.shelves.Tile
 import dev.cordless.loft.ui.screens.home.shelves.TileSize
 import dev.cordless.loft.ui.screens.home.widgets.AppWidget
@@ -40,15 +43,18 @@ internal class HomeGrid(private val save: (GridLayout) -> Unit) {
         val ids = mutableSetOf<String>()
         val apps = mutableSetOf<Pair<String, String>>()
         val games = mutableSetOf<String>()
+        val shelves = mutableSetOf<String>()
         val pins = saved.pins.filter { (slot, tile) ->
             if (slot !in SLOTS || tile.id.isBlank() || tile.id in ids) return@filter false
             val app = tile.app
             val game = tile.game
+            val shelf = tile.shelf
             val valid = when {
                 app != null && game == null && tile.widget == AppWidget.ID ->
                     app.packageName.isNotBlank() && app.activity.isNotBlank() && apps.add(app.packageName to app.activity)
                 game != null && app == null && tile.widget == GamePin.WIDGET ->
                     game.id.isNotBlank() && game.systemId.isNotBlank() && games.add(game.id)
+                shelf != null && app == null && game == null && tile.widget == ShelfPin.WIDGET -> shelf.id.isNotBlank() && shelves.add(shelf.id)
                 else -> false
             }
             valid && ids.add(tile.id)
@@ -106,17 +112,21 @@ internal class HomeGrid(private val save: (GridLayout) -> Unit) {
     private fun slotOf(app: AppRef) = layout.pins.entries.firstOrNull { it.value.app?.isSameApp(app) == true }?.key
     fun contains(app: AppRef) = slotOf(app) != null
 
+    fun containsShelf(id: String) = layout.pins.values.any { it.shelf?.id == id }
     fun containsGame(id: String) = layout.pins.values.any { it.game?.id == id }
 
     private fun slotOf(tile: Tile) = when {
         tile.app != null -> slotOf(tile.app)
         tile.game != null -> layout.pins.entries.firstOrNull { it.value.game?.id == tile.game.id }?.key
+        tile.shelf != null -> layout.pins.entries.firstOrNull { it.value.shelf?.id == tile.shelf.id }?.key
         else -> null
     }
 
+    private val Tile.isPin get() = app != null || game != null || shelf != null
+
     /** A pin requested from the browser may reveal an existing pin, but must never replace one. */
     fun pinAvailable(tile: Tile): Boolean {
-        if (moving || (tile.app == null && tile.game == null)) return false
+        if (moving || !tile.isPin) return false
         val old = slotOf(tile)
         val here = old ?: cursor.takeIf { focused == null } ?: SLOTS.firstOrNull { it !in layout.pins } ?: return false
         focus(here)
@@ -136,7 +146,7 @@ internal class HomeGrid(private val save: (GridLayout) -> Unit) {
 
     fun pin(tile: Tile) {
         if (moving || focused != null) return
-        if (tile.app == null && tile.game == null) return
+        if (!tile.isPin) return
         val old = slotOf(tile)
         if (old == null) {
             added = tile.id
@@ -204,12 +214,15 @@ internal class HomeGrid(private val save: (GridLayout) -> Unit) {
     companion object {
         const val ROWS = 3
         private const val SECTION = 4
+
+        /** On one wide screen the rows are low, so more of them stand side by side to fill it. */
+        private const val WIDE_SECTION = 10
         const val PAGES = 5
         const val COLUMNS = PAGES * SECTION
         private const val PER_PAGE = ROWS * SECTION
         private val SLOTS = 0 until PAGES * PER_PAGE
 
         fun slot(column: Int, row: Int) = column / SECTION * PER_PAGE + row * SECTION + column % SECTION
-        fun columns(width: Int, height: Int) = if (height > 0 && width * 2 >= height * 3) 7 else SECTION
+        fun columns(width: Int, height: Int) = if (height > 0 && width * 2 >= height * 3) WIDE_SECTION else SECTION
     }
 }

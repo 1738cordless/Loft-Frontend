@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -18,12 +19,16 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
+import dev.cordless.loft.ui.components.CoverDesign
 import dev.cordless.loft.ui.components.Lift
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.RaisedMark
 import dev.cordless.loft.ui.components.Well
+import dev.cordless.loft.ui.components.covered
+import dev.cordless.loft.ui.components.drawSolid
 import dev.cordless.loft.ui.components.glazed
 import dev.cordless.loft.ui.components.piece
+import dev.cordless.loft.ui.components.softLift
 import dev.cordless.loft.ui.components.tileFrame
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.LoftColors
@@ -53,8 +58,13 @@ private const val WORDS_READ_BELOW = 0.18f
 
 /** A block of colour that fills the well of a tile. Whatever stands on it is white. */
 @Composable
-fun GlazeBlock(hue: Color, modifier: Modifier = Modifier, words: Boolean = true, lit: Boolean = false, content: @Composable BoxScope.() -> Unit) =
-    Box(modifier.fillMaxSize().glazed(hue, !Loft.colors.isLight, words, lit)) { OnFace { content() } }
+fun GlazeBlock(hue: Color, modifier: Modifier = Modifier, words: Boolean = true, cut: Boolean = false, content: @Composable BoxScope.() -> Unit) =
+    Box(modifier.fillMaxSize().glazed(hue, Loft.colors, words, cut)) { OnFace { content() } }
+
+/** The front of the box of a game without art. Whatever stands on it is white. */
+@Composable
+fun CoverBlock(title: String, hue: Color, content: @Composable BoxScope.() -> Unit) =
+    Box(Modifier.fillMaxSize().covered(CoverDesign.of(title), hue, Loft.colors)) { OnFace { content() } }
 
 /** The same mark again, far too large, leaning out of the lower corner: the pattern of a block without art. */
 @Composable
@@ -107,8 +117,9 @@ fun Modifier.wordShade(): Modifier = drawWithContent {
 /** A small glazed bead in a corner: play, moved, already added. */
 @Composable
 fun BoxScope.CornerMark(@DrawableRes icon: Int, at: Alignment, color: Color = Loft.colors.accent, size: Dp = Size.iconMd, description: String? = null) {
+    val colors = Loft.colors
     Box(
-        Modifier.align(at).padding(Space.x1 + Size.rim).size(size).piece(Radius.full, Lift.Low, color),
+        Modifier.align(at).padding(Space.x1 + Size.rim).size(size).softLift(Radius.full, Lift.Low).drawBehind { drawSolid(this.size.minDimension / 2, colors, color) },
         Alignment.Center,
     ) { LoftIcon(icon, size = size * 0.6f, tint = Color.White, description = description) }
 }

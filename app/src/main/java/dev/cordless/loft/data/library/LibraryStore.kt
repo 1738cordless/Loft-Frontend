@@ -15,9 +15,22 @@ import java.io.IOException
 @Serializable
 data class LibraryFolder(val treeUri: String, val name: String)
 
-/** [current] is where the index came from. [pending] was picked but has not been scanned to the end yet. */
+/** The platform the player picked for a folder. [treeUri] is the chosen folder it is in. */
 @Serializable
-data class LibraryFolders(val current: LibraryFolder? = null, val pending: LibraryFolder? = null)
+data class FolderRule(val treeUri: String, val documentId: String, val name: String, val systemId: String)
+
+/** [current] and [more] are where the index came from. [pending] was picked but has not been scanned to the end yet. */
+@Serializable
+data class LibraryFolders(
+    val current: LibraryFolder? = null,
+    val pending: LibraryFolder? = null,
+    val more: List<LibraryFolder> = emptyList(),
+    /** True when [pending] joins the others. Otherwise it takes the place of the only one. */
+    val adds: Boolean = false,
+    val rules: List<FolderRule> = emptyList(),
+) {
+    val all: List<LibraryFolder> get() = listOfNotNull(current) + more
+}
 
 /**
  * Where the index lives between starts. Loading gives null when nothing was saved and throws

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,7 +24,9 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
-import dev.cordless.loft.core.settings.ThemeChoice
+import androidx.compose.ui.unit.coerceAtLeast
+import dev.cordless.loft.core.settings.ThemeRecipe
+import dev.cordless.loft.ui.theme.Cut
 import dev.cordless.loft.ui.theme.Motion
 
 /**
@@ -31,14 +34,20 @@ import dev.cordless.loft.ui.theme.Motion
  * while the new one spreads over both screens from where they meet. Nothing is ever half changed.
  */
 @Composable
-fun ThemeReveal(theme: ThemeChoice, reduced: Boolean, hingeBelow: Boolean, content: @Composable (ThemeChoice) -> Unit) {
+fun ThemeReveal(theme: ThemeRecipe, reduced: Boolean, hingeBelow: Boolean, content: @Composable (ThemeRecipe) -> Unit) {
     val now = rememberGraphicsLayer()
     var shown by remember { mutableStateOf(theme) }
     var capturing by remember { mutableStateOf(false) }
     var before by remember { mutableStateOf<ImageBitmap?>(null) }
     val spread = remember { Animatable(1f) }
-    LaunchedEffect(theme) {
-        if (theme == shown) return@LaunchedEffect
+    // A theme that is being changed simply follows; only going from one theme to another is shown like this.
+    val current = if (theme.id == shown.id) theme else shown
+    SideEffect {
+        if (shown != current) shown = current
+        Cut.of(current)
+    }
+    LaunchedEffect(theme.id) {
+        if (theme.id == shown.id) return@LaunchedEffect
         capturing = true
         // Record one steady frame into the layer before taking a photograph of the old theme.
         repeat(2) { withFrameNanos { } }
@@ -86,7 +95,7 @@ fun ThemeReveal(theme: ThemeChoice, reduced: Boolean, hingeBelow: Boolean, conte
             }
             drawIntoCanvas { it.restore() }
         },
-    ) { content(shown) }
+    ) { content(current) }
 }
 
 /** The share of the circle over which old and new melt into each other. */

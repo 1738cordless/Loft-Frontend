@@ -3,9 +3,16 @@ package dev.cordless.loft.ui.components
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Dp
+import dev.cordless.loft.core.settings.BarKind
+import dev.cordless.loft.core.settings.recipe
+import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
+import dev.cordless.loft.ui.theme.Space
 
 /** Which corner or side of the screen a bar belongs to. */
 enum class ScreenEdge(internal val atTop: Boolean, internal val side: Int) {
@@ -18,10 +25,21 @@ enum class ScreenEdge(internal val atTop: Boolean, internal val side: Int) {
  * something that touches [edge] of the screen itself; the margin is part of the bar.
  */
 @Composable
-fun Modifier.edgeBar(edge: ScreenEdge, corner: Dp = Radius.full): Modifier {
+fun Modifier.edgeBar(edge: ScreenEdge, corner: Dp = Radius.bar): Modifier {
     val away = Size.barMargin
-    return padding(
+    val spaced = padding(
         start = if (edge.side <= 0) away else Size.gap, end = if (edge.side >= 0) away else Size.gap,
         top = if (edge.atTop) away else Size.gap / 2, bottom = if (edge.atTop) Size.gap / 2 else away,
-    ).piece(corner, Lift.Tile)
+    )
+    return if (Loft.recipe.bars == BarKind.Panel) spaced.piece(corner, Lift.Tile) else spaced.bare()
+}
+
+/** No bar at all: only a soft breath of the ground behind the words, so they can be read on any picture. */
+@Composable
+private fun Modifier.bare(): Modifier {
+    val ground = Loft.colors.skyNear
+    return drawBehind {
+        val soft = Space.x6.toPx()
+        with(SoftShadow) { softShadow(Rect(Offset.Zero, size).deflate(Space.x2.toPx()), size.minDimension / 2, soft, ground, 0.9f) }
+    }
 }

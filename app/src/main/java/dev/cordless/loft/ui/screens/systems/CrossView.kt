@@ -152,7 +152,7 @@ private fun HangingGames(
             val platform = state.platformOf(systemId, game) ?: entry.system
             HangingGame(
                 systemId, game, fitted(DpSize(metrics.rowCover * aspect, metrics.rowCover), rememberArt(game.id, GameArt).firstOrNull()?.aspect),
-                state.hueOf(platform.id), state.dressOf(platform).mark, focused = onGames && index == focus, favourite = state.isFavourite(game), actions,
+                state.hueOf(platform.id), state.dressOf(platform).mark, focused = onGames && index == focus, favourite = state.isFavourite(game), moving = state.carried == game.id, actions,
             )
         }
     }
@@ -167,6 +167,7 @@ private fun HangingGame(
     mark: SystemMark,
     focused: Boolean,
     favourite: Boolean,
+    moving: Boolean,
     actions: LibraryActions,
 ) {
     val colors = Loft.colors
@@ -189,7 +190,7 @@ private fun HangingGame(
             game.title, Loft.type.body, Modifier.weight(1f),
             if (focused) colors.textPrimary else colors.textSecondary,
         )
-        if (favourite) {
+        if (moving) LoftIcon(R.drawable.ic_move, Modifier.padding(end = Space.x2), Size.iconSm, colors.accent) else if (favourite) {
             LoftIcon(R.drawable.ic_star, Modifier.padding(end = Space.x2), Size.iconXs, colors.accentLamp)
         }
     }

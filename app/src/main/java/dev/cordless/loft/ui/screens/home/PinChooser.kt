@@ -3,10 +3,12 @@ package dev.cordless.loft.ui.screens.home
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.data.browse.isGroup
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.home.shelves.GamePin
+import dev.cordless.loft.ui.screens.home.shelves.ShelfPin
 import dev.cordless.loft.ui.screens.home.shelves.Tile
 import dev.cordless.loft.ui.screens.home.widgets.HomeWidgets
 import dev.cordless.loft.ui.shell.Place
@@ -30,6 +32,14 @@ internal class PinChooser(
         session.dismissPages()
         return PadResult.Selected
     }
+
+    fun pinShelf(id: String): PadResult {
+        val entry = shelfOf(id) ?: return PadResult.Edge
+        return pinFromLibrary(widgets.newTile(ShelfPin(id, entry.system.name)))
+    }
+
+    private fun shelfOf(id: String) =
+        (if (isGroup(id)) app.library.groups.value else app.library.snapshot.value?.entries.orEmpty()).firstOrNull { it.system.id == id }
 
     fun pinFromLibrary(tile: Tile): PadResult {
         if (!grid.pinAvailable(tile)) {

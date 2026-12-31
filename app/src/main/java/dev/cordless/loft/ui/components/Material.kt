@@ -19,6 +19,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size as DrawSize
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -26,13 +27,19 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.coerceAtMost
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
+import dev.cordless.loft.core.settings.GroundPattern
+import dev.cordless.loft.core.settings.IconKind
+import dev.cordless.loft.core.settings.SurfaceKind
+import dev.cordless.loft.ui.screens.home.shelves.Tile
+import dev.cordless.loft.ui.theme.Cut
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.LoftColors
 import dev.cordless.loft.ui.theme.Size
-import dev.cordless.loft.ui.theme.asPlate
-import dev.cordless.loft.ui.theme.glaze
-import dev.cordless.loft.ui.theme.wordGlaze
+import dev.cordless.loft.ui.theme.Space
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.ceil
@@ -121,8 +128,14 @@ internal object SoftShadow {
 }
 
 private fun DrawScope.shadowOf(radius: Float, lift: Lift, colors: LoftColors, strength: Float = 1f) = with(SoftShadow) {
+    if (colors.kind == SurfaceKind.Flat) return@with
     val drop = lift.drop.toPx()
     val shade = (if (colors.isLight) lift.light else lift.dark) * strength
+    // Glass shows what is behind it, so its shadow may only lie around it.
+    if (colors.kind == SurfaceKind.Glass) {
+        softShadow(Rect(0f, 0f, size.width, size.height), radius, lift.blur.toPx(), colors.shade, shade * 0.9f, hollow = true)
+        return@with
+    }
     softShadow(Rect(0f, drop, size.width, size.height + drop), radius, lift.blur.toPx(), colors.shade, shade)
     // The thin dark line where a piece meets the ground is what makes it lie there instead of hover.
     softShadow(Rect(0f, Size.lip.toPx(), size.width, size.height + Size.lip.toPx()), radius, 2.dp.toPx(), colors.shade, shade * 0.9f)
@@ -143,15 +156,44 @@ fun Modifier.piece(radius: Dp, lift: Lift = Lift.Tile, face: Color? = null): Mod
     val colors = Loft.colors
     return drawBehind {
         shadowOf(cornerOf(radius), lift, colors)
-        drawPiece(cornerOf(radius), colors, face)
+        drawPiece(cornerOf(radius), colors, face, if (lift == Lift.Float) GLASS_PAGE else GLASS_PIECE)
     }
 }
 
-internal fun DrawScope.drawPiece(corner: Float, colors: LoftColors, face: Color? = null) {
-    val (top, low) = if (face == null) colors.pieceTop to colors.pieceLow else face.glaze()
-    drawRoundRect(Brush.verticalGradient(listOf(top, low)), cornerRadius = CornerRadius(corner))
-    drawRim(corner, if (face == null) colors.glint else Color.White.copy(alpha = 0.55f), colors.shade.copy(alpha = if (colors.isLight) 0.16f else 0.4f))
+/** How much of the ground a pane keeps out. What carries a page of words keeps out more. */
+private const val GLASS_PIECE = 0.7f
+private const val GLASS_PAGE = 0.9f
+private const val GLASS_TRAY = 0.5f
+private const val GLASS_SHEET = 0.96f
+
+internal fun DrawScope.drawPiece(corner: Float, colors: LoftColors, face: Color? = null, glass: Float = GLASS_PAGE) {
+    if (face != null) {
+        val (top, low) = colors.chipOf(face)
+        drawRoundRect(Brush.verticalGradient(listOf(top, low)), cornerRadius = CornerRadius(corner))
+        if (colors.kind != SurfaceKind.Flat) drawRim(corner, Color.White.copy(alpha = 0.4f), colors.shade.copy(alpha = if (colors.isLight) 0.16f else 0.4f))
+        return
+    }
+    when (colors.kind) {
+        SurfaceKind.Solid -> {
+            drawRoundRect(Brush.verticalGradient(listOf(colors.pieceTop, colors.pieceLow)), cornerRadius = CornerRadius(corner))
+            drawRim(corner, colors.glint, colors.shade.copy(alpha = if (colors.isLight) 0.16f else 0.4f))
+        }
+        SurfaceKind.Flat -> {
+            drawRoundRect(if (colors.isLight) colors.pieceTop else colors.pieceLow, cornerRadius = CornerRadius(corner))
+            drawEdge(corner, SolidColor(colors.line), Size.edge.toPx())
+        }
+        SurfaceKind.Glass -> {
+            drawRoundRect(Brush.verticalGradient(listOf(colors.pieceTop.copy(alpha = glass), colors.pieceLow.copy(alpha = glass))), cornerRadius = CornerRadius(corner))
+            val light = if (colors.isLight) Color.White else colors.glint
+            drawEdge(corner, Brush.verticalGradient(listOf(light, light.copy(alpha = 0.25f))), Size.edge.toPx())
+        }
+    }
 }
+
+private fun DrawScope.drawEdge(corner: Float, brush: Brush, width: Float) = drawRoundRect(
+    brush, Offset(width / 2, width / 2), DrawSize(size.width - width, size.height - width),
+    CornerRadius((corner - width / 2).coerceAtLeast(0f)), style = Stroke(width),
+)
 
 /** Light along the upper edge, shade along the lower one. */
 private fun DrawScope.drawRim(corner: Float, lit: Color, shaded: Color, width: Float = Size.edge.toPx()) = drawRoundRect(
@@ -159,41 +201,61 @@ private fun DrawScope.drawRim(corner: Float, lit: Color, shaded: Color, width: F
     Offset(width / 2, width / 2), DrawSize(size.width - width, size.height - width), CornerRadius((corner - width / 2).coerceAtLeast(0f)), style = Stroke(width),
 )
 
-/** The large shallow tray things lie in. [open] runs it on below the edge of the screen. */
+/**
+ * The large shallow tray things lie in. [open] runs it on below the edge of the screen. A [page] lies over
+ * others, so it never lets them shine through. At a [strength] of 0 there is only the ground.
+ */
 @Composable
-fun Modifier.tray(radius: Dp, open: Boolean = false): Modifier {
+fun Modifier.tray(radius: Dp, open: Boolean = false, page: Boolean = false, strength: () -> Float = { 1f }): Modifier {
     val colors = Loft.colors
     return drawBehind {
+        val there = strength()
+        if (there <= 0f) return@drawBehind
         val corner = radius.toPx()
         val high = size.height + if (open) corner * 2 else 0f
         val whole = DrawSize(size.width, high)
-        with(SoftShadow) {
+        val isGlass = colors.kind == SurfaceKind.Glass
+        if (colors.kind != SurfaceKind.Flat) with(SoftShadow) {
             softShadow(
                 Rect(0f, Lift.Float.drop.toPx() / 2, size.width, high), corner, Lift.Float.blur.toPx(), colors.shade,
-                if (colors.isLight) 0.2f else 0.55f,
+                (if (colors.isLight) 0.2f else 0.55f) * there, hollow = isGlass,
             )
         }
-        drawRoundRect(Brush.verticalGradient(listOf(colors.trayTop, colors.trayLow), endY = size.height), size = whole, cornerRadius = CornerRadius(corner))
+        val solid = there * if (isGlass) (if (page) GLASS_SHEET else GLASS_TRAY) else 1f
+        drawRoundRect(
+            Brush.verticalGradient(listOf(colors.trayTop.copy(alpha = solid), colors.trayLow.copy(alpha = solid)), endY = size.height),
+            size = whole, cornerRadius = CornerRadius(corner),
+        )
         val line = Size.edge.toPx()
         drawRoundRect(
-            Brush.verticalGradient(listOf(colors.glint, colors.glint.copy(alpha = 0.12f)), endY = size.height),
+            Brush.verticalGradient(listOf(colors.glint.copy(alpha = there), colors.glint.copy(alpha = 0.12f * there)), endY = size.height),
             Offset(line / 2, line / 2), DrawSize(size.width - line, high - line), CornerRadius(corner - line / 2), style = Stroke(line),
         )
     }
 }
 
 /**
- * A well filled with colour. With [words] it is deep enough for white ones. With [lit] a light stands in the
- * lower corner, behind a picture: only for a face whose words stay at the top.
+ * A well filled with colour: the face of one of Loft's cards, printed with fine stripes. With [words] it is
+ * deep enough for white ones. With [cut] it has the cut corner as well.
  */
-fun Modifier.glazed(hue: Color, dim: Boolean, words: Boolean = false, lit: Boolean = false): Modifier = drawBehind {
-    val (top, low) = if (words) hue.wordGlaze(dim) else hue.asPlate().glaze(dim)
+internal fun Modifier.glazed(hue: Color, colors: LoftColors, words: Boolean = false, cut: Boolean = false): Modifier = drawBehind {
+    val (top, low) = colors.plateOf(hue, words)
     drawRect(Brush.linearGradient(listOf(top, low), Offset.Zero, Offset(size.width * 0.7f, size.height)))
-    if (!lit) return@drawBehind
-    val light = hue.asPlate().glaze(dim).first
-    val far = Offset(size.width * 0.78f, size.height * 0.96f)
-    drawRect(Brush.radialGradient(listOf(light.copy(alpha = 0.85f), light.copy(alpha = 0f)), far, size.height * 0.6f))
+    if (size.minDimension < PRINTED.toPx()) return@drawBehind
+    with(Print) { printOf(GroundPattern.Stripes, Color.White.copy(alpha = 0.07f)) }?.let { drawRect(it) }
+    if (!cut) return@drawBehind
+    val face = if (colors.icons == IconKind.Mono) lerp(colors.solidNear, colors.solidFar, 0.5f) else Color.White.copy(alpha = 0.9f)
+    cornerCut(face, size.minDimension * 0.26f, Size.rim.toPx(), Space.x1.toPx())
 }
+
+/** The accent from edge to edge, printed like the plates. */
+internal fun Modifier.accented(colors: LoftColors): Modifier = drawBehind {
+    drawRect(Brush.linearGradient(listOf(colors.solidNear, colors.solidFar), Offset.Zero, Offset(size.width, size.height)))
+    if (size.minDimension >= PRINTED.toPx()) with(Print) { printOf(GroundPattern.Stripes, Color.White.copy(alpha = 0.08f)) }?.let { drawRect(it) }
+}
+
+/** Anything smaller than this is plain, or the stripes would only be noise. */
+private val PRINTED = 64.dp
 
 /** The inner edge of a well, over whatever fills it: a shade under the upper lip and light on the lower one. */
 fun Modifier.wellEdge(radius: Dp): Modifier = drawWithContent {
@@ -203,13 +265,14 @@ fun Modifier.wellEdge(radius: Dp): Modifier = drawWithContent {
 }
 
 /** A whole piece glazed in one colour, deep enough for white words: what is chosen, switched on, or the one thing to do. */
-internal fun DrawScope.drawSolid(corner: Float, hue: Color, alpha: Float = 1f) {
-    val (top, low) = hue.wordGlaze()
-    drawRoundRect(Brush.verticalGradient(listOf(top, low)), cornerRadius = CornerRadius(corner), alpha = alpha)
+internal fun DrawScope.drawSolid(corner: Float, colors: LoftColors, hue: Color, alpha: Float = 1f) {
+    val (near, far) = colors.solidOf(hue)
+    drawRoundRect(Brush.linearGradient(listOf(near, far), Offset.Zero, Offset(size.width, size.height)), cornerRadius = CornerRadius(corner), alpha = alpha)
+    if (colors.kind == SurfaceKind.Flat) return
     val line = Size.edge.toPx()
     drawRoundRect(
-        Brush.verticalGradient(0f to Color.White.copy(alpha = 0.6f), 0.5f to Color.White.copy(alpha = 0f)),
-        Offset(line / 2, line / 2), DrawSize(size.width - line, size.height - line), CornerRadius(corner - line / 2), style = Stroke(line), alpha = alpha,
+        Brush.verticalGradient(0f to Color.White.copy(alpha = 0.55f), 0.5f to Color.White.copy(alpha = 0f)),
+        Offset(line / 2, line / 2), DrawSize(size.width - line, size.height - line), CornerRadius((corner - line / 2).coerceAtLeast(0f)), style = Stroke(line), alpha = alpha,
     )
 }
 
@@ -219,14 +282,15 @@ fun Modifier.channel(radius: Dp): Modifier {
     val colors = Loft.colors
     return drawBehind {
         val corner = cornerOf(radius)
-        val floor = if (colors.isLight) lerp(colors.trayLow, colors.shade, 0.1f) else lerp(colors.trayLow, Color.Black, 0.22f)
+        val floor = (if (colors.isLight) lerp(colors.trayLow, colors.shade, 0.1f) else lerp(colors.trayLow, Color.Black, 0.22f))
+            .copy(alpha = if (colors.kind == SurfaceKind.Glass) 0.6f else 1f)
         drawRoundRect(floor, cornerRadius = CornerRadius(corner))
         drawRim(corner, colors.shade.copy(alpha = if (colors.isLight) 0.24f else 0.7f), colors.glint.copy(alpha = if (colors.isLight) 1f else 0.4f))
     }
 }
 
 /** How wide the frame of a tile is. It grows a little with the tile. */
-fun tileFrame(side: Dp): Dp = (side * 0.045f).coerceIn(3.dp, 7.dp)
+fun tileFrame(side: Dp): Dp = (side * 0.04f).coerceIn(3.dp, 8.dp) * Cut.frame
 
 /** What is left for the corner of a well inside a piece. */
-fun innerRadius(radius: Dp, frame: Dp): Dp = (radius - frame).coerceAtLeast(4.dp)
+fun innerRadius(radius: Dp, frame: Dp): Dp = (radius - frame).coerceAtLeast(minOf(4.dp, radius))

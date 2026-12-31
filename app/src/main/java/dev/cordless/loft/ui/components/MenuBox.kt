@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -29,10 +31,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.coerceAtMost
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
+import dev.cordless.loft.ui.screens.home.label
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.LoftColors
 import dev.cordless.loft.ui.theme.Motion
@@ -40,15 +47,13 @@ import dev.cordless.loft.ui.theme.OnFace
 import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
-import dev.cordless.loft.ui.theme.SystemHues
-import dev.cordless.loft.ui.theme.asSolid
 
 /** Sizes that belong to boxes alone. */
 internal object BoxSize {
     /** What a single box would like to be on each side. */
     val ideal = 100.dp
     val least = 84.dp
-    val icon = 46.dp
+    val icon = 42.dp
     val iconWide = 46.dp
     val iconBig = 88.dp
     val badge = 18.dp
@@ -86,7 +91,7 @@ internal fun BoxBlock(
             .drawBehind {
                 if (on <= 0f) return@drawBehind
                 // Switched on, the same piece is glazed, and light still falls on it from above.
-                drawSolid(radius.toPx().coerceAtMost(size.minDimension / 2), tone, on)
+                drawSolid(radius.toPx().coerceAtMost(size.minDimension / 2), colors, tone, on)
             }
             .clip(RoundedCornerShape(radius))
             .then(if (enabled && onTap != null) Modifier.onTap { onTap() } else Modifier),
@@ -143,7 +148,7 @@ private fun ActionBox(row: RowItem.Action, cell: BoxCell, focused: Boolean, hue:
     }
     val solid = row.isChosen || row.isFeature
     BoxBlock(focused, hue, onTap, modifier.semantics { selected = row.isChosen }, solid, row.isDanger, row.enabled) {
-        BoxFace(cell, row.label.get(), row.value?.get(), row.icon, if (solid) null else if (row.isDanger) SystemHues[1] else hue, danger = row.isDanger && !solid, mark = row.mark)
+        BoxFace(cell, row.label.get(), row.value?.get(), row.icon, if (solid) null else if (row.isDanger) colors.danger else hue, danger = row.isDanger && !solid, mark = row.mark)
         if (row.isChosen) Lamp(true, hue)
     }
 }
@@ -197,10 +202,10 @@ internal fun BoxScope.BoxFace(
             if (mark != null) mark(BoxSize.iconWide) else icon?.let { BoxIcon(it, chip, BoxSize.iconWide) }
             Column(Modifier.weight(1f)) {
                 if (valueFirst && value != null) {
-                    LoftText(value, type.headline, color = nameColor, maxLines = 2)
+                    WholeWords(value, nameColor)
                     LoftText(name, type.label, color = colors.textSecondary, maxLines = 2)
                 } else {
-                    LoftText(name, type.headline, color = nameColor, maxLines = 2)
+                    WholeWords(name, nameColor)
                     value?.let { LoftText(it, type.label, color = colors.textSecondary, maxLines = 2) }
                 }
             }
@@ -227,6 +232,16 @@ internal fun BoxScope.BoxFace(
     }
 }
 
+/** The name in a wide box, a size smaller where one of its words would have to be broken in two. */
+@Composable
+private fun WholeWords(text: String, color: Color) = BoxWithConstraints {
+    val measurer = rememberTextMeasurer(cacheSize = 0)
+    val large = Loft.type.headline
+    val room = constraints.maxWidth
+    val fits = remember(text, room, large) { text.split(' ').all { measurer.measure(it, large, maxLines = 1, softWrap = false).size.width <= room } }
+    LoftText(text, if (fits) large else Loft.type.label, color = color, maxLines = 2)
+}
+
 @Composable
 private fun BoxIcon(icon: Int, chip: Color?, size: Dp) =
     if (chip != null) IconPlate(icon, chip, size) else RaisedMark(icon, size * 0.86f)
@@ -234,17 +249,18 @@ private fun BoxIcon(icon: Int, chip: Color?, size: Dp) =
 /** On or off without needing its colour: a tick on a white seal, or an empty ring. */
 @Composable
 private fun BoxScope.Lamp(isOn: Boolean, hue: Color) {
+    val tick = Loft.colors.solidOf(hue).first
     val line = Loft.colors.textMuted
     val shown by animateFloatAsState(if (isOn) 1f else 0f, Motion.focus(Loft.reduceMotion), label = "lamp")
     Box(
-        Modifier.align(Alignment.TopEnd).padding(Space.x2).size(BoxSize.badge).drawBehind {
+        Modifier.align(Alignment.TopEnd).padding(Size.dot).size(BoxSize.badge).drawBehind {
             val stroke = Size.rim.toPx()
             drawCircle(line, (size.minDimension - stroke) / 2, style = Stroke(stroke), alpha = LAMP_OFF * (1 - shown).coerceIn(0f, 1f))
             drawCircle(Color.White, size.minDimension / 2 * shown.coerceIn(0f, 1f))
         },
         Alignment.Center,
     ) {
-        LoftIcon(R.drawable.ic_check, Modifier.graphicsLayer { alpha = shown.coerceIn(0f, 1f) }, Space.x3, hue.asSolid())
+        LoftIcon(R.drawable.ic_check, Modifier.graphicsLayer { alpha = shown.coerceIn(0f, 1f) }, Space.x3, tick)
     }
 }
 

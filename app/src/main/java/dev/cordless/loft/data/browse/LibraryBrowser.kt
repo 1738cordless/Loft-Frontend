@@ -42,7 +42,7 @@ class LibraryBrowser(
     private val marks = marks.distinctUntilChanged()
     private val facts = combine(this.plays, this.marks, added.distinctUntilChanged(), ::GameFacts)
 
-    private val today: Flow<LocalDate> = flow {
+    val today: Flow<LocalDate> = flow {
         while (true) {
             emit(Instant.ofEpochMilli(clock.now().wall).atZone(clock.zone()).toLocalDate())
             // Looks again now and then rather than waiting for midnight: the clock can be set, and waits stop in sleep.

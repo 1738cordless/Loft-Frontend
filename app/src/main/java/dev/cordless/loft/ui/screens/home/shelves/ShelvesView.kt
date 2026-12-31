@@ -40,7 +40,9 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.ui.components.FocusArea
@@ -48,15 +50,19 @@ import dev.cordless.loft.ui.components.LocalOnTouch
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.LoftTile
+import dev.cordless.loft.ui.components.channel
 import dev.cordless.loft.ui.components.domino
 import dev.cordless.loft.ui.components.rememberEntrance
 import dev.cordless.loft.ui.components.softBottom
 import dev.cordless.loft.ui.components.softTop
 import dev.cordless.loft.ui.components.takeTurns
+import dev.cordless.loft.ui.screens.home.label
 import dev.cordless.loft.ui.screens.home.widgets.CornerMark
 import dev.cordless.loft.ui.screens.home.widgets.TileBox
+import dev.cordless.loft.ui.screens.systems.step
 import dev.cordless.loft.ui.shell.LocalHandsActive
 import dev.cordless.loft.ui.shell.LocalSingleScreen
+import dev.cordless.loft.ui.theme.Cut
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Radius
@@ -75,6 +81,8 @@ class ShelfActions(
     val playing: (visible: List<Tile>) -> Set<String>,
     /** The colour a tile lends to the ring that answers its landing. */
     val hue: (Tile) -> Color?,
+    /** True for a tile that is a plain card, with nothing pressed into it. */
+    val isPlain: (Tile) -> Boolean,
     val content: @Composable (tile: Tile, box: TileBox, live: Boolean) -> Unit,
 )
 
@@ -224,11 +232,13 @@ private fun StandingTile(
     val coords = remember { arrayOfNulls<LayoutCoordinates>(1) }
     LaunchedEffect(isFocused) { if (isFocused) coords[0]?.let(actions.onFocusPlaced) }
 
+    val radius = minOf(Radius.lg, metrics.corner.dp * Cut.corners)
     LoftTile(
         focused,
         onTap = { actions.onTap(shelfId, slot.id) },
         onLongPress = { actions.onLongPress(shelfId, slot.id) },
-        radius = Radius.lg,
+        radius = radius,
+        well = tile == null || !actions.isPlain(tile),
         focusScale = metrics.focusScale(slot.size),
         hue = tile?.let(actions.hue),
         solid = tile != null,
@@ -263,7 +273,7 @@ private fun StandingTile(
                 val out = Space.x6.toPx() * p
                 drawRoundRect(
                     ring, Offset(-out, -out), androidx.compose.ui.geometry.Size(size.width + out * 2, size.height + out * 2),
-                    CornerRadius(Radius.lg.toPx() + out), Stroke(Size.focusStroke.toPx()), alpha = 1f - p,
+                    CornerRadius(radius.toPx() + out), Stroke(Size.focusStroke.toPx()), alpha = 1f - p,
                 )
             }
             .domino(order),
@@ -278,7 +288,7 @@ private fun StandingTile(
             val room = metrics.size(size)
             val box = TileBox(size, room.width.dp - Size.frame * 2, room.height.dp - Size.frame * 2, metrics.isCompact)
             Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).size(box.width, box.height)) {
-                if (tile == null) AddTile(box, focused) else actions.content(tile, box, isLive)
+                if (tile == null) AddTile(box, focused, radius) else actions.content(tile, box, isLive)
             }
         }
         if (isHeld) CornerMark(R.drawable.ic_move, Alignment.TopEnd)
@@ -287,15 +297,12 @@ private fun StandingTile(
 
 /** An open place at the end of the shelf: a faint block with a quiet plus until focus fills it. */
 @Composable
-private fun AddTile(box: TileBox, focused: Boolean) {
+private fun AddTile(box: TileBox, focused: Boolean, radius: Dp) {
     val colors = Loft.colors
-    val fill by animateFloatAsState(if (focused) 1f else 0.35f, Motion.fast(), label = "add fill")
+    val fill by animateFloatAsState(if (focused) 1f else 0f, Motion.fast(), label = "add fill")
     val tone by animateColorAsState(if (focused) colors.focusRing else colors.textMuted, Motion.fast(), label = "add")
     Box(
-        Modifier.fillMaxSize().drawBehind {
-            val round = CornerRadius(Radius.lg.toPx())
-            drawRoundRect(colors.bgRaised, cornerRadius = round, alpha = fill)
-        },
+        Modifier.fillMaxSize().channel(radius).drawBehind { drawRoundRect(colors.bgRaised, cornerRadius = CornerRadius(radius.toPx()), alpha = fill) },
         Alignment.Center,
     ) {
         if (box.size.cols == 1) {

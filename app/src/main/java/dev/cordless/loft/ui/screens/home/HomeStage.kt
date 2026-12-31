@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -38,12 +38,15 @@ import dev.cordless.loft.core.device.DeviceStatus
 import dev.cordless.loft.core.launch.InstalledApp
 import dev.cordless.loft.core.launch.InstalledApps
 import dev.cordless.loft.data.catalog.Game
+import dev.cordless.loft.ui.components.Ground
 import dev.cordless.loft.ui.components.Lift
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.Scene
 import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.Well
+import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.piece
+import dev.cordless.loft.ui.components.title
 import dev.cordless.loft.ui.screens.home.shelves.Tile
 import dev.cordless.loft.ui.screens.home.shelves.TileSize
 import dev.cordless.loft.ui.screens.home.widgets.AppIcon
@@ -58,6 +61,7 @@ import dev.cordless.loft.ui.screens.home.widgets.Poster
 import dev.cordless.loft.ui.screens.home.widgets.StageArea
 import dev.cordless.loft.ui.screens.home.widgets.TileBox
 import dev.cordless.loft.ui.screens.home.widgets.hueOf
+import dev.cordless.loft.ui.screens.systems.icon
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
@@ -152,10 +156,10 @@ internal fun HomeStage(subject: Subject?, arriving: Tile?, widgets: HomeWidgets,
         ground = { shown ->
             when (shown) {
                 is Subject.OnShelf -> widgets.of(shown.tile).Ground(shown.tile)
-                is Subject.NewWidget -> Scene(shown.widget.hue)
+                is Subject.NewWidget -> Scene(shown.widget.hue, band = false)
                 is Subject.NewApp -> Scene(apps.hueOf(shown.app.ref))
                 is Subject.NewGame -> GameGround(shown.game.id, shown.look)
-                Subject.EmptySpace -> Scene(Loft.colors.accent, at = 0.5f)
+                Subject.EmptySpace -> Scene(Loft.colors.accent, band = false)
                 is Subject.AddTo, Subject.NoApps -> Scene(Loft.colors.accent)
             }
         },
@@ -207,22 +211,22 @@ private fun WidgetPreview(widget: LoftWidget) {
     StageArea {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.weight(1f)) { LiveTile(widget, previewTile(widget, widget.firstSize), widget.firstSize) }
-            LoftText(name, Loft.type.display, Modifier.padding(top = Space.x3), Color.White)
+            LoftText(name, Loft.type.display, Modifier.padding(top = Space.x3))
             LoftText(
                 about, Loft.type.body, Modifier.padding(top = Space.x1).widthIn(max = 420.dp),
-                Color.White, maxLines = 2, align = TextAlign.Center,
+                Loft.colors.textSecondary, maxLines = 2, align = TextAlign.Center,
             )
         }
     }
 }
 
-/** What a tile's page shows on the stage: the tile itself while its size is being chosen, else its picture. */
+/** What a tile's page shows on the stage: the tile itself while its size is being chosen, else the same as on Home. It fills the stage. */
 @Composable
-fun TilePoster(widget: LoftWidget, tile: Tile, size: TileSize, showsTile: Boolean) {
-    TakeTurns(showsTile, Modifier.fillMaxSize(), Alignment.Center, grow = 0.95f) { whole ->
-        if (whole) LiveTile(widget, tile, size) else Box(Modifier.fillMaxSize(), Alignment.Center) { widget.Art(tile, PosterMark) }
-    }
-}
+fun TilePoster(widget: LoftWidget, tile: Tile, size: TileSize, showsTile: Boolean) = StageLayers(
+    showsTile, { it }, Modifier,
+    ground = { whole -> if (whole) Scene(widget.tint(tile) ?: widget.hue, band = false) else widget.Ground(tile) },
+    poster = { whole -> if (whole) StageArea { LiveTile(widget, tile, size) } else widget.Poster(tile, live = true) },
+)
 
 /** A working tile, as large as the stage allows. It stretches from one size to the next. */
 @Composable
@@ -237,12 +241,13 @@ private fun LiveTile(widget: LoftWidget, tile: Tile, size: TileSize) = BoxWithCo
             .size(width, height)
             .piece(Radius.lg, Lift.Float),
     ) {
-        Well(Radius.lg, Size.frame) { TakeTurns(size, Modifier.fillMaxSize()) { now ->
+        val inside: @Composable BoxScope.() -> Unit = { TakeTurns(size, Modifier.fillMaxSize()) { now ->
             val box = TileBox(now, span(now.cols) - Size.frame * 2, span(now.rows) - Size.frame * 2, isCompact = false)
             Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).size(box.width, box.height)) {
                 widget.Content(tile.copy(size = now), box, live = false)
             }
         } }
+        if (widget.isPlain(tile)) Box(Modifier.fillMaxSize().padding(Size.frame), content = inside) else Well(Radius.lg, Size.frame, content = inside)
     }
 }
 

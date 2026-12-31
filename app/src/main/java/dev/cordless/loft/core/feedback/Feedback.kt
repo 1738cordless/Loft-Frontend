@@ -24,6 +24,12 @@ class Feedback(val sounds: SoundPlayer, val haptics: Haptics) {
         }
     }
 
+    /** A sound of the opening, with a light tap for it. */
+    fun beat(sound: SoundCue, tuned: Float) {
+        sounds.play(sound, tuned)
+        haptics.play(if (sound == SoundCue.Click) HapticCue.Select else HapticCue.Move)
+    }
+
     private fun cue(sound: SoundCue, haptic: HapticCue?) {
         sounds.play(sound)
         haptic?.let(haptics::play)

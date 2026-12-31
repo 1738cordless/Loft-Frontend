@@ -17,6 +17,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import dev.cordless.loft.core.device.DebugLog
 import dev.cordless.loft.core.display.ScreenRoles
+import dev.cordless.loft.ui.theme.Loft
 import kotlinx.coroutines.launch
 
 /** What [MainActivity] should do with [SecondScreenActivity] for the current display state. */
@@ -102,6 +103,8 @@ class MainActivity : LoftActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         app.mainDisplayId = screenId
+        // Android brings back what it had put away; the player was already here.
+        if (savedInstanceState != null) app.intro.cancel()
         DebugLog.add("Screens", "main activity created on display $screenId")
         lifecycleScope.launch {
             // Wait until MainActivity is RESUMED so we never race a launcher (e.g. iiSU) transition

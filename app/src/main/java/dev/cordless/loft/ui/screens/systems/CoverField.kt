@@ -25,6 +25,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -32,6 +34,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.coerceAtMost
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.zIndex
 import dev.cordless.loft.ui.components.LocalOnTouch
 import dev.cordless.loft.ui.components.LocalPadInUse
@@ -91,6 +95,9 @@ internal class CoverPlaces {
 /** A jump further than this many covers skips the ones in between instead of racing past them all. */
 private const val FAR = 12f
 private const val FLING_LIMIT = 10f
+
+/** From how far a cover that is turned away is looked at. Closer bends it more. */
+private const val FAR_EYE = 9f
 
 /**
  * Draws any [FieldPlan]. Only covers in sight, plus a margin, are composed. The scroll position is
@@ -184,6 +191,14 @@ internal fun CoverField(
                         }
                         .requiredSize(with(density) { plan.width(index).toDp() }, with(density) { plan.height(index).toDp() })
                         .then(if (fadeLine != null) Modifier.fadeAtTop(plan, index, fadeLine) { position.value } else Modifier)
+                        .graphicsLayer {
+                            val s = plan.scale(index, position.value)
+                            scaleX = s
+                            scaleY = s
+                            rotationY = plan.turn(index, position.value)
+                            rotationZ = plan.lean(index, position.value)
+                            cameraDistance = FAR_EYE
+                        }
                         .domino(if (isEntering) abs(index - focus) * 2 else null),
                 ) { cover(index) }
             }
@@ -202,6 +217,8 @@ internal enum class Resting(val scale: Float, val alpha: Float) {
     Carousel(0.84f, 1f),
     Behind(Motion.NEIGHBOUR_SCALE, Motion.NEIGHBOUR_ALPHA),
 
+    /** The field itself makes the one in front large. */
+    Spotlight(1f, 1f),
     /** All equal, as in a grid. */
     Level(1f, 1f),
 }
@@ -223,6 +240,8 @@ internal fun CoverTile(
     modifier: Modifier = Modifier,
     hue: Color? = null,
     frame: Dp = Size.frame,
+    /** The colour of the frame, for a card that brings its own. */
+    rim: Color? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val reduced = Loft.reduceMotion
@@ -231,6 +250,7 @@ internal fun CoverTile(
     val scale by animateFloatAsState(
         when {
             reduced -> 1f
+            resting == Resting.Spotlight -> 1f
             raised && resting == Resting.Carousel -> FOCUS_GAIN
             raised -> Motion.FOCUS_SCALE
             else -> resting.scale
@@ -243,7 +263,11 @@ internal fun CoverTile(
         modifier
             .fillMaxSize()
             .filedIn(places, placeKey)
-            .focusTarget(focused, radius, scale = if (resting == Resting.Carousel) FOCUS_GAIN else Motion.FOCUS_SCALE, hue = hue)
+            .focusTarget(focused, radius, scale = when (resting) {
+                Resting.Carousel -> FOCUS_GAIN
+                Resting.Spotlight -> 1f
+                else -> Motion.FOCUS_SCALE
+            }, hue = hue)
             .graphicsLayer {
                 val s = scale * press()
                 scaleX = s
@@ -251,6 +275,7 @@ internal fun CoverTile(
                 this.alpha = alpha
             }
             .piece(radius)
+            .then(if (rim != null) Modifier.drawBehind { drawRoundRect(rim, cornerRadius = CornerRadius(radius.toPx().coerceAtMost(size.minDimension / 2))) } else Modifier)
             .onTap(onLongPress, onTap),
     ) { Well(radius, frame, content = content) }
 }

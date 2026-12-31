@@ -12,11 +12,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import dev.cordless.loft.R
 import dev.cordless.loft.core.device.DeviceStatus
@@ -24,6 +24,8 @@ import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.UiText
+import dev.cordless.loft.ui.components.get
+import dev.cordless.loft.ui.screens.home.label
 import dev.cordless.loft.ui.screens.home.shelves.Tile
 import dev.cordless.loft.ui.screens.home.shelves.TileSize
 import dev.cordless.loft.ui.theme.Loft
@@ -47,16 +49,18 @@ class ClockWidget(private val status: DeviceStatus, private val openOptions: (Ti
     override fun verb(tile: Tile): UiText? = null
     override fun open(tile: Tile) = openOptions(tile)
 
-    /** The figures fill the tile, and the battery is a band along its whole lower edge. */
+    /** The figures fill the tile. The battery has its place in the status bar and is only repeated where there is room. */
     @Composable
     override fun Content(tile: Tile, box: TileBox, live: Boolean) {
         val type = Loft.type
         PaperBlock(icon, hue, min(box.width, box.height) * 1.05f) {
-            Box(Modifier.fillMaxSize().padding(bottom = Band)) {
+            Box(Modifier.fillMaxSize()) {
                 when (box.size) {
                     TileSize.Small -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Figures(digits, box.width * 0.29f)
-                        LoftText(shortDay(), type.label)
+                        // On the smallest tile of all the day would touch the frame.
+                        val hasDay = box.width >= RoomForDay
+                        Figures(digits, box.width * if (hasDay) 0.34f else 0.38f)
+                        if (hasDay) LoftText(shortDay(), type.label)
                     }
                     TileSize.Wide -> Row(
                         Modifier.fillMaxSize().padding(horizontal = Space.x3), Arrangement.SpaceBetween, Alignment.CenterVertically,
@@ -90,7 +94,6 @@ class ClockWidget(private val status: DeviceStatus, private val openOptions: (Ti
                     }
                 }
             }
-            BatteryBand(Modifier.align(Alignment.BottomStart))
         }
     }
 
@@ -122,26 +125,6 @@ class ClockWidget(private val status: DeviceStatus, private val openOptions: (Ti
         LocalDate.now().format(DateTimeFormatter.ofPattern("EEE d", locale))
     }
 
-    @Composable
-    private fun BatteryBand(modifier: Modifier) {
-        val colors = Loft.colors
-        val level = status.batteryPercent.coerceIn(0, 100)
-        val fill = when {
-            status.isCharging -> colors.success
-            level <= 10 -> colors.danger
-            level <= 20 -> colors.warning
-            else -> Color.White
-        }
-        val track = Color.White.copy(alpha = 0.34f)
-        Box(
-            modifier.fillMaxWidth().height(Band).drawBehind {
-                drawRect(track, alpha = 0.5f)
-                drawRect(fill, size = androidx.compose.ui.geometry.Size(size.width * level / 100f, size.height))
-            },
-        )
-    }
-
-    private companion object {
-        val Band = Size.dot
-    }
 }
+
+private val RoomForDay = 72.dp

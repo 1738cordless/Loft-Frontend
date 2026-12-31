@@ -65,7 +65,7 @@ internal fun firstStep(isSetUp: Boolean, state: GameLibraryState): SetupPhase? =
 }
 
 /** Where the platform being read ends on a bar from 0 to 1. */
-internal fun ScanProgress.reach(): Float? = share?.let { ((systemsDone + 1f) / systemsTotal).coerceAtMost(1f) }
+internal fun ScanProgress.reach(): Float? = share?.let { if (systemsTotal == 0) it else (part + ((systemsDone + 1f) / systemsTotal).coerceAtMost(1f)) / parts }
 
 internal class LibrarySetup(
     private val app: AppContainer,
@@ -124,7 +124,7 @@ internal class LibrarySetup(
                     phase = open?.takeIf { scan == null } ?: phaseFor(library),
                     scan = scan?.let { now -> ScanView(
                         now.share, now.reach(), now.games, now.systemId?.let { id -> places[id]?.let { place -> defs[place].name } },
-                        arrived.mapNotNull { id -> found(id, 0) }, now.systemsTotal,
+                        arrived.mapNotNull { id -> found(id, 0) }, now.systemsBefore + now.systemsTotal,
                     ) },
                     systems = systems,
                     issues = issues,

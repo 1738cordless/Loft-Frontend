@@ -23,13 +23,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
@@ -37,7 +34,12 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.coerceAtMost
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
+import dev.cordless.loft.core.settings.CursorKind
+import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Size
@@ -82,6 +84,7 @@ private class Cursor {
     private var ring = Color.Unspecified to Color.Unspecified
     private var wantedRing = ring
     var glow = 0f
+    var kind = CursorKind.Ring
     private var alpha = 0f
     private var angle = 0f
 
@@ -159,22 +162,8 @@ private class Cursor {
         val stroke = Size.focusStroke.toPx()
         val gap = stroke / 2 - Size.focusBite.toPx()
         val rect = motion.rectFor(target).inflate(gap)
-        val corner = CornerRadius((motion.radiusFor(radius * scale) + gap).coerceAtMost(rect.minDimension / 2))
-        val brush = sweep(rect)
-        val outer = rect.inflate(stroke / 2)
-        with(SoftShadow) {
-            // A little of its own light falls on what is around it, never on the thing it holds.
-            val light = lerp(ring.first, ring.second, 0.5f)
-            softShadow(outer, corner.x + stroke / 2, GLOW.toPx(), light, alpha * glow, hollow = true)
-        }
-        drawRoundRect(brush, rect.topLeft, rect.size, corner, alpha, Stroke(stroke))
-        // The same thin light on its upper side that every piece has.
-        val line = Size.hairline.toPx()
-        val lit = outer.deflate(line / 2)
-        drawRoundRect(
-            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0f)), lit.top, lit.top + lit.height * 0.3f),
-            lit.topLeft, lit.size, CornerRadius(corner.x + stroke / 2 - line / 2), alpha, Stroke(line),
-        )
+        val corner = motion.radiusFor(radius * scale) + gap
+        cursorShape(kind, rect, corner, stroke, sweep(rect), lerp(ring.first, ring.second, 0.5f), alpha, glow, GLOW.toPx())
     }
 
     private fun sweep(rect: Rect): ShaderBrush {
@@ -206,10 +195,12 @@ fun CursorHost(modifier: Modifier = Modifier, content: @Composable BoxScope.() -
     val cursor = remember { Cursor() }
     val reduced = Loft.reduceMotion
     val padInUse = LocalPadInUse.current
+    val kind = Loft.recipe.cursor
     val glow = if (Loft.colors.isLight) 0.5f else 0.75f
     SideEffect {
         cursor.reduced = reduced
         cursor.glow = glow
+        cursor.kind = kind
     }
     LaunchedEffect(padInUse) { cursor.wanted = padInUse }
     LaunchedEffect(cursor) {

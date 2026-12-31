@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
@@ -71,13 +73,13 @@ class HomeMenus(
                         "open", verb, tile?.let { widgets.of(it).verbAbout(it) } ?: text(R.string.home_add_about),
                         if (tile == null) R.drawable.ic_plus else R.drawable.ic_external, isFeature = true,
                         hue = tile?.let { widgets.of(it).tint(it) } ?: BoxHues.Play,
-                        art = tile?.let { { PictureInBox { size -> widgets.of(it).Art(it, size) } } },
+                        art = tile?.let { { widgets.of(it).BoxArt(it) } },
                     ) { closing { if (tile == null) openPicker() else widgets.of(tile).open(tile) } },
                 )
             }
             add(
                 RowItem.Action(
-                    "customize", text(R.string.hint_customize), text(R.string.home_customize_about), R.drawable.ic_palette, hue = BoxHues.Look,
+                    "customize", text(R.string.hint_customize), text(R.string.home_customize_about), R.drawable.ic_rename, hue = BoxHues.Look,
                 ) {
                     app.session.openMenu(details(onClosed = app.session::openStartMenu) ?: return@Action PadResult.Edge)
                     PadResult.Opened
@@ -115,6 +117,7 @@ class HomeMenus(
                 val now = state.layout.tile(tile.id) ?: tile
                 TilePoster(widget, now, state.sizeOf(now), showsTile = row == "size")
             },
+            fillsStage = true,
         )
     }
 

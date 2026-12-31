@@ -11,6 +11,7 @@ import android.net.NetworkRequest
 import android.os.BatteryManager
 import android.text.format.DateFormat
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.time.LocalDateTime
@@ -27,7 +28,8 @@ class DeviceStatus(private val context: Context) {
         private set
     var isCharging by mutableStateOf(false)
         private set
-    var onWifi by mutableStateOf(false)
+    /** From 0 without Wi-Fi to 3 with a strong signal. */
+    var wifiSignal by mutableIntStateOf(0)
         private set
 
     init {
@@ -53,8 +55,13 @@ class DeviceStatus(private val context: Context) {
         context.getSystemService(ConnectivityManager::class.java).registerNetworkCallback(
             NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(),
             object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: Network) { onWifi = true }
-                override fun onLost(network: Network) { onWifi = false }
+                override fun onAvailable(network: Network) { if (wifiSignal == 0) wifiSignal = 3 }
+
+                override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+                    wifiSignal = signalOf(networkCapabilities.signalStrength)
+                }
+
+                override fun onLost(network: Network) { wifiSignal = 0 }
             },
         )
     }
@@ -81,4 +88,11 @@ class DeviceStatus(private val context: Context) {
         val pattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEdMMM")
         return LocalDateTime.now().format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))
     }
+}
+
+/** How many parts of the Wi-Fi icon are lit for a signal in dBm. A device that does not tell gets all of them. */
+internal fun signalOf(dbm: Int): Int = when {
+    dbm == NetworkCapabilities.SIGNAL_STRENGTH_UNSPECIFIED || dbm >= -62 -> 3
+    dbm >= -74 -> 2
+    else -> 1
 }

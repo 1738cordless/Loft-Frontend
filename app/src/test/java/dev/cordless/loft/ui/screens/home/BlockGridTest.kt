@@ -22,4 +22,11 @@ class BlockGridTest {
         assertEquals(0, pageStep(from = 7, count = 40, columns = 5, rows = 3, by = -1))
         assertNull(pageStep(from = 0, count = 0, columns = 5, rows = 3, by = 1))
     }
+
+    @Test
+    fun `a low tray gets more and smaller blocks, a tall one keeps them`() {
+        assertEquals(8, columnsFor(8, width = 1000, gap = 12, aspect = 1f, room = 400))
+        assertEquals(10, columnsFor(8, width = 1000, gap = 12, aspect = 1f, room = 90))
+        assertEquals("never tiny", 8, columnsFor(8, width = 1000, gap = 12, aspect = 1f, room = 20))
+    }
 }

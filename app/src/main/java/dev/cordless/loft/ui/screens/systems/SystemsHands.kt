@@ -5,10 +5,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
@@ -26,6 +30,9 @@ import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.onTap
 import dev.cordless.loft.ui.components.puffyPanel
+import dev.cordless.loft.ui.components.title
+import dev.cordless.loft.ui.screens.home.widgets.CornerMark
+import dev.cordless.loft.ui.screens.home.widgets.StageName
 import dev.cordless.loft.ui.shell.LocalHandsActive
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
@@ -115,7 +122,11 @@ private fun Levels(state: LibraryState, actions: LibraryActions, active: Boolean
                 val id = shownId ?: openId
                 val look = state.prefs.of(id).look
                 val here = active && state.level == Level.Games && id == openId
-                if (view == LibraryView.Cross) {
+                if (state.isFilteredEmpty(id)) {
+                    CompositionLocalProvider(LocalHandsActive provides here) {
+                        NoneToShow(state.prefs.of(id).show, Modifier.fillMaxSize()) { actions.press(PadAction.Open) }
+                    }
+                } else if (view == LibraryView.Cross) {
                     Box(Modifier.padding(covered.padding)) { CrossView(state, actions, here) }
                 } else {
                     val aspect = rememberShelfAspect(state.entry(id)?.system?.coverAspect ?: 1f, state.games(id))
@@ -145,6 +156,8 @@ internal fun systemItems(
         onHold = { actions.holdSystem(systems[it].system.id) },
         onColumns = onColumns,
         hueOf = { state.hueOf(systems[it].system.id) },
+        rimOf = { cardRim(systems[it].system, state.dressOf(systems[it].system)) },
+        spotlight = true,
     ) { index, size ->
         val system = systems[index].system
         SystemCover(system, state.dressOf(system), size)
@@ -182,7 +195,9 @@ internal fun gameItems(
         val game = games[index]
         val platform = platformOf(index)
         GameCover(game, platform?.shortName.orEmpty(), hueOf(index), size, mark = platform?.let { state.dressOf(it).mark } ?: SystemMark.Controller)
-        if (state.isFavourite(game)) FavouriteBadge()
+        val marks = state.marksOf(game)
+        if (marks.isNotEmpty()) marks.words(LocalContext.current)?.let { VersionPlate(it, if (state.isFavourite(game)) size.width - Size.iconMd else size.width) }
+        if (state.carried == game.id) CornerMark(R.drawable.ic_move, Alignment.TopEnd, size = Size.iconMd) else if (state.isFavourite(game)) FavouriteBadge()
     }
 }
 
@@ -190,18 +205,32 @@ internal fun gameItems(
 @Composable
 private fun BoxScope.PlaceBadge(state: LibraryState) {
     val mark = state.badge
+    val around = state.badgeAround
     var last by remember { mutableStateOf("") }
+    var lastAround by remember { mutableStateOf<Pair<String?, String?>?>(null) }
     val shown by animateFloatAsState(if (mark != null) 1f else 0f, Motion.fast(), label = "badge")
     LaunchedEffect(mark, state.gameIndex(state.openSystemId), state.systemIndex) {
         if (mark == null) return@LaunchedEffect
         last = mark
+        lastAround = around
         // Letting go sends no event, so the badge leaves once focus has rested for a moment.
-        delay(Motion.SLOW.toLong())
+        delay((if (around != null) Motion.SLOW * 2 else Motion.SLOW).toLong())
         state.hideBadge()
     }
     if (shown == 0f && mark == null) return
-    Box(
-        Modifier.align(Alignment.Center).graphicsLayer { alpha = shown }.size(BadgeSize).puffyPanel(Radius.lg),
-        Alignment.Center,
-    ) { LoftText(mark ?: last, Loft.type.display) }
+    val sides = if (mark != null) around else lastAround
+    Row(
+        Modifier.align(Alignment.Center).graphicsLayer { alpha = shown }.height(BadgeSize).puffyPanel(Radius.lg),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (sides != null) Aside(sides.first)
+        Box(Modifier.size(BadgeSize), Alignment.Center) { StageName(mark ?: last, BadgeSize, largest = 60, lines = 1) }
+        if (sides != null) Aside(sides.second)
+    }
+}
+
+/** The letter one more press leads to. */
+@Composable
+private fun Aside(letter: String?) = Box(Modifier.size(Size.touch, BadgeSize), Alignment.Center) {
+    letter?.let { LoftText(it, Loft.type.title, color = Loft.colors.textMuted) }
 }

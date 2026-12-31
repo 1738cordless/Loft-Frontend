@@ -1,0 +1,62 @@
+package dev.cordless.loft.core.settings
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.random.Random
+
+class ThemeCodeTest {
+    private val random = Random(4)
+    private fun <T> any(all: List<T>) = all[random.nextInt(all.size)]
+
+    private fun anything() = ThemeRecipe(
+        "own-x", "Mine", random.nextBoolean(), random.nextInt(360), random.nextInt(360), random.nextInt(11), random.nextInt(360), random.nextInt(11),
+        any(GroundFill.entries), any(GroundPattern.entries), any(PatternSize.entries), random.nextBoolean(), "a.webp", null, random.nextInt(11),
+        any(SurfaceKind.entries), any(CornerKind.entries), any(FrameKind.entries), any(CursorKind.entries), random.nextInt(5), any(IconKind.entries),
+        any(CardKind.entries), any(SceneKind.entries), any(ShelfKind.entries), any(MarqueePlace.entries), any(MarqueeSize.entries), random.nextInt(11),
+        random.nextBoolean(), any(BarKind.entries), any(DockKind.entries), random.nextBoolean(), random.nextBoolean(),
+    )
+
+    @Test fun `every theme comes back from its code without its name and pictures`() = repeat(500) {
+        val theme = anything()
+        assertEquals(theme.copy(id = "", name = "", topPicture = null), ThemeCode.read(ThemeCode.of(theme)))
+    }
+
+    @Test fun `a code is short enough to type`() {
+        val code = ThemeCode.of(KuroRecipe)
+        assertTrue(code, code.length <= 36 && code.matches(Regex("([2-9A-HJ-NP-Z]{5}-)+[2-9A-HJ-NP-Z]{1,5}")))
+    }
+
+    @Test fun `how a code is written makes no difference`() {
+        val code = ThemeCode.of(anything())
+        assertEquals(ThemeCode.read(code), ThemeCode.read("  " + code.lowercase().replace("-", " ") + "\n"))
+    }
+
+    @Test fun `one wrong letter or two swapped ones are noticed`() = repeat(60) {
+        val code = ThemeCode.of(anything()).replace("-", "")
+        val at = random.nextInt(code.length)
+        val other = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ".first { it != code[at] }
+        assertNull(ThemeCode.read(code.replaceRange(at, at + 1, other.toString())))
+        val i = random.nextInt(code.length - 1)
+        if (code[i] != code[i + 1]) assertNull(ThemeCode.read(code.replaceRange(i, i + 2, "${code[i + 1]}${code[i]}")))
+    }
+
+    @Test fun `anything else is not a code`() {
+        for (text in listOf("", "-", "LOFT", "hello there", "0000000000", "2".repeat(25), ThemeCode.of(ShiroRecipe).dropLast(3))) assertNull(text, ThemeCode.read(text))
+    }
+
+    /** People keep and share codes, so what one means may never change. */
+    @Test fun `a code from this version keeps its meaning`() {
+        val theme = ThemeRecipe(
+            "", dark = true, near = 12, far = 340, vivid = 7, tintHue = 200, tint = 3, fill = GroundFill.Fade, pattern = GroundPattern.Pads,
+            surface = SurfaceKind.Glass, cursor = CursorKind.Glow, shelf = ShelfKind.Turn, scene = SceneKind.Disc, dock = DockKind.Marks,
+        )
+        assertEquals(PINNED, ThemeCode.of(theme))
+        assertEquals(theme, ThemeCode.read(PINNED))
+    }
+
+    private companion object {
+        const val PINNED = "52TCK-V657A-L6BF2-3A4N9-UV"
+    }
+}

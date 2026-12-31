@@ -16,7 +16,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.coerceIn
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
@@ -37,6 +39,7 @@ import dev.cordless.loft.core.launch.LaunchScreen
 import dev.cordless.loft.core.launch.decideAppLaunch
 import dev.cordless.loft.core.settings.JsonStore
 import dev.cordless.loft.data.catalog.Game
+import dev.cordless.loft.data.catalog.SystemEntry
 import dev.cordless.loft.ui.components.CursorFollows
 import dev.cordless.loft.ui.components.Hint
 import dev.cordless.loft.ui.components.MenuSpec
@@ -44,9 +47,11 @@ import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.arrive
+import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.leave
 import dev.cordless.loft.ui.components.takeTurns
 import dev.cordless.loft.ui.components.text
+import dev.cordless.loft.ui.components.title
 import dev.cordless.loft.ui.screens.home.picker.PickerActions
 import dev.cordless.loft.ui.screens.home.picker.PickerSection
 import dev.cordless.loft.ui.screens.home.picker.PickerState
@@ -56,8 +61,10 @@ import dev.cordless.loft.ui.screens.home.shelves.HomeLayout
 import dev.cordless.loft.ui.screens.home.shelves.HomeState
 import dev.cordless.loft.ui.screens.home.shelves.ShelfActions
 import dev.cordless.loft.ui.screens.home.shelves.ShelfName
+import dev.cordless.loft.ui.screens.home.shelves.ShelfPin
 import dev.cordless.loft.ui.screens.home.shelves.ShelvesView
 import dev.cordless.loft.ui.screens.home.shelves.Tile
+import dev.cordless.loft.ui.screens.home.shelves.newId
 import dev.cordless.loft.ui.screens.home.shelves.repaired
 import dev.cordless.loft.ui.screens.home.shelves.withNewTile
 import dev.cordless.loft.ui.screens.home.shelves.withTile
@@ -75,11 +82,14 @@ import dev.cordless.loft.ui.screens.home.widgets.PictureWidget
 import dev.cordless.loft.ui.screens.home.widgets.PlaytimeWidget
 import dev.cordless.loft.ui.screens.home.widgets.RecentWidget
 import dev.cordless.loft.ui.screens.home.widgets.ShelfActivity
+import dev.cordless.loft.ui.screens.home.widgets.ShelfWidget
 import dev.cordless.loft.ui.screens.home.widgets.SystemsWidget
 import dev.cordless.loft.ui.screens.home.widgets.choosePlaying
 import dev.cordless.loft.ui.screens.home.widgets.firstLayout
 import dev.cordless.loft.ui.screens.home.widgets.lookOf
 import dev.cordless.loft.ui.screens.home.widgets.screenRow
+import dev.cordless.loft.ui.screens.systems.step
+import dev.cordless.loft.ui.screens.systems.versionWords
 import dev.cordless.loft.ui.shell.LoftScreen
 import dev.cordless.loft.ui.shell.Nameplate
 import dev.cordless.loft.ui.shell.Place
@@ -119,11 +129,12 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
                 RecentWidget(activity),
                 PlaytimeWidget(activity),
                 ClockWidget(app.status) { menus.open() },
-                SystemsWidget(activity.systems),
+                SystemsWidget(activity),
                 PictureWidget(pictures, ::choosePicture),
                 AddedWidget(activity),
             ),
             gameWidget = GameWidget(app, moment),
+            shelfWidget = ShelfWidget(app),
             appWidget = AppWidget(app, apps, moment, ::launch) { tile, screen ->
                 state.change { it.withTile(tile.id) { old -> old.copy(opensOn = screen) } }
             },
@@ -133,7 +144,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
     private val state = HomeState(widgets::sizesOf) { layout -> store.update { layout.copy(grid = it.grid) } }
     private val grid = HomeGrid { next -> store.update { it.copy(grid = next) } }
     private val gridMenus = GridMenus(app, grid, widgets, ::openPicker)
-    private val picker = PickerState(widgets.gallery, { app.library.snapshot.value?.entries.orEmpty() }) { apps.all }
+    private val picker = PickerState(widgets.gallery, { app.library.snapshot.value?.entries.orEmpty() }, { app.library.groups.value }) { apps.all }
     private val menus = HomeMenus(app, state, widgets, ::openPicker)
 
     /** Where the focused tile and the hands are, so the "Add" screen can grow out of the tile. */
@@ -154,6 +165,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
     private var subject by mutableStateOf<Subject?>(null)
 
     init {
+        app.extras.pinShelf = { id -> if (state.isLoaded) pins.pinShelf(id) else PadResult.Quiet }
         // Posted, because this screen may be created in the middle of drawing the first frame.
         app.main.launch(Dispatchers.Main) {
             store.awaitLoaded()
@@ -179,23 +191,26 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         !state.isLoaded -> null
         picker.isOpen && picker.section == PickerSection.Apps -> picker.focusedApp?.let(Subject::NewApp) ?: Subject.NoApps
         picker.isOpen && picker.section == PickerSection.Games -> picker.focusedGame?.let(::newGame)
+        picker.isOpen && picker.section == PickerSection.Shelves -> picker.focusedShelf?.let { Subject.OnShelf(newShelf(it, "new ${it.system.id}")) }
         picker.isOpen -> picker.focusedWidget?.let(Subject::NewWidget)
         grid.enabled -> grid.focused?.let(Subject::OnShelf) ?: Subject.EmptySpace
         else -> state.focusedTile?.let(Subject::OnShelf)
             ?: state.focusedShelf?.let { Subject.AddTo(it.id, it.name.label) }
     }
 
-    /** Two files can carry the same title. Then the name of the file tells them apart. */
+    private fun newShelf(entry: SystemEntry, id: String = newId()) = widgets.newTile(ShelfPin(entry.system.id, entry.system.name), id)
+
+    /** Two files can carry the same title. Then what differs tells them apart, or else the name of the file. */
     private fun newGame(game: Game): Subject {
         val list = picker.games(picker.tab)
         val at = picker.focus
         val isTwin = list.getOrNull(at - 1)?.title == game.title || list.getOrNull(at + 1)?.title == game.title
-        val file = if (isTwin) app.library.index.value?.game(game.id)?.file?.name else null
+        val file = app.library.versionWords(game.id, app.context) ?: if (isTwin) app.library.index.value?.game(game.id)?.file?.name else null
         return Subject.NewGame(game, app.library.lookOf(game.systemId), file)
     }
 
     // Reserve room for three touchable rows even when the poster shares this panel.
-    override val singleStageShare get() = if (grid.enabled) 0.375f else super.singleStageShare
+    override val singleStageShare get() = if (grid.enabled) 0.36f else super.singleStageShare
 
     override val nameplate: Nameplate?
         get() = when (val now = subject) {
@@ -266,7 +281,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
     private fun pickerHints(): List<Hint> = buildList {
         add(Hint(PadButton.B, text(if (grid.enabled) R.string.home_cancel else R.string.hint_done)) { press(PadAction.Back) })
         if (picker.count > 0 && !picker.onTabs) {
-            val isAdded = picker.focusedApp?.let(::isOnShelf) == true || picker.focusedGame?.let(::isOnGrid) == true
+            val isAdded = picker.focusedApp?.let(::isOnShelf) == true || picker.focusedGame?.let(::isOnGrid) == true || picker.focusedShelf?.let(::isShelfAdded) == true
             if (grid.enabled) {
                 add(Hint(PadButton.A, text(if (isAdded) R.string.home_grid_here else R.string.home_add)) { press(PadAction.Open) })
                 return@buildList
@@ -403,8 +418,8 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
 
     override fun subjectRows(): List<RowItem> = when {
         editing -> emptyList()
-        grid.enabled -> gridMenus.rows()
-        else -> menus.subjectRows() + gridMenus.layoutRow()
+        grid.enabled -> gridMenus.rows() + app.extras.surpriseRow() + app.extras.playTimeRow()
+        else -> menus.subjectRows() + gridMenus.layoutRow() + app.extras.surpriseRow() + app.extras.playTimeRow()
     }
 
     override fun details(): MenuSpec? = when {
@@ -450,17 +465,16 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
                 if (pinned == PadResult.Selected) picker.close()
                 return pinned
             }
-            val choice = app ?: return PadResult.Edge
-            grid.pin(widgets.newTile(choice.ref))
+            grid.pin(app?.let { widgets.newTile(it.ref) } ?: picker.focusedShelf?.let(::newShelf) ?: return PadResult.Edge)
             picker.close()
             return PadResult.Selected
         }
-        app?.let(::tileFor)?.let { there ->
+        (app?.let(::tileFor) ?: picker.focusedShelf?.let(::tileFor))?.let { there ->
             state.focusOn(shelfId, there.id)
             picker.close()
             return PadResult.Selected
         }
-        val tile = app?.let { widgets.newTile(it.ref) } ?: picker.focusedWidget?.let(widgets::newTile) ?: return PadResult.Edge
+        val tile = app?.let { widgets.newTile(it.ref) } ?: picker.focusedShelf?.let(::newShelf) ?: picker.focusedWidget?.let(widgets::newTile) ?: return PadResult.Edge
         draft = tile
         this.app.session.openMenu(addPage(tile))
         return PadResult.Opened
@@ -480,7 +494,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
             SheetFace(
                 widget.name(first), text(shelfName.label), widget.tint(first),
                 art = { size -> widget.Art(first, size) },
-                poster = { TilePoster(widget, now(), now().size, showsTile = true) },
+                poster = { TilePoster(widget, now(), now().size, showsTile = true) }, fillsStage = true,
             )
         }) {
             buildList {
@@ -531,6 +545,11 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         state.layout.shelves.firstOrNull { it.id == picker.shelfId }?.tiles?.firstOrNull { it.app?.isSameApp(choice.ref) == true }
 
     private fun isOnShelf(choice: InstalledApp) = if (grid.enabled) grid.contains(choice.ref) else tileFor(choice) != null
+
+    private fun tileFor(entry: SystemEntry): Tile? =
+        state.layout.shelves.firstOrNull { it.id == picker.shelfId }?.tiles?.firstOrNull { it.shelf?.id == entry.system.id }
+
+    private fun isShelfAdded(entry: SystemEntry) = if (grid.enabled) grid.containsShelf(entry.system.id) else tileFor(entry) != null
 
     private fun isOnGrid(game: Game) = grid.containsGame(game.id)
 
@@ -628,6 +647,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         onFocusPlaced = { focusedCoords = it },
         playing = ::playingAmong,
         hue = { widgets.of(it).tint(it) },
+        isPlain = { widgets.of(it).isPlain(it) },
         content = { tile, box, live -> widgets.of(tile).Content(tile, box, live) },
     )
 
@@ -639,6 +659,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         },
         isAdded = ::isOnShelf,
         isGameAdded = ::isOnGrid,
+        isShelfAdded = ::isShelfAdded,
         lookOf = { app.library.lookOf(it) },
         nameOf = { id -> app.library.systems.firstOrNull { it.id == id }?.shortName ?: id },
     )

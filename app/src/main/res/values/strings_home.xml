@@ -15,7 +15,7 @@
     <!-- Shelves -->
     <string name="home_shelf_right_now">Right now</string>
     <string name="home_shelf_my_apps">My apps</string>
-    <string name="home_shelf_favourites">Favourites</string>
+    <string name="home_shelf_favourites">Favorites</string>
     <string name="home_shelf_quick_picks">Quick picks</string>
     <string name="home_shelf_tonight">Tonight</string>
     <string name="home_shelf_widgets">Widgets</string>

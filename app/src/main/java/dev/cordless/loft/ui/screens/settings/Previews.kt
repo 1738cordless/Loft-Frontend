@@ -5,11 +5,12 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,14 +19,16 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size as DrawSize
@@ -33,70 +36,57 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.core.settings.HapticLevel
-import dev.cordless.loft.core.settings.ThemeChoice
-import dev.cordless.loft.ui.components.Lift
-import dev.cordless.loft.ui.components.LoftIcon
+import dev.cordless.loft.ui.components.ConsoleScene
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.SmallCard
 import dev.cordless.loft.ui.components.UiText
+import dev.cordless.loft.ui.components.consoleOf
 import dev.cordless.loft.ui.components.get
-import dev.cordless.loft.ui.components.puffy
-import dev.cordless.loft.ui.components.softLift
+import dev.cordless.loft.ui.screens.home.label
+import dev.cordless.loft.ui.screens.home.widgets.MarkTile
 import dev.cordless.loft.ui.screens.home.widgets.StageName
-import dev.cordless.loft.ui.theme.AllThemes
+import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
-import dev.cordless.loft.ui.theme.SystemHues
 
-/** Shiro and Kuro side by side, each drawn in its own colours. The outline sits on the one in use. */
+private const val TILES = 3
+private val WidestCard = 128.dp
+
+/** The clock of the idle screen in front of a console, with its lower screen nearly dark. It dims when it is off. */
 @Composable
-fun ThemesPreview(chosen: ThemeChoice, height: Dp) = Row(
-    Modifier.widthIn(max = 304.dp), Arrangement.spacedBy(Space.x4), Alignment.CenterVertically,
-) {
-    // A low stage keeps one line of tiles, so the cards never outgrow it.
-    val isLow = height < 176.dp
-    val card = if (isLow) Modifier.height(height - Space.x2).aspectRatio(1.4f, matchHeightConstraintsFirst = true) else Modifier.weight(1f).aspectRatio(0.8f)
-    AllThemes.forEach { theme ->
-        val colors = theme.colors
-        val ring = Loft.colors.focusRing
-        val shown by animateFloatAsState(if (theme.id == chosen) 1f else 0f, Motion.fast(), label = "chosen theme")
-        Column(
-            card.softLift(Radius.lg, Lift.Float).drawBehind {
-                val corner = Radius.lg.toPx()
-                val stroke = Size.focusStroke.toPx()
-                val away = stroke / 2 - Size.focusBite.toPx()
-                drawRoundRect(Brush.verticalGradient(listOf(colors.trayTop, colors.trayLow)), cornerRadius = CornerRadius(corner))
-                drawRoundRect(
-                    ring, Offset(-away, -away), DrawSize(size.width + away * 2, size.height + away * 2),
-                    CornerRadius(corner + away), Stroke(stroke), shown,
-                )
-            }.padding(if (isLow) Space.x2 else Space.x3),
-            Arrangement.SpaceBetween,
-        ) {
-            repeat(if (isLow) 1 else 2) { line ->
-                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Space.x2)) {
-                    repeat(2) { Box(Modifier.weight(1f).aspectRatio(1f).puffy(SystemHues[THEME_HUES[line * 2 + it]], colors, Radius.sm)) }
-                }
+fun RestPreview(minutes: Int, time: String) {
+    val there by animateFloatAsState(if (minutes > 0) 1f else Motion.DISABLED_ALPHA, Motion.base(), label = "idle screen")
+    BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { alpha = there }, Alignment.Center) {
+        val high = minOf(maxHeight, maxWidth * 0.5f)
+        val shape = RoundedCornerShape(Radius.md)
+        val glass = Modifier.clip(shape).background(Color(0xFF23252E)).padding(3.dp).clip(RoundedCornerShape(Radius.md - 3.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.x4), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(high * 1.5f, high * 0.84f).then(glass)) {
+                CompositionLocalProvider(LocalSingleScreen provides false) { ConsoleScene(Loft.colors.accent, consoleOf("switch2"), R.drawable.ic_controller) }
+                val figures = with(LocalDensity.current) { (high * 0.24f).toSp() }
+                LoftText(time, Loft.type.display.copy(fontSize = figures, lineHeight = figures), Modifier.align(Alignment.CenterStart).padding(start = high * 0.09f))
             }
-            LoftText(stringResource(if (theme.id == ThemeChoice.Shiro) R.string.settings_theme_shiro else R.string.settings_theme_kuro), Loft.type.label, color = colors.textPrimary)
+            Box(Modifier.size(high * 0.96f, high * 0.84f).then(glass).background(Color.Black), Alignment.Center) {
+                Box(Modifier.size(high * 0.4f, high * 0.045f).background(Color.White.copy(alpha = 0.5f), RoundedCornerShape(50)))
+            }
         }
     }
 }
 
-private val THEME_HUES = listOf(0, 4, 2, 3)
-
-private const val TILES = 3
-
-/** Three tiles and the focus outline. Each change of the setting sends the outline across in the new way. */
+/** Three cards and the focus outline. Each change of the setting sends the outline across in the new way. */
 @Composable
 fun MotionPreview(reduced: Boolean) {
     val colors = Loft.colors
@@ -113,34 +103,22 @@ fun MotionPreview(reduced: Boolean) {
             fade.animateTo(1f, Motion.focus(reduced = true))
         }
     }
-    Canvas(Modifier.widthIn(max = 304.dp).fillMaxSize()) {
-        val gap = Space.x4.toPx()
-        val edge = Space.x2.toPx()
-        val tile = minOf((size.width - gap * (TILES - 1) - edge * 2) / TILES, size.height - edge * 2)
-        val left = (size.width - tile * TILES - gap * (TILES - 1)) / 2
-        val top = (size.height - tile) / 2
-        val corner = Radius.md.toPx()
-        fun leftOf(index: Float) = left + index * (tile + gap)
-        val rim = Size.frame.toPx()
-        repeat(TILES) {
-            val at = Offset(leftOf(it.toFloat()), top)
-            drawRoundRect(Color.White, at, DrawSize(tile, tile), CornerRadius(corner))
-            drawRoundRect(
-                SystemHues[(it * 3 + 1) % SystemHues.size], at + Offset(rim, rim), DrawSize(tile - rim * 2, tile - rim * 2), CornerRadius(corner - rim),
+    BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
+        val gap = Space.x6
+        val side = minOf((maxWidth - gap * (TILES - 1)) / TILES, minOf(maxHeight - Space.x4, WidestCard))
+        val recipe = Loft.recipe
+        Row(horizontalArrangement = Arrangement.spacedBy(gap)) { for (id in listOf("snes", "switch2", "n64")) SmallCard(id, recipe, side, isHeld = false) }
+        Canvas(Modifier.size(side * TILES + gap * (TILES - 1), side)) {
+            val corner = side.toPx() * 0.2f * recipe.corners.scale
+            val stroke = Size.focusStroke.toPx()
+            fun outline(index: Float, alpha: Float) = drawRoundRect(
+                Brush.linearGradient(listOf(colors.outlineNear, colors.outlineFar)),
+                Offset(index * (side + gap).toPx() - stroke / 2, -stroke / 2), DrawSize(side.toPx() + stroke, side.toPx() + stroke),
+                CornerRadius(corner + stroke / 2), alpha.coerceIn(0f, 1f), Stroke(stroke),
             )
+            if (reduced) outline(first, 1f - fade.value)
+            outline(place.value, if (reduced) fade.value else 1f)
         }
-        val stroke = Size.focusStroke.toPx()
-        val away = stroke / 2 - Size.focusBite.toPx()
-        fun outline(index: Float, alpha: Float) = drawRoundRect(
-            colors.focusRing,
-            Offset(leftOf(index) - away, top - away),
-            DrawSize(tile + away * 2, tile + away * 2),
-            CornerRadius(corner + away),
-            Stroke(stroke),
-            alpha.coerceIn(0f, 1f),
-        )
-        if (reduced) outline(first, 1f - fade.value)
-        outline(place.value, if (reduced) fade.value else 1f)
     }
 }
 
@@ -155,18 +133,19 @@ fun LevelPreview(volume: Int, on: Boolean) {
     Canvas(Modifier.widthIn(max = 304.dp).heightIn(max = 192.dp).fillMaxSize()) {
         val gap = Space.x3.toPx()
         val width = (size.width - gap * (BARS - 1)) / BARS
+        val full = Brush.linearGradient(listOf(colors.solidNear, colors.solidFar), Offset(0f, size.height), Offset(size.width, 0f))
         repeat(BARS) { i ->
             val height = size.height * (0.2f + 0.8f * i / (BARS - 1))
-            drawRoundRect(
-                lerp(colors.line, colors.focusRing, (level - i).coerceIn(0f, 1f)),
-                Offset(i * (width + gap), size.height - height), DrawSize(width, height), CornerRadius(width / 2),
-                alpha = strength,
-            )
+            val at = Offset(i * (width + gap), size.height - height)
+            val bar = DrawSize(width, height)
+            drawRoundRect(colors.line, at, bar, CornerRadius(width / 2), alpha = strength)
+            drawRoundRect(full, at, bar, CornerRadius(width / 2), alpha = strength * (level - i).coerceIn(0f, 1f))
         }
     }
 }
 
 private const val RINGS = 3
+private val PulseMark = 88.dp
 
 /** The handheld with one ring for Light and three for Full. A buzz sends a ring outwards. */
 @Composable
@@ -192,12 +171,12 @@ fun PulsePreview(level: HapticLevel, canVibrate: Boolean, pulse: Pulse) {
     Box(Modifier.fillMaxSize(), Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val outer = size.minDimension / 2 - Size.focusStroke.toPx()
-            val inner = Size.iconLg.toPx() * 0.75f
+            val inner = PulseMark.toPx() * 0.72f
             val step = ((outer - inner) / RINGS).coerceAtLeast(Space.x1.toPx())
-            val line = Size.hairline.toPx() * 1.5f
+            val line = Size.focusStroke.toPx() * 0.7f
             repeat(RINGS) { i ->
-                val color = lerp(colors.line, colors.focusRing, (lit - i).coerceIn(0f, 1f))
-                drawCircle(color, inner + step * i, style = Stroke(line))
+                val there = (lit - i).coerceIn(0f, 1f)
+                drawCircle(lerp(colors.line, colors.focusRing, there), inner + step * i, style = Stroke(line), alpha = 1f - 0.24f * i * there)
             }
             val t = wave.value
             if (t < 1f) {
@@ -208,9 +187,9 @@ fun PulsePreview(level: HapticLevel, canVibrate: Boolean, pulse: Pulse) {
                 )
             }
         }
-        LoftIcon(
-            R.drawable.ic_handheld, size = Size.iconLg,
-            tint = if (canVibrate && level != HapticLevel.Off) colors.textPrimary else colors.textMuted,
+        MarkTile(
+            R.drawable.ic_handheld, Loft.colors.accent, PulseMark,
+            Modifier.graphicsLayer { alpha = if (canVibrate && level != HapticLevel.Off) 1f else Motion.DISABLED_ALPHA },
         )
     }
 }

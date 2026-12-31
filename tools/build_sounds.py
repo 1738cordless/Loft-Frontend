@@ -43,6 +43,12 @@ def felt(length, *notes):
     return mix
 
 
+def knock(pitch):
+    """Wood on wood: a short dull bar with its octave below, and a felt hammer for the body."""
+    wood = bars(0.320, (0, pitch, 0.034, 0.16, 1.0), (0, pitch / 2, 0.050, 0.05, 0.9))
+    return wood + felt(0.320, (0, pitch / 2, 0.070, 0.55))
+
+
 # The level is what each may take beside the six, which all sit at -18 dBFS.
 CUES = {
     # A wall: lower and duller than a move.
@@ -57,6 +63,9 @@ CUES = {
     # Something is lifted off the shelf, and set down.
     "edit_on": (bars(0.170, (0, D5, 0.022, 0.26, 0.8), (0.026, A5, 0.026, 0.32, 0.85), (0.052, D6, 0.040, 0.36, 0.9)), -19),
     "edit_off": (bars(0.150, (0, A5, 0.018, 0.22, 0.7), (0.034, D5, 0.036, 0.16, 1.0)), -20),
+    # The opening: one knock for every letter, tuned higher each time by the app, and the bar that joins them.
+    "knock": (knock(C5 / 2), -18),
+    "click": (bars(0.900, (0, C6, 0.020, 0.5, 0.8), (0.012, G5, 0.050, 0.3, 0.6)) + felt(0.900, (0, C5 / 2, 0.260, 0.7), (0.006, G4, 0.260, 0.7), (0.012, C5, 0.260, 0.7), (0.018, E5, 0.240, 0.6), (0.024, B5, 0.200, 0.3)), -19),
     # Good news that can wait.
     "notify": (felt(0.460, (0, G5, 0.110, 0.75), (0.110, C6, 0.150, 0.85), (0.118, E6, 0.120, 0.30)), -19),
 }
@@ -65,6 +74,6 @@ if __name__ == "__main__":
     for cue in ("move", "select", "back", "error", "launch", "swap_screens"):
         shutil.copyfile(ROOT / f"design/icons-3d/sounds/{cue}.wav", OUT / f"{cue}.wav")
     for name, (raw, level) in CUES.items():
-        done = kit._finalize_wav(raw, hpf_120=name != "notify", target_rms_db=level)
+        done = kit._finalize_wav(raw, hpf_120=name not in ("notify", "knock", "click"), target_rms_db=level)
         kit._write_wav16(OUT / f"{name}.wav", done)
         print(f"{name:12s} {len(done) * 1000 / kit.SR:5.0f} ms  peak {20 * np.log10(np.max(np.abs(done))):5.1f} dBFS")

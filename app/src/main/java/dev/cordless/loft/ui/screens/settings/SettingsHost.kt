@@ -3,10 +3,10 @@ package dev.cordless.loft.ui.screens.settings
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.text.format.DateUtils
-import androidx.core.net.toUri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.net.toUri
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.BuildConfig
 import dev.cordless.loft.R
@@ -19,6 +19,7 @@ import dev.cordless.loft.data.scrape.KeyState
 import dev.cordless.loft.data.scrape.SteamGridDb
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.UiText
+import dev.cordless.loft.ui.components.counted
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.shell.Place
 import dev.cordless.loft.ui.theme.Motion
@@ -31,6 +32,9 @@ data class Panels(val top: PanelShape, val bottom: PanelShape?, val usesBoth: Bo
 
 /** Width over height, and how wide the glass is in inches (0 when Android does not know). */
 data class PanelShape(val aspect: Float, val inchesWide: Float)
+
+/** What is known about the library, in a word or two. */
+data class LibraryFacts(val folders: UiText? = null, val pictures: UiText? = null)
 
 /** What the settings rows can read and do. Kept apart from Android so the rows can be tested. */
 interface SettingsHost {
@@ -48,6 +52,9 @@ interface SettingsHost {
     val canVibrate: Boolean
     val panels: Panels
     val secondScreenRefused: Boolean
+    val library: LibraryFacts get() = LibraryFacts()
+    fun openFolders(): PadResult = PadResult.Edge
+    fun openPictures(): PadResult = PadResult.Edge
 
     fun change(edit: (LoftSettings) -> LoftSettings)
     fun allowSecondScreen()
@@ -93,6 +100,16 @@ class AppSettingsHost(private val app: AppContainer) : SettingsHost {
     override val canVibrate get() = app.feedback.haptics.isSupported
     override val newVersion get() = app.updater.newVersion
     override val secondScreenRefused get() = app.secondScreenRefused
+
+    override val library: LibraryFacts
+        get() = LibraryFacts(
+            folders = counted(R.plurals.folders, app.extras.folders.count),
+            pictures = app.extras.pictures.run { sizeOf(use.total.bytes) },
+        )
+    override fun openFolders() = app.extras.folders.open()
+    override fun openPictures() = app.extras.pictures.open()
+    internal val folderLines get() = app.extras.folders.measures()
+    internal val pictureLines get() = app.extras.pictures.measures()
 
     override val lastChecked: UiText
         get() {

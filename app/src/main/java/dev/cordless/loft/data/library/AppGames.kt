@@ -1,7 +1,6 @@
 package dev.cordless.loft.data.library
 
 import dev.cordless.loft.core.launch.AppRef
-import dev.cordless.loft.data.catalog.NaturalOrder
 import dev.cordless.loft.data.catalog.SystemDef
 
 /** An app on this device that is listed as a game of a system, without any file in a folder. */
@@ -31,10 +30,7 @@ internal fun withApps(scanned: GameIndex?, systems: List<SystemDef>, apps: List<
     val new = apps.filter { it.ref.packageName to it.ref.activity !in taken }.distinctBy { it.id }.map(::gameOf)
     if (new.isEmpty()) return scanned
     val base = scanned ?: nothingScanned
-    val order = systems.withIndex().associate { (place, system) -> system.id to place }
-    return base.copy(
-        games = (base.games + new).sortedWith(compareBy<LibraryGame> { order[it.systemId] }.thenBy(NaturalOrder) { it.title }.thenBy { it.id }),
-    )
+    return base.copy(games = (base.games + new).sortedWith(gameOrder(systems)))
 }
 
 private fun gameOf(app: AppGame) = LibraryGame(

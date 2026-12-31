@@ -28,6 +28,10 @@ data class GameIndex(
     val moves: Map<String, String> = emptyMap(),
     /** What Loft was looking for in this scan, from [lookingFor]. Files saved before this was kept have 0. */
     val lookedFor: Int = 0,
+    /** The folders after the first one. See [sources]. */
+    val more: List<LibraryFolder> = emptyList(),
+    /** Folders where platforms are expected that have no platform. The player can pick one for them. */
+    val others: List<OtherFolder> = emptyList(),
 ) {
     private val bySystem by lazy { games.groupBy { it.systemId } }
     private val byId by lazy { games.associateBy { it.id } }
@@ -42,7 +46,7 @@ data class GameIndex(
     fun currentId(id: String): String = moves[id] ?: id
 
     fun launchReference(gameId: String): LaunchReference? = game(gameId)?.let { game ->
-        LaunchReference(treeUri, game.file.documentId, game.file.name, game.parts.map { it.documentId }, game.isComplete)
+        LaunchReference(treeOf(game.file), game.file.documentId, game.file.name, game.parts.map { it.documentId }, game.isComplete)
     }
 
     /** The same shape the browser already draws, for systems that have games. [hidden] are game ids to leave out. */
@@ -62,9 +66,12 @@ data class GameIndex(
     }
 }
 
-/** [parent] is a place in [GameIndex.folders]. The chosen folder has none. */
+/**
+ * [parent] is a place in [GameIndex.folders]. A chosen folder has none. If it is not the first chosen one, then
+ * [treeUri] says which.
+ */
 @Serializable
-data class IndexedFolder(val documentId: String, val name: String, val parent: Int?)
+data class IndexedFolder(val documentId: String, val name: String, val parent: Int?, val treeUri: String? = null)
 
 @Serializable
 data class LibraryGame(
@@ -89,6 +96,10 @@ data class LibraryGame(
 /** [folder] is a place in [GameIndex.folders]. [size] and [modified] are -1 when unknown. */
 @Serializable
 data class GameFile(val documentId: String, val name: String, val folder: Int, val size: Long, val modified: Long)
+
+/** A folder Loft has no platform for. [treeUri] is null in the first chosen folder. */
+@Serializable
+data class OtherFolder(val documentId: String, val name: String, val treeUri: String? = null)
 
 /** Only in files saved by older versions. See [GameIndex.unknownFolders]. */
 @Serializable
@@ -119,7 +130,7 @@ enum class IssueKind {
 
 /** Something the player can put right, once per list or folder. [name] is the file or folder it is about, for the screen and never for the log. */
 @Serializable
-data class ScanIssue(val kind: IssueKind, val name: String, val systemId: String? = null)
+data class ScanIssue(val kind: IssueKind, val name: String, val systemId: String? = null, val treeUri: String? = null)
 
 /**
  * What the launcher needs. `documentUri(treeUri, documentId)` makes the address to open. Permission to

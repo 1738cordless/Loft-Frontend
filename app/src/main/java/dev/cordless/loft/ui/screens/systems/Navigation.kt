@@ -53,12 +53,10 @@ private fun stepGrid(from: Cursor, count: Int, columns: Int, action: PadAction):
  * and last names of a list in name order.
  */
 internal fun placeMark(ends: Pair<String, String>, name: String, index: Int): String {
-    val first = initial(name)
-    val allAlike = initial(ends.first) == first && initial(ends.second) == first
+    val first = initialOf(name)
+    val allAlike = initialOf(ends.first) == first && initialOf(ends.second) == first
     return if (allAlike) (index + 1).toString() else first
 }
 
-private fun initial(name: String): String {
-    val letter = name.trimStart().firstOrNull() ?: return "#"
-    return if (letter.isLetter()) letter.uppercaseChar().toString() else "#"
-}
+/** The same list with the thing at [from] standing at [to]. Everything in between moves up. */
+internal fun <T> List<T>.moved(from: Int, to: Int): List<T> = toMutableList().apply { add(to, removeAt(from)) }

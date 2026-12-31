@@ -11,9 +11,17 @@ data class ScanProgress(
     val systemsTotal: Int = 0,
     /** Moves more evenly than the count of systems, because one system can be larger than all others together. */
     val measured: Float? = null,
+    /** Which of several chosen folders is being read, from 0, and how many platforms were in the ones before. */
+    val part: Int = 0,
+    val parts: Int = 1,
+    val systemsBefore: Int = 0,
 ) {
     /** 0 to 1 and never less than before, or null while it is still finding out how much there is. */
-    val share: Float? get() = measured ?: if (systemsTotal > 0) systemsDone.toFloat() / systemsTotal else null
+    val share: Float?
+        get() {
+            val here = measured ?: if (systemsTotal > 0) systemsDone.toFloat() / systemsTotal else null
+            return if (parts == 1) here else ((here ?: 0f) + part) / parts
+        }
 }
 
 /** How much of one system folder is known to be there, and how much of that is read. Counts folders and lists. */

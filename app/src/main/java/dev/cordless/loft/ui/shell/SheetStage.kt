@@ -17,6 +17,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.LoftText
@@ -27,6 +29,7 @@ import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.edgeBar
 import dev.cordless.loft.ui.components.get
+import dev.cordless.loft.ui.screens.home.label
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
@@ -55,7 +58,7 @@ internal fun SheetStage(session: LoftSession, shown: () -> Float) {
 @Composable
 private fun Subject(face: SheetFace, row: RowItem?) {
     val poster = face.poster
-    if (poster == null || !face.fillsStage) Scene(row?.hue ?: face.hue ?: Loft.colors.accent, at = 0.5f)
+    if (poster == null || !face.fillsStage) Scene(row?.hue ?: face.hue ?: Loft.colors.accent, band = false)
     Box(
         if (face.fillsStage) {
             Modifier.fillMaxSize()

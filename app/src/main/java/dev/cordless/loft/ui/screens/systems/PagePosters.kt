@@ -1,5 +1,6 @@
 package dev.cordless.loft.ui.screens.systems
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -48,10 +49,15 @@ import dev.cordless.loft.ui.components.LibraryPicture
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.OptionMark
 import dev.cordless.loft.ui.components.RaisedMark
+import dev.cordless.loft.ui.components.Scene
 import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.consoleOf
+import dev.cordless.loft.ui.components.title
+import dev.cordless.loft.ui.screens.home.shelves.Shelf
+import dev.cordless.loft.ui.screens.home.widgets.CoverBlock
 import dev.cordless.loft.ui.screens.home.widgets.GameLook
 import dev.cordless.loft.ui.screens.home.widgets.GlazeBlock
+import dev.cordless.loft.ui.screens.home.widgets.InLightOf
 import dev.cordless.loft.ui.screens.home.widgets.PictureStore
 import dev.cordless.loft.ui.screens.home.widgets.PictureView
 import dev.cordless.loft.ui.screens.home.widgets.PosterWords
@@ -77,8 +83,9 @@ internal fun GameThumb(hue: Color, aspect: Float, size: Dp) {
 @Composable
 internal fun BoxArt(id: String, icon: Int, kinds: List<MediaKind> = SquareArt) = LibraryPicture(id, kinds, Modifier.fillMaxSize(), ContentScale.Crop) {
     val library = LocalContext.current.loft.library
-    val look = library.index.collectAsState().value?.game(id)?.let { library.lookOf(it.systemId) }
-    if (look == null) BoxMark(icon) else GlazeBlock(look.hue, words = false) {
+    val game = library.index.collectAsState().value?.game(id)
+    val look = game?.let { library.lookOf(it.systemId) }
+    if (look == null) BoxMark(icon) else CoverBlock(game.title, look.hue) {
         if (look.console != null) Bundled(look.console.hero, Modifier.fillMaxSize().padding(bottom = Space.x4), isLarge = true)
         else BoxMark(look.icon)
     }
@@ -113,8 +120,10 @@ internal fun GameScene(gameId: String, title: String, line: String) {
     val library = LocalContext.current.loft.library
     val systemId = library.index.collectAsState().value?.game(gameId)?.systemId
     // Without a background the page keeps the paper of the platform the player came from.
-    if (systemId != null && !hasArt(gameId, MediaKind.Hero)) ShelfPaper(systemId)
-    ArtScene(gameId, title, line)
+    InLightOf(gameId) {
+        if (systemId != null && !hasArt(gameId, MediaKind.Hero)) ShelfPaper(systemId)
+        ArtScene(gameId, title, line)
+    }
 }
 
 /** The paper of a platform or collection, for a page about something that stands on it. */
@@ -149,7 +158,7 @@ internal fun ArtScene(
         if (hasBackground) Alignment.Center else Alignment.CenterStart,
     ) {
         if (hasMarquee) {
-            val room = Modifier.size(maxWidth * if (hasBackground) 0.6f else 0.46f, maxHeight * 0.62f)
+            val room = Modifier.size(maxWidth * if (hasBackground) 0.6f else 0.42f, maxHeight * 0.62f)
             if (marquee != null) marquee(room) else LibraryPicture(id, listOf(MediaKind.Logo), room)
         } else {
             OnFace {
@@ -270,4 +279,4 @@ private fun Modifier.fadeSides(): Modifier = clipToBounds()
         drawRect(mask, blendMode = BlendMode.DstIn)
     }
 
-private val LookRows = setOf("view", "size", "gap", "titles", "sort", "marquee", "background")
+private val LookRows = setOf("view", "size", "gap", "titles", "sort", "show", "marquee", "background")

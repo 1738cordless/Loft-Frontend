@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Shelves that gather games from several platforms, and finding a game by name. -->
 <resources>
-    <string name="group_favourites">Favourites</string>
+    <string name="group_favourites">Favorites</string>
     <string name="group_recent">Recently played</string>
     <string name="group_recent_short">Recent</string>
     <string name="group_kind">Collection</string>
     <string name="group_kinds">Collections</string>
     <string name="group_kinds_about">Your own shelves, with games from any platform.</string>
     <string name="group_show">Collections</string>
-    <string name="group_show_about">Show favourites, recent games and your collections before the platforms.</string>
+    <string name="group_show_about">Show favorites, recent games and your collections before the platforms.</string>
     <string name="group_new">New collection</string>
     <string name="group_new_about">Give it a name, then add games to it.</string>
     <string name="group_add_about">Put this game on a shelf of your own.</string>

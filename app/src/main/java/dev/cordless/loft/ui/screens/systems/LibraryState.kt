@@ -6,17 +6,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.input.RepeatTimings
+import dev.cordless.loft.data.browse.AddedGames
+import dev.cordless.loft.data.browse.GameVersions
+import dev.cordless.loft.data.browse.VersionMark
+import dev.cordless.loft.data.browse.collectionOf
 import dev.cordless.loft.data.browse.groupHue
 import dev.cordless.loft.data.browse.isGroup
 import dev.cordless.loft.data.catalog.Game
 import dev.cordless.loft.data.catalog.NaturalOrder
 import dev.cordless.loft.data.catalog.SystemDef
 import dev.cordless.loft.data.catalog.SystemEntry
+import dev.cordless.loft.data.play.PlayHistory
 
 internal enum class Level { Systems, Games, Detail }
 internal enum class CollectionScope { Platforms, Games }
@@ -65,6 +71,10 @@ internal class LibraryState(
 
     /** The large letter or number shown while a direction is held for a while. */
     var badge by mutableStateOf<String?>(null)
+        private set
+
+    /** The letters before and after the one on the badge, while the player jumps from one to the next. */
+    var badgeAround by mutableStateOf<Pair<String?, String?>?>(null)
         private set
     private var pressedAt = 0L
 
@@ -127,13 +137,93 @@ internal class LibraryState(
     }
 
     private var liveFavourites by mutableStateOf<Set<String>?>(null)
-    fun syncFavourites(ids: Set<String>) { liveFavourites = ids }
+    fun syncFavourites(ids: Set<String>) = keepingPage { liveFavourites = ids }
     fun isFavourite(game: Game): Boolean = game.id in (liveFavourites ?: prefs.of(game.systemId).favourites)
+
+    private var plays by mutableStateOf(PlayHistory(), referentialEqualityPolicy())
+    private var added by mutableStateOf(AddedGames(), referentialEqualityPolicy())
+    private var versions by mutableStateOf(GameVersions(), referentialEqualityPolicy())
+    fun syncPlays(history: PlayHistory) = keepingPage { plays = history }
+    fun syncAdded(games: AddedGames) { added = games }
+    fun syncVersions(found: GameVersions) = keepingPage { versions = found }
+
+    /** What tells a game apart from the others with its title. */
+    fun marksOf(game: Game): List<VersionMark> = versions.of(game.id)
+
+    /** A game can leave the shelf it is on by what is said about it. Its own page never turns into another game's. */
+    private inline fun keepingPage(change: () -> Unit) {
+        val before = game?.id
+        change()
+        if (level == Level.Detail && game?.id != before) level = Level.Games
+    }
+
+    // Putting a collection in order
+
+    /** What the shelf shows while a game is carried, and until the collection itself says the same. */
+    private class Carry(val shelfId: String, val gameId: String, val from: List<String>, val order: List<String>, val isHeld: Boolean = true)
+    private var carry by mutableStateOf<Carry?>(null)
+
+    /** The game that is being carried to another place. */
+    val carried: String? get() = carry?.takeIf { it.isHeld }?.gameId
+
+    val canLift: Boolean get() = level != Level.Systems && openSystemId.let { collectionOf(it) != null && games(it).size > 1 }
+
+    /** Takes hold of the focused game. A collection in any other order goes back to the player's own, which is the one that can be changed. */
+    fun lift(): Boolean {
+        val id = openSystemId
+        val held = game?.takeIf { canLift } ?: return false
+        if (prefs.sortOf(id) != null || prefs.of(id).show != GameShow.All) edit { it.withSort(id, null).with(id) { saved -> saved.copy(show = GameShow.All) } }
+        level = Level.Games
+        focusGame(id, held.id)
+        val order = games(id).map { it.id }
+        carry = Carry(id, held.id, order, order)
+        return true
+    }
+
+    fun carry(action: PadAction): PadResult {
+        val now = carry ?: return PadResult.Edge
+        val at = now.order.indexOf(now.gameId)
+        val next = step(gamesView(now.shelfId), Cursor(at, column), now.order.size, gameColumns, action) ?: return PadResult.Edge
+        carry = Carry(now.shelfId, now.gameId, now.from, now.order.moved(at, next.index))
+        column = next.column
+        return PadResult.Moved
+    }
+
+    /** Where the carried game came to stand. */
+    data class Placed(val collectionId: String, val gameId: String, val before: String?)
+
+    /** Lets go of the game. Null when it stands where it was. */
+    fun drop(): Placed? {
+        val now = carry ?: return null
+        val collection = collectionOf(now.shelfId)
+        if (now.order == now.from || collection == null) {
+            carry = null
+            return null
+        }
+        carry = Carry(now.shelfId, now.gameId, now.from, now.order, isHeld = false)
+        return Placed(collection, now.gameId, now.order.getOrNull(now.order.indexOf(now.gameId) + 1))
+    }
+
+    fun cancelCarry() {
+        if (carried != null) carry = null
+    }
+
+    private val facts = object : ShelfFacts {
+        override fun isFavourite(game: Game) = this@LibraryState.isFavourite(game)
+        override fun playOf(gameId: String) = plays.of(gameId)
+        override fun addedOrder(gameId: String) = added.orderOf(gameId)
+        override fun hasSeveralVersions(gameId: String) = versions.hasSeveral(gameId)
+    }
+
+    /** True while the open shelf has games but shows none of them. */
+    fun isFilteredEmpty(systemId: String): Boolean = games(systemId).isEmpty() && !entry(systemId)?.games.isNullOrEmpty()
+
+    fun showAll(systemId: String) = editSystem(systemId) { it.copy(show = GameShow.All) }
 
     val hasLongList: Boolean
         get() = when (level) {
             Level.Systems -> systems.size
-            Level.Games -> system?.games?.size ?: 0
+            Level.Games -> system?.let { games(it.system.id).size } ?: 0
             Level.Detail -> 0
         } > LONG_LIST
 
@@ -144,6 +234,7 @@ internal class LibraryState(
         val oldGame = game?.id
         val oldPosition = if (oldGame == null) 0 else gameIndex(oldSystem)
         shelves.clear()
+        carry = null
         this.entries = entries.filter { it.games.isNotEmpty() }
         prefs = saved
         val kept = entry(oldSystem) != null
@@ -161,8 +252,8 @@ internal class LibraryState(
         for ((systemId, gameId) in focusedGameIds.toMap()) {
             moves[gameId]?.let { focusedGameIds[systemId] = it }
         }
-        if (kept && oldGame != null) {
-            val items = games(oldSystem)
+        val items = if (kept) games(oldSystem) else emptyList()
+        if (oldGame != null && items.isNotEmpty()) {
             val previous = moves[oldGame] ?: oldGame
             val retained = items.any { it.id == previous }
             focusedGameIds[oldSystem] = if (retained) previous else items[minOf(oldPosition, items.lastIndex)].id
@@ -180,15 +271,17 @@ internal class LibraryState(
         val oldGame = shelf?.let { game(it)?.id }
         val oldPosition = if (oldGame == null) 0 else gameIndex(shelf)
         groups = next
+        carry?.let { now -> if (!now.isHeld || entry(now.shelfId)?.games.orEmpty().none { it.id == now.gameId }) carry = null }
         if (shelf == null) return
-        val left = entry(shelf)?.games.orEmpty()
+        val left = games(shelf)
         when {
-            left.isEmpty() -> {
+            entry(shelf)?.games.isNullOrEmpty() -> {
                 focusedSystemId = systems.getOrNull(minOf(oldIndex, systems.lastIndex))?.system?.id.orEmpty()
                 level = Level.Systems
                 stayInCross = false
                 column = null
             }
+            left.isEmpty() -> if (level == Level.Detail) level = Level.Games
             oldGame != null && left.none { it.id == oldGame } -> {
                 focusedGameIds[shelf] = left[minOf(oldPosition, left.lastIndex)].id
                 if (level == Level.Detail) level = Level.Games
@@ -220,7 +313,7 @@ internal class LibraryState(
     fun move(action: PadAction, isRepeat: Boolean): PadResult {
         if (!isRepeat) {
             pressedAt = clock()
-            badge = null
+            hideBadge()
         }
         val result = when (level) {
             Level.Systems -> moveInSystems(action)
@@ -233,7 +326,30 @@ internal class LibraryState(
 
     fun hideBadge() {
         badge = null
+        badgeAround = null
     }
+
+    /** L2 and R2 inside a shelf: from letter to letter while it is in the order of names, else a good few games at a time. */
+    fun jump(by: Int): PadResult {
+        val id = system?.system?.id ?: return PadResult.Ignored
+        val list = games(id)
+        val at = gameIndex(id)
+        val isByName = prefs.sortOf(id).isByName && list.isNotEmpty() && initialOf(list.first().title) != initialOf(list.last().title)
+        fun initial(place: Int) = initialOf(list[place].title)
+        val next = if (isByName) letterJump(list.size, at, by, ::initial) else pageJump(list.size, at, by * pageOf(id))
+        if (next == null) return PadResult.Edge
+        focusGame(id, list[next].id)
+        badge = if (isByName) initial(next) else (next + 1).toString()
+        badgeAround = if (!isByName) null else {
+            val here = initial(next)
+            val start = (next downTo 0).takeWhile { initial(it) == here }.last()
+            list.getOrNull(start - 1)?.let { initialOf(it.title) } to (next until list.size).firstOrNull { initial(it) != here }?.let(::initial)
+        }
+        return PadResult.Moved
+    }
+
+    /** What a jump passes over where letters say nothing: as many rows as are in sight, or ten in a line. */
+    private fun pageOf(systemId: String) = if (gamesView(systemId) == LibraryView.Grid) gameColumns * ROWS_IN_SIGHT else IN_A_LINE
 
     private fun moveInSystems(action: PadAction): PadResult = when {
         shelfView != LibraryView.Cross -> moveTo(step(shelfView, Cursor(systemIndex, column), systems.size, systemColumns, action))
@@ -314,6 +430,8 @@ internal class LibraryState(
             enter()
             stayInCross = true
         }
+        // Whoever asks for a game by name gets it, whatever the shelf was told to show.
+        if (games(systemId).none { it.id == gameId } && entry(systemId)?.games?.any { it.id == gameId } == true) showAll(systemId)
         focusGame(systemId, gameId)
     }
 
@@ -321,6 +439,15 @@ internal class LibraryState(
         if (system == null) return
         stayInCross = false
         enter()
+    }
+
+    /** Comes from another screen, wherever this one was left. */
+    fun showShelf(systemId: String) {
+        // A collection can be opened from Home while the shelf leaves collections out.
+        if (isGroup(systemId) && !prefs.groups) edit { it.copy(groups = true) }
+        level = Level.Systems
+        focusSystem(systemId)
+        openSystem()
     }
 
     private fun enter() {
@@ -366,8 +493,7 @@ internal class LibraryState(
         badge = when (level) {
             Level.Systems -> if (prefs.sort == SystemSort.Name) mark(systems, systemIndex) { it.system.name } else null
             Level.Games -> system?.system?.id?.let { id ->
-                val byName = !isGroup(id) && prefs.of(id).sort != GameSort.FavouritesFirst
-                if (byName) mark(games(id), gameIndex(id)) { it.title } else null
+                if (prefs.sortOf(id).isByName) mark(games(id), gameIndex(id)) { it.title } else null
             }
             Level.Detail -> null
         }
@@ -378,33 +504,29 @@ internal class LibraryState(
 
     private fun shelf(systemId: String): Shelf = shelves.getOrPut(systemId) {
         // The order only depends on these two, so changing a cover size never sorts 500 games again.
-        val order = derivedStateOf {
-            val saved = prefs.of(systemId)
-            saved.sort to if (saved.sort == GameSort.FavouritesFirst) (liveFavourites ?: saved.favourites) else emptySet()
-        }
+        val order = derivedStateOf { prefs.sortOf(systemId) to prefs.of(systemId).show }
         val games = derivedStateOf {
-            val all = entry(systemId)?.games.orEmpty()
-            // What gathers games already has its own order: played last, or the one the player gave it.
-            if (isGroup(systemId)) all else sorted(all, order.value.first, order.value.second)
+            val (sort, show) = order.value
+            val list = ordered(entry(systemId)?.games.orEmpty(), sort, show, facts)
+            val order = carry?.takeIf { it.shelfId == systemId }?.order ?: return@derivedStateOf list
+            val places = order.withIndex().associate { (place, id) -> id to place }
+            list.sortedBy { places[it.id] ?: Int.MAX_VALUE }
         }
+        var last = 0
         val focus = derivedStateOf {
             val wanted = focusedGameIds[systemId]
-            games.value.indexOfFirst { it.id == wanted }.coerceAtLeast(0)
+            val at = games.value.indexOfFirst { it.id == wanted }
+            // A game that left the shelf passes the outline on to the one that took its place.
+            if (at >= 0) last = at
+            (if (at >= 0) at else last).coerceIn(0, games.value.lastIndex.coerceAtLeast(0))
         }
         Shelf(games, focus)
     }
 
-    private fun sorted(games: List<Game>, sort: GameSort, favourites: Set<String>): List<Game> {
-        val byName = games.sortedWith(compareBy(NaturalOrder) { it.title })
-        return when (sort) {
-            GameSort.Name -> byName
-            GameSort.NameReversed -> byName.asReversed()
-            GameSort.FavouritesFirst -> byName.sortedByDescending { it.id in favourites }
-        }
-    }
-
     companion object {
         const val LONG_LIST = 40
+        private const val ROWS_IN_SIGHT = 3
+        private const val IN_A_LINE = 10
         private val holdBeforeBadge = RepeatTimings().fastAfter
     }
 }

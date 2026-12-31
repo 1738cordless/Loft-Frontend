@@ -1,5 +1,11 @@
 package dev.cordless.loft.ui.screens.home
 
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -26,6 +32,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.ui.components.Glyph
 import dev.cordless.loft.ui.components.LoftIcon
@@ -42,8 +49,8 @@ import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 
-/** One tab. [count] is left out while it is not known yet. */
-class EdgeTab(val key: String, val label: String, @param:DrawableRes val icon: Int, val hue: Color, val count: Int? = null)
+/** One tab. The [icon] is left out where the names alone fill the line. [count] is left out while it is not known yet. */
+class EdgeTab(val key: String, val label: String, @param:DrawableRes val icon: Int?, val hue: Color, val count: Int? = null)
 
 /**
  * Tabs in a channel along the top of the tray. The one you are in is a raised piece in its own colour,
@@ -69,7 +76,7 @@ fun EdgeTabs(tabs: List<EdgeTab>, selected: Int, focused: Boolean, modifier: Mod
         ) {
             if (tabs.size > 1) Glyph(PadButton.L1, color = Loft.colors.textSecondary)
             LazyRow(
-                Modifier.weight(1f, fill = false), list, PaddingValues(vertical = Size.dot),
+                Modifier.weight(1f, fill = false).fadeEnds(list), list, PaddingValues(vertical = Size.dot),
                 horizontalArrangement = Arrangement.spacedBy(0.dp),
             ) {
                 itemsIndexed(tabs, key = { _, tab -> tab.key }) { index, tab -> Tab(tab, index == selected, focused && index == selected) { onTab(index) } }
@@ -78,6 +85,17 @@ fun EdgeTabs(tabs: List<EdgeTab>, selected: Int, focused: Boolean, modifier: Mod
         }
     }
 }
+
+/** Names that go on beyond the end of the channel dissolve there instead of being cut in half. */
+private fun Modifier.fadeEnds(list: LazyListState): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        val deep = Space.x8.toPx() / size.width
+        val before = if (list.canScrollBackward) Color.Transparent else Color.Black
+        val after = if (list.canScrollForward) Color.Transparent else Color.Black
+        if (before == after && before == Color.Black) return@drawWithContent
+        drawRect(Brush.horizontalGradient(0f to before, deep to Color.Black, 1f - deep to Color.Black, 1f to after), blendMode = BlendMode.DstIn)
+    }
 
 @Composable
 private fun Tab(tab: EdgeTab, here: Boolean, focused: Boolean, onTap: () -> Unit) {
@@ -93,12 +111,12 @@ private fun Tab(tab: EdgeTab, here: Boolean, focused: Boolean, onTap: () -> Unit
                 if (shown <= 0f) return@drawBehind
                 val corner = size.height / 2
                 with(SoftShadow) { softShadow(Rect(0f, Size.rim.toPx(), size.width, size.height + Size.rim.toPx()), corner, Space.x1.toPx(), shade, shown * 0.4f) }
-                drawSolid(corner, tab.hue, shown)
+                drawSolid(corner, colors, tab.hue, shown)
             }
             .padding(horizontal = Space.x3),
         Arrangement.spacedBy(Size.dot), Alignment.CenterVertically,
     ) {
-        LoftIcon(tab.icon, size = Size.iconSm, tint = mark)
+        tab.icon?.let { LoftIcon(it, size = Size.iconSm, tint = mark) }
         LoftText(tab.label, Loft.type.label, color = word)
         tab.count?.let { LoftText(it.toString(), Loft.type.label, color = number) }
     }

@@ -10,12 +10,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -23,19 +25,23 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
-import dev.cordless.loft.ui.components.Bundled
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.OnScene
+import dev.cordless.loft.ui.components.PlatformCard
 import dev.cordless.loft.ui.components.RaisedMark
 import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.Well
 import dev.cordless.loft.ui.components.consoleOf
 import dev.cordless.loft.ui.components.get
+import dev.cordless.loft.ui.components.innerRadius
 import dev.cordless.loft.ui.components.piece
+import dev.cordless.loft.ui.components.rimOf
 import dev.cordless.loft.ui.components.tileFrame
 import dev.cordless.loft.ui.screens.home.widgets.MarkTile
+import dev.cordless.loft.ui.screens.systems.cardRadius
 import dev.cordless.loft.ui.screens.systems.icon
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.shell.LocalStageInsets
@@ -180,17 +186,24 @@ private fun SystemSquare(system: FoundSystem, side: Dp, showGames: Boolean, arri
                 alpha = (p * 4).coerceIn(0f, 1f)
                 if (!reduced) translationY = (p - 1f) * Space.x12.toPx()
             }
-            .piece(radiusFor(side)),
+            .piece(if (consoleOf(system.id) != null) cardRadius(side) else radiusFor(side)),
     ) {
+        val console = consoleOf(system.id)
+        if (console != null) {
+            val rim = rimOf(hue)
+            Box(
+                Modifier.fillMaxSize().drawBehind { drawRoundRect(rim, cornerRadius = CornerRadius(cardRadius(side).toPx())) }.padding(tileFrame(side))
+                    .clip(RoundedCornerShape(innerRadius(cardRadius(side), tileFrame(side)))),
+            ) { PlatformCard(console, hue, Modifier.fillMaxSize()) }
+            return@Box
+        }
         Well(radiusFor(side), tileFrame(side), hue) {
-            val console = consoleOf(system.id)
-            val named = side >= SmallestWithName && (showGames || console == null)
+            val named = side >= SmallestWithName && (showGames || !arrives)
             Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
-                if (console != null) Bundled(console.tile, Modifier.size(side * if (named) 0.62f else 0.86f))
-                else RaisedMark(system.mark.icon, side * 0.42f, Modifier.padding(bottom = Space.x1))
+                RaisedMark(system.mark.icon, side * 0.42f, Modifier.padding(bottom = Space.x1))
                 if (named) {
                     LoftText(
-                        if (console == null && !showGames) system.shortName
+                        if (!showGames) system.shortName
                         else remember(system.games) { NumberFormat.getIntegerInstance().format(system.games) },
                         if (isSmall) Loft.type.caption else Loft.type.headline, Modifier.padding(horizontal = Space.x1),
                     )

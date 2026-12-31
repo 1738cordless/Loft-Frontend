@@ -36,6 +36,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.zIndex
 import dev.cordless.loft.R
 import dev.cordless.loft.ui.components.LocalOnTouch
@@ -45,6 +47,7 @@ import dev.cordless.loft.ui.components.LoftTile
 import dev.cordless.loft.ui.components.Well
 import dev.cordless.loft.ui.components.channel
 import dev.cordless.loft.ui.components.piece
+import dev.cordless.loft.ui.components.title
 import dev.cordless.loft.ui.screens.home.shelves.Tile
 import dev.cordless.loft.ui.screens.home.shelves.TileSize
 import dev.cordless.loft.ui.screens.home.widgets.CornerMark
@@ -135,7 +138,7 @@ internal fun HomeGridView(
                     repeat(HomeGrid.ROWS) { row ->
                         val slot = HomeGrid.slot(column, row)
                         Box(Modifier.zIndex(if (grid.cursor == slot) 1f else 0f).size(edge)) {
-                            EmptyCell(grid, slot, { carrying.value }, onCell)
+                            EmptyCell(grid, slot, edge, { carrying.value }, onCell)
                             grid.at(slot)?.let { tile ->
                                 val way = stood[tile.id]?.takeIf { it != slot }?.let { grid.travel(it, slot, columns) }
                                 SideEffect { stood[tile.id] = slot }
@@ -149,6 +152,9 @@ internal fun HomeGridView(
         }
     }
 }
+
+/** The corner of a tile. On a small one it stops before the tile turns into a disc. */
+private fun cornerOf(edge: Dp): Dp = minOf(Radius.md, edge * 0.34f)
 
 /** What is left of a place for the picture, inside the frame of its tile. */
 private fun boxFor(edge: Dp) = (edge - Size.frame * 2).let { TileBox(TileSize.Small, it, it, isCompact = false) }
@@ -185,7 +191,7 @@ private fun PinnedTile(
             }
             .semantics { contentDescription = label },
         onLongPress = if (!grid.moving) { { onCell(slot, true) } } else null,
-        radius = Radius.md,
+        radius = cornerOf(edge),
         hue = widget.tint(tile),
     ) {
         widget.Content(tile, boxFor(edge), live = false)
@@ -210,8 +216,8 @@ private fun LeavingTile(tile: Tile, widgets: HomeWidgets, edge: Dp, onGone: () -
             scaleX = s
             scaleY = s
             alpha = left.value
-        }.piece(Radius.md),
-    ) { Well(Radius.md, Size.frame) { widgets.of(tile).Content(tile, boxFor(edge), live = false) } }
+        }.piece(cornerOf(edge)),
+    ) { Well(cornerOf(edge), Size.frame) { widgets.of(tile).Content(tile, boxFor(edge), live = false) } }
 }
 
 /**
@@ -219,7 +225,7 @@ private fun LeavingTile(tile: Tile, widgets: HomeWidgets, edge: Dp, onGone: () -
  * place while something is being carried, and shows a quiet plus when it has focus.
  */
 @Composable
-private fun EmptyCell(grid: HomeGrid, slot: Int, carrying: () -> Float, onCell: (Int, Boolean) -> Unit) {
+private fun EmptyCell(grid: HomeGrid, slot: Int, edge: Dp, carrying: () -> Float, onCell: (Int, Boolean) -> Unit) {
     val colors = Loft.colors
     val isEmpty = grid.at(slot) == null
     val focused = isEmpty && LocalHandsActive.current && grid.cursor == slot
@@ -230,16 +236,17 @@ private fun EmptyCell(grid: HomeGrid, slot: Int, carrying: () -> Float, onCell: 
     val line = colors.gridOutline
     val mark = colors.textMuted
     if (!isEmpty) return
+    val radius = cornerOf(edge)
     LoftTile(
-        focused = focused, onTap = { onCell(slot, false) }, radius = Radius.md, solid = false,
+        focused = focused, onTap = { onCell(slot, false) }, radius = radius, solid = false,
         modifier = Modifier.fillMaxSize().semantics { contentDescription = label },
     ) {
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (colors.isLight) 0.5f else 0.42f }.channel(Radius.md))
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (colors.isLight) 0.5f else 0.42f }.channel(radius))
         Box(
             Modifier.fillMaxSize().drawBehind {
                 val open = carrying()
                 val on = shown.value
-                val corner = CornerRadius(Radius.md.toPx())
+                val corner = CornerRadius(radius.toPx())
                 val fill = maxOf(on, open * 0.4f)
                 if (fill > 0f) drawRoundRect(face, cornerRadius = corner, alpha = fill * 0.8f)
                 if (open > 0f) {

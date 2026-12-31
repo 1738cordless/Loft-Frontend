@@ -8,6 +8,7 @@ import dev.cordless.loft.core.settings.LoftJson
 import dev.cordless.loft.ui.screens.home.shelves.GamePin
 import dev.cordless.loft.ui.screens.home.shelves.GridLayout
 import dev.cordless.loft.ui.screens.home.shelves.HomeLayout
+import dev.cordless.loft.ui.screens.home.shelves.ShelfPin
 import dev.cordless.loft.ui.screens.home.shelves.Tile
 import dev.cordless.loft.ui.screens.home.shelves.repaired
 import kotlinx.serialization.json.jsonObject
@@ -19,6 +20,23 @@ class HomeGridTest {
     private val grid = HomeGrid { saves.add(it) }
     private val a = Tile("a", "app", app = AppRef("pkg", "one", "App"))
     private val b = Tile("b", "app", app = AppRef("pkg", "two", "App"))
+
+    @Test fun `a collection has one place on the grid and survives being saved`() {
+        val shelf = Tile("s", "shelf", shelf = ShelfPin("collection:collection-1", "Mine"))
+        grid.focus(7)
+        grid.pin(shelf)
+        val saved = LoftJson.encodeToString(HomeLayout.serializer(), HomeLayout(grid = saves.last()))
+        grid.load(LoftJson.decodeFromString(HomeLayout.serializer(), saved).grid)
+        assertEquals(shelf, grid.at(7))
+        assertEquals(true, grid.containsShelf("collection:collection-1"))
+        grid.focus(9)
+        grid.pin(shelf.copy(id = "again"))
+        assertEquals("putting it there again only moves it", setOf(9), saves.last().pins.keys)
+        assertEquals(true, grid.pinAvailable(shelf))
+        assertEquals(9, grid.cursor)
+        grid.load(GridLayout(pins = mapOf(1 to shelf.copy(shelf = null), 2 to shelf.copy(widget = "game"))))
+        assertEquals(null, grid.at(1) ?: grid.at(2))
+    }
 
     @Test fun `a game and an app survive swaps and an indexed file move without filling any holes`() {
         val game = Tile("g", "game", game = GamePin("old", "gba", "One"))

@@ -22,7 +22,7 @@ internal class GridMenus(
         return SheetFace(
             widget.name(tile), text(R.string.home_grid), widget.tint(tile),
             art = { size -> widget.Art(tile, size) },
-            poster = { TilePoster(widget, tile, tile.size, showsTile = false) },
+            poster = { TilePoster(widget, tile, tile.size, showsTile = false) }, fillsStage = true,
         )
     }
 
@@ -52,7 +52,7 @@ internal class GridMenus(
             widget.verb(tile)?.let { verb ->
                 add(RowItem.Action(
                     "open", verb, widget.verbAbout(tile), R.drawable.ic_external, isFeature = true, hue = widget.tint(tile) ?: BoxHues.Play,
-                    art = { PictureInBox { size -> widget.Art(tile, size) } },
+                    art = { widget.BoxArt(tile) },
                 ) {
                     close()
                     widget.open(tile)
@@ -63,7 +63,7 @@ internal class GridMenus(
                 grid.lift()
                 PadResult.EditOn
             })
-            if (app.roles.isDual) add(screenRow(tile.opensOn, grid::setScreen))
+            if (app.roles.isDual && tile.shelf == null) add(screenRow(tile.opensOn, grid::setScreen))
             add(RowItem.Action(
                 "remove", text(R.string.home_remove), text(R.string.home_grid_remove_about), R.drawable.ic_trash, isDanger = true,
             ) {

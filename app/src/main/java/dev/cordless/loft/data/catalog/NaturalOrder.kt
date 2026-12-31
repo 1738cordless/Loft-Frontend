@@ -1,5 +1,7 @@
 package dev.cordless.loft.data.catalog
 
+import java.text.Normalizer
+
 /** Orders names the way people do: case does not matter, and "Part 2" comes before "Part 10". */
 object NaturalOrder : Comparator<String> {
     override fun compare(a: String, b: String): Int {
@@ -14,7 +16,7 @@ object NaturalOrder : Comparator<String> {
                 i = endA
                 j = endB
             } else {
-                val byLetter = a[i].lowercaseChar().compareTo(b[j].lowercaseChar())
+                val byLetter = baseLetter(a[i]).compareTo(baseLetter(b[j]))
                 if (byLetter != 0) return byLetter
                 i++
                 j++
@@ -22,6 +24,10 @@ object NaturalOrder : Comparator<String> {
         }
         return (a.length - i).compareTo(b.length - j)
     }
+
+    /** An accent does not send a name to the end of the list. */
+    private fun baseLetter(letter: Char): Char =
+        if (letter.code < 128) letter.lowercaseChar() else Normalizer.normalize(letter.toString(), Normalizer.Form.NFD).first().lowercaseChar()
 
     private fun Char.isAsciiDigit() = this in '0'..'9'
 

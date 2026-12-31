@@ -10,7 +10,9 @@ import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.Scene
 import dev.cordless.loft.ui.components.UiText
+import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.text
+import dev.cordless.loft.ui.screens.home.PictureInBox
 import dev.cordless.loft.ui.screens.home.shelves.Tile
 import dev.cordless.loft.ui.screens.home.shelves.TileSize
 import dev.cordless.loft.ui.theme.Space
@@ -31,7 +33,6 @@ data class TileBox(val size: TileSize, val width: Dp, val height: Dp, val isComp
         isCompact -> Space.x2
         else -> Space.x3
     }
-    val innerHeight get() = height - padding * 2
 }
 
 /** One contract for everything that can stand on a shelf, so the shelf treats them all the same. */
@@ -54,6 +55,9 @@ interface LoftWidget {
     fun name(tile: Tile): UiText = text(title)
     fun tint(tile: Tile): Color? = hue
 
+    /** True while it is words on a card, and not a picture that fills the tile. */
+    fun isPlain(tile: Tile): Boolean = state(tile).let { it is WidgetState.Empty || it is WidgetState.Error }
+
     /** The verb for A, or null when the widget only has options. */
     fun verb(tile: Tile): UiText?
 
@@ -67,6 +71,10 @@ interface LoftWidget {
     /** What it looks like at the size of an icon, beside its name. */
     @Composable
     fun Art(tile: Tile, size: Dp) = MarkTile(icon, tint(tile) ?: hue, size)
+
+    /** What fills the large box it is opened from in its menu. */
+    @Composable
+    fun BoxArt(tile: Tile) = PictureInBox { size -> Art(tile, size) }
 
     /** Fills the whole tile, edge to edge. [live] is true while the widget may animate. */
     @Composable

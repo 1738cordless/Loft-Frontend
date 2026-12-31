@@ -1,0 +1,4 @@
+<!-- A question mark on a disc, drawn for Loft on the grid and in the weight of the Phosphor fill set. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="256" android:viewportHeight="256">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M128,24a104,104 0,1 0,0 208a104,104 0,1 0,0 -208zM128,192a12,12 0,1 1,0 -24a12,12 0,1 1,0 24zM136,143.72V144a8,8 0,0 1,-16 0v-8a8,8 0,0 1,8 -8c13.23,0 24,-9 24,-20s-10.77,-20 -24,-20s-24,9 -24,20v4a8,8 0,0 1,-16 0v-4c0,-19.85 17.94,-36 40,-36s40,16.15 40,36c0,17.38 -13.76,31.93 -32,35.72z"/>
+</vector>

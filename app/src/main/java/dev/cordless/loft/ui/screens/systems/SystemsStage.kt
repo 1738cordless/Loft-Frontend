@@ -1,5 +1,7 @@
 package dev.cordless.loft.ui.screens.systems
 
+import dev.cordless.loft.ui.screens.home.widgets.alignment
+import dev.cordless.loft.ui.components.asName
 import android.content.Context
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
@@ -10,6 +12,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,9 +40,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.coerceAtMost
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import coil3.compose.asPainter
 import dev.cordless.loft.R
+import dev.cordless.loft.core.settings.MarqueePlace
+import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.data.scrape.CachedMedia
 import dev.cordless.loft.data.scrape.MediaCache
 import dev.cordless.loft.data.scrape.MediaKey
@@ -48,12 +55,16 @@ import dev.cordless.loft.data.scrape.platformArtId
 import dev.cordless.loft.ui.components.ConsoleScene
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.TakeTurns
+import dev.cordless.loft.ui.components.calmWidth
 import dev.cordless.loft.ui.components.consoleOf
+import dev.cordless.loft.ui.components.title
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.shell.LocalStageInsets
+import dev.cordless.loft.ui.theme.InLight
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Size
+import dev.cordless.loft.ui.theme.lightFor
 import kotlin.math.abs
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -108,7 +119,10 @@ private fun neighboursOf(state: LibraryState): List<Subject> {
 /** The pictures of one subject. They are swapped together, and only once both have been read. */
 private class StageArt(val subject: Subject, val hero: LoadedArt?, val logo: LoadedArt?) {
     /** Equal for two subjects that look the same from behind, so nothing fades between them. */
-    val ground: Any get() = hero?.let { it.media.path to it.media.addedAt } ?: subject.systemId
+    val ground: Any get() = hero?.let { it.media.path to it.media.addedAt } ?: (subject.systemId to light)
+
+    /** Without a background the ground itself turns light or dark, whichever the marquee can be seen on. */
+    val light: Boolean? get() = if (hero != null) null else lightFor(logo?.media?.brightness)
 }
 
 private data class StageWish(val subject: Subject, val hero: CachedMedia?, val logo: CachedMedia?)
@@ -170,7 +184,7 @@ private fun Ground(art: StageArt, state: LibraryState) {
                 Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
             )
         } else {
-            Wash(shown, state)
+            InLight(shown.light) { Wash(shown, state) }
         }
     }
 }
@@ -187,7 +201,8 @@ private fun Wash(art: StageArt, state: LibraryState) {
 @Composable
 private fun Scrim(art: StageArt) {
     val colors = Loft.colors
-    val need = if (art.hero == null) 0f else scrimFor(art.hero.media.brightness, art.logo != null, art.logo?.media?.brightness)
+    val depth = Loft.recipe.shadeScale
+    val need = if (art.hero == null) 0f else (scrimFor(art.hero.media.brightness, art.logo != null, art.logo?.media?.brightness) * depth).coerceIn(-DEEPEST, DEEPEST)
     val shown = animateFloatAsState(abs(need), tween(Motion.SLOW, easing = Motion.Standard), label = "scrim")
     // Keeps its colour while it leaves.
     val tone = remember { arrayOf(colors.scrim) }
@@ -209,28 +224,28 @@ internal fun scrimFor(hero: Float?, hasLogo: Boolean, logo: Float?): Float {
 @Composable
 private fun Marquee(art: StageArt, state: LibraryState, screen: DpSize) {
     val isSingle = LocalSingleScreen.current
+    val place = Loft.recipe.marquee
+    val scale = Loft.recipe.marqueeSize.scale
     TakeTurns(art, Modifier.fillMaxSize().padding(LocalStageInsets.current), Alignment.Center, grow = 0.96f, contentKey = { it.subject to it.logo?.media }) { shown ->
         // Beside the console while that is what stands behind it, and in the middle of a picture.
         val aside = shown.hero == null
         BoxWithConstraints(
-            Modifier.fillMaxSize().padding(horizontal = if (aside) Size.marginStage else 0.dp), if (aside) Alignment.CenterStart else Alignment.Center,
+            Modifier.fillMaxSize().padding(horizontal = if (aside || place == MarqueePlace.Corner) Size.marginStage else 0.dp), if (aside) Alignment.CenterStart else place.alignment,
         ) {
             // The lower part of a single screen starts right below, so there the marquee may use what is left.
-            val tall = if (isSingle) maxHeight * 0.84f else screen.height * MARQUEE_HEIGHT
+            val tall = (if (isSingle) maxHeight * 0.84f else screen.height * MARQUEE_HEIGHT * if (aside) 1f else scale).coerceAtMost(maxHeight * 0.96f)
             if (shown.logo != null) {
                 val context = LocalContext.current
                 val painter = remember(shown.logo) { shown.logo.image.asPainter(context) }
-                val size = marqueeSize(shown.logo.shape, DpSize(screen.width * if (aside) ASIDE_WIDTH else MARQUEE_WIDTH, tall), LocalDensity.current.density)
-                // The thin lower side everything in Loft has. It also keeps a white marquee apart from a white sky.
+                val size = marqueeSize(shown.logo.shape, DpSize(screen.width * if (aside) calmWidth else (MARQUEE_WIDTH * scale).coerceAtMost(WIDEST), tall), LocalDensity.current.density)
+                // A thin side under it keeps it apart from a picture of nearly the same colour.
                 Image(
                     painter, contentDescription = null, Modifier.size(size).offset(y = Size.rim), contentScale = ContentScale.Fit,
-                    alpha = LOGO_SIDE,
-                    // A marquee that is dark itself gets a light side, or it would sink into the deep end of the scene.
-                    colorFilter = ColorFilter.tint(if (aside && (shown.logo.media.brightness ?: 1f) < DARK_LOGO) Color.White else Loft.colors.scrim),
+                    alpha = LOGO_SIDE, colorFilter = ColorFilter.tint(Loft.colors.scrim),
                 )
                 Image(painter, contentDescription = nameOf(shown.subject, state), Modifier.size(size), contentScale = ContentScale.Fit)
             } else {
-                BigName(shown, state, aside, DpSize(screen.width * if (aside) ASIDE_WIDTH else NAME_WIDTH, if (isSingle) maxHeight * 0.92f else screen.height * 0.6f))
+                BigName(shown, state, aside, DpSize(screen.width * if (aside) calmWidth else NAME_WIDTH, if (isSingle) maxHeight * 0.92f else screen.height * 0.6f))
             }
         }
     }
@@ -245,15 +260,15 @@ internal fun marqueeSize(picture: IntSize, room: DpSize, density: Float): DpSize
 /** The name where a marquee would be: as large as it can be in two even lines. */
 @Composable
 private fun BigName(art: StageArt, state: LibraryState, aside: Boolean, room: DpSize) {
-    val name = nameOf(art.subject, state)
+    val name = nameOf(art.subject, state).asName()
     val display = Loft.type.display
     val styles = remember(display) {
         NameSizes.map { display.copy(fontSize = display.fontSize * it, lineHeight = display.lineHeight * it, lineBreak = LineBreak.Heading) }
     }
     val block = fittingBlock(name, room, styles, mostLines = if (aside) 3 else 2)
     LoftText(
-        block.text, block.style, Modifier.widthIn(max = room.width), Color.White, maxLines = block.lines,
-        align = if (aside) TextAlign.Start else TextAlign.Center,
+        block.text, block.style, Modifier.widthIn(max = room.width), if (aside) Loft.colors.textPrimary else Color.White, maxLines = block.lines,
+        align = if (aside || Loft.recipe.marquee == MarqueePlace.Corner) TextAlign.Start else TextAlign.Center,
     )
 }
 
@@ -289,16 +304,16 @@ private fun <T> rested(value: T): T {
 private const val MARQUEE_WIDTH = 0.6f
 private const val MARQUEE_HEIGHT = 0.45f
 private const val NAME_WIDTH = 0.7f
-private const val ASIDE_WIDTH = 0.46f
+private const val WIDEST = 0.78f
+
+/** The strongest shade, so a background never turns into a black or white wall. */
+private const val DEEPEST = 0.8f
 
 /** Screen pixels for one pixel of a picture, before it looks soft. */
 private const val SHARP = 1.6f
 
 /** Steps of the display style. */
 private val NameSizes = listOf(2f, 1.7f, 1.4f, 1.15f, 0.9f, 0.7f)
-
-/** How bright a marquee is on average, below which it needs help to be seen. */
-private const val DARK_LOGO = 0.3f
 
 /** White names are large, so this keeps them readable even on a white background. */
 internal const val NAME_SCRIM = 0.48f

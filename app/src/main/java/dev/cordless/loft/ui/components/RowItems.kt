@@ -10,11 +10,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.coerceAtMost
+import androidx.compose.ui.unit.coerceIn
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadHandler
 import dev.cordless.loft.core.input.PadResult
-import dev.cordless.loft.ui.theme.LoftColors
 
 /** The only row types Loft has, shared by settings and every pop-up page. */
 sealed interface RowItem {
@@ -127,9 +129,6 @@ sealed interface RowItem {
 sealed interface OptionMark {
     data class Dot(val color: Color) : OptionMark
     data class Icon(@param:DrawableRes val icon: Int) : OptionMark
-
-    /** A theme in miniature: its ground with one cushion on it. */
-    data class Paper(val colors: LoftColors) : OptionMark
 
     /** Any other small picture, drawn in the strong colour it is given and a quiet one. */
     class Drawn(val draw: DrawScope.(tone: Color, quiet: Color) -> Unit) : OptionMark

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -15,7 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -33,9 +34,13 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtMost
+import dev.cordless.loft.core.settings.recipe
+import dev.cordless.loft.ui.theme.Cut
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.LoftColors
 import dev.cordless.loft.ui.theme.Size
+import dev.cordless.loft.ui.theme.glaze
 
 @Composable
 fun LoftText(
@@ -55,6 +60,11 @@ fun LoftText(
     )
 }
 
+/** A name as the top screen sets it: in capitals when the theme says so. */
+@Composable
+@ReadOnlyComposable
+internal fun String.asName(): String = if (Loft.recipe.capitals) uppercase() else this
+
 @Composable
 fun LoftIcon(
     @DrawableRes icon: Int,
@@ -73,19 +83,19 @@ fun LoftIcon(
 
 /** A piece in any colour, for something that brings its own shadow. */
 fun Modifier.puffy(face: Color, colors: LoftColors, radius: Dp): Modifier = drawBehind {
+    val corner = radius.toPx().coerceAtMost(size.minDimension / 2)
     val plain = face == colors.bgRaised || face == colors.surface || face == colors.surfaceFocused
-    drawPiece(radius.toPx().coerceAtMost(size.minDimension / 2), colors, face.takeUnless { plain })
+    if (plain) return@drawBehind drawPiece(corner, colors)
+    val (top, low) = face.glaze(!colors.isLight)
+    drawRoundRect(Brush.verticalGradient(listOf(top, low)), cornerRadius = CornerRadius(corner))
 }
 
-/** A coloured plate with a white icon: how Loft shows what something is. */
+/** A small plate with an icon cut out of it: how Loft shows what something is. */
 @Composable
 fun IconPlate(@DrawableRes icon: Int, hue: Color, size: Dp, modifier: Modifier = Modifier) {
-    val radius = size * 0.3f
+    val radius = (size * 0.28f * Cut.corners).coerceAtMost(size / 2)
     Box(modifier.size(size).piece(radius, if (size < Size.iconLg) Lift.Low else Lift.Tile, hue), Alignment.Center) {
-        val shade = Loft.colors.scrim
-        // The same mark in the shade under it lifts the white one off its plate.
-        LoftIcon(icon, Modifier.graphicsLayer { translationY = this.size.height * 0.045f; alpha = 0.22f }, size * 0.58f, shade)
-        LoftIcon(icon, size = size * 0.58f, tint = Color.White)
+        LoftIcon(icon, size = size * 0.56f, tint = Loft.colors.chipOf(hue).third)
     }
 }
 

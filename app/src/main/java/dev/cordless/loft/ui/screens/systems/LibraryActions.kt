@@ -32,11 +32,14 @@ internal class LibraryActions(
     }
 
     fun tapGame(shelfId: String, game: Game) {
+        // A finger puts down what a button picked up.
+        if (state.carried != null) return press(PadAction.Open)
         state.enterGame(shelfId, game.id)
         finish(app.session.playGame(game.id))
     }
 
     fun holdGame(shelfId: String, game: Game) {
+        if (state.carried != null) return
         state.enterGame(shelfId, game.id)
         finish(menus.openGame())
     }
@@ -47,6 +50,7 @@ internal class LibraryActions(
     }
 
     fun dragToGame(systemId: String, gameId: String) {
+        if (state.carried != null) return
         state.focusGame(systemId, gameId)
         finish(PadResult.Moved)
     }

@@ -43,6 +43,46 @@ internal val GameSort.label: Int
         GameSort.Name -> R.string.systems_sort_name
         GameSort.NameReversed -> R.string.systems_sort_name_reversed
         GameSort.FavouritesFirst -> R.string.systems_sort_favourites
+        GameSort.RecentlyPlayed -> R.string.more_sort_played
+        GameSort.MostPlayed -> R.string.more_sort_most_played
+        GameSort.RecentlyAdded -> R.string.more_sort_added
+    }
+
+internal val GameSort.icon: Int
+    @DrawableRes get() = when (this) {
+        GameSort.Name -> R.drawable.ic_sort_up
+        GameSort.NameReversed -> R.drawable.ic_sort_down
+        GameSort.FavouritesFirst -> R.drawable.ic_star
+        GameSort.RecentlyPlayed -> R.drawable.ic_clock
+        GameSort.MostPlayed -> R.drawable.ic_gauge
+        GameSort.RecentlyAdded -> R.drawable.ic_plus
+    }
+
+@get:StringRes
+internal val GameShow.label: Int
+    get() = when (this) {
+        GameShow.All -> R.string.more_show_all
+        GameShow.Favourites -> R.string.group_favourites
+        GameShow.NeverPlayed -> R.string.more_show_unplayed
+        GameShow.Versions -> R.string.more_show_versions
+    }
+
+/** One line for a shelf on which nothing is left to show. */
+@get:StringRes
+internal val GameShow.emptyLine: Int
+    get() = when (this) {
+        GameShow.All -> R.string.systems_no_games
+        GameShow.Favourites -> R.string.more_none_favourite
+        GameShow.NeverPlayed -> R.string.more_none_unplayed
+        GameShow.Versions -> R.string.more_none_versions
+    }
+
+internal val GameShow.icon: Int
+    @DrawableRes get() = when (this) {
+        GameShow.All -> R.drawable.ic_filter
+        GameShow.Favourites -> R.drawable.ic_star
+        GameShow.NeverPlayed -> R.drawable.ic_disc
+        GameShow.Versions -> R.drawable.ic_versions
     }
 
 @get:StringRes

@@ -17,12 +17,17 @@ import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.SheetFace
+import dev.cordless.loft.ui.components.arrive
 import dev.cordless.loft.ui.components.counted
+import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.text
+import dev.cordless.loft.ui.components.title
 import dev.cordless.loft.ui.screens.home.widgets.PhotoPicker
 import dev.cordless.loft.ui.screens.home.widgets.PictureStore
+import dev.cordless.loft.ui.screens.home.widgets.hueOf
 import dev.cordless.loft.ui.shell.LoftScreen
 import dev.cordless.loft.ui.shell.Nameplate
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
@@ -59,11 +64,15 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
     private var lastWasEdge = false
 
     init {
+        app.extras.openShelf = ::openShelf
         app.main.launch {
             store.awaitLoaded()
             val used = store.state.value.perSystem.values.mapNotNull { it.cover }.toSet()
             app.io.launch { pictures.sweep(used) }
             launch { app.library.marks.state.collect { state.syncFavourites(it.favourites) } }
+            launch { app.library.plays.history.distinctUntilChangedBy { it.games }.collect(state::syncPlays) }
+            launch { app.library.added.state.collect(state::syncAdded) }
+            launch { app.library.versions.collect(state::syncVersions) }
             launch { app.library.groups.collect(state::loadGroups) }
             app.library.snapshot.filterNotNull().collect { snapshot ->
                 if (snapshot.failed) state.catalogFailed()
@@ -84,9 +93,20 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
                 hint(PadButton.Select, R.string.hint_customize, PadAction.Sort),
                 hint(PadButton.Start, R.string.hint_menu, PadAction.Menu),
             )
+            state.carried != null -> listOf(
+                hint(PadButton.A, R.string.home_place_here, PadAction.Open),
+                hint(PadButton.B, R.string.home_cancel, PadAction.Back),
+            )
+            state.level == Level.Games && state.game == null -> listOf(
+                hint(PadButton.A, R.string.more_show_everything, PadAction.Open),
+                hint(PadButton.B, R.string.hint_back, PadAction.Back),
+                hint(PadButton.Start, R.string.hint_menu, PadAction.Menu),
+            )
             state.level == Level.Games -> listOf(
                 hint(PadButton.A, R.string.systems_play, PadAction.Open),
-                hint(PadButton.Select, R.string.systems_about_game, PadAction.Sort),
+                // The bar holds three. In a long list the way through it is worth more than what the menu says too.
+                if (state.hasLongList) hint(PadButton.R2, R.string.more_jump, PadAction.NextPage)
+                else hint(PadButton.Select, R.string.systems_about_game, PadAction.Sort),
                 hint(PadButton.Start, R.string.hint_menu, PadAction.Menu),
             )
             else -> listOf(
@@ -103,27 +123,55 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
             val id = entry.system.id
             val game = state.game.takeIf { state.level != Level.Systems }
                 ?: return Nameplate(text(entry.system.name.takeIf { it.length <= LONGEST_NAME } ?: entry.system.shortName), counted(R.plurals.systems_games, entry.games.size))
-            val place = text(R.string.platforms_place, entry.system.shortName, state.gameIndex(id) + 1, state.games(id).size)
+            // While only some of the games are on show, that is what the place is counted in.
+            val show = state.prefs.of(id).show
+            val shelf = state.marksOf(game).words(app.context)
+                ?: if (show == GameShow.All) entry.system.shortName else app.context.getString(show.label)
+            val place = text(R.string.platforms_place, shelf, state.gameIndex(id) + 1, state.games(id).size)
             return Nameplate(text(game.title), place) { actions.press(PadAction.Back) }
         }
 
+    /** The large squares stand free. Everything else lies in the tray. */
+    override val hasTray get() = state.loading != Loading.Ready || state.system == null || state.level != Level.Systems || state.prefs.shelfView != LibraryView.Carousel
     override val tint: Color? get() = state.system?.let { state.hueOf(it.system.id) }
     override val mayGoFast: Boolean get() = state.hasLongList
 
     override fun onPad(event: PadEvent): PadResult {
         if (state.loading != Loading.Ready) return if (event.action.isDirection) PadResult.Edge else PadResult.Ignored
+        if (state.carried != null) return onCarrying(event)
         val result = when (event.action) {
             PadAction.Up, PadAction.Down, PadAction.Left, PadAction.Right -> return onDirection(event)
             PadAction.Open -> open(event)
             PadAction.Back -> state.back()
             PadAction.Options -> openOptions()
             PadAction.Favourite -> state.toggleFavourite()
-            PadAction.PrevPage -> stepSystem(-1)
-            PadAction.NextPage -> stepSystem(1)
+            PadAction.PrevPage -> if (state.level == Level.Games) state.jump(-1) else stepSystem(-1)
+            PadAction.NextPage -> if (state.level == Level.Games) state.jump(1) else stepSystem(1)
             else -> PadResult.Ignored
         }
         return result
     }
+
+    /** While a game is carried, nothing but putting it down gets the player out of here. */
+    private fun onCarrying(event: PadEvent): PadResult = when (event.action) {
+        PadAction.Up, PadAction.Down, PadAction.Left, PadAction.Right -> state.carry(event.action).let { if (it == PadResult.Edge && event.isRepeat) PadResult.Quiet else it }
+        PadAction.Open -> {
+            putDown()
+            PadResult.EditOff
+        }
+        PadAction.Back -> {
+            state.cancelCarry()
+            PadResult.EditOff
+        }
+        else -> PadResult.Quiet
+    }
+
+    private fun putDown() {
+        val placed = state.drop() ?: return
+        app.library.marks.update { it.moveGame(placed.collectionId, placed.gameId, placed.before) }
+    }
+
+    override fun onLeave() = state.cancelCarry()
 
     private fun onDirection(event: PadEvent): PadResult {
         val result = if (state.level == Level.Detail) {
@@ -141,8 +189,13 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
             if (state.system == null) app.library.setup.open(false) else state.openSystem()
             PadResult.Opened
         }
-        Level.Games -> launchCurrentGame()
+        Level.Games -> if (state.isFilteredEmpty(state.openSystemId)) showAll() else launchCurrentGame()
         Level.Detail -> detail.focused.onOpen()
+    }
+
+    private fun showAll(): PadResult {
+        state.showAll(state.openSystemId)
+        return PadResult.Selected
     }
 
     private fun launchCurrentGame() = state.game?.let { playGame(it.id) } ?: PadResult.Edge
@@ -153,6 +206,13 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
     }
 
     internal fun playGame(id: String, screen: LaunchPreference? = null) = handoff.play(id, screen)
+
+    private fun openShelf(id: String): PadResult {
+        if (state.entry(id)?.games.isNullOrEmpty()) return PadResult.Edge
+        app.session.go(dev.cordless.loft.ui.shell.Place.Systems)
+        state.showShelf(id)
+        return PadResult.Opened
+    }
 
     internal fun showGame(id: String): PadResult {
         val game = app.library.index.value?.game(id) ?: return PadResult.Edge

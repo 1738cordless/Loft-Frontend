@@ -54,8 +54,9 @@ class LibraryPrefsTest {
     }
 
     @Test
-    fun `platforms start as a grid and their games follow the view they were opened from`() {
-        assertEquals(LibraryView.Grid, LibraryPrefs().shelfView)
+    fun `platforms start in a row and games in a grid, until a view is picked for both`() {
+        assertEquals(LibraryView.Carousel, LibraryPrefs().shelfView)
+        assertEquals(LibraryView.Grid, LibraryPrefs().viewOf("psx"))
         for (view in LibraryView.entries) assertEquals(view, LibraryPrefs(shelf = ShelfLook(view = view)).viewOf("psx"))
     }
 

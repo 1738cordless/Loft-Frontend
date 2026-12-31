@@ -1,5 +1,8 @@
 package dev.cordless.loft.ui.components
 
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.graphics.drawscope.clipRect
+import dev.cordless.loft.core.settings.BarKind
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Box
@@ -15,21 +18,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size as DrawSize
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import dev.cordless.loft.core.settings.GroundFill
+import dev.cordless.loft.core.settings.GroundPattern
+import dev.cordless.loft.core.settings.IconKind
+import dev.cordless.loft.core.settings.ThemeRecipe
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
-import dev.cordless.loft.ui.theme.OnFace
-import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 import dev.cordless.loft.ui.theme.asPlate
 import dev.cordless.loft.ui.theme.glaze
@@ -42,63 +48,132 @@ private const val SUBJECT_X = 0.73f
 
 /** On a shared screen the clock hangs into the right end of the low stage, so the subject stands beside it. */
 private const val SUBJECT_X_SINGLE = 0.6f
-internal const val SUBJECT_Y = 0.5f
+private const val SUBJECT_Y = 0.5f
+private const val SUBJECT_Y_SINGLE = 0.57f
+
+/** The same as a share of the height: a little lower where the clock hangs into the scene. */
+internal val subjectY: Float @Composable @ReadOnlyComposable get() = if (LocalSingleScreen.current) SUBJECT_Y_SINGLE else SUBJECT_Y
 
 /** Where the subject stands on this screen, as a share of the width. */
 internal val subjectX: Float @Composable @ReadOnlyComposable get() = if (LocalSingleScreen.current) SUBJECT_X_SINGLE else SUBJECT_X
 
 /**
- * The poster behind anything that has no picture of its own: one colour with a light standing in it, and
- * Loft's crates one inside the other around that light. It is deep on the side where words stand, so white
- * reads on it in both themes.
+ * What everything on a screen stands on: the theme's ground and its print, or the player's own picture.
+ * [isTop] is the screen above the hinge, where the light comes from below.
  */
 @Composable
-fun Scene(hue: Color, modifier: Modifier = Modifier, at: Float = subjectX, subject: (@Composable () -> Unit)? = null) {
-    val dim = !Loft.colors.isLight
+internal fun Ground(isTop: Boolean, modifier: Modifier = Modifier) {
+    val colors = Loft.colors
+    val recipe = Loft.recipe
+    val picture = if (isTop) recipe.topPicture else recipe.bottomPicture
     Box(
         modifier.fillMaxSize().clipToBounds().drawWithCache {
-            val (pale, deep) = hue.glaze(dim)
-            val solid = hue.asPlate()
-            val near = if (dim) lerp(deep, Color(0xFF05060B), 0.62f) else lerp(solid, deep, 0.35f)
-            val far = if (dim) lerp(deep, Color(0xFF05060B), 0.2f) else lerp(pale, solid, 0.45f)
-            val ground = Brush.linearGradient(listOf(near, far), Offset.Zero, Offset(size.width, size.height * 0.4f))
-            val middle = Offset(size.width * at, size.height * SUBJECT_Y)
-            val light = Brush.radialGradient(
-                listOf(pale.copy(alpha = if (dim) 0.75f else 0.95f), pale.copy(alpha = 0f)), middle, size.height * 0.95f,
-            )
-            val floor = Brush.verticalGradient(listOf(Color.Transparent, near.copy(alpha = 0.55f)), size.height * 0.55f, size.height)
-            val line = Size.edge.toPx()
-            onDrawBehind {
-                drawRect(ground)
-                drawRect(light)
-                for (ring in CRATES.indices) {
-                    val side = size.height * CRATES[ring]
-                    rotate(SCENE_LEAN - ring * 5f, middle) {
-                        val corner = Offset(middle.x - side / 2, middle.y - side / 2)
-                        val round = CornerRadius(side * 0.2f)
-                        drawRoundRect(Color.White, corner, DrawSize(side, side), round, alpha = if (dim) 0.03f else 0.065f)
-                        drawRoundRect(Color.White, corner, DrawSize(side, side), round, Stroke(line), alpha = if (dim) 0.07f else 0.14f)
-                    }
-                }
-                drawRect(floor)
-            }
+            val sky = if (isTop) listOf(colors.skyFar, colors.skyNear) else listOf(colors.skyNear, colors.skyFar)
+            val base = if (recipe.fill == GroundFill.Calm) Brush.verticalGradient(sky) else Brush.linearGradient(sky, Offset.Zero, Offset(size.width, size.height))
+            onDrawBehind { drawRect(base) }
         },
-    ) { subject?.invoke() }
+    ) {
+        if (picture == null) return@Box Printed(recipe, colors.dots)
+        OwnGround(picture, Modifier.fillMaxSize())
+        val veil = if (colors.isLight) Color.White else Color.Black
+        Box(Modifier.fillMaxSize().drawBehind { drawRect(veil, alpha = 0.08f + 0.08f * recipe.dim) })
+    }
 }
 
-private val CRATES = floatArrayOf(2.5f, 1.86f, 1.32f, 0.88f)
+/** The print of the ground, on a sheet a little larger than the screen so it can move without ever showing an edge. */
+@Composable
+private fun Printed(recipe: ThemeRecipe, ink: Color) {
+    val moves = recipe.drifts && recipe.pattern != GroundPattern.None && LocalDrift.current && !Loft.reduceMotion
+    val extra = Print.pitchOf(recipe.pattern, recipe.patternSize)
+    val along = drifted(moves, extra.width)
+    Box(
+        Modifier.fillMaxSize().layout { sheet, room ->
+            val placed = sheet.measure(Constraints.fixed(room.maxWidth + extra.width.roundToPx() + 1, room.maxHeight + extra.height.roundToPx() + 1))
+            layout(room.maxWidth, room.maxHeight) {
+                placed.placeWithLayer(-extra.width.roundToPx() - 1, 0) {
+                    translationX = extra.width.toPx() * along()
+                    translationY = -extra.height.toPx() * along()
+                }
+            }
+        }.drawWithCache {
+            val print = with(Print) { printOf(recipe.pattern, ink, recipe.patternSize) }
+            onDrawBehind { print?.let { drawRect(it) } }
+        },
+    )
+}
+
+/**
+ * The poster behind anything that has no picture of its own, cut like one of Loft's cards: words stand on the
+ * quiet side, and its subject on a [band] in the accent that leans across the other. Without a band there is
+ * only the cut corner, for a page that uses its whole width.
+ */
+@Composable
+fun Scene(hue: Color, modifier: Modifier = Modifier, band: Boolean = true, subject: (@Composable () -> Unit)? = null) {
+    val colors = Loft.colors
+    val kind = Loft.recipe.scene
+    val isBare = Loft.recipe.bars == BarKind.Bare
+    val x = subjectX
+    val y = subjectY
+    Box(modifier.fillMaxSize().clipToBounds()) {
+        Ground(isTop = true)
+        Box(
+            Modifier.fillMaxSize().drawWithCache {
+                val (near, far) = if (colors.icons == IconKind.Colour) hue.asPlate().glaze(!colors.isLight) else colors.solidNear to colors.solidFar
+                val cut = sceneCut(kind, size, x, y, band, LINE.toPx())
+                val middle = Offset(size.width * x, size.height * y)
+                val face = cut?.face?.getBounds()?.intersect(Rect(Offset.Zero, size))
+                val fill = Brush.linearGradient(listOf(near, far), face?.bottomLeft ?: Offset.Zero, face?.topRight ?: Offset(size.width, 0f))
+                val print = with(Print) { printOf(GroundPattern.Stripes, Color.White.copy(alpha = 0.09f)) }
+                val light = Brush.radialGradient(listOf(Color.White.copy(alpha = 0.26f), Color.Transparent), middle, size.height * 0.7f)
+                // Without a face of its own the subject still stands in the light of its colour.
+                val glow = Brush.radialGradient(listOf(far.copy(alpha = if (colors.isLight) 0.3f else 0.5f), far.copy(alpha = 0f)), middle, size.height * 0.62f)
+                // Words without a bar need quiet ground, so there the face ends before the lines they stand on.
+                val quiet = if (isBare && band) QUIET.toPx() else 0f
+                onDrawBehind {
+                    if (cut == null) {
+                        if (band) drawRect(glow)
+                        return@onDrawBehind
+                    }
+                    clipRect(top = quiet, bottom = size.height - quiet) {
+                        drawPath(cut.face, fill)
+                        print?.let { drawPath(cut.face, it) }
+                        if (band) drawPath(cut.face, light)
+                        for ((line, width) in cut.lines) drawPath(line, fill, style = Stroke(width))
+                    }
+                }
+            },
+        ) { subject?.invoke() }
+    }
+}
+
+/** How much of the width words may take beside the subject before they would run onto its band. */
+internal val calmWidth: Float @Composable @ReadOnlyComposable get() {
+    if (LocalSingleScreen.current) return 0.3f
+    // After swapping, the stage is on the squarer screen, where the leaning band reaches further under the words.
+    val screen = LocalWindowInfo.current.containerSize
+    return if (screen.width < screen.height * 1.5f) 0.35f else 0.43f
+}
+
+private val LINE = 4.dp
+
+/** The strip of quiet ground along both edges when the bars have no panel. */
+private val QUIET = 60.dp
 
 /** A console, or the mark of a platform without one, standing in the light of its scene. */
 @Composable
-fun ConsoleScene(hue: Color, console: Console?, icon: Int, modifier: Modifier = Modifier, at: Float = subjectX) = Scene(hue, modifier, at) {
+fun ConsoleScene(hue: Color, console: Console?, icon: Int, modifier: Modifier = Modifier) = Scene(hue, modifier) {
+    val at = subjectX
+    val down = subjectY
     val reduced = Loft.reduceMotion
     val come = remember { Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(Unit) { come.animateTo(1f, Motion.settle(reduced)) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // On a low strip above the shelf it may run off the edge a little rather than turn into a toy.
         val side = minOf(maxHeight * 1.04f, maxWidth * 0.52f)
+        // The clock hangs into such a strip, so the console stands beside it.
+        val clear = if (maxWidth > maxHeight * LOW_STRIP) at - 0.05f else at
         Box(
-            Modifier.offset(maxWidth * at - side / 2, maxHeight * SUBJECT_Y - side / 2).requiredSize(side).graphicsLayer {
+            Modifier.offset(maxWidth * clear - side / 2, maxHeight * down - side / 2).requiredSize(side).graphicsLayer {
                 val away = 1f - come.value
                 translationX = away * Space.x12.toPx() * 1.6f
                 rotationZ = away * 9f
@@ -114,11 +189,14 @@ fun ConsoleScene(hue: Color, console: Console?, icon: Int, modifier: Modifier = 
     }
 }
 
-/** A scene behind a page of its own. It flows into the next colour, and everything on it is white. */
+/** How many times wider than high a stage is when it counts as a strip. */
+private const val LOW_STRIP = 3f
+
+/** A scene behind a page of its own. It flows into the next colour. */
 @Composable
-fun OnScene(hue: Color, modifier: Modifier = Modifier, at: Float = 0.5f, content: @Composable () -> Unit) = Box(modifier) {
-    Crossfade(hue, Modifier.fillMaxSize(), Motion.base(), "scene") { Scene(it, at = at) }
-    OnFace { content() }
+fun OnScene(hue: Color, modifier: Modifier = Modifier, content: @Composable () -> Unit) = Box(modifier) {
+    Crossfade(hue.takeIf { Loft.colors.icons == IconKind.Colour } ?: Loft.colors.accent, Modifier.fillMaxSize(), Motion.base(), "scene") { Scene(it, band = false) }
+    content()
 }
 
 /** Several consoles standing together, the first one in front: what a whole library looks like. */

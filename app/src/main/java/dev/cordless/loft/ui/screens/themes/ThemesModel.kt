@@ -1,0 +1,315 @@
+package dev.cordless.loft.ui.screens.themes
+
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.coerceAtMost
+import androidx.compose.ui.unit.coerceIn
+import dev.cordless.loft.core.input.PadAction
+import dev.cordless.loft.core.input.PadEvent
+import dev.cordless.loft.core.input.PadHandler
+import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.core.settings.GroundPattern
+import dev.cordless.loft.core.settings.IconKind
+import dev.cordless.loft.core.settings.KuroRecipe
+import dev.cordless.loft.core.settings.LoftSettings
+import dev.cordless.loft.core.settings.MoreThemes
+import dev.cordless.loft.core.settings.ShiroRecipe
+import dev.cordless.loft.core.settings.ThemeCode
+import dev.cordless.loft.core.settings.ThemeRecipe
+import dev.cordless.loft.core.settings.allThemes
+import dev.cordless.loft.core.settings.recipe
+import dev.cordless.loft.core.settings.wearing
+import dev.cordless.loft.ui.components.get
+import dev.cordless.loft.ui.screens.systems.Cursor
+import dev.cordless.loft.ui.screens.systems.LibraryView
+import dev.cordless.loft.ui.screens.systems.step
+import dev.cordless.loft.ui.theme.PictureColours
+
+/** What the theme pages need from the app. Kept apart from Android so they can be tested. */
+interface ThemesHost {
+    /** Snapshot state, so everything redraws when it changes. */
+    val saved: LoftSettings
+    fun change(edit: (LoftSettings) -> LoftSettings)
+    fun freshId(): String
+
+    /** [base], or "My theme" without one, with a number behind it when that is taken. */
+    fun freshName(taken: Set<String>, base: String? = null): String
+    fun pickPicture(id: String, isTop: Boolean): PadResult
+    fun askName(theme: ThemeRecipe, onDone: (String) -> Unit): PadResult
+
+    /** Asks for a picture and hands over its new name and the colours in it. */
+    fun pickStart(onDone: (String, PictureColours?) -> Unit): PadResult
+
+    /** Asks for a theme code. [onDone] says false when it is not one. */
+    fun askCode(onDone: (String) -> Boolean): PadResult
+    fun showCode(theme: ThemeRecipe): PadResult
+
+    /** Sets the accent of a theme to the colours of its own picture. */
+    fun takeColours(theme: ThemeRecipe, onDone: (PictureColours?) -> Unit): PadResult
+}
+
+/** One place in the gallery: a theme to wear, or one of the ways to a new one. */
+sealed interface Slot {
+    val id: String
+
+    data class Wear(val theme: ThemeRecipe) : Slot { override val id get() = theme.id }
+
+    /** Starts from the theme in use. */
+    data object New : Slot { override val id = "new" }
+    data object Picture : Slot { override val id = "picture" }
+    data object Code : Slot { override val id = "code" }
+}
+
+/**
+ * The gallery of themes and the maker behind it. The maker always works on a theme of the player's own:
+ * changing one of Loft's makes a copy first. Every change is saved and shown on both screens at once.
+ */
+@Stable
+class ThemesModel(private val host: ThemesHost) : PadHandler {
+    /** Shiro and Kuro, the player's own, and more by Loft. */
+    val themes: List<ThemeRecipe> get() = host.saved.allThemes
+    val inUse: ThemeRecipe get() = host.saved.recipe
+
+    val isNight: Boolean get() = host.saved.isNight
+
+    /** The one that waits for the evening or the morning, when day and night have a theme each. */
+    val waiting: String? get() = host.saved.run { nightTheme?.let { if (isNight) theme else it } }
+
+    private var cursor by mutableStateOf(Cursor(0))
+    /** The ways to a new theme stand right behind the player's own, before the others by Loft. */
+    val slots: List<Slot> get() {
+        val (more, first) = themes.partition { theme -> MoreThemes.any { it.id == theme.id } }
+        return first.map(Slot::Wear) + listOf(Slot.New, Slot.Picture, Slot.Code) + more.map(Slot::Wear)
+    }
+    val focus: Int get() = cursor.index.coerceIn(0, slots.lastIndex)
+    val slot: Slot get() = slots[focus]
+
+    /** Null on the places for a new theme. */
+    val focused: ThemeRecipe? get() = (slot as? Slot.Wear)?.theme
+
+    /** How many stand side by side; the view says so. */
+    var columns by mutableIntStateOf(3)
+
+    var isMaking by mutableStateOf(false)
+        private set
+    var tab by mutableStateOf(MakerTab.Colour)
+        private set
+    private var line by mutableIntStateOf(0)
+    val rows: List<MakerRow> get() = rowsOf(tab, inUse)
+    val row: Int get() = line.coerceIn(0, rows.lastIndex)
+
+    /** The theme as it was when the maker opened, or as it was before Undo. */
+    private var other by mutableStateOf<ThemeRecipe?>(null)
+    val isChanged: Boolean get() = other.let { it != null && it.copy(name = inUse.name) != inUse }
+
+    /** The theme that was in use before a copy of it was made, while nothing about the copy has changed. */
+    private var untouched: Pair<String, ThemeRecipe>? = null
+
+    fun arrive() {
+        isMaking = false
+        focusOn(inUse.id)
+    }
+
+    fun focusOn(index: Int) {
+        cursor = Cursor(index)
+    }
+
+    private fun focusOn(id: String) = focusOn(slots.indexOfFirst { it.id == id }.coerceAtLeast(0))
+
+    override fun onPad(event: PadEvent): PadResult = if (isMaking) make(event) else browse(event)
+
+    /**
+     * A press wears the focused theme. On the one already worn it opens the maker, and on the places behind the
+     * player's own themes it starts a new one.
+     */
+    fun open(): PadResult = when (val here = slot) {
+        is Slot.Wear -> if (here.id == inUse.id) customise(here.theme) else {
+            host.change { it.wearing(here.id) }
+            PadResult.Selected
+        }
+        Slot.New -> customise(inUse, copy = true)
+        Slot.Picture -> host.pickStart { name, colours ->
+            val base = if (colours?.isDark ?: inUse.dark) KuroRecipe else ShiroRecipe
+            startWith((colours?.on(base) ?: base.copy(pattern = GroundPattern.None)).copy(name = "", topPicture = name, bottomPicture = name, icons = IconKind.Accent))
+        }
+        Slot.Code -> host.askCode { typed ->
+            ThemeCode.read(typed)?.let {
+                startWith(it)
+                true
+            } ?: false
+        }
+    }
+
+    /** A new theme that is worth keeping even if nothing more is changed about it. */
+    private fun startWith(recipe: ThemeRecipe): PadResult {
+        val own = recipe.clean().copy(id = host.freshId(), name = nameFor(recipe.name.ifBlank { null }))
+        untouched = null
+        host.change { it.copy(themes = it.themes + own).wearing(own.id) }
+        return openMaker(own)
+    }
+
+    private fun nameFor(base: String?) = host.freshName(host.saved.themes.mapTo(mutableSetOf()) { it.name }, base)
+
+    private fun browse(event: PadEvent): PadResult = when (event.action) {
+        PadAction.Up, PadAction.Down, PadAction.Left, PadAction.Right -> {
+            val next = step(LibraryView.Grid, Cursor(focus, cursor.column), slots.size, columns, event.action)
+            if (next == null) PadResult.Edge else {
+                cursor = next
+                PadResult.Moved
+            }
+        }
+        PadAction.Open -> open()
+        PadAction.Options -> focused?.let(::customise) ?: open()
+        else -> PadResult.Ignored
+    }
+
+
+    /** Opens the maker on [theme], or on a copy of it when it is one of Loft's or [copy] asks for one. */
+    fun customise(theme: ThemeRecipe, copy: Boolean = false): PadResult {
+        val before = inUse.id
+        val own = if (theme.isOwn && !copy) theme else copyOf(theme)
+        untouched = if (own === theme) null else before to own
+        host.change { it.copy(themes = if (own === theme) it.themes else it.themes + own).wearing(own.id) }
+        return openMaker(own)
+    }
+
+    private fun openMaker(own: ThemeRecipe): PadResult {
+        focusOn(own.id)
+        other = own.clean()
+        tab = MakerTab.Colour
+        line = 0
+        isMaking = true
+        return PadResult.Opened
+    }
+
+    /** Wears [theme] in the evening from now on. Null ends that, and what is worn now stays. */
+    fun wearAtNight(theme: ThemeRecipe?) = host.change {
+        if (theme != null) it.copy(nightTheme = theme.id) else it.copy(theme = it.recipe.id, nightTheme = null)
+    }
+
+    val hasNight: Boolean get() = host.saved.nightTheme != null
+    fun isForNight(theme: ThemeRecipe) = host.saved.nightTheme == theme.id
+
+    fun duplicate(theme: ThemeRecipe) {
+        val copy = copyOf(theme)
+        host.change { it.copy(themes = it.themes + copy) }
+        focusOn(copy.id)
+    }
+
+    fun rename(theme: ThemeRecipe): PadResult = host.askName(theme) { name -> edit(theme.id) { it.copy(name = name.trim()) } }
+
+    /** A theme that is worn makes room for Loft's own light or dark one, whichever is closer to it. */
+    fun delete(theme: ThemeRecipe) {
+        if (!theme.isOwn) return
+        host.change {
+            val instead = if (theme.dark) ThemeRecipe.KURO else ThemeRecipe.SHIRO
+            it.copy(
+                theme = if (it.theme == theme.id) instead else it.theme, nightTheme = if (it.nightTheme == theme.id) instead else it.nightTheme,
+                themes = it.themes.filterNot { own -> own.id == theme.id },
+            )
+        }
+        focusOn(focus.coerceAtMost(slots.lastIndex))
+    }
+
+    fun setPicture(id: String, isTop: Boolean, name: String?) =
+        edit(id) { if (isTop) it.copy(topPicture = name) else it.copy(bottomPicture = name) }
+
+    private fun copyOf(theme: ThemeRecipe) =
+        theme.clean().copy(id = host.freshId(), name = nameFor(theme.name.takeIf { !theme.isOwn && it.isNotEmpty() }))
+
+    private fun edit(id: String, change: (ThemeRecipe) -> ThemeRecipe) =
+        host.change { it.copy(themes = it.themes.map { own -> if (own.id == id) change(own).clean() else own }) }
+
+    private fun make(event: PadEvent): PadResult = when (event.action) {
+        PadAction.Up -> moveTo(row - 1)
+        PadAction.Down -> moveTo(row + 1)
+        PadAction.Left -> turn(-1, event.isRepeat)
+        PadAction.Right -> turn(1, event.isRepeat)
+        PadAction.Open -> press()
+        PadAction.Options -> remove()
+        PadAction.Favourite -> undo()
+        PadAction.PrevTab, PadAction.PrevPage -> show(tab.ordinal - 1)
+        PadAction.NextTab, PadAction.NextPage -> show(tab.ordinal + 1)
+        PadAction.Back -> finish()
+        else -> PadResult.Ignored
+    }
+
+    private fun moveTo(next: Int): PadResult {
+        if (next !in rows.indices) return PadResult.Edge
+        line = next
+        return PadResult.Moved
+    }
+
+    fun show(next: Int): PadResult {
+        tab = MakerTab.entries.getOrNull(next) ?: return PadResult.Edge
+        line = 0
+        return PadResult.TabChanged
+    }
+
+    private fun turn(by: Int, isFast: Boolean): PadResult {
+        val next = rows[row].control.turned(by, isFast) ?: return PadResult.Edge
+        put(next)
+        return PadResult.Moved
+    }
+
+    private fun press(): PadResult = when (val control = rows[row].control) {
+        is Control.Picture -> host.pickPicture(inUse.id, control.isTop)
+        is Control.Name -> rename(inUse)
+        is Control.Code -> host.showCode(inUse)
+        is Control.FromPicture -> {
+            val id = inUse.id
+            host.takeColours(inUse) { found -> if (found != null) edit(id) { it.copy(near = found.near, far = found.far, vivid = found.vivid) } }
+        }
+        else -> control.pressed()?.let {
+            put(it)
+            PadResult.Selected
+        } ?: PadResult.Edge
+    }
+
+    /** For touch: the row and what was chosen in it. */
+    fun set(index: Int, next: ThemeRecipe?): PadResult {
+        line = index
+        if (next == null) return press()
+        put(next)
+        return PadResult.Selected
+    }
+
+    /** Takes a picture away again. */
+    val canRemove: Boolean get() = isMaking && (rows[row].control as? Control.Picture)?.name != null
+
+    private fun remove(): PadResult {
+        val picture = rows[row].control as? Control.Picture ?: return PadResult.Quiet
+        if (picture.name == null) return PadResult.Edge
+        setPicture(inUse.id, picture.isTop, null)
+        return PadResult.ToggledOff
+    }
+
+    /** Back to how the theme was, and with the next press forward again. */
+    private fun undo(): PadResult {
+        val back = other ?: return PadResult.Edge
+        if (!isChanged) return PadResult.Edge
+        val now = inUse
+        put(back.copy(name = now.name))
+        other = now
+        return PadResult.WentBack
+    }
+
+    private fun put(next: ThemeRecipe) = edit(inUse.id) { next.copy(id = it.id) }
+
+    /** Leaves the maker. A copy nobody changed anything about is not kept. */
+    fun finish(): PadResult {
+        isMaking = false
+        untouched?.let { (before, copy) ->
+            if (inUse == copy.clean()) {
+                host.change { it.copy(themes = it.themes.filterNot { own -> own.id == copy.id }).wearing(before) }
+                focusOn(before)
+            }
+        }
+        untouched = null
+        return PadResult.WentBack
+    }
+}

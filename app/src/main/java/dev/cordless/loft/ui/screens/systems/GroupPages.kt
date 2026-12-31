@@ -1,48 +1,38 @@
 package dev.cordless.loft.ui.screens.systems
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
-import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.data.browse.CollectionResult
 import dev.cordless.loft.data.browse.LibraryMarks
 import dev.cordless.loft.data.catalog.Game
 import dev.cordless.loft.ui.components.BoxHues
 import dev.cordless.loft.ui.components.BoxSpan
-import dev.cordless.loft.ui.components.Hint
-import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.ConsoleScene
 import dev.cordless.loft.ui.components.MenuSpec
-import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.Well
+import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.piece
 import dev.cordless.loft.ui.components.text
+import dev.cordless.loft.ui.components.title
 import dev.cordless.loft.ui.screens.home.widgets.GameLook
 import dev.cordless.loft.ui.screens.home.widgets.GamePaper
-import dev.cordless.loft.ui.screens.search.KeyPad
-import dev.cordless.loft.ui.screens.search.KeyPadView
-import dev.cordless.loft.ui.screens.search.PadKey
-import dev.cordless.loft.ui.screens.search.TypedLine
-import dev.cordless.loft.ui.theme.Loft
+import dev.cordless.loft.ui.screens.home.widgets.PosterWords
+import dev.cordless.loft.ui.screens.search.typePage
 import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
-import dev.cordless.loft.ui.theme.Space
 import kotlinx.coroutines.launch
 
 /** The player's own collections: making one, naming it, and choosing which of them a game is in. */
@@ -132,68 +122,27 @@ internal class GroupPages(private val app: AppContainer) {
 
     /** Types a name for collection [id], or for a new one that starts with the game [adding]. */
     fun name(id: String? = null, initial: String = "", adding: String? = null, back: () -> Unit): PadResult {
-        val pad = KeyPad(hasDone = true, initial = initial, longest = LONGEST_NAME)
-        var refused by mutableStateOf(false)
-        fun save(): PadResult {
+        session.openMenu(typePage(
+            app, initial, LONGEST_NAME,
+            face = { name -> SheetFace(text(if (id == null) R.string.group_new else R.string.group_rename), hue = BoxHues.Look, fillsStage = true, poster = { NamePoster(name) }) },
+            hint = R.string.group_name, icon = R.drawable.ic_rename, refusal = R.string.group_name_taken, back = back,
+            sample = { name ->
+                Box(Modifier.fillMaxHeight().aspectRatio(1f).piece(Radius.md)) {
+                    Well(Radius.md, Size.frame) { GamePaper(name, GameLook(BoxHues.Look, R.drawable.ic_shelf), Size.feature) }
+                }
+            },
+        ) { name ->
             // Tried here first, so a name that is taken can be said at once. Saving follows by itself.
-            fun LibraryMarks.named() = if (id == null) create(pad.text) else rename(id, pad.text)
-            val made = marks.named().second as? CollectionResult.Done
-            if (made == null) {
-                refused = true
-                return PadResult.Failed
-            }
-            store.update { before ->
-                val (after, result) = before.named()
-                if (adding != null && result is CollectionResult.Done) after.withGames(result.id, listOf(adding)) else after
-            }
-            session.closeMenu()
-            return PadResult.Selected
-        }
-        fun press(key: PadKey): PadResult {
-            if (key == PadKey.Done) return save()
-            refused = false
-            return if (pad.type(key)) PadResult.Selected else PadResult.Edge
-        }
-        session.openMenu(MenuSpec(
-            face = {
-                SheetFace(text(if (id == null) R.string.group_new else R.string.group_rename), hue = BoxHues.Look, fillsStage = true, poster = { NamePoster(pad.text) })
-            },
-            onClosed = back,
-            custom = { modifier, finish ->
-                Column(modifier.fillMaxSize(), Arrangement.spacedBy(Space.x4)) {
-                    Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
-                        Box(Modifier.fillMaxHeight().aspectRatio(1f).piece(Radius.md)) {
-                            Well(Radius.md, Size.frame) { GamePaper(pad.text, GameLook(BoxHues.Look, R.drawable.ic_shelf), Size.feature) }
-                        }
-                    }
-                    TypedLine(
-                        pad.text, stringResource(R.string.group_name), R.drawable.ic_rename,
-                        aside = if (refused && pad.text.isNotBlank()) stringResource(R.string.group_name_taken) else null,
-                    )
-                    KeyPadView(pad, active = true, onTap = { row, key ->
-                        pad.focus(row, key)
-                        finish(press(pad.focused))
-                    })
+            fun LibraryMarks.named() = if (id == null) create(name) else rename(id, name)
+            val isFree = marks.named().second is CollectionResult.Done
+            if (isFree) {
+                store.update { before ->
+                    val (after, result) = before.named()
+                    if (adding != null && result is CollectionResult.Done) after.withGames(result.id, listOf(adding)) else after
                 }
-            },
-            onInput = { event ->
-                when {
-                    event.action.isDirection -> if (pad.move(event.action)) PadResult.Moved else PadResult.Edge
-                    event.action == PadAction.Open -> press(pad.focused)
-                    event.action == PadAction.Options -> press(PadKey.Delete)
-                    event.action == PadAction.Favourite -> press(PadKey.Space(1))
-                    event.action == PadAction.Menu -> save()
-                    else -> PadResult.Ignored
-                }
-            },
-            hints = {
-                listOf(
-                    Hint(PadButton.A, text(R.string.hint_type)) { app.focus.press(PadAction.Open) },
-                    Hint(PadButton.X, text(R.string.key_delete)) { app.focus.press(PadAction.Options) },
-                    Hint(PadButton.Start, text(R.string.key_done)) { app.focus.press(PadAction.Menu) },
-                )
-            },
-        ) { emptyList() })
+            }
+            isFree
+        })
         return PadResult.Opened
     }
 
@@ -204,7 +153,7 @@ internal class GroupPages(private val app: AppContainer) {
 }
 
 @Composable
-private fun NamePoster(name: String) = LoftText(
-    name.ifBlank { stringResource(R.string.group_new) }, Loft.type.display,
-    color = if (name.isBlank()) Loft.colors.textMuted else Loft.colors.textPrimary, align = TextAlign.Center,
-)
+private fun NamePoster(name: String) = Box(Modifier.fillMaxSize()) {
+    ConsoleScene(BoxHues.Look, null, R.drawable.ic_shelf)
+    PosterWords(name.ifBlank { stringResource(R.string.group_new) }, null)
+}

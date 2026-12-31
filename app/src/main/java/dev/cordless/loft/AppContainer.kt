@@ -1,5 +1,8 @@
 package dev.cordless.loft
 
+import java.time.LocalTime
+import dev.cordless.loft.core.settings.isNightAt
+import dev.cordless.loft.ui.shell.Attention
 import android.app.Activity
 import android.content.Context
 import android.os.SystemClock
@@ -22,15 +25,19 @@ import dev.cordless.loft.core.settings.LoftSettings
 import dev.cordless.loft.core.settings.SecondScreen
 import dev.cordless.loft.core.update.Updater
 import dev.cordless.loft.data.scrape.ArtAccount
+import dev.cordless.loft.ui.components.get
+import dev.cordless.loft.ui.screens.Extras
+import dev.cordless.loft.ui.screens.home.widgets.PictureStore
+import dev.cordless.loft.ui.shell.Intro
 import dev.cordless.loft.ui.shell.LoftSession
 import dev.cordless.loft.ui.shell.Place
+import java.lang.ref.WeakReference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
-import java.lang.ref.WeakReference
 
 /** Everything that lives as long as the process does. Built once, on the main thread. */
 class AppContainer(val context: Context) {
@@ -45,12 +52,22 @@ class AppContainer(val context: Context) {
         }
     }
     val status = DeviceStatus(context)
+
+    /** The pictures players put behind Loft in themes of their own. */
+    val themePictures by lazy { PictureStore(context, main, "themes") }
+    /** Plays once, when the app is opened and not when it comes back. */
+    val intro = Intro()
+    val attention = Attention(
+        main, restAfter = { settings.state.value.restAfter * 60_000L },
+        mayRest = { intro.isOver && session.place != Place.Setup && session.place != Place.Update },
+    )
     val feedback = Feedback(
         SoundPlayer(context, io) { settings.state.value },
         Haptics(context) { settings.state.value },
     )
     val updater = Updater(context, main, io, settings)
     internal val library by lazy { LibraryHub(this) }
+    internal val extras by lazy { Extras(this) }
     val installedApps by lazy { InstalledApps(context, main) }
     val artAccount by lazy { ArtAccount.on(context, main) }
 
@@ -100,6 +117,17 @@ class AppContainer(val context: Context) {
     init {
         main.launch {
             settings.awaitLoaded()
+            // Day and night have a theme each only when the player says so, but the hour is always known.
+            launch {
+                snapshotFlow { status.time }.collect {
+                    val isNight = isNightAt(LocalTime.now().hour)
+                    if (settings.value.isNight != isNight) settings.update { it.copy(isNight = isNight) }
+                }
+            }
+            val used = settings.value.themes.flatMap { it.pictures }.toSet()
+            io.launch { themePictures.sweep(used) }
+            // The setup has an opening of its own.
+            if (!settings.value.intro || !settings.value.setupDone) intro.cancel()
             if (!settings.value.setupDone) session.go(Place.Setup)
             combine(
                 settings.state,

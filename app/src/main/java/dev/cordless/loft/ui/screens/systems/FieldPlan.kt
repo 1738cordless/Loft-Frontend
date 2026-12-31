@@ -1,9 +1,14 @@
 package dev.cordless.loft.ui.screens.systems
 
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.coerceAtMost
+import androidx.compose.ui.unit.coerceIn
+import dev.cordless.loft.core.settings.ShelfKind
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlin.math.sign
 
 /**
  * Where every cover sits and how far to scroll, in pixels, with no Compose in it so it can be
@@ -18,6 +23,13 @@ internal interface FieldPlan {
     fun height(index: Int): Float
     fun left(index: Int, at: Float): Float
     fun top(index: Int, at: Float): Float
+
+    /** How large a cover is drawn at this position. Anything but 1 grows and shrinks around its own middle. */
+    fun scale(index: Int, at: Float): Float = 1f
+
+    /** How far a cover is turned away like an open door, and how far it leans to its side, in degrees. */
+    fun turn(index: Int, at: Float): Float = 0f
+    fun lean(index: Int, at: Float): Float = 0f
 
     /** The covers worth composing at this position: the visible ones plus a margin. */
     fun window(at: Float): IntRange
@@ -94,6 +106,63 @@ internal class CarouselPlan(
         return centres[before] + (centres[before + 1] - centres[before]) * (at - before)
     }
 }
+
+/**
+ * One square in front and smaller ones at even distances to both sides. How large a square is depends only on
+ * how far it stands from the middle, so it grows on its way in and shrinks on its way out, under a finger too.
+ * [kind] says how the ones beside it stand.
+ */
+internal class SpotlightPlan(
+    override val count: Int,
+    private val big: Float,
+    private val small: Float,
+    gap: Float,
+    private val anchor: Float,
+    private val middle: Float,
+    private val viewport: Float,
+    private val kind: ShelfKind = ShelfKind.Straight,
+) : FieldPlan {
+    override val vertical = false
+
+    // A square that is turned away looks narrower, so those stand closer together.
+    private val narrow = if (kind == ShelfKind.Turn) TURNED else 1f
+    private val first = (big + small * narrow) / 2 + gap
+    private val rest = small * narrow + gap
+
+    override fun width(index: Int) = big
+    override fun height(index: Int) = big
+    override fun left(index: Int, at: Float) = centre(index - at) - big / 2
+    override fun top(index: Int, at: Float) = middle - big / 2 + if (kind == ShelfKind.Arc) big * HILL * (index - at) * (index - at) else 0f
+    override fun scale(index: Int, at: Float) = 1f + (small / big - 1f) * abs(index - at).coerceAtMost(1f)
+    override fun turn(index: Int, at: Float) = if (kind == ShelfKind.Turn) (index - at).coerceIn(-1f, 1f) * -OPEN else 0f
+    override fun lean(index: Int, at: Float) = if (kind == ShelfKind.Arc) (index - at) * LEAN else 0f
+
+    private fun centre(away: Float): Float {
+        val steps = abs(away)
+        return anchor + sign(away) * (if (steps <= 1f) steps * first else first + (steps - 1f) * rest)
+    }
+
+    override fun window(at: Float): IntRange {
+        if (count == 0) return IntRange.EMPTY
+        val reach = 1f + ((viewport / 2 + small - first) / rest).coerceAtLeast(0f) + 1f
+        return floor(at - reach).toInt().coerceIn(0, count - 1)..ceil(at + reach).toInt().coerceIn(0, count - 1)
+    }
+
+    override fun rest(focus: Int, from: Float) = focus.toFloat()
+    override fun settle(at: Float) = nearest(at).toFloat()
+    override fun focusAt(at: Float, focus: Int) = nearest(at)
+    override fun dragged(at: Float, by: Float) = (at - by / rest).coerceIn(0f, (count - 1).coerceAtLeast(0).toFloat())
+
+    private fun nearest(at: Float) = at.roundToInt().coerceIn(0, (count - 1).coerceAtLeast(0))
+}
+
+/** How far the hill falls away at the first square beside the one in front, as a share of that one, and how far it leans. */
+private const val HILL = 0.045f
+private const val LEAN = 7f
+
+/** How far a door stands open, and how wide it looks then. */
+private const val OPEN = 48f
+private const val TURNED = 0.74f
 
 /** Equal cells in rows, scrolling up and down. With one column it is a plain list. */
 internal class GridPlan(

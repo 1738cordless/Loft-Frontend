@@ -2,8 +2,8 @@ package dev.cordless.loft.ui.screens.systems
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import dev.cordless.loft.ui.theme.AllThemes
 import dev.cordless.loft.ui.theme.LoftThemeSpec
+import dev.cordless.loft.ui.theme.SampleThemes
 import dev.cordless.loft.ui.theme.SystemHues
 import dev.cordless.loft.ui.theme.asPlate
 import dev.cordless.loft.ui.theme.glaze
@@ -36,7 +36,7 @@ class CoverInksTest {
 
     @Test
     fun `a white name reads on the brightest background`() {
-        for (theme in AllThemes) {
+        for (theme in SampleThemes) {
             val behind = theme.colors.scrim.copy(alpha = NAME_SCRIM).compositeOver(Color.White)
             assertTrue("${theme.id}", contrast(Color.White, behind) >= MARK_CONTRAST)
         }
@@ -52,7 +52,7 @@ class CoverInksTest {
     }
 
     private fun everyThemeAndHue(contrastOf: (LoftThemeSpec, Color) -> Float) {
-        val misses = AllThemes.flatMap { theme ->
+        val misses = SampleThemes.flatMap { theme ->
             SystemHues.map { contrastOf(theme, it) }.withIndex().filter { it.value < 4.5f }.map { "${theme.id} hue ${it.index}: ${it.value}" }
         }
         assertTrue(misses.joinToString("\n"), misses.isEmpty())

@@ -1,6 +1,7 @@
 package dev.cordless.loft.ui.screens.systems
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -9,25 +10,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.ui.components.Bundled
 import dev.cordless.loft.ui.components.Console
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.PlatformCard
 import dev.cordless.loft.ui.components.RaisedMark
+import dev.cordless.loft.ui.components.title
+import dev.cordless.loft.ui.screens.home.widgets.CoverBlock
 import dev.cordless.loft.ui.screens.home.widgets.GlazeBlock
-import dev.cordless.loft.ui.theme.KuroColors
 import dev.cordless.loft.ui.theme.Loft
-import dev.cordless.loft.ui.theme.ShiroColors
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
-
-/** Paper for a platform without art: nearly white, or nearly black, with a breath of its colour. */
-internal fun facePaper(hue: Color, dark: Boolean): Color =
-    if (dark) lerp(KuroColors.bgBase, hue, 0.2f) else lerp(ShiroColors.bgRaised, hue, 0.11f)
 
 internal fun contrast(a: Color, b: Color): Float {
     val high = maxOf(a.luminance(), b.luminance())
@@ -44,7 +42,7 @@ internal const val WORD_CONTRAST = 4.5f
 internal fun PlatformFace(name: String, hue: Color, @DrawableRes icon: Int, console: Console?, size: DpSize) {
     val small = minOf(size.width, size.height)
     if (console != null) {
-        return GlazeBlock(hue, words = false) { Bundled(console.tile, Modifier.align(Alignment.Center).size(small * 0.98f)) }
+        return PlatformCard(console, hue, Modifier.fillMaxSize())
     }
     val hasName = small >= NamedFace * LocalDensity.current.fontScale
     GlazeBlock(hue, words = hasName) {
@@ -70,11 +68,11 @@ internal fun GameFace(title: String, shortName: String, hue: Color, @DrawableRes
     val type = Loft.type
     val small = minOf(size.width, size.height)
     val hasWords = size.width >= WordedBox * scale && size.height >= WordedBox * scale
-    GlazeBlock(hue, lit = hasWords) {
+    CoverBlock(title, hue) {
         if (!hasWords) {
             val mark = shortMark(title)
             LoftText(mark, fittingStyle(mark, size.width - Space.x3, type.title, type.headline, type.label), Modifier.align(Alignment.Center))
-            return@GlazeBlock
+            return@CoverBlock
         }
         val inset = if (size.width >= RoomyFace) Space.x3 else Space.x2 + Size.lip
         // The console stands on the lower edge, large enough to be the picture on the box.

@@ -27,10 +27,13 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.ui.screens.home.label
+import dev.cordless.loft.ui.screens.systems.icon
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
@@ -150,7 +153,7 @@ fun Sheet(spec: MenuSpec, closing: Boolean, onGone: () -> Unit, onResult: (PadRe
             label = "sheet",
         ) { page ->
             CursorFollows {
-                Column(Modifier.fillMaxWidth().heightIn(max = tallest).tray(Radius.lg, open = !single).clip(if (single) RoundedCornerShape(Radius.lg) else TrayShape).onTap { }) {
+                Column(Modifier.fillMaxWidth().heightIn(max = tallest).tray(Radius.lg, open = !single, page = true).clip(if (single) RoundedCornerShape(Radius.lg) else TrayShape).onTap { }) {
                     val face = page.faceNow()
                     if (page.showsTitle) SheetTitle(face, page, onResult)
                     val inside = PaddingValues(start = Space.x3, end = Space.x3, top = if (page.showsTitle) Space.x1 else Space.x3, bottom = Space.x4)
@@ -181,7 +184,7 @@ private val HeaderRoom = 60.dp
 private val HeaderArt = 40.dp
 private val TabSide = 36.dp
 
-private val TrayShape = RoundedCornerShape(topStart = Radius.lg, topEnd = Radius.lg)
+private val TrayShape get() = RoundedCornerShape(topStart = Radius.lg, topEnd = Radius.lg)
 
 @Composable
 private fun SheetTitle(face: SheetFace, page: MenuSpec, onResult: (PadResult) -> Unit) {

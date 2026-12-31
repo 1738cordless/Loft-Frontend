@@ -1,6 +1,7 @@
 package dev.cordless.loft.ui.screens.home.widgets
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -29,10 +30,13 @@ import dev.cordless.loft.ui.components.LibraryPicture
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.RaisedMark
 import dev.cordless.loft.ui.components.consoleOf
+import dev.cordless.loft.ui.screens.home.label
 import dev.cordless.loft.ui.screens.systems.hueAt
 import dev.cordless.loft.ui.screens.systems.icon
+import dev.cordless.loft.ui.theme.InLight
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Space
+import dev.cordless.loft.ui.theme.lightFor
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -63,6 +67,16 @@ internal fun artOf(id: String, kinds: List<MediaKind>): MediaKind? {
     }
 }
 
+/** Everything about a game that has a marquee and no background, in the light its marquee needs. */
+@Composable
+internal fun InLightOf(id: String, content: @Composable () -> Unit) {
+    val volume by LocalContext.current.loft.library.artwork.volume.collectAsState()
+    val cache = volume?.cache
+    val all = cache?.state?.collectAsState()?.value.orEmpty()
+    val logo = all[MediaKey(id, MediaKind.Logo)]?.takeIf { MediaKey(id, MediaKind.Hero) !in all }
+    InLight(lightFor(logo?.brightness), content)
+}
+
 /** A game as a block: its art from edge to edge, or paper with its name when there is none. */
 @Composable
 internal fun GameBlock(id: String, title: String, look: GameLook, kinds: List<MediaKind>, size: Dp, modifier: Modifier = Modifier) {
@@ -73,13 +87,14 @@ internal fun GameBlock(id: String, title: String, look: GameLook, kinds: List<Me
 @Composable
 internal fun GamePaper(title: String, look: GameLook, size: Dp, titled: Boolean = true) {
     val hasWords = titled && size >= WordsFrom
-    GlazeBlock(look.hue, words = hasWords, lit = hasWords) {
+    val paper: @Composable BoxScope.() -> Unit = {
         val align = if (hasWords) Alignment.BottomEnd else Alignment.Center
         val side = size * if (hasWords) 0.56f else 0.86f
         if (look.console != null) Bundled(look.console.tile, Modifier.align(align).size(side))
         else RaisedMark(look.icon, side * 0.6f, Modifier.align(align).size(side))
         if (hasWords) LoftText(title, Loft.type.label, Modifier.align(Alignment.TopStart).padding(Space.x2), maxLines = 2)
     }
+    CoverBlock(title, look.hue, paper)
 }
 
 private val WordsFrom = 72.dp

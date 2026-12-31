@@ -1,9 +1,14 @@
 package dev.cordless.loft.ui.screens.systems
 
+import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.coerceIn
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.core.settings.IconKind
+import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.data.browse.collectionOf
 import dev.cordless.loft.data.browse.isGroup
 import dev.cordless.loft.data.catalog.SystemMark
@@ -15,8 +20,11 @@ import dev.cordless.loft.ui.components.OptionMark
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.text
+import dev.cordless.loft.ui.components.title
 import dev.cordless.loft.ui.screens.home.widgets.PictureProblem
 import dev.cordless.loft.ui.screens.home.widgets.PictureStore
+import dev.cordless.loft.ui.screens.home.widgets.hueOf
+import dev.cordless.loft.ui.screens.surprise.SurpriseShelf
 import dev.cordless.loft.ui.theme.SystemHues
 
 /** The pages of the Systems screen: one for a platform, with everything about it, and one for a game. */
@@ -49,6 +57,11 @@ internal class LibraryMenus(
     fun subjectRows(): List<RowItem> = buildList {
         if (state.loading != Loading.Ready) return@buildList
         val id = if (state.collectionScope == CollectionScope.Platforms) null else state.system?.system?.id
+        if (id != null) {
+            add(RowItem.Header("tab games", text(R.string.more_tab_games), R.drawable.ic_controller, isTab = true))
+            addAll(gameRows(id, state))
+            add(app.extras.surpriseRow(SurpriseShelf(text(state.system?.system?.shortName.orEmpty()), R.drawable.ic_controller) { state.games(id).map { it.id } }))
+        }
         add(RowItem.Header("tab library", text(R.string.menu_tab_library), R.drawable.ic_folder, isTab = true))
         if (app.library.folders.state.value.folder != null) {
             add(RowItem.Action(
@@ -60,9 +73,7 @@ internal class LibraryMenus(
                 }
             })
         }
-        add(RowItem.Action(
-            "folder", text(R.string.menu_folder), text(R.string.menu_folder_about), R.drawable.ic_folder, hue = BoxHues.Files,
-        ) { leaving { app.library.setup.open(false) } })
+        add(app.extras.foldersRow())
         add(RowItem.Action(
             "storage", text(R.string.menu_storage), text(R.string.menu_storage_about), R.drawable.ic_monitor, hue = BoxHues.Files,
         ) { leaving { app.library.setup.open(true) } })
@@ -71,6 +82,8 @@ internal class LibraryMenus(
             if (hidden.of(null).isNotEmpty()) add(hiddenRow(null))
             return@buildList
         }
+        if (id == null) add(app.extras.surpriseRow())
+        add(app.extras.playTimeRow())
         add(RowItem.Action(
             "download", text(R.string.menu_get_art), text(R.string.menu_get_art_about), R.drawable.ic_download,
             hue = BoxHues.Art, span = BoxSpan.Wide,
@@ -108,31 +121,25 @@ internal class LibraryMenus(
         return PadResult.Opened
     }
 
-    private fun sortRow(id: String?): RowItem = if (id == null) {
-        RowItem.Choice(
-            ALL + "sort", text(R.string.systems_sort), text(R.string.systems_sort_about), R.drawable.ic_list,
-            options = SystemSort.entries.map { text(it.label) }, selected = state.prefs.sort.ordinal, span = BoxSpan.Wide,
-        ) { index -> state.edit { it.copy(sort = SystemSort.entries[index]) } }
-    } else {
-        RowItem.Choice(
-            "sort", text(R.string.systems_sort), text(R.string.systems_sort_about), R.drawable.ic_list,
-            options = GameSort.entries.map { text(it.label) }, selected = state.prefs.of(id).sort.ordinal, span = BoxSpan.Wide,
-        ) { index -> state.editSystem(id) { it.copy(sort = GameSort.entries[index]) } }
-    }
+    private fun sortRow(): RowItem = RowItem.Choice(
+        ALL + "sort", text(R.string.systems_sort), text(R.string.systems_sort_about), R.drawable.ic_list,
+        options = SystemSort.entries.map { text(it.label) }, selected = state.prefs.sort.ordinal, span = BoxSpan.Wide,
+    ) { index -> state.edit { it.copy(sort = SystemSort.entries[index]) } }
 
     fun gamePage(): MenuSpec? {
         val game = state.game ?: return null
         val system = state.entry(game.systemId)?.system ?: return null
         val hue = state.hueOf(system.id)
         val dressed = state.dressOf(system)
+        val kind = state.marksOf(game).words(app.context)?.let { app.context.getString(R.string.home_two_facts, system.name, it) } ?: system.name
         lateinit var page: MenuSpec
         fun back() { if (state.game?.id == game.id) app.session.openMenu(page) }
         fun open(id: String, label: Int, about: Int, icon: Int, hue: Color, run: () -> Unit) =
             RowItem.Action(id, text(label), text(about), icon, hue = hue) { run(); PadResult.Opened }
         page = MenuSpec({
             SheetFace(
-                text(game.title), text(system.name), hue,
-                poster = { GameScene(game.id, game.title, system.name) }, fillsStage = true,
+                text(game.title), text(kind), hue,
+                poster = { GameScene(game.id, game.title, kind) }, fillsStage = true,
             )
         }) {
             buildList {
@@ -166,12 +173,19 @@ internal class LibraryMenus(
                 add(open("facts", R.string.gp_details, R.string.menu_details_about, R.drawable.ic_info, BoxHues.Facts) {
                     pages.details(game.id, ::back)
                 })
-                if (state.level != Level.Detail) {
+                // In a collection its place goes to moving, and Select opens the same page.
+                if (state.level != Level.Detail && !state.canLift) {
                     add(RowItem.Action("about", text(R.string.menu_about_game), text(R.string.systems_about_game_about), R.drawable.ic_list, hue = BoxHues.Facts) {
                         if (state.game?.id == game.id) closing(state::openDetail) else PadResult.Edge
                     })
                 }
                 add(open("hide", R.string.menu_hide, R.string.menu_hide_about, R.drawable.ic_eye_off, BoxHues.Quiet) { hidden.ask(game, ::back) })
+                if (state.canLift) {
+                    add(RowItem.Action("move", text(R.string.home_move), text(R.string.more_move_about), R.drawable.ic_move, hue = BoxHues.Screen) {
+                        app.session.dismissPages()
+                        if (state.lift()) PadResult.EditOn else PadResult.Edge
+                    })
+                }
                 add(RowItem.Action("groups", text(R.string.group_kinds), text(R.string.group_add_about), R.drawable.ic_shelf, hue = BoxHues.Look) {
                     app.session.groups.choose(game, ::back)
                 })
@@ -222,6 +236,7 @@ internal class LibraryMenus(
                 "art", text(R.string.systems_artwork), text(R.string.menu_art_about), R.drawable.ic_art, isFeature = true, hue = BoxHues.Art,
                 art = { WithCoverPictures(pictures) { PlatformArt(system, dress) } },
             ) { deeper { back -> app.session.artwork.item(ArtworkTarget(id, system.name), back) } })
+            add(RowItem.Action("pin", text(R.string.pin_home), text(R.string.more_pin_shelf_about), R.drawable.ic_pin, hue = BoxHues.Screen) { app.extras.pinShelf(id) })
             if (system.emulators.isNotEmpty()) add(RowItem.Action(
                 "emulator", text(R.string.gp_launch), text(R.string.control_system_emulator), R.drawable.ic_controller, value = pages.pickedName(system, null), hue = BoxHues.Play,
             ) { deeper { back -> pages.launchWith(system, null, back) } })
@@ -238,7 +253,8 @@ internal class LibraryMenus(
                 "batch", text(R.string.menu_get_art), text(R.string.find_system_help), R.drawable.ic_download, hue = BoxHues.Art,
             ) { deeper { back -> getArt(id, back) } })
             if (!isGroup(id)) add(hiddenRow(id))
-            add(
+            // With everything in black and white, or in the accent, a colour of its own would change nothing.
+            if (app.settings.state.value.recipe.icons == IconKind.Colour) add(
                 RowItem.Choice(
                     "hue", text(R.string.systems_colour), text(R.string.systems_colour_about), R.drawable.ic_palette,
                     options = HueNames.map { text(it) }, marks = SystemHues.map { OptionMark.Dot(it) },
@@ -274,6 +290,8 @@ internal class LibraryMenus(
                     PadResult.Selected
                 },
             )
+            add(RowItem.Header("tab games", text(R.string.more_tab_games), R.drawable.ic_sort_up, isTab = true))
+            addAll(gameRows(id, state))
             add(RowItem.Header("tab covers", text(R.string.menu_tab_covers), R.drawable.ic_carousel, isTab = true))
             addAll(lookRows(id))
         }
@@ -303,7 +321,7 @@ internal class LibraryMenus(
                 marks = LibraryView.entries.map { layoutMark(it, look.sizeFraction, look.gap) },
                 selected = view.ordinal, hue = BoxHues.Look, span = BoxSpan.Big,
             ) { index -> state.chooseView(systemId, LibraryView.entries[index]) },
-            if (systemId == null || !isGroup(systemId)) sortRow(systemId) else null,
+            if (systemId == null) sortRow() else null,
             RowItem.Slider(
                 start + "size", text(R.string.systems_size), text(R.string.systems_size_about), R.drawable.ic_resize,
                 steps = ShelfLook.SIZE_STEPS, value = look.size.coerceIn(0, ShelfLook.SIZE_STEPS), hue = BoxHues.Look,

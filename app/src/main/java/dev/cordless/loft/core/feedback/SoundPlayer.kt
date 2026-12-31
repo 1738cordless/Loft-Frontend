@@ -7,10 +7,11 @@ import android.os.SystemClock
 import androidx.annotation.RawRes
 import dev.cordless.loft.R
 import dev.cordless.loft.core.settings.LoftSettings
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
+import dev.cordless.loft.ui.components.get
 import kotlin.math.pow
 import kotlin.random.Random
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 /** Loft's sound map: one short cue for each thing that can happen. Made by tools/build_sounds.py. */
 enum class SoundCue(@param:RawRes val file: Int) {
@@ -29,6 +30,8 @@ enum class SoundCue(@param:RawRes val file: Int) {
     Swap(R.raw.swap_screens),
     Error(R.raw.error),
     Notify(R.raw.notify),
+    Knock(R.raw.knock),
+    Click(R.raw.click),
 }
 
 /** Decides which `move` sounds play while scrolling fast: every other one, a little quieter. */
@@ -75,9 +78,10 @@ class SoundPlayer(context: Context, scope: CoroutineScope, private val settings:
     }
 
     val loadedCount get() = ready.size
+    fun isLoaded() = ready.size == SoundCue.entries.size
 
     /** Returns true when a sound was handed to the audio system. */
-    fun play(cue: SoundCue): Boolean {
+    fun play(cue: SoundCue, tuned: Float = 1f): Boolean {
         val now = SystemClock.uptimeMillis()
         val current = settings()
         if (!current.soundsOn || current.soundVolume == 0 || now < quietUntil) return false
@@ -85,7 +89,7 @@ class SoundPlayer(context: Context, scope: CoroutineScope, private val settings:
         val id = loaded[cue]?.takeIf { it in ready } ?: return false
         // Squared, so each step of the slider sounds like an even change.
         val volume = (current.soundVolume / 10f).pow(2) * gain
-        val pitch = if (cue == SoundCue.Move) 1f + Random.nextFloat() * 0.04f - 0.02f else 1f
+        val pitch = if (cue == SoundCue.Move) 1f + Random.nextFloat() * 0.04f - 0.02f else tuned
         return pool.play(id, volume, volume, 1, 0, pitch) != 0
     }
 

@@ -27,9 +27,12 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.coerceAtMost
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.title
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.shell.LocalStageInsets
 import dev.cordless.loft.ui.theme.Loft
@@ -38,8 +41,6 @@ import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 import dev.cordless.loft.ui.theme.SystemHues
-import dev.cordless.loft.ui.theme.asPlate
-import dev.cordless.loft.ui.theme.glaze
 
 /** One box of the backdrop that takes on a colour. [row] and [column] count from the middle of the screen. */
 private class Crate(val row: Int, val column: Int, val hue: Int)
@@ -124,7 +125,7 @@ private fun Crates(shown: (Int) -> Float) {
                         val shift = if (crate.row % 2 == 0) 0f else pitch / 2
                         val side = if (crate.column < 0) -1 else 1
                         val at = Offset(middle.x + crate.column * pitch + shift + side * (1f - p) * size.width * 0.7f, middle.y + crate.row * pitch)
-                        val (top, low) = hue.asPlate().glaze(!colors.isLight)
+                        val (top, low) = colors.plateOf(hue)
                         drawRoundRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top, low), at.y, at.y + box), at, androidx.compose.ui.geometry.Size(box, box), corner)
                         drawRoundRect(
                             colors.pieceTop, Offset(at.x + line / 2, at.y + line / 2), androidx.compose.ui.geometry.Size(box - line, box - line),

@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
+import dev.cordless.loft.core.settings.ShelfKind
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
@@ -26,6 +27,10 @@ private val SmallestCover = 96.dp
 /** In a grid the smallest tile only has to be a clear target. A short screen still gets one good row. */
 private val SmallestGridCover = 64.dp
 private val LeastLargeCover = 112.dp
+
+/** There a cover has to be large enough for its title, or a row of games would be a row of letters. */
+private val SmallestOnShort = 88.dp
+private val ShortScreen = 220.dp
 
 /** How far the focus outline reaches past a cover, and a little air. */
 internal val OutlineRoom = Size.focusReach
@@ -69,6 +74,26 @@ internal fun carouselMetrics(
     )
 }
 
+/** The one square in front and the ones beside it. */
+internal data class SpotlightMetrics(val big: Dp, val small: Dp, val gap: Dp)
+
+/**
+ * The square in front takes most of the height, and never so much of the width that its neighbours are
+ * cut to slivers: at least most of one shows on each side.
+ */
+internal fun spotlightMetrics(
+    width: Dp, height: Dp, look: ShelfLook, titleLine: Dp, fraction: Float = look.sizeFraction, kind: ShelfKind = ShelfKind.Straight,
+): SpotlightMetrics {
+    val titles = if (look.titles) (titleLine + GridTitleTop) * 2 else 0.dp
+    val largest = min(height - titles - EdgeRoom * 2 - Space.x4, width * 0.54f).coerceAtLeast(1.dp)
+    val big = lerp(largest * 0.62f, largest, fraction)
+    return SpotlightMetrics(big, big * if (kind == ShelfKind.Turn) DOOR else NEIGHBOUR, look.gap.dp + Space.x2)
+}
+
+/** How large the squares beside the one in front are. */
+private const val NEIGHBOUR = 0.56f
+private const val DOOR = 0.7f
+
 private fun anchorFor(width: Dp, widestCover: Dp): Dp =
     max(width / 3, Size.marginHands + OutlineRoom + widestCover * Motion.FOCUS_SCALE / 2)
 
@@ -87,7 +112,7 @@ internal fun gridMetrics(width: Dp, height: Dp, aspect: Float, look: ShelfLook, 
     val under = if (look.titles) GridTitleTop + titleLine else 0.dp
     val largest = (height * 0.44f).coerceAtLeast(LeastLargeCover)
     // Squared, because the last steps are the ones that take a whole column away.
-    val wanted = lerp(SmallestGridCover, largest, look.sizeFraction * look.sizeFraction) * sqrt(aspect)
+    val wanted = lerp(if (height < ShortScreen) SmallestOnShort else SmallestGridCover, largest, look.sizeFraction * look.sizeFraction) * sqrt(aspect)
     var columns = ((room + gap) / (wanted + gap)).roundToInt().coerceAtLeast(1)
     val tallest = (height - Space.x4 * 2 - under).coerceAtLeast(SmallestGridCover / 2)
     while (coverWidth(room, gap, columns) / aspect > tallest) columns++

@@ -2,6 +2,7 @@ package dev.cordless.loft.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -60,6 +61,8 @@ fun LoftTile(
     face: Color? = null,
     hue: Color? = face,
     solid: Boolean = true,
+    /** False for a plain card: the content lies on the piece itself. */
+    well: Boolean = true,
     frame: Dp = Size.frame,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -81,7 +84,7 @@ fun LoftTile(
             .then(if (solid) Modifier.piece(radius) else Modifier)
             .onTap(onLongPress, onTap),
     ) {
-        if (!solid) content() else Well(radius, frame, face, content)
+        if (!solid) content() else if (!well) Box(Modifier.fillMaxSize().padding(frame), content = content) else Well(radius, frame, face, content)
     }
 }
 
@@ -89,8 +92,8 @@ fun LoftTile(
 @Composable
 fun Well(radius: Dp, frame: Dp, face: Color? = null, content: @Composable BoxScope.() -> Unit) {
     val inner = innerRadius(radius, frame)
-    val dim = !Loft.colors.isLight
-    Box(Modifier.fillMaxSize().padding(frame).clip(RoundedCornerShape(inner)).then(if (face != null) Modifier.glazed(face, dim) else Modifier).wellEdge(inner)) {
+    val colors = Loft.colors
+    Box(Modifier.fillMaxSize().padding(frame).clip(RoundedCornerShape(inner)).then(if (face != null) Modifier.glazed(face, colors) else Modifier).wellEdge(inner)) {
         if (face == null) content() else OnFace { content() }
     }
 }

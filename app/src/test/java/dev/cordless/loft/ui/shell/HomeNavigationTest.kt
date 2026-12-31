@@ -1,10 +1,12 @@
 package dev.cordless.loft.ui.shell
 
+import android.provider.Settings
 import android.view.Display
 import android.view.KeyEvent
 import dev.cordless.loft.core.display.ScreenInfo
 import dev.cordless.loft.core.display.ScreenRoles
 import dev.cordless.loft.core.input.PadAction
+import dev.cordless.loft.core.input.PadAction.Up
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.input.padActionFor
 import dev.cordless.loft.core.settings.GlyphStyle
@@ -12,6 +14,7 @@ import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.forProfile
 import dev.cordless.loft.ui.screens.home.HomeGrid
 import dev.cordless.loft.ui.screens.home.gridColumns
+import dev.cordless.loft.ui.screens.systems.step
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -81,9 +84,9 @@ class HomeNavigationTest {
         val small = gridColumns(ScreenRoles(stageId = 0, handsId = 7), screens)
         val wide = gridColumns(ScreenRoles(stageId = 7, handsId = 0), screens)
         assertEquals(4, small)
-        assertEquals(7, wide)
+        assertEquals(10, wide)
         assertEquals(4, gridColumns(ScreenRoles(stageId = 7, handsId = null), screens))
-        assertEquals(7, gridColumns(ScreenRoles(stageId = 0, handsId = null), screens))
+        assertEquals(10, gridColumns(ScreenRoles(stageId = 0, handsId = null), screens))
         assertEquals(4, HomeGrid.columns(1240, 1080))
         assertEquals(4, HomeGrid.columns(1440, 1080))
         val grid = HomeGrid { error("A screen swap cannot save a layout") }

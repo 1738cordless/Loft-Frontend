@@ -53,6 +53,7 @@ import dev.cordless.loft.ui.screens.home.widgets.PosterWords
 import dev.cordless.loft.ui.screens.home.widgets.SquareArt
 import dev.cordless.loft.ui.screens.home.widgets.lookOf
 import dev.cordless.loft.ui.screens.systems.GameScene
+import dev.cordless.loft.ui.screens.systems.versionWords
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Radius
@@ -89,7 +90,11 @@ internal class SearchPage(private val app: AppContainer) {
         return PadResult.Opened
     }
 
-    private fun nameOf(game: Game) = app.library.systems.firstOrNull { it.id == game.systemId }?.name.orEmpty()
+    /** The platform, and which of several versions it is. */
+    private fun nameOf(game: Game): String {
+        val system = app.library.systems.firstOrNull { it.id == game.systemId }?.name.orEmpty()
+        return app.library.versionWords(game.id, app.context)?.let { app.context.getString(R.string.home_two_facts, system, it) } ?: system
+    }
 
     private fun hintsOf(model: SearchModel): List<Hint> {
         fun hint(button: PadButton, verb: Int, action: PadAction) = Hint(button, text(verb)) { app.focus.press(action) }

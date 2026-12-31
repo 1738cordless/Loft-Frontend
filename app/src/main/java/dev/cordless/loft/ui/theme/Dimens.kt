@@ -1,7 +1,15 @@
 package dev.cordless.loft.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
+import dev.cordless.loft.core.settings.ThemeRecipe
+import dev.cordless.loft.ui.components.get
 
 /** The only spacing steps Loft uses. */
 object Space {
@@ -14,19 +22,41 @@ object Space {
     val x12 = 48.dp
 }
 
+/** The three measures a theme may change. They are state, so whatever is drawn from them follows at once. */
+object Cut {
+    var corners by mutableFloatStateOf(1f)
+        private set
+    var frame by mutableFloatStateOf(1f)
+        private set
+    var cursor by mutableStateOf(5.dp)
+        private set
+
+    fun of(recipe: ThemeRecipe) {
+        corners = recipe.corners.scale
+        frame = recipe.frame.scale
+        cursor = cursorOf(recipe)
+    }
+
+    /** From a fine line to a bold one. */
+    fun cursorOf(recipe: ThemeRecipe): Dp = 3.dp + 1.dp * recipe.cursorWidth.coerceIn(0, ThemeRecipe.WIDEST)
+}
+
 object Radius {
-    val sm = 10.dp
-    val md = 16.dp
-    val lg = 26.dp
+    val sm get() = 10.dp * Cut.corners
+    val md get() = 16.dp * Cut.corners
+    val lg get() = 26.dp * Cut.corners
+
+    /** The bars of Loft: round ends, unless a theme has square corners. */
+    val bar get() = if (Cut.corners < 0.5f) md else full
 
     /** Rounds any shape until its ends are half circles. */
     val full = 100.dp
 }
 
 object Shapes {
-    val sm = RoundedCornerShape(Radius.sm)
-    val md = RoundedCornerShape(Radius.md)
-    val lg = RoundedCornerShape(Radius.lg)
+    val sm get() = RoundedCornerShape(Radius.sm)
+    val md get() = RoundedCornerShape(Radius.md)
+    val lg get() = RoundedCornerShape(Radius.lg)
 }
 
 object Size {
@@ -36,7 +66,7 @@ object Size {
     val edge = 1.5.dp
 
     /** The porcelain around a picture. */
-    val frame = 4.5.dp
+    val frame get() = 4.5.dp * Cut.frame
 
     /** The pale edge of a tile, the shade under it, and how far it floats. */
     val rim = 2.dp
@@ -60,13 +90,13 @@ object Size {
     val iconSm = 20.dp
     val iconMd = 24.dp
     val iconLg = 48.dp
-    val focusStroke = 5.dp
+    val focusStroke get() = Cut.cursor
 
     /** How far the ring reaches in over the edge of the piece it holds, so the two are one thing. */
     val focusBite = 1.dp
 
     /** How far the ring stands out around a piece. */
-    val focusReach = 4.dp
+    val focusReach get() = focusStroke - focusBite
     val dot = 6.dp
     val pill = 3.dp
     val sheetWidth = 416.dp

@@ -59,18 +59,32 @@ internal fun LibrarySkeleton(modifier: Modifier) = BoxWithConstraints(modifier.c
 
 private const val SKELETON_ROWS = 2
 
+@Composable
+internal fun NoGames(modifier: Modifier, onChoose: () -> Unit) = OneThingToDo(
+    R.drawable.ic_folder, stringResource(R.string.platforms_none), stringResource(R.string.platforms_none_about),
+    stringResource(R.string.platforms_choose), modifier, onChoose,
+)
+
+/** A shelf that has games, only none of the kind the player asked for. */
+@Composable
+internal fun NoneToShow(show: GameShow, modifier: Modifier, onShowAll: () -> Unit) = OneThingToDo(
+    show.icon, stringResource(show.label), stringResource(show.emptyLine), stringResource(R.string.more_show_everything), modifier, onShowAll, R.drawable.ic_grid,
+)
+
 /** One thing to do, and one button that does it. */
 @Composable
-internal fun NoGames(modifier: Modifier, onChoose: () -> Unit) = Column(
+internal fun OneThingToDo(
+    icon: Int, title: String, line: String, button: String, modifier: Modifier, onChoose: () -> Unit, buttonIcon: Int = icon,
+) = Column(
     modifier.padding(horizontal = Size.marginStage),
     Arrangement.spacedBy(Space.x3, Alignment.CenterVertically), Alignment.CenterHorizontally,
 ) {
     if (LocalSingleScreen.current.not()) {
-        MarkTile(R.drawable.ic_folder, Loft.colors.accent, Size.feature * 1.4f)
+        MarkTile(icon, Loft.colors.accent, Size.feature * 1.4f)
     }
-    LoftText(stringResource(R.string.platforms_none), Loft.type.title)
+    LoftText(title, Loft.type.title)
     LoftText(
-        stringResource(R.string.platforms_none_about), Loft.type.body, color = Loft.colors.textSecondary,
+        line, Loft.type.body, color = Loft.colors.textSecondary,
         maxLines = 2, align = TextAlign.Center,
     )
     FocusArea(active = LocalHandsActive.current) {
@@ -79,8 +93,8 @@ internal fun NoGames(modifier: Modifier, onChoose: () -> Unit) = Column(
                 Modifier.fillMaxHeight().padding(horizontal = Space.x6),
                 Arrangement.spacedBy(Space.x2), Alignment.CenterVertically,
             ) {
-                LoftIcon(R.drawable.ic_folder)
-                LoftText(stringResource(R.string.platforms_choose), Loft.type.body)
+                LoftIcon(buttonIcon)
+                LoftText(button, Loft.type.body)
             }
         }
     }

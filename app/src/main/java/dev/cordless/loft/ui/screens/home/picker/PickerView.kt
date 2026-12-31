@@ -24,6 +24,7 @@ import dev.cordless.loft.R
 import dev.cordless.loft.core.launch.InstalledApp
 import dev.cordless.loft.core.launch.InstalledApps
 import dev.cordless.loft.data.catalog.Game
+import dev.cordless.loft.data.catalog.SystemEntry
 import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.LoftTile
@@ -39,6 +40,7 @@ import dev.cordless.loft.ui.screens.home.widgets.GameLook
 import dev.cordless.loft.ui.screens.home.widgets.LoftWidget
 import dev.cordless.loft.ui.screens.home.widgets.MarkTile
 import dev.cordless.loft.ui.screens.home.widgets.PaperBlock
+import dev.cordless.loft.ui.screens.home.widgets.ShelfChoice
 import dev.cordless.loft.ui.screens.home.widgets.SquareArt
 import dev.cordless.loft.ui.shell.LocalHandsActive
 import dev.cordless.loft.ui.theme.Loft
@@ -62,6 +64,7 @@ internal class PickerActions(
     val onChoose: (index: Int) -> Unit,
     val isAdded: (InstalledApp) -> Boolean,
     val isGameAdded: (Game) -> Boolean,
+    val isShelfAdded: (SystemEntry) -> Boolean,
     val lookOf: (systemId: String) -> GameLook,
     val nameOf: (systemId: String) -> String,
 )
@@ -100,6 +103,18 @@ internal fun PickerView(state: PickerState, apps: InstalledApps, active: Boolean
                         }
                     }
                 }
+                PickerSection.Shelves -> {
+                    val list = state.shelves
+                    BlockGrid(list.size, focus, isCurrent, { list[it].system.id }, fit, WidgetWidth, WIDGET_SHAPE) { index, width, height, place ->
+                        list.getOrNull(index)?.let { shelf ->
+                            val look = actions.lookOf(shelf.system.id)
+                            LoftTile(index == focus && hands, { actions.onChoose(index) }, place.size(width, height), focusScale = WIDE_FOCUS, hue = look.hue) {
+                                ShelfChoice(shelf, look, height, actions.lookOf)
+                                Added(actions.isShelfAdded(shelf))
+                            }
+                        }
+                    }
+                }
                 PickerSection.Games -> {
                     val list = state.games(tab)
                     val look = actions.lookOf(tab.systemId.orEmpty())
@@ -120,6 +135,7 @@ internal fun PickerView(state: PickerState, apps: InstalledApps, active: Boolean
 private fun edgeTab(tab: PickerTab, actions: PickerActions): EdgeTab = when (tab.section) {
     PickerSection.Widgets -> EdgeTab("widgets", stringResource(R.string.home_widgets), R.drawable.ic_systems, SystemHues[3])
     PickerSection.Apps -> EdgeTab("apps", stringResource(R.string.home_apps), R.drawable.ic_app, SystemHues[0])
+    PickerSection.Shelves -> EdgeTab("shelves", stringResource(R.string.group_kinds), R.drawable.ic_shelf, SystemHues[1])
     PickerSection.Games -> {
         val id = tab.systemId.orEmpty()
         val look = actions.lookOf(id)
@@ -130,15 +146,20 @@ private fun edgeTab(tab: PickerTab, actions: PickerActions): EdgeTab = when (tab
 /** One thing to choose: a square block, with a small tick once it is on Home. */
 @Composable
 private fun Choice(name: String, focused: Boolean, added: Boolean, side: Dp, modifier: Modifier, onTap: () -> Unit, art: @Composable () -> Unit) {
-    val said = stringResource(R.string.home_on_this_shelf)
     LoftTile(focused, onTap, modifier.size(side).semantics { contentDescription = name }) {
         art()
-        val tick by animateFloatAsState(if (added) 1f else 0f, Motion.settle(Loft.reduceMotion), label = "added")
-        if (added || tick > 0f) {
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = tick.coerceIn(0f, 1f) }) {
-                CornerMark(R.drawable.ic_check, Alignment.TopEnd, size = Size.iconSm, description = said)
-            }
-        }
+        Added(added)
+    }
+}
+
+/** The small tick on what is on Home already. */
+@Composable
+private fun Added(added: Boolean) {
+    val said = stringResource(R.string.home_on_this_shelf)
+    val tick by animateFloatAsState(if (added) 1f else 0f, Motion.settle(Loft.reduceMotion), label = "added")
+    if (!added && tick <= 0f) return
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = tick.coerceIn(0f, 1f) }) {
+        CornerMark(R.drawable.ic_check, Alignment.TopEnd, size = Size.iconSm, description = said)
     }
 }
 

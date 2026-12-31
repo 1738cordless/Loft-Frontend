@@ -18,6 +18,7 @@ data class ScanLimits(
     val systemDepth: Int = 3,
     val playlistBytes: Int = 256 * 1024,
     val issues: Int = 200,
+    val others: Int = 200,
     /** Folders and lists that are read at the same time. Nearly all of a scan is waiting for Android to answer. */
     val atOnce: Int = 5,
     val progressMillis: Long = 80,
@@ -30,9 +31,12 @@ data class ScanLimits(
 class LibraryScanner(
     private val systems: List<SystemDef>,
     private val limits: ScanLimits = ScanLimits(),
+    /** Platforms the player picked for folders, by document id. */
+    picked: Map<String, String> = emptyMap(),
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
     private val systemFolders = SystemFolders(systems)
+    private val picked: Map<String, SystemDef> = picked.mapNotNull { (id, system) -> systems.firstOrNull { it.id == system }?.let { id to it } }.toMap()
 
     /**
      * Throws [StorageException] when the chosen folder itself can't be read. Trouble further down is
@@ -45,12 +49,16 @@ class LibraryScanner(
         previous: GameIndex?,
         at: Long,
         onProgress: (ScanProgress) -> Unit = {},
-    ): GameIndex = Scan(tree, treeUri, previous?.takeIf { it.treeUri == treeUri }, at, onProgress).run()
+    ): GameIndex = Scan(tree, treeUri, previous?.partOf(treeUri), at, onProgress).run()
 
     /** A folder on the way to the systems. [found] is set when it is a system's folder itself. */
     private class Explored(val document: TreeDocument, val parent: Explored?) {
         val depth: Int = if (parent == null) 0 else parent.depth + 1
         val inside = mutableListOf<Explored>()
+
+        /** Folders in here that no system goes by. Loft may still have looked into them. */
+        val unknown = mutableListOf<TreeDocument>()
+        var hasFiles = false
         var found: FoundSystem? = null
         var isRefused = false
     }
@@ -99,14 +107,12 @@ class LibraryScanner(
             // A card can be taken out halfway. Then everything after it only looked unreadable or empty.
             tree.root()
             layOut(root, parent = null)
-            val order = systems.withIndex().associate { (place, system) -> system.id to place }
-            val listed = withKept(games.distinctBy { it.id })
-                .sortedWith(compareBy<LibraryGame> { order[it.systemId] }.thenBy(NaturalOrder) { it.title }.thenBy { it.id })
+            val listed = withKept(games.distinctBy { it.id }).sortedWith(gameOrder(systems))
             meter.end(listed.size)
             return GameIndex(
                 GameIndex.SCHEMA_VERSION, treeUri, root.document.name, at, isFullScan = unreadable.isEmpty(), folders = emptyList(),
                 games = listed, issues = issues.take(limits.issues), issueCount = issues.size,
-                lookedFor = GameIndex.lookingFor(systems),
+                lookedFor = GameIndex.lookingFor(systems), others = othersIn(root).take(limits.others),
             ).withFoldersFrom(folders)
         }
 
@@ -151,17 +157,20 @@ class LibraryScanner(
         }
 
         private fun look(folder: Explored, documents: List<TreeDocument>) {
-            val inside = documents.filter { it.isFolder && !it.name.startsWith("_") }.map { it to systemFolders.systemFor(it.name) }
-            val system = systemFolders.systemFor(folder.document.name)
+            val inside = documents.filter { it.isFolder && !it.name.startsWith("_") }.map { it to (picked[it.id] ?: systemFolders.systemFor(it.name)) }
+            val system = picked[folder.document.id] ?: systemFolders.systemFor(folder.document.name)
             if (system != null) {
                 val rules = SystemRules(system)
                 // "PlayStation" may be the console, or hold ps2, psp and more.
                 val others = inside.mapNotNullTo(mutableSetOf()) { (_, other) -> other?.id?.takeIf { it != system.id } }
-                val isGathering = others.size > 1 && documents.none { !it.isFolder && rules.keep(it)?.isGame == true }
+                val isGathering = folder.document.id !in picked && others.size > 1 && documents.none { !it.isFolder && rules.keep(it)?.isGame == true }
                 if (!isGathering) return begin(FoundSystem(rules, folder, rank = found.size + 1), documents)
             }
+            folder.hasFiles = documents.any { !it.isFolder }
+            inside.forEach { (child, other) -> if (other == null && !isClosed(child.name)) folder.unknown += child }
             if (folder.depth >= limits.systemDepth) return
-            val hasSystems = inside.any { (_, other) -> other != null }
+            // Only by name: a platform picked for one folder must not hide what is in the ones next to it.
+            val hasSystems = inside.any { (child, other) -> other != null && child.id !in picked }
             inside.forEach { (child, other) ->
                 val isWorthALook = other != null || isGathering(child.name) || !hasSystems && !isClosed(child.name)
                 val isAbove = generateSequence(folder) { it.parent }.any { it.document.id == child.id }
@@ -295,6 +304,25 @@ class LibraryScanner(
             system.grouped.games.mapTo(games) { game -> game.copy(file = game.file.moved(), parts = game.parts.map { it.moved() }) }
             emptyLists += system.grouped.emptyLists
             issues += system.issues
+        }
+
+        private fun holdsSystem(folder: Explored): Boolean = folder.found != null || folder.inside.any(::holdsSystem)
+
+        /** The folders the player may want to pick a platform for. Of a branch without any system only the top is told. */
+        private fun othersIn(top: Explored): List<OtherFolder> {
+            val list = mutableListOf<OtherFolder>()
+            fun collect(folder: Explored) {
+                if (folder.found != null) return
+                val seen = folder.inside.associateBy { it.document.id }
+                folder.unknown.sortedWith(compareBy(NaturalOrder) { it.name }).forEach { child ->
+                    val inside = seen[child.id]
+                    if (inside != null && (isGathering(child.name) || holdsSystem(inside))) collect(inside) else list += OtherFolder(child.id, child.name)
+                }
+            }
+            // Someone who picked the folder of a single platform finds it here.
+            if (top.hasFiles && !holdsSystem(top)) list += OtherFolder(top.document.id, top.document.name)
+            collect(top)
+            return list
         }
 
         private fun hadGames(folderId: String) = previous?.folders?.any { it.documentId == folderId } == true

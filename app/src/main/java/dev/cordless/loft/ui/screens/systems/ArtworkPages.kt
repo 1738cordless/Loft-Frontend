@@ -1,8 +1,11 @@
 package dev.cordless.loft.ui.screens.systems
 
+import dev.cordless.loft.loft
+import androidx.compose.ui.platform.LocalContext
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -12,10 +15,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.data.scrape.Answer
 import dev.cordless.loft.data.scrape.ArtworkTarget
 import dev.cordless.loft.data.scrape.Candidate
@@ -24,6 +30,7 @@ import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.data.scrape.MediaOption
 import dev.cordless.loft.data.scrape.ScrapeProblem
 import dev.cordless.loft.data.scrape.availableArt
+import dev.cordless.loft.data.scrape.platformArtId
 import dev.cordless.loft.dual.LoftActivity
 import dev.cordless.loft.ui.components.BoxHues
 import dev.cordless.loft.ui.components.BoxSpan
@@ -31,9 +38,15 @@ import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.LibraryPicture
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.RowItem
+import dev.cordless.loft.ui.components.Scene
 import dev.cordless.loft.ui.components.SheetFace
+import dev.cordless.loft.ui.components.SmallCard
 import dev.cordless.loft.ui.components.UiText
+import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.text
+import dev.cordless.loft.ui.components.title
+import dev.cordless.loft.ui.screens.home.widgets.FramedArt
+import dev.cordless.loft.ui.screens.home.widgets.lookOf
 import dev.cordless.loft.ui.shell.LocalStageInsets
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Size
@@ -100,15 +113,25 @@ internal class ArtworkPages(private val app: AppContainer) {
     private fun slotFace(target: ArtworkTarget, title: UiText, kicker: UiText, fixed: MediaKind?) =
         SheetFace(title, kicker, BoxHues.Art, fillsStage = true, poster = { row ->
             val kind = fixed ?: availableArt.firstOrNull { it.name == row }
-            ShelfPaper(target.systemId)
             if (kind == MediaKind.Cover || kind == MediaKind.Icon) {
+                Scene(BoxHues.Art, band = false)
                 Box(Modifier.fillMaxSize().padding(LocalStageInsets.current).padding(Space.x4), Alignment.Center) {
-                    LibraryPicture(target.id, listOf(kind), Modifier.fillMaxSize()) { IconPlate(kind.symbol, BoxHues.Art, Size.feature) }
+                    LibraryPicture(target.id, listOf(kind), Modifier.fillMaxSize()) { LoftsOwn(target) }
                 }
             } else {
+                ShelfPaper(target.systemId)
                 ArtScene(target.id, target.title, "")
             }
         })
+
+    /** What stands in for a picture that is still missing, just as the shelves show it. */
+    @Composable
+    private fun LoftsOwn(target: ArtworkTarget) = BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
+        val side = minOf(maxWidth, maxHeight, LargestStandIn)
+        val look = LocalContext.current.loft.library.lookOf(target.systemId)
+        if (target.id == platformArtId(target.systemId) && look.console != null) SmallCard(target.systemId, Loft.recipe, side, isHeld = false)
+        else FramedArt(side) { inside -> GameFace(target.title, "", look.hue, look.icon, look.console, DpSize(inside, inside)) }
+    }
 
     fun item(target: ArtworkTarget, back: () -> Unit) {
         lateinit var page: MenuSpec
@@ -335,3 +358,6 @@ internal class ArtworkPages(private val app: AppContainer) {
         }
     }
 }
+
+/** Larger than this, a cover made of a few shapes only looks empty. */
+private val LargestStandIn = 300.dp

@@ -1,5 +1,6 @@
 package dev.cordless.loft.ui.screens.settings
 
+import android.os.Debug
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Stable
@@ -7,7 +8,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.coerceIn
 import dev.cordless.loft.R
+import dev.cordless.loft.core.display.Screens
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadHandler
@@ -17,27 +21,31 @@ import dev.cordless.loft.core.settings.GlyphStyle
 import dev.cordless.loft.core.settings.HapticLevel
 import dev.cordless.loft.core.settings.LoftSettings
 import dev.cordless.loft.core.settings.SecondScreen
+import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.ui.components.BoxHues
 import dev.cordless.loft.ui.components.BoxSpan
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.RowListState
+import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.text
-import dev.cordless.loft.ui.components.themeRow
+import dev.cordless.loft.ui.components.title
 import dev.cordless.loft.ui.shell.Place
+import dev.cordless.loft.ui.theme.Motion
 
 enum class Section(@param:StringRes val label: Int, @param:StringRes val about: Int, @param:DrawableRes val icon: Int, val hue: Color) {
     Look(R.string.settings_look, R.string.settings_look_about, R.drawable.ic_palette, BoxHues.Look),
     Sound(R.string.settings_sound, R.string.settings_sound_about, R.drawable.ic_speaker, BoxHues.Facts),
     Vibration(R.string.settings_vibration, R.string.settings_vibration_about, R.drawable.ic_haptics, BoxHues.Love),
     Screens(R.string.settings_screens, R.string.settings_screens_about, R.drawable.ic_monitor, BoxHues.Screen),
+    Library(R.string.more_library, R.string.more_library_about, R.drawable.ic_folder, BoxHues.Files),
     Art(R.string.art_settings, R.string.art_about, R.drawable.ic_art, BoxHues.Art),
     Updates(R.string.settings_updates, R.string.settings_updates_about, R.drawable.ic_update, BoxHues.Play),
     About(R.string.settings_about, R.string.settings_about_about, R.drawable.ic_info, BoxHues.Quiet),
 }
 
 /** What the stage draws beside the words. */
-enum class Preview { Themes, Buttons, Motion, Level, Pulse, Panels, Art, Version, Wordmark, Privacy, Debug, Reset }
+enum class Preview { Themes, Buttons, Motion, Rest, Level, Pulse, Panels, Folders, Pictures, Art, Version, Wordmark, Privacy, Debug, Reset }
 
 /** How deep the player is: the list of sections, one section's rows, or a page of text. */
 enum class Level { Sections, Rows, Reading }
@@ -93,16 +101,20 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
         get() = when (focused?.id.takeIf { level != Level.Sections }) {
             Rows.THEME -> Preview.Themes
             Rows.MOTION -> Preview.Motion
+            Rows.INTRO -> Preview.Wordmark
+            Rows.REST -> Preview.Rest
             Rows.BUTTONS -> Preview.Buttons
             Rows.VERSION -> Preview.Version
             Rows.PRIVACY -> Preview.Privacy
             Rows.DEBUG -> Preview.Debug
             Rows.RESET -> Preview.Reset
+            Rows.PICTURES -> Preview.Pictures
             else -> when (shown) {
                 Section.Look -> Preview.Themes
                 Section.Sound -> Preview.Level
                 Section.Vibration -> Preview.Pulse
                 Section.Screens -> Preview.Panels
+                Section.Library -> Preview.Folders
                 Section.Art -> Preview.Art
                 Section.Updates -> Preview.Version
                 Section.About -> Preview.Wordmark
@@ -210,22 +222,35 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
         Section.Sound -> soundRows()
         Section.Vibration -> vibrationRows()
         Section.Screens -> screenRows()
+        Section.Library -> libraryRows()
         Section.Art -> artRows()
         Section.Updates -> updateRows()
         Section.About -> aboutRows()
     }
 
     private fun lookRows() = listOf(
-        themeRow(host.saved.theme, BoxSpan.Big) { theme -> host.change { it.copy(theme = theme) } },
+        RowItem.Action(
+            Rows.THEME, text(R.string.place_themes), text(R.string.settings_theme_about), R.drawable.ic_palette,
+            value = host.saved.recipe.title, span = BoxSpan.Big, goesDeeper = true,
+        ) { visit(Place.Themes) },
         RowItem.Choice(
             Rows.BUTTONS, text(R.string.settings_buttons), text(R.string.settings_buttons_about), R.drawable.ic_controller,
             options = listOf(text(R.string.settings_buttons_nintendo), text(R.string.settings_buttons_xbox)),
-            selected = host.saved.glyphs.ordinal, span = BoxSpan.Wide,
+            selected = host.saved.glyphs.ordinal,
         ) { index -> host.change { it.copy(glyphs = GlyphStyle.entries[index]) } },
+        RowItem.Choice(
+            Rows.REST, text(R.string.settings_rest), text(R.string.settings_rest_about), R.drawable.ic_clock,
+            options = RestMinutes.map { if (it == 0) text(R.string.value_off) else text(R.string.settings_rest_minutes, it) },
+            selected = RestMinutes.indexOf(host.saved.restAfter),
+        ) { index -> host.change { it.copy(restAfter = RestMinutes[index]) } },
         RowItem.Toggle(
             Rows.MOTION, text(R.string.settings_motion), text(R.string.settings_motion_about), R.drawable.ic_motion,
-            isOn = host.saved.reduceMotion, span = BoxSpan.Wide,
+            isOn = host.saved.reduceMotion,
         ) { on -> host.change { it.copy(reduceMotion = on) } },
+        RowItem.Toggle(
+            Rows.INTRO, text(R.string.settings_intro), text(R.string.settings_intro_about), R.drawable.ic_play,
+            isOn = host.saved.intro,
+        ) { on -> host.change { it.copy(intro = on) } },
     )
 
     private fun soundRows() = listOf(
@@ -350,6 +375,17 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
         return PadResult.Opened
     }
 
+    private fun libraryRows() = listOf(
+        RowItem.Action(
+            Rows.FOLDERS, text(R.string.folders_title), text(R.string.folders_about), R.drawable.ic_folder,
+            value = host.library.folders, span = BoxSpan.Big, goesDeeper = true,
+        ) { host.openFolders() },
+        RowItem.Action(
+            Rows.PICTURES, text(R.string.pictures_title), text(R.string.pictures_about), R.drawable.ic_image,
+            value = host.library.pictures, span = BoxSpan.Big, goesDeeper = true,
+        ) { host.openPictures() },
+    )
+
     private fun updateRows() = listOf(
         RowItem.Action(
             Rows.UPDATE, text(if (host.updateReady) R.string.settings_update_ready else R.string.settings_update),
@@ -432,6 +468,8 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
             LoftSettings(
                 lastUpdateCheck = it.lastUpdateCheck, setupDone = it.setupDone,
                 mediaVolume = it.mediaVolume, mediaLimitMb = it.mediaLimitMb,
+                // What the player has made is never thrown away with the choices around it.
+                themes = it.themes,
             )
         }
     }
@@ -441,6 +479,8 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
         const val THEME = "theme"
         const val BUTTONS = "buttons"
         const val MOTION = "motion"
+        const val INTRO = "intro"
+        const val REST = "rest"
         const val SOUNDS = "sounds"
         const val VOLUME = "volume"
         const val STRENGTH = "strength"
@@ -451,6 +491,8 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
         const val LAUNCH_SCREEN = "launch_screen"
         const val RETRY = "retry"
         const val ONE_SCREEN = "one_screen"
+        const val FOLDERS = "folders"
+        const val PICTURES = "pictures"
         const val KEY = "art_key"
         const val REMOVE_KEY = "art_remove"
         const val CHECK_KEY = "art_check"
@@ -482,3 +524,4 @@ private fun RowItem.dressed(hue: Color): RowItem = when (this) {
     is RowItem.Slider -> copy(hue = hue)
     is RowItem.Cards, is RowItem.Header, is RowItem.Gap -> this
 }
+private val RestMinutes = listOf(0, 2, 5, 10)

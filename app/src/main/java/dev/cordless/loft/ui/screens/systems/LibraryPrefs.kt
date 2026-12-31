@@ -1,12 +1,16 @@
 package dev.cordless.loft.ui.screens.systems
 
+import androidx.compose.ui.unit.coerceIn
 import dev.cordless.loft.core.launch.LaunchDecision
 import dev.cordless.loft.core.launch.LaunchPreference
 import dev.cordless.loft.core.launch.LaunchScreen
 import dev.cordless.loft.core.launch.decideGameLaunch
+import dev.cordless.loft.data.browse.FAVOURITES_GROUP
+import dev.cordless.loft.data.browse.isGroup
 import dev.cordless.loft.data.catalog.PlayOn
 import dev.cordless.loft.data.catalog.SystemMark
 import dev.cordless.loft.data.scrape.MediaKind
+import dev.cordless.loft.ui.components.get
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -29,7 +33,11 @@ enum class CoverGap { Close, Normal, Wide }
 enum class SystemSort { Maker, Name, MostGames }
 
 @Serializable
-enum class GameSort { Name, NameReversed, FavouritesFirst }
+enum class GameSort { Name, NameReversed, FavouritesFirst, RecentlyPlayed, MostPlayed, RecentlyAdded }
+
+/** Which of its games a shelf shows. One at a time, so it is always clear why a game is not there. */
+@Serializable
+enum class GameShow { All, Favourites, NeverPlayed, Versions }
 
 @Serializable
 enum class ArtKind { Cover, Background, Logo, Screenshot, Icon }
@@ -85,6 +93,9 @@ data class SystemPrefs(
     /** One of the eight colours, or null for the one Loft gave it. */
     val hue: Int? = null,
     val mark: SystemMark? = null,
+    /** For a shelf that gathers games. Null keeps the order it has by itself, see [LibraryPrefs.sortOf]. */
+    val groupSort: GameSort? = null,
+    val show: GameShow = GameShow.All,
 )
 
 /** Everything the Systems screen remembers, saved as systems_look.json. */
@@ -96,15 +107,29 @@ data class LibraryPrefs(
     /** Whether favourites, what was played last and the player's collections stand in front of the platforms. */
     val groups: Boolean = true,
 ) {
-    val shelfView: LibraryView get() = shelf.view ?: LibraryView.Grid
+    /** Platforms are one large square after the other until the player picks another view. */
+    val shelfView: LibraryView get() = shelf.view ?: LibraryView.Carousel
 
     fun of(systemId: String): SystemPrefs = perSystem[systemId] ?: SystemPrefs()
 
     fun with(systemId: String, change: (SystemPrefs) -> SystemPrefs): LibraryPrefs =
         copy(perSystem = perSystem + (systemId to change(of(systemId))))
 
-    /** Games follow the view they were opened from until the player picks one for this system. */
-    fun viewOf(systemId: String): LibraryView = of(systemId).look.view ?: shelfView
+    /** The order of a shelf. Null for one that comes in an order of its own: played last, or the one the player gave it. */
+    fun sortOf(systemId: String): GameSort? = of(systemId).let { saved ->
+        when {
+            !isGroup(systemId) -> saved.sort
+            saved.groupSort != null -> saved.groupSort
+            systemId == FAVOURITES_GROUP -> GameSort.Name
+            else -> null
+        }
+    }
+
+    fun withSort(systemId: String, sort: GameSort?): LibraryPrefs =
+        with(systemId) { if (isGroup(systemId)) it.copy(groupSort = sort) else it.copy(sort = sort ?: GameSort.Name) }
+
+    /** Games follow the view the player picked for platforms until this system gets one of its own. With neither they are a grid. */
+    fun viewOf(systemId: String): LibraryView = of(systemId).look.view ?: shelf.view ?: LibraryView.Grid
 }
 
 /** Resolves what screen rule applies to a platform, combining per-platform lock, catalog hint and global setting. */

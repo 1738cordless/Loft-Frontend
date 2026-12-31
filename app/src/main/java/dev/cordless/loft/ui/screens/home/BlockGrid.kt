@@ -44,6 +44,12 @@ private val Gap = Space.x3
 /** How many blocks of at least [least] fit in [width] with [gap] between them. */
 internal fun columnsIn(width: Int, least: Int, gap: Int): Int = ((width + gap) / (least + gap)).coerceAtLeast(1)
 
+/** More of them when a block would otherwise be higher than the [room] of a low tray, as long as they do not get tiny. */
+internal fun columnsFor(columns: Int, width: Int, gap: Int, aspect: Float, room: Int): Int =
+    (columns..columns + MOST_MORE).firstOrNull { (width - gap * (it - 1)) / it / aspect <= room } ?: columns
+
+private const val MOST_MORE = 4
+
 /** A screenful further, stopping at the first and last block. Null when there is nowhere left to go. */
 internal fun pageStep(from: Int, count: Int, columns: Int, rows: Int, by: Int): Int? =
     (from + by * columns * rows).coerceIn(0, (count - 1).coerceAtLeast(0)).takeIf { it != from }
@@ -67,7 +73,9 @@ internal fun BlockGrid(
     val density = LocalDensity.current
     val gap = with(density) { Gap.roundToPx() }
     val room = constraints.maxWidth - with(density) { Size.marginHands.roundToPx() } * 2
-    val columns = columnsIn(room, with(density) { least.roundToPx() }, gap)
+    val columns = columnsFor(
+        columnsIn(room, with(density) { least.roundToPx() }, gap), room, gap, aspect, constraints.maxHeight - with(density) { Space.x4.roundToPx() } * 2,
+    )
     // Worked out in whole pixels, so every block is exactly as wide as the next.
     val widthPx = (room - gap * (columns - 1)) / columns
     val heightPx = (widthPx / aspect).toInt()

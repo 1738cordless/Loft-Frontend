@@ -4,14 +4,16 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.coerceIn
 import dev.cordless.loft.ui.theme.Motion
+import dev.cordless.loft.ui.theme.Size as Sizes
 import dev.cordless.loft.ui.theme.Space
 import kotlin.math.floor
-import dev.cordless.loft.ui.theme.Size as Sizes
 
 /**
  * Every measurement of the shelves for one screen, in dp. Cells are square and as large as they can
- * be while five columns and a peek of the sixth fit across, and one tall shelf fits top to bottom.
+ * be while four columns and a peek of the fifth fit across, and one tall shelf fits top to bottom.
  */
 @Immutable
 data class ShelfMetrics(val width: Float, val height: Float) {
@@ -31,9 +33,12 @@ data class ShelfMetrics(val width: Float, val height: Float) {
     val cell: Float = run {
         val across = (width - margin - gap * COLUMNS - PEEK) / COLUMNS
         val down = (height - top * 2 - titleHeight - air * 2 - edge - gap) / MAX_ROWS
-        floor(minOf(across, down)).coerceAtLeast(SMALLEST_CELL)
+        floor(minOf(across, down)).coerceIn(SMALLEST_CELL, LARGEST_CELL)
     }
     val step = cell + gap
+
+    /** Boxes with round corners, not pills: a corner is never more than about a fifth of a small tile. */
+    val corner = cell * CORNER
 
     /** How many columns the screen shows, the last one usually in part. */
     val columnsInView = (width - margin * 2 + gap) / step
@@ -59,10 +64,12 @@ data class ShelfMetrics(val width: Float, val height: Float) {
     }
 
     private companion object {
-        const val COLUMNS = 5
+        const val COLUMNS = 4
+        const val CORNER = 0.21f
         const val PEEK = 24f
         const val COMPACT_BELOW = 260f
         const val SMALLEST_CELL = 56f
+        const val LARGEST_CELL = 132f
 
         /** The line height of `type.label`. */
         const val TITLE_LINE = 18f

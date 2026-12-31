@@ -17,10 +17,12 @@ import dev.cordless.loft.data.browse.AddedGames
 import dev.cordless.loft.data.browse.FAVOURITES_GROUP
 import dev.cordless.loft.data.browse.GameFacts
 import dev.cordless.loft.data.browse.GameGroup
+import dev.cordless.loft.data.browse.GameVersions
 import dev.cordless.loft.data.browse.LibraryBrowser
 import dev.cordless.loft.data.browse.LibraryMarks
 import dev.cordless.loft.data.browse.RECENT_GROUP
 import dev.cordless.loft.data.browse.groupsOf
+import dev.cordless.loft.data.browse.versionsOf
 import dev.cordless.loft.data.catalog.CatalogParser
 import dev.cordless.loft.data.catalog.CatalogResult
 import dev.cordless.loft.data.catalog.Game
@@ -136,6 +138,10 @@ internal class LibraryHub(private val app: AppContainer) {
             SystemEntry(shelfFor(group), group.games.map { Game(it.id, it.systemId, it.title) }, isSample = false)
         }
     }.distinctUntilChanged().flowOn(Dispatchers.Default).stateIn(app.io, SharingStarted.Eagerly, emptyList())
+
+    /** Games that share a title, and what tells them apart. */
+    val versions = index.map { it?.let(::versionsOf) ?: GameVersions() }
+        .flowOn(Dispatchers.Default).stateIn(app.io, SharingStarted.Eagerly, GameVersions())
 
     private fun shelfFor(group: GameGroup): SystemDef {
         val name = group.name ?: context.getString(if (group.id == FAVOURITES_GROUP) R.string.group_favourites else R.string.group_recent)
@@ -258,7 +264,7 @@ internal class LibraryHub(private val app: AppContainer) {
     private suspend fun namedApps(current: GameIndex?, definitions: List<SystemDef>): Map<String, NamedApp> {
         current ?: return emptyMap()
         return definitions.filter { it.appFiles }.flatMap { system -> current.gamesOf(system.id).filter { it.namesApp(system) } }.mapNotNull { game ->
-            readNamedApp(context.contentResolver, documentUri(current.treeUri, game.file.documentId).toString())?.let { game.id to it }
+            current.launchReference(game.id)?.let { readNamedApp(context.contentResolver, documentUri(it.treeUri, it.documentId).toString()) }?.let { game.id to it }
         }.toMap()
     }
 

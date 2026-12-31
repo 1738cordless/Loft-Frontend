@@ -11,7 +11,7 @@ import dev.cordless.loft.data.catalog.SystemEntry
 import dev.cordless.loft.ui.screens.home.pageStep
 import dev.cordless.loft.ui.screens.home.widgets.LoftWidget
 
-enum class PickerSection { Widgets, Apps, Games }
+enum class PickerSection { Widgets, Apps, Shelves, Games }
 
 /** One tab of the picker. Games have one for each platform. */
 data class PickerTab(val section: PickerSection, val systemId: String? = null)
@@ -20,6 +20,8 @@ data class PickerTab(val section: PickerSection, val systemId: String? = null)
 class PickerState(
     val widgets: List<LoftWidget>,
     private val readPlatforms: () -> List<SystemEntry> = { emptyList() },
+    /** The collections that have games. */
+    private val readShelves: () -> List<SystemEntry> = { emptyList() },
     private val readApps: () -> List<InstalledApp>?,
 ) {
     /** The shelf being filled, or null while the picker is closed. */
@@ -39,13 +41,14 @@ class PickerState(
 
     val isOpen get() = shelfId != null
 
-    /** Shelves hold widgets and apps, the grid holds apps and games. */
+    /** Shelves hold widgets and apps, the grid holds apps and games, and both hold collections. */
     val tabs: List<PickerTab>
         get() = if (isForGrid) {
-            listOf(PickerTab(PickerSection.Apps)) + readPlatforms().filter { it.games.isNotEmpty() }.map { PickerTab(PickerSection.Games, it.system.id) }
+            listOf(PickerTab(PickerSection.Apps)) + shelvesTab + readPlatforms().filter { it.games.isNotEmpty() }.map { PickerTab(PickerSection.Games, it.system.id) }
         } else {
-            listOf(PickerTab(PickerSection.Widgets), PickerTab(PickerSection.Apps))
+            listOf(PickerTab(PickerSection.Widgets), PickerTab(PickerSection.Apps)) + shelvesTab
         }
+    private val shelvesTab get() = if (shelves.isEmpty()) emptyList() else listOf(PickerTab(PickerSection.Shelves))
 
     /** A platform can disappear while the picker is open; the first tab never does. */
     val tab: PickerTab get() = chosen.takeIf { it in tabs } ?: tabs.first()
@@ -53,10 +56,12 @@ class PickerState(
 
     /** Null while the apps are still being read. */
     val apps: List<InstalledApp>? get() = readApps()
+    val shelves: List<SystemEntry> get() = readShelves()
     fun games(tab: PickerTab): List<Game> = readPlatforms().firstOrNull { it.system.id == tab.systemId }?.games.orEmpty()
     fun count(tab: PickerTab): Int = when (tab.section) {
         PickerSection.Widgets -> widgets.size
         PickerSection.Apps -> apps?.size ?: 0
+        PickerSection.Shelves -> shelves.size
         PickerSection.Games -> games(tab).size
     }
     val count: Int get() = count(tab)
@@ -66,6 +71,7 @@ class PickerState(
 
     val focusedWidget: LoftWidget? get() = widgets.getOrNull(focus).takeIf { section == PickerSection.Widgets }
     val focusedApp: InstalledApp? get() = if (section == PickerSection.Apps) apps?.getOrNull(focus) else null
+    val focusedShelf: SystemEntry? get() = if (section == PickerSection.Shelves) shelves.getOrNull(focus) else null
     val focusedGame: Game? get() = if (section == PickerSection.Games) games(tab).getOrNull(focus) else null
 
     fun open(shelf: String, preferApps: Boolean, forGrid: Boolean = false) {

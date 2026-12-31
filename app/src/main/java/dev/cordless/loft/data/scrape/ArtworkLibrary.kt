@@ -177,6 +177,18 @@ internal class ArtworkLibrary(
     suspend fun pause() = withContext(Dispatchers.IO) { lock.withLock { active.value?.runner?.pause() } }
     suspend fun cancel() = withContext(Dispatchers.IO) { lock.withLock { active.value?.runner?.cancel() } }
 
+    /** Pictures that are still coming in are stopped first, or they would fill the room again. */
+    suspend fun clear(systemId: String?, withPlayers: Boolean) = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val store = active.value ?: return@withLock
+            if (store.runner.progress.value.state in runningStates) store.runner.pause()
+            store.cache.clear(systemId, withPlayers)
+        }
+    }
+
+    /** After the player made less room for pictures. */
+    suspend fun trim() = withContext(Dispatchers.IO) { lock.withLock { active.value?.cache?.trim() } }
+
     /** Manual requests have two owners: leaving a page or changing the key cancels the transfer. */
     private suspend fun <T> request(block: suspend (ArtVolume) -> Answer<T>): Answer<T> {
         val work = lock.withLock {

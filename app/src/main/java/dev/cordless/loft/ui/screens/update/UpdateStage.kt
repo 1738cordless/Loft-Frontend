@@ -19,6 +19,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
@@ -33,11 +34,11 @@ import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.piece
+import dev.cordless.loft.ui.components.title
 import dev.cordless.loft.ui.screens.home.widgets.MarkTile
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.shell.LocalStageInsets
 import dev.cordless.loft.ui.theme.Loft
-import dev.cordless.loft.ui.theme.OffFace
 import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
@@ -71,7 +72,7 @@ fun UpdateStage(updater: Updater, time: String, about: UiText?, onFirstRow: Bool
                 }
             }
         }
-        if (notes.isNotEmpty()) TakeTurns(notes, Modifier.weight(0.5f).fillMaxHeight()) { OffFace { Notes(it, single) } }
+        if (notes.isNotEmpty()) TakeTurns(notes, Modifier.weight(0.5f).fillMaxHeight()) { Notes(it, single) }
     } }
 }
 

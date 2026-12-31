@@ -101,6 +101,22 @@ class PickerStateTest {
     }
 
     @Test
+    fun `collections have a tab of their own as soon as there is one`() {
+        var groups = emptyList<SystemEntry>()
+        val state = PickerState(emptyList(), { platforms }, { groups }) { installed }.apply { open("shelf", preferApps = false) }
+        assertEquals(listOf(PickerSection.Widgets, PickerSection.Apps), state.tabs.map { it.section })
+        groups = listOf(platform("collection:favourites", 2))
+        assertTrue(state.show(PickerSection.Shelves))
+        assertEquals("collection:favourites", state.focusedShelf?.system?.id)
+        assertNull(state.focusedGame)
+        state.open("grid", preferApps = true, forGrid = true)
+        assertEquals(listOf(PickerSection.Apps, PickerSection.Shelves, PickerSection.Games, PickerSection.Games), state.tabs.map { it.section })
+        groups = emptyList()
+        assertEquals("the last collection went away while it was open", PickerSection.Apps, state.section)
+        assertNull(state.focusedShelf)
+    }
+
+    @Test
     fun `up from the first row reaches the tabs and down comes back`() {
         installed = apps(6)
         forGrid.focusOn(1)
