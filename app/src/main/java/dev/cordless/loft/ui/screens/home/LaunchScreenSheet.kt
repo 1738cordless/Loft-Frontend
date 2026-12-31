@@ -106,7 +106,7 @@ private fun DeviceScreens(list: RowListState, face: SheetFace, onResult: (PadRes
                     ) {
                         TakeTurns(focused, Modifier.fillMaxSize().padding(bottom = Size.iconLg), Alignment.Center, grow = 0.8f) { here ->
                             val art = face.art
-                            if (here && art != null) art(min(high * 0.56f, PlayMark)) else if (here) LoftIcon(R.drawable.ic_play, size = Size.iconLg)
+                            if (here && art != null) art(min(high * 0.5f, PlayMark)) else if (here) LoftIcon(R.drawable.ic_play, size = Size.iconLg)
                         }
                         LoftText(
                             row.label.get(), Loft.type.body,

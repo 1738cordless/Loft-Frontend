@@ -68,7 +68,8 @@ class HomeMenus(
                 add(
                     RowItem.Action(
                         "open", verb, tile?.let { widgets.of(it).verbAbout(it) } ?: text(R.string.home_add_about),
-                        if (tile == null) R.drawable.ic_plus else R.drawable.ic_external, isFeature = true, hue = BoxHues.Play,
+                        if (tile == null) R.drawable.ic_plus else R.drawable.ic_external, isFeature = true,
+                        hue = tile?.let { widgets.of(it).tint(it) } ?: BoxHues.Play,
                         art = tile?.let { { PictureInBox { size -> widgets.of(it).Art(it, size) } } },
                     ) { closing { if (tile == null) openPicker() else widgets.of(tile).open(tile) } },
                 )

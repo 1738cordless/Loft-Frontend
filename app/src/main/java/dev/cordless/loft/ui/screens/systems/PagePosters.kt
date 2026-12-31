@@ -8,14 +8,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -42,36 +40,23 @@ import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.data.scrape.platformArtId
 import dev.cordless.loft.loft
 import dev.cordless.loft.ui.components.FocusArea
-import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.LibraryPicture
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.OptionMark
 import dev.cordless.loft.ui.components.TakeTurns
-import dev.cordless.loft.ui.components.lifted
 import dev.cordless.loft.ui.screens.home.widgets.PictureStore
 import dev.cordless.loft.ui.screens.home.widgets.PictureView
 import dev.cordless.loft.ui.screens.home.widgets.rememberPicture
 import dev.cordless.loft.ui.shell.LocalStageInsets
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.OnFace
-import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 
 @Composable
 internal fun WithCoverPictures(pictures: PictureStore, content: @Composable () -> Unit) =
     CompositionLocalProvider(LocalCoverPictures provides pictures, content = content)
-
-/** A system at the size of an icon: its own picture, or its mark. */
-@Composable
-internal fun SystemThumb(dress: SystemDress, size: Dp) {
-    val pictures = LocalCoverPictures.current
-    if (dress.picture == null || pictures == null) return IconPlate(dress.mark.icon, dress.hue, size)
-    val px = with(LocalDensity.current) { size.roundToPx() }
-    val picture = rememberPicture(pictures, dress.picture, px, px, fill = true) { }
-    PictureView(picture, playing = false, Modifier.size(size).lifted(Radius.sm).clip(RoundedCornerShape(Radius.sm)))
-}
 
 @Composable
 internal fun GameThumb(hue: Color, aspect: Float, size: Dp) {

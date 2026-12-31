@@ -53,7 +53,11 @@ internal class LibraryMenus(
         add(RowItem.Action(
             "storage", text(R.string.menu_storage), text(R.string.menu_storage_about), R.drawable.ic_monitor, hue = BoxHues.Files,
         ) { leaving { app.library.setup.open(true) } })
-        if (state.system == null) return@buildList
+        if (state.system == null) {
+            // Hiding the last game empties the shelf, and this is then the only way back to it.
+            if (hidden.of(null).isNotEmpty()) add(hiddenRow(null))
+            return@buildList
+        }
         add(RowItem.Action(
             "download", text(R.string.menu_get_art), text(R.string.menu_get_art_about), R.drawable.ic_download,
             hue = BoxHues.Art, span = BoxSpan.Wide,
@@ -146,7 +150,7 @@ internal class LibraryMenus(
                     pages.details(game.id, ::back)
                 })
                 if (state.level != Level.Detail) {
-                    add(RowItem.Action("about", text(R.string.menu_about_game), text(R.string.systems_about_game_about), R.drawable.ic_disc, hue = BoxHues.Facts) {
+                    add(RowItem.Action("about", text(R.string.menu_about_game), text(R.string.systems_about_game_about), R.drawable.ic_list, hue = BoxHues.Facts) {
                         if (state.game?.id == game.id) closing(state::openDetail) else PadResult.Edge
                     })
                 }
@@ -294,7 +298,7 @@ internal class LibraryMenus(
                 enabled = view != LibraryView.Cross, isOn = look.titles, hue = BoxHues.Look,
             ) { on -> change { it.copy(titles = on) } },
             RowItem.Toggle(
-                start + "marquee", text(R.string.menu_marquee), text(R.string.control_logo_help), R.drawable.ic_art,
+                start + "marquee", text(R.string.menu_marquee), text(R.string.control_logo_help), R.drawable.ic_monitor,
                 isOn = look.marquee, hue = BoxHues.Screen,
             ) { on -> change { it.copy(marquee = on) } },
             RowItem.Toggle(

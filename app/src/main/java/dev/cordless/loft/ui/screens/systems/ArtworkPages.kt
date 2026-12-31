@@ -55,7 +55,7 @@ internal val MediaKind.displayName: Int get() = when (this) {
 internal val MediaKind.symbol: Int get() = when (this) {
     MediaKind.Cover -> R.drawable.ic_art
     MediaKind.Icon -> R.drawable.ic_app
-    MediaKind.Logo -> R.drawable.ic_rename
+    MediaKind.Logo -> R.drawable.ic_monitor
     else -> R.drawable.ic_image
 }
 
@@ -126,7 +126,7 @@ internal class ArtworkPages(private val app: AppContainer) {
                     ) { kind(target, kind, ::reload); PadResult.Opened })
                 }
                 if (!target.platform) {
-                    add(go("batch", text(R.string.find_game), R.drawable.ic_download, text(R.string.find_bulk_help)) {
+                    add(go("batch", text(R.string.menu_all_art), R.drawable.ic_download, text(R.string.find_bulk_help)) {
                         queue.game(target, ::reload)
                     })
                 }
@@ -295,9 +295,11 @@ internal class ArtworkPages(private val app: AppContainer) {
         }
     }
 
-    private fun message(label: UiText, back: () -> Unit) {
-        show(MenuSpec(label, onClosed = back) {
-            listOf(RowItem.Action("return", text(R.string.hint_back), icon = R.drawable.ic_check, hue = BoxHues.Play) { session.closeMenu(); PadResult.WentBack })
+    private fun message(label: UiText, back: () -> Unit, isGood: Boolean = false) {
+        val icon = if (isGood) R.drawable.ic_check else R.drawable.ic_warning
+        val hue = if (isGood) BoxHues.Play else BoxHues.Files
+        show(MenuSpec({ SheetFace(label, hue = hue, poster = { IconPlate(icon, hue, Size.feature) }) }, onClosed = back) {
+            listOf(RowItem.Action("return", text(R.string.hint_back), icon = R.drawable.ic_caret_left, hue = BoxHues.Quiet) { session.closeMenu(); PadResult.WentBack })
         })
     }
 
@@ -323,7 +325,7 @@ internal class ArtworkPages(private val app: AppContainer) {
                 val report = library.import(uri) { current, total -> line = text(R.string.find_count, current, total) }
                 report.problem?.let { Answer.Failed(it) } ?: Answer.Found(report)
             }, note = { line }) { result ->
-                message(text(R.string.find_imported, result.stored, result.skipped, result.failed), {})
+                message(text(R.string.find_imported, result.stored, result.skipped, result.failed), {}, isGood = true)
             }
         }
     }

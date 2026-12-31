@@ -269,12 +269,14 @@ internal class GamePages(private val app: AppContainer) {
         ) { emptyList() }
     }
 
+    /** An address large enough to copy down. Loft opens no web page by itself. */
     private fun read(parent: MenuSpec, label: UiText, value: String): PadResult {
         if (!active(parent)) return PadResult.Quiet
-        session.openMenu(sheetPage(
-            SheetFace(label, text(R.string.gp_sources), BoxHues.Screen), emptyList(),
-            listOf(FactGroup("", listOf("" to value))), back = { session.openMenu(parent) },
-        ))
+        lateinit var page: MenuSpec
+        page = MenuSpec({ SheetFace(label, text(R.string.gp_sources), BoxHues.Screen) }, onClosed = { session.openMenu(parent) }) {
+            listOf(RowItem.Action("site", text(value), icon = R.drawable.ic_external, value = text(R.string.gp_back)) { close(page) })
+        }
+        session.openMenu(page)
         return PadResult.Opened
     }
 

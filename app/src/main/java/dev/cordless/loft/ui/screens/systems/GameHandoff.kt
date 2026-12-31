@@ -129,7 +129,7 @@ internal class GameHandoff(
         PadResult.Opened
     }
 
-    private fun backRow() = RowItem.Action("return", text(R.string.hint_back)) {
+    private fun backRow() = RowItem.Action("return", text(R.string.hint_back), icon = R.drawable.ic_caret_left) {
         app.session.closeMenu()
         PadResult.WentBack
     }

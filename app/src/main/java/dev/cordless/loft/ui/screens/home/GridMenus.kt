@@ -51,7 +51,7 @@ internal class GridMenus(
             val widget = widgets.of(tile)
             widget.verb(tile)?.let { verb ->
                 add(RowItem.Action(
-                    "open", verb, widget.verbAbout(tile), R.drawable.ic_external, isFeature = true, hue = BoxHues.Play,
+                    "open", verb, widget.verbAbout(tile), R.drawable.ic_external, isFeature = true, hue = widget.tint(tile) ?: BoxHues.Play,
                     art = { PictureInBox { size -> widget.Art(tile, size) } },
                 ) {
                     close()
