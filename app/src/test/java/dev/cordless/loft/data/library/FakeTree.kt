@@ -36,6 +36,7 @@ class FakeTree(rootName: String = "Games", override val authority: String = "tes
     val listed = mutableListOf<String>()
     val read = mutableListOf<String>()
     var beforeList: suspend (String) -> Unit = {}
+    var beforeRead: suspend (String) -> Unit = {}
 
     private fun parentOf(path: String): Node {
         val parent = path.substringBeforeLast('/', "")
@@ -86,6 +87,7 @@ class FakeTree(rootName: String = "Games", override val authority: String = "tes
     }
 
     override suspend fun read(documentId: String, atMost: Int): ByteArray {
+        beforeRead(documentId)
         read += documentId
         failures[documentId]?.let { throw StorageException(it) }
         val content = nodes.getValue(documentId).content!!

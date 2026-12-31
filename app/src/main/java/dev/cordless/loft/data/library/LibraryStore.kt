@@ -44,6 +44,13 @@ class FileLibraryStore(private val folder: File) : LibraryStore {
             index.folders.withIndex().all { (place, folder) -> folder.parent == null || folder.parent in 0 until place } &&
             index.games.all { game -> game.file.folder in places && game.parts.all { it.folder in places } }
         if (!isWhole) throw IOException("The saved index does not fit this version")
+    }?.withoutOldNotes()
+
+    /** Older versions also wrote down what the player can do nothing about. */
+    private fun GameIndex.withoutOldNotes(): GameIndex {
+        val told = issues.filter { it.kind.isWorthTelling }
+        if (unknownFolders.isEmpty() && told.size == issues.size) return this
+        return copy(unknownFolders = emptyList(), issues = told, issueCount = maxOf(told.size, issueCount - (issues.size - told.size)))
     }
 
     override fun loadFolders(): LibraryFolders? = load(FOLDERS, LibraryFolders.serializer())
