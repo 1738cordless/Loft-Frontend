@@ -122,3 +122,20 @@ Implicit `ACTION_VIEW` intents for APK files are intercepted by OEM file manager
 
 ### Dual-screen launch screen defaults to Ask
 On dual-screen handhelds, players switch between putting apps on the top or bottom screen depending on what they are doing. Loft defaults to asking which screen to open on, while letting players pick a fixed screen globally, per Home tile or per platform.
+
+### Loft is made of porcelain
+Everything you can press is a raised piece with a lit upper edge, a turned lower edge and a soft shadow. Pieces lie in a
+shallow tray, and empty places are wells pressed into it. Colour is a glaze inside a frame, never a loose gradient.
+All of it comes from `ui/components/Material.kt`, so no screen paints its own version.
+
+### Every platform has a model, and games borrow it
+A 3D model tells platforms apart faster than a name. When a game has no art, its cover and its poster show the console it
+runs on, so an empty library still looks finished. The models carry no logos.
+
+### The dock sits by the hinge
+On two screens the dock is at the top of the lower one, closest to the picture it changes, and Up leads to it. On a
+single screen it stays at the lower edge and Down leads to it.
+
+### Models and sounds are made by scripts
+The owner chose computer-made 3D icons and sounds for Loft. They are original work: rendered in Blender and synthesised,
+without recordings, samples or anyone's artwork. The app ships only the finished pictures and sounds.

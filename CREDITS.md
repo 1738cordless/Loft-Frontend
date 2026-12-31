@@ -14,8 +14,17 @@ Every bundled asset, where it comes from and its licence.
 | Loft wordmark, launcher icon and splash | Loft | All rights reserved |
 | Controller button glyphs | Drawn in code for Loft | Part of Loft |
 
+## 3D models
+| Asset | Source | Licence |
+| --- | --- | --- |
+| Platform models (`res/drawable-nodpi/console_*.webp`, `hero_*.webp`) and dock icons (`nav_*.webp`) | Modelled and rendered for Loft in Blender, with scripts | Part of Loft |
+
+The models are simplified shapes without logos. Console names belong to their owners, and Loft is not connected to them.
+
 ## Sounds
-Every file in `res/raw` is silence: a placeholder of the right length until Loft's own sounds are recorded.
+| Asset | Source | Licence |
+| --- | --- | --- |
+| Every cue in `res/raw` | Synthesised for Loft with scripts; no recordings or samples (`tools/build_sounds.py`) | Part of Loft |
 
 ## Libraries
 AndroidX, Jetpack Compose, Kotlin, kotlinx.coroutines, kotlinx.serialization, Coil and OkHttp, all Apache License 2.0.

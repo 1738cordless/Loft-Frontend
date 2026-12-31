@@ -1,6 +1,6 @@
 """Makes the sounds in app/src/main/res/raw.
 
-Six of Loft's cues come finished from design/icons-3d/sounds. The other nine are made here with the same
+Six cues come finished from design/icons-3d/sounds, which is not published. The other nine are made here with the same
 instruments (soft marimba bars and felt piano), so the whole set sounds like one hand played it. Things that
 belong together mirror each other: open rises and close falls through the same notes, and so do on and off.
 

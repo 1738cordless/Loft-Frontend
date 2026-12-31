@@ -23,7 +23,9 @@ use Home with Android apps alone. See the [testing and feature checklist](BACKLO
 - **Android.** Browse launchable apps, games and emulators from the third dock tab.
 - **Artwork.** Choose local pictures or connect your own SteamGridDB key under Settings → Game art.
   Online art is optional and requires an unmetered connection. Pick covers, icons, logos or backgrounds.
-- **Shiro and Kuro.** A light and a dark theme, soft and clean, with one bright outline to follow.
+- **Shiro and Kuro.** A white and a black theme made of raised, glazed pieces, with one bright outline to follow.
+- **A model for every platform.** It stands on the tile, on the top screen, and on games that have no art yet.
+- **Sounds** for moving, choosing, launching and more, with a volume of their own.
 - **Controller first.** D-pad and both sticks everywhere, a steady scroll speed, and an outline that always shows where you are.
 - **Updates inside the app.** Loft checks each new version before Android installs it.
 

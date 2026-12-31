@@ -2,14 +2,21 @@
 
 What changed for players, newest first.
 
-## 0.4.0 — not published yet
+## 0.4.0 — Loft Dev
 
 Loft scans your games once by itself after this update, so the new platforms appear without you doing anything.
 
-- **New look.** Every page is made of square blocks. The status bar, the dock and the button hints grow out of the
-  edge of the screen, and one new outline shows where you are.
-- **Platforms.** The bottom screen shows only square tiles. The top screen shows the background and the marquee, or
-  the name when there is no marquee yet.
+- **A completely new look.** Tiles, bars and menus are raised pieces with real edges and shadows, lying in a tray. A
+  thick two-colour outline shows where you are. Shiro is white, Kuro is black, and both were redrawn from scratch.
+- **Every platform has its own 3D model.** It stands on the platform's tile, and large on the top screen beside the
+  name. A game without art shows the console it runs on.
+- **The dock** has three 3D icons and sits next to the hinge on two-screen devices, with the name of the focused item
+  beside it. Press Up at the top of a page to reach it. On one screen it stays at the bottom.
+- **Clock, Wi-Fi, battery and button hints** are floating bars with clear, coloured icons.
+- **Sounds.** Moving, choosing, going back, opening pages, switches, errors, launching and swapping screens each have
+  their own short sound. Change the volume or turn them off under Settings → Sound.
+- **Platforms.** The bottom screen shows only the platform tiles. The top screen shows the background and the marquee,
+  or the name when there is no marquee yet.
 - **Start and Select** open pages of boxes instead of lists. Settings and the update pages match them.
 - **Setup.** One large page on the bottom screen, a new intro, and a loading bar that fills with blocks. Storage is
   called Internal Storage and SD Card.

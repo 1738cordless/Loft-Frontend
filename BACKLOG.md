@@ -4,7 +4,7 @@ This is a testing checklist, not a promise that a particular emulator or artwork
 
 ## First handheld pass — highest priority
 
-- [ ] **Upgrade and setup.** Upgrade from 0.2.8 without uninstalling. Check existing Home gaps, app pins, shelves, theme and button labels. Try a fresh install separately: skip setup, then select the parent of the platform folders. Check internal and removable artwork storage, low space, card removal, permission loss and a cancelled rescan. Confirm no ROM or other frontend files change.
+- [ ] **Upgrade and setup.** Upgrade from 0.3.0 without uninstalling. Check existing Home gaps, app pins, shelves, theme and button labels. Try a fresh install separately: skip setup, then select the parent of the platform folders. Check internal and removable artwork storage, low space, card removal, permission loss and a cancelled rescan. Confirm no ROM or other frontend files change.
 - [ ] **Duo relaunch.** From Android and from iiSU, open on each panel, go Home and reopen ten times. Check that only one Loft session remains in Recents and both panels return. Repeat after sleep, swapping displays and an emulator exit. A second rendering window is expected; duplicate launcher tasks are not.
 - [ ] **Controllers.** On both button presets the physical bottom button opens and the right button backs out. Check Options and Swap labels, held directions, Bluetooth disconnect, long press, swipe from a pin, swap while moving, cancel and restart. A hold must never launch. Check single-screen use on Pocket 5 and dual-screen use on Thor.
 - [ ] **Real launches.** Verify Prism Native with prepared `.nsp`, `.nup` and `.nutshell` entries, not `.xci`; both Eden Duo variants; Azahar RF on supported hardware; and platform default → single-game override → clear override. Check the chosen display, file access, return focus, time tracking and missing emulator recovery. No games or emulators are bundled.
@@ -28,7 +28,7 @@ This is a testing checklist, not a promise that a particular emulator or artwork
 - [ ] Count partial download failures accurately, preserve cached player selections across storage errors, and improve queue recovery after interruption. Add storage usage, cleanup and relocation controls. Confirm provider terms before unattended bulk downloads.
 - [ ] Tune the square platform layout, marquee placement, backdrop contrast, true-aspect game covers and transitions with real art on both panels. Check long and non-Latin titles, reduced motion, single-screen proportions and fast reversals.
 - [ ] Refine Settings, sheets, the Android category browser and touch scrolling. Check that manual category changes and resets survive relaunch. Improve the Home game picker, folders, widget previews and layout customization without adding an Undo button or a permanent Add tile.
-- [ ] Add adjustable wallpaper and translucent theme treatments, licensed or human-designed dimensional navigation icons, and optional previews with motion and power limits. Keep the existing Loft app icon. Finish the licensed sound and haptic pass.
+- [ ] Add adjustable wallpaper and translucent theme treatments, and optional previews with motion and power limits. Keep the existing Loft app icon. Judge the new sounds and haptics on real speakers.
 
 ### Setup and release quality
 
