@@ -72,6 +72,14 @@ class UpdateRowsTest {
         }
     }
 
+    @Test fun `every row has a place among the boxes`() {
+        for (state in everyState) {
+            val list = rows.rowsFor(state, PublicCopy.None, true)
+            assertEquals("$state", list.size, updateRowsOf(list).sum())
+            assertTrue("$state", updateRowsOf(list).all { it > 0 })
+        }
+    }
+
     @Test fun `every problem has its own words`() {
         assertEquals(UpdateProblem.entries.size, UpdateProblem.entries.map { reasonFor(it, build) }.toSet().size)
     }

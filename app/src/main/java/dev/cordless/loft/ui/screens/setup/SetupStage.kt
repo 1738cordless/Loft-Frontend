@@ -170,7 +170,7 @@ private fun SystemSquare(system: FoundSystem, side: Dp, showGames: Boolean, arri
             .paper(hue, colors, radiusFor(side)),
         Arrangement.Center, Alignment.CenterHorizontally,
     ) {
-        LoftIcon(system.mark.icon, size = side * if (isSmall) 0.42f else 0.4f, tint = colors.ringFor(hue))
+        LoftIcon(system.mark.icon, size = side * if (showGames) 0.34f else 0.42f, tint = colors.ringFor(hue))
         if (side >= SmallestWithName) {
             LoftText(system.shortName, if (isSmall) Loft.type.caption else Loft.type.headline, Modifier.padding(horizontal = Space.x1))
         }

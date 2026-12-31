@@ -167,7 +167,8 @@ private class Page(val screen: SetupScreen, val sight: SetupSight, val focused: 
         Row(modifier.fillMaxWidth(), Arrangement.spacedBy(Gap)) {
             state.storage.forEachIndexed { place, option ->
                 val item = sight.items[place]
-                val chosen = option.id == state.selectedId
+                // With only one place there is nothing to tell apart, so nothing needs a solid colour.
+                val chosen = option.id == state.selectedId && state.storage.size > 1
                 ChoiceBox(
                     item.id == focused, { screen.tap(item) }, hueOf(item.id), Modifier.weight(1f).fillMaxHeight(),
                     if (chosen) BoxLook.Solid else BoxLook.Paper,

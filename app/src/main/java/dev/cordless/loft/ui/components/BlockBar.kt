@@ -188,16 +188,16 @@ fun BlockBar(progress: BlockProgress, modifier: Modifier = Modifier, height: Dp 
 
 private const val SPOKEN_STEPS = 20
 
-private class BlockPaint(val colors: LoftColors, val size: androidx.compose.ui.geometry.Size, val corner: CornerRadius) {
+private class BlockPaint(val colors: LoftColors, val cell: androidx.compose.ui.geometry.Size, val corner: CornerRadius) {
     /** An empty place. While the light passes, a block shows through it. */
     fun DrawScope.slot(at: Offset, place: Int, hue: Color, light: Float, reduced: Boolean, clock: Float, count: Int, known: Float) {
-        drawRoundRect(colors.line, at, size, corner, alpha = EMPTY)
+        drawRoundRect(colors.line, at, cell, corner, alpha = EMPTY)
         // With Reduce motion one block at a time is lit, without anything travelling between them.
         val glow = if (reduced) (if ((clock * 2).toInt() % count == place) 0.6f else 0f) else light
         if (glow <= 0f) return
         val grow = if (reduced) 1f else 0.6f + 0.4f * glow
-        val shown = androidx.compose.ui.geometry.Size(size.width * grow, size.height * grow)
-        val from = Offset(at.x + (size.width - shown.width) / 2, at.y + (size.height - shown.height) / 2)
+        val shown = androidx.compose.ui.geometry.Size(cell.width * grow, cell.height * grow)
+        val from = Offset(at.x + (cell.width - shown.width) / 2, at.y + (cell.height - shown.height) / 2)
         drawRoundRect(hue, from, shown, corner, alpha = glow * (1f - known * (1f - FAINT)))
     }
 
@@ -205,13 +205,13 @@ private class BlockPaint(val colors: LoftColors, val size: androidx.compose.ui.g
     fun DrawScope.block(at: Offset, hue: Color, light: Float, fallen: Float, alpha: Float) {
         val fall = (fallen / LANDS_AT).coerceAtMost(1f)
         val give = if (fallen > LANDS_AT) sin((fallen - LANDS_AT) / (1f - LANDS_AT) * PI.toFloat()) * GIVES else 0f
-        val lower = -(1f - fall * fall) * size.height * 1.3f
-        val high = size.height * (1f - give)
-        val top = Offset(at.x, at.y + lower + size.height - high)
+        val lower = -(1f - fall * fall) * cell.height * 1.3f
+        val high = cell.height * (1f - give)
+        val top = Offset(at.x, at.y + lower + cell.height - high)
         val lip = Size.rim.toPx()
         val face = lerp(hue, Color.White, light * SHINES)
-        drawRoundRect(lerp(hue, colors.shade, 0.4f), top, androidx.compose.ui.geometry.Size(size.width, high), corner, alpha = alpha)
-        drawRoundRect(face, top, androidx.compose.ui.geometry.Size(size.width, high - lip), corner, alpha = alpha)
+        drawRoundRect(lerp(hue, colors.shade, 0.4f), top, androidx.compose.ui.geometry.Size(cell.width, high), corner, alpha = alpha)
+        drawRoundRect(face, top, androidx.compose.ui.geometry.Size(cell.width, high - lip), corner, alpha = alpha)
     }
 
     private companion object {

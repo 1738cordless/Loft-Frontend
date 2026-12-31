@@ -96,7 +96,7 @@ class SetupScreen(private val app: AppContainer) : LoftScreen {
             } else {
                 row(R.string.setup_folder_other, R.string.setup_folder_other_about, R.drawable.ic_folder, port::chooseFolder)
             }
-            Step.Skip -> row(if (state.isFirstRun) R.string.setup_skip else R.string.setup_leave, R.string.setup_skip_about, R.drawable.ic_home, port::finish)
+            Step.Skip -> row(if (state.isFirstRun) R.string.setup_skip else R.string.setup_leave, R.string.setup_skip_about, R.drawable.ic_caret_right, port::finish)
             Step.Cancel -> row(R.string.setup_stop, null, R.drawable.ic_close, port::cancelScan)
             Step.Retry -> row(R.string.setup_again, R.string.setup_again_about, R.drawable.ic_reset, port::rescan)
             Step.Continue -> row(R.string.setup_continue, R.string.setup_continue_about, R.drawable.ic_home, port::finish)

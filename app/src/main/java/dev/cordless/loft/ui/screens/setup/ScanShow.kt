@@ -35,6 +35,9 @@ internal class ScanShow {
     private var sinceName = NAME_STAYS
     private var full = 0f
 
+    /** The list that has arrived completely, so nothing is compared again on every frame. */
+    private var settled: List<FoundSystem>? = null
+
     fun step(seconds: Float, goal: ScanGoal) {
         if (isOver) return
         val scan = goal.scan
@@ -47,7 +50,7 @@ internal class ScanShow {
         name(seconds, scan.reading)
         arrive(seconds, goal)
         slots = maxOf(slots, scan.slots, scan.arrived.size)
-        val isFull = goal.isFinished && bar.shown >= 1f && arrived.size >= scan.arrived.size
+        val isFull = goal.isFinished && bar.shown >= 1f && scan.arrived === settled
         full = if (isFull) full + seconds else 0f
         if (isFull && full >= HOLD && elapsed >= SHORTEST) isOver = true
     }
@@ -62,9 +65,13 @@ internal class ScanShow {
 
     private fun arrive(seconds: Float, goal: ScanGoal) {
         sinceArrival += seconds
+        if (goal.scan.arrived === settled) return
         val here = arrived.mapTo(mutableSetOf()) { it.id }
         val waiting = goal.scan.arrived.filter { it.id !in here }
-        if (waiting.isEmpty()) return
+        if (waiting.isEmpty()) {
+            settled = goal.scan.arrived
+            return
+        }
         // At the end a long line of them hurries up, so nobody has to wait for the show.
         val pause = if (goal.isFinished) minOf(ARRIVE_EVERY, LAST_ARRIVALS / waiting.size) else ARRIVE_EVERY
         val count = (sinceArrival / pause).toInt().coerceAtMost(waiting.size)

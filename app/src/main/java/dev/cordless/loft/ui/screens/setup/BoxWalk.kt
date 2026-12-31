@@ -49,10 +49,14 @@ data class TileFit(val columns: Int, val side: Float)
 /** The largest squares that let [count] of them fit into the room, never larger than [most]. */
 fun fitTiles(count: Int, width: Float, height: Float, gap: Float, most: Float): TileFit {
     if (count <= 0) return TileFit(1, 0f)
-    return (1..count).map { columns ->
+    val all = (1..count).map { columns ->
         val lines = (count + columns - 1) / columns
         val side = minOf((width - gap * (columns - 1)) / columns, (height - gap * (lines - 1)) / lines, most)
         TileFit(columns, side.coerceAtLeast(0f))
-        // The same size in fewer lines reads as one row instead of a block.
-    }.maxWith(compareBy<TileFit> { it.side }.thenBy { it.columns })
+    }
+    // Hardly any smaller but in fewer lines is calmer: five in a row instead of three and two.
+    val largest = all.maxOf { it.side }
+    return all.last { it.side >= largest * NEARLY }
 }
+
+private const val NEARLY = 0.92f
