@@ -2,14 +2,19 @@ package dev.cordless.loft.ui.screens.home
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
@@ -22,6 +27,7 @@ import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.MenuSpec
+import dev.cordless.loft.ui.components.NameTab
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.RowListState
 import dev.cordless.loft.ui.components.SheetFace
@@ -29,6 +35,8 @@ import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.theme.Loft
+import dev.cordless.loft.ui.theme.LoftColors
+import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 
@@ -43,13 +51,15 @@ object LaunchChooser {
         close: () -> Unit,
         onPick: (LaunchScreen) -> PadResult,
         onCancel: () -> Unit = {},
+        /** What fills the chosen screen. Without it the picture of [face] stands in its middle. */
+        scene: (@Composable () -> Unit)? = null,
     ): MenuSpec {
         var picked = false
         lateinit var chooser: RowListState
         val spec = MenuSpec(
             face = { face },
             onClosed = { if (!picked) onCancel() },
-            custom = { modifier, finish -> DeviceScreens(chooser, face, finish, modifier) },
+            custom = { modifier, finish -> DeviceScreens(chooser, face, scene, finish, modifier) },
             columns = 0,
         ) {
             listOf(
@@ -91,9 +101,10 @@ val LaunchPreference.label: Int
 
 /** The device with its two screens. What is about to open already stands on the one that has focus. */
 @Composable
-private fun DeviceScreens(list: RowListState, face: SheetFace, onResult: (PadResult) -> Unit, modifier: Modifier) {
+private fun DeviceScreens(list: RowListState, face: SheetFace, scene: (@Composable () -> Unit)?, onResult: (PadResult) -> Unit, modifier: Modifier) {
     BoxWithConstraints(modifier.fillMaxSize(), Alignment.Center) {
         val hinge = Space.x3
+        val colors = Loft.colors
         val high = min((maxHeight - hinge) / 2, maxWidth / TOP_ASPECT)
         FocusArea(active = true) {
             Column(Modifier.padding(Space.x2), Arrangement.spacedBy(hinge), Alignment.CenterHorizontally) {
@@ -102,8 +113,12 @@ private fun DeviceScreens(list: RowListState, face: SheetFace, onResult: (PadRes
                     val aspect = if (index == 0) TOP_ASPECT else BOTTOM_ASPECT
                     BoxBlock(
                         focused, face.hue ?: Loft.colors.accent, { onResult(list.activate(index)) },
-                        Modifier.size(high * aspect, high), crate = false,
+                        Modifier.size(high * aspect, high), solid = focused && scene != null, crate = false,
                     ) {
+                        if (scene != null) {
+                            FilledScreen(focused, row.label.get(), face.hue ?: colors.accent, colors, scene)
+                            return@BoxBlock
+                        }
                         TakeTurns(focused, Modifier.fillMaxSize().padding(bottom = Size.iconLg), Alignment.Center, grow = 0.8f) { here ->
                             val art = face.art
                             if (here && art != null) art(min(high * 0.5f, PlayMark)) else if (here) LoftIcon(R.drawable.ic_play, size = Size.iconLg)
@@ -118,6 +133,14 @@ private fun DeviceScreens(list: RowListState, face: SheetFace, onResult: (PadRes
             }
         }
     }
+}
+
+/** A small screen: filled with the game when it is the chosen one, quiet with only its name when it is not. */
+@Composable
+private fun BoxScope.FilledScreen(chosen: Boolean, name: String, hue: Color, paper: LoftColors, scene: @Composable () -> Unit) {
+    if (!chosen) return LoftText(name, Loft.type.body, Modifier.align(Alignment.Center), paper.textSecondary)
+    Box(Modifier.fillMaxSize().padding(Size.rim).clip(RoundedCornerShape(Radius.md - Size.rim))) { scene() }
+    NameTab(name, R.drawable.ic_play, hue, paper, isBig = false)
 }
 
 private val PlayMark = 88.dp

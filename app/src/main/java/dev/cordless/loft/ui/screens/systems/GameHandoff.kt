@@ -23,7 +23,6 @@ import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.home.LaunchChooser
-import dev.cordless.loft.ui.screens.home.LaunchScreenPoster
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -61,13 +60,12 @@ internal class GameHandoff(
                     art = { size -> LibraryPicture(game.id, listOf(MediaKind.Icon, MediaKind.Cover), Modifier.size(size)) {
                         GameThumb(hue, system.coverAspect, size)
                     } },
-                    poster = { LaunchScreenPoster { size ->
-                        LibraryPicture(game.id, listOf(MediaKind.Cover, MediaKind.Icon), Modifier.size(size)) {
-                            GameThumb(hue, system.coverAspect, size)
-                        }
-                    } },
+                    poster = { GameScene(game.id, game.title, system.name) }, fillsStage = true,
                 )
-                app.session.openMenu(LaunchChooser.menu(face, target.defaultScreen, app.session::closeMenu, { handoff(game, system, it) }))
+                app.session.openMenu(LaunchChooser.menu(
+                    face, target.defaultScreen, app.session::closeMenu, { handoff(game, system, it) },
+                    scene = { BoxArt(game.id, system.mark.icon, listOf(MediaKind.Hero, MediaKind.Cover, MediaKind.Icon)) },
+                ))
                 PadResult.Opened
             }
         }

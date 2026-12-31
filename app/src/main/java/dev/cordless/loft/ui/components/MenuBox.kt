@@ -184,20 +184,23 @@ private fun BoxScope.ArtBox(row: RowItem.Action, cell: BoxCell, hue: Color, pape
     } else {
         Box(Modifier.fillMaxSize().padding(Size.rim).clip(RoundedCornerShape(Radius.md - Size.rim))) { art() }
     }
-    val isBig = cell.rows > 1
-    Row(
-        Modifier.align(Alignment.BottomStart).height(if (isBig) BoxSize.tab else Space.x8)
-            .drawBehind {
-                val corner = Radius.md.toPx()
-                drawRoundRect(paper.bgRaised, Offset(-corner, 0f), DrawSize(size.width + corner, size.height + corner), CornerRadius(corner))
-            }
-            .padding(start = Space.x3, end = Space.x4),
-        Arrangement.spacedBy(Space.x2), Alignment.CenterVertically,
-    ) {
-        row.icon?.let { LoftIcon(it, size = if (isBig) Size.iconMd else Size.iconSm, tint = paper.ringFor(hue)) }
-        LoftText(row.label.get(), if (isBig) Loft.type.headline else Loft.type.label, Modifier.weight(1f, fill = false), paper.textPrimary)
-        row.value?.let { LoftText(it.get(), Loft.type.label, color = paper.textSecondary) }
-    }
+    NameTab(row.label.get(), row.icon, hue, paper, isBig = cell.rows > 1, row.value?.get())
+}
+
+/** A name on a tab that grows out of the lower corner of a picture. */
+@Composable
+internal fun BoxScope.NameTab(name: String, icon: Int?, hue: Color, paper: LoftColors, isBig: Boolean, value: String? = null) = Row(
+    Modifier.align(Alignment.BottomStart).height(if (isBig) BoxSize.tab else Space.x8)
+        .drawBehind {
+            val corner = Radius.md.toPx()
+            drawRoundRect(paper.bgRaised, Offset(-corner, 0f), DrawSize(size.width + corner, size.height + corner), CornerRadius(corner))
+        }
+        .padding(start = Space.x3, end = Space.x4),
+    Arrangement.spacedBy(Space.x2), Alignment.CenterVertically,
+) {
+    icon?.let { LoftIcon(it, size = if (isBig) Size.iconMd else Size.iconSm, tint = paper.ringFor(hue)) }
+    LoftText(name, if (isBig) Loft.type.headline else Loft.type.label, Modifier.weight(1f, fill = false), paper.textPrimary)
+    value?.let { LoftText(it, Loft.type.label, color = paper.textSecondary) }
 }
 
 /** What every box says: a large mark, and its name in one or two lines under it, or beside it when there is room. */

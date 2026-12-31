@@ -160,7 +160,7 @@ fun Sheet(spec: MenuSpec, closing: Boolean, onGone: () -> Unit, onResult: (PadRe
                         BoxGrid(page.list, onResult, Modifier.weight(1f, fill = false), !closing, inside, face.hue ?: colors.accent)
                     }
                     // With two screens the stage explains the focused box; with one, the page does it itself.
-                    if (single && page.custom == null) {
+                    if (single && page.custom == null && page.list.items.any { it.about != null }) {
                         LoftText(
                             page.list.focused?.about?.get().orEmpty(), Loft.type.label,
                             Modifier.padding(start = Space.x4, end = Space.x4, bottom = Space.x3), colors.textSecondary,

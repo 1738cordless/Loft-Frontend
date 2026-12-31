@@ -88,7 +88,7 @@ internal class ArtworkPages(private val app: AppContainer) {
     /** A saved picture fills its box; a marquee is shown whole, because its shape is the picture. */
     private fun slotArt(id: String, kind: MediaKind): @Composable () -> Unit = {
         if (kind == MediaKind.Logo) {
-            Box(Modifier.fillMaxSize().background(Loft.colors.bgRaised).padding(start = Space.x4, end = Space.x4, top = Space.x2, bottom = Space.x8)) {
+            Box(Modifier.fillMaxSize().background(Loft.colors.skyNear).padding(start = Space.x4, end = Space.x4, top = Space.x2, bottom = Space.x8)) {
                 LibraryPicture(id, listOf(kind), Modifier.fillMaxSize())
             }
         } else {
