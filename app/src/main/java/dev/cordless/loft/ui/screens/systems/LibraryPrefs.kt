@@ -94,16 +94,15 @@ data class LibraryPrefs(
     val sort: SystemSort = SystemSort.Maker,
     val perSystem: Map<String, SystemPrefs> = emptyMap(),
 ) {
-    val shelfView: LibraryView get() = shelf.view ?: LibraryView.Carousel
+    val shelfView: LibraryView get() = shelf.view ?: LibraryView.Grid
 
     fun of(systemId: String): SystemPrefs = perSystem[systemId] ?: SystemPrefs()
 
     fun with(systemId: String, change: (SystemPrefs) -> SystemPrefs): LibraryPrefs =
         copy(perSystem = perSystem + (systemId to change(of(systemId))))
 
-    /** The cross shows systems and games together, so its games stay in it unless told otherwise. */
-    fun viewOf(systemId: String): LibraryView = of(systemId).look.view
-        ?: if (shelfView == LibraryView.Cross) LibraryView.Cross else LibraryView.Carousel
+    /** Games follow the view they were opened from until the player picks one for this system. */
+    fun viewOf(systemId: String): LibraryView = of(systemId).look.view ?: shelfView
 }
 
 /** Resolves what screen rule applies to a platform, combining per-platform lock, catalog hint and global setting. */

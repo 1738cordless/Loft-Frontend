@@ -116,9 +116,6 @@ internal class GridPlan(
     private val content = padTop + rows * pitch - gapDown + padBottom
     private val end = ((content - viewport) / pitch).coerceAtLeast(0f)
 
-    /** A whole row around the focused one when there is room for it, and an even share when not. */
-    private val margin = ((viewport - pitch) / 2).coerceIn(0f, pitch)
-
     override fun width(index: Int) = cellWidth
     override fun height(index: Int) = cellHeight
     override fun left(index: Int, at: Float) = startX + (index % columns) * (cellWidth + gapAcross)
@@ -131,15 +128,13 @@ internal class GridPlan(
         return first * columns..(last * columns + columns - 1).coerceAtMost(count - 1)
     }
 
+    /** Only scrolls when it has to, and then by whole rows, so a row never rests half under a bar. */
     override fun rest(focus: Int, from: Float): Float {
-        val top = rowTop(focus / columns)
-        val bottom = top + cellHeight + under
-        val scroll = from * pitch
-        val highest = (top - margin - padTop) / pitch
-        val lowest = (bottom + margin + padBottom - viewport) / pitch
+        val row = focus / columns
+        val least = (rowTop(row) + cellHeight + under + padBottom - viewport) / pitch
         return when {
-            top - margin - padTop < scroll -> highest
-            bottom + margin + padBottom > scroll + viewport -> lowest
+            from > row -> row.toFloat()
+            from < least -> ceil(least).coerceAtMost(row.toFloat())
             else -> from
         }.coerceIn(0f, end)
     }

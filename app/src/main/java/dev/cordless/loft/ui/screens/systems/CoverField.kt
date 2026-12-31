@@ -27,6 +27,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.lerp
+import dev.cordless.loft.ui.theme.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -82,7 +87,7 @@ internal class CoverPlaces {
     fun find(key: String): LayoutCoordinates? = covers[key]?.takeIf { it.isAttached }
 
     companion object {
-        /** Files the whole hands area below the header. */
+        /** Files the whole hands area. */
         const val AREA = "area"
     }
 }
@@ -104,6 +109,8 @@ internal fun CoverField(
     keyOf: (Int) -> String,
     onFocus: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    /** For a field that ends below something without an edge of its own. */
+    fadesAtTop: Boolean = false,
     cover: @Composable BoxScope.(Int) -> Unit,
 ) {
     val reduced = Loft.reduceMotion
@@ -180,7 +187,7 @@ internal fun CoverField(
                             )
                         }
                         .requiredSize(with(density) { plan.width(index).toDp() }, with(density) { plan.height(index).toDp() })
-                        .then(if (plan.vertical) Modifier.fadeAtTop(plan, index) { position.value } else Modifier)
+                        .then(if (fadesAtTop) Modifier.fadeAtTop(plan, index) { position.value } else Modifier)
                         .domino(if (isEntering) abs(index - focus) * 2 else null),
                 ) { cover(index) }
             }
@@ -223,6 +230,7 @@ internal fun CoverTile(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val reduced = Loft.reduceMotion
+    val colors = Loft.colors
     // Under a finger a grid shows no focus, but a carousel keeps the front cover in front.
     val raised = current && (LocalPadInUse.current || resting != Resting.Level)
     val scale by animateFloatAsState(
@@ -248,6 +256,11 @@ internal fun CoverTile(
                 this.alpha = alpha
             }
             .lifted(radius)
+            .drawBehind {
+                // The lower side of the block, so it has some thickness.
+                val side = lerp(colors.edge, colors.shade, if (colors.isLight) 0.35f else 0.6f)
+                drawRoundRect(side, Offset(0f, Size.lip.toPx() * 2), size, CornerRadius(radius.toPx()))
+            }
             .clip(RoundedCornerShape(radius))
             .onTap(onLongPress, onTap),
         content = content,

@@ -1,6 +1,8 @@
 package dev.cordless.loft.ui.screens.systems
 
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Size
@@ -90,18 +92,51 @@ class CoverMetricsTest {
     }
 
     @Test
-    fun `detail and poster covers leave the words their room`() {
+    fun `a detail cover leaves the words their room`() {
         for (aspect in aspects) {
             for ((width, height) in listOf(440.dp to 335.dp, 588.dp to 274.dp, 699.dp to 184.dp)) {
                 val cover = detailCover(width, height, aspect)
                 atLeast(200.dp, width - cover.width - Space.x6, "detail words")
                 atLeast(0.dp, height - cover.height, "detail cover")
             }
-            for ((width, height) in listOf(683.dp to 323.dp, 683.dp to 110.dp)) {
-                val cover = posterCover(width, height, aspect)
-                atLeast(400.dp, width - cover.width - Space.x6, "poster words")
-                atLeast(0.dp, height - cover.height, "poster cover")
-            }
+        }
+    }
+
+    @Test
+    fun `the bottom screen shows four platforms in a row at the usual size`() {
+        val (width, height) = areas.first()
+        val m = gridMetrics(width, height, SYSTEM_ASPECT, ShelfLook(), line)
+        assertEquals(4, m.columns)
+        assertEquals(m.coverWidth, m.coverHeight)
+    }
+
+    @Test
+    fun `art close to the shape of the shelf fills it, other art keeps its own shape inside`() {
+        val cell = DpSize(72.dp, 100.dp)
+        assertEquals(cell, fitted(cell, null))
+        assertEquals(cell, fitted(cell, 0f))
+        assertEquals(cell, fitted(cell, 0.67f))
+        assertEquals(DpSize(72.dp, 72.dp), fitted(cell, 1f))
+        assertEquals(50f, fitted(cell, 0.5f).width.value, 0.01f)
+        assertEquals(100f, fitted(cell, 0.5f).height.value, 0.01f)
+    }
+
+    @Test
+    fun `a shelf takes the shape of its art once a good part of the games has some`() {
+        assertEquals(1f, shelfAspect(1f, emptyList(), 0), 0f)
+        assertEquals(1f, shelfAspect(1f, listOf(0.67f), 10), 0f)
+        assertEquals(0.67f, shelfAspect(1f, listOf(0.67f, 0.67f, 1f, 0.67f), 10), 0f)
+        assertEquals(1.8f, shelfAspect(1f, listOf(9f), 1), 0f)
+    }
+
+    @Test
+    fun `a marquee stays in its room, keeps its shape and is never blown up until it is soft`() {
+        val room = DpSize(438.dp, 185.dp)
+        for ((w, h) in listOf(1024 to 300, 400 to 1000, 1024 to 1024, 90 to 40)) {
+            val size = marqueeSize(IntSize(w, h), room, 2.625f)
+            assertTrue(size.width <= room.width + 0.01.dp && size.height <= room.height + 0.01.dp)
+            assertEquals(w / h.toFloat(), size.width / size.height, 0.01f)
+            assertTrue(size.width.value * 2.625f <= w * 1.61f)
         }
     }
 

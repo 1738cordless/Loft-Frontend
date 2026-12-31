@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="platforms_place">%1$s · %2$d of %3$d</string>
+    <string name="platforms_none">No games yet</string>
+    <string name="platforms_none_about">Choose the folder that holds your platform folders.</string>
+    <string name="platforms_choose">Choose folder</string>
+
+    <string name="platforms_play">Play</string>
+    <string name="platforms_art">Artwork</string>
+    <string name="platforms_more">More</string>
+
+    <string name="platforms_fact_platform">Platform</string>
+    <string name="platforms_fact_last">Last played</string>
+    <string name="platforms_fact_time">Play time</string>
+    <string name="platforms_fact_times">Times played</string>
+    <string name="platforms_fact_never">Not yet</string>
+    <string name="platforms_fact_today">Today</string>
+    <string name="platforms_fact_yesterday">Yesterday</string>
+</resources>

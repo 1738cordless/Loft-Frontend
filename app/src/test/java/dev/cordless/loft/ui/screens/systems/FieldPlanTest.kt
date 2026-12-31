@@ -106,6 +106,17 @@ class FieldPlanTest {
     }
 
     @Test
+    fun `the grid rests on whole rows, so none is left half under a bar`() {
+        val plan = grid(50, viewport = 420f)
+        var at = 0f
+        for (i in (0 until 45) + (44 downTo 0)) {
+            at = plan.rest(i, at)
+            assertEquals("cover $i", at.toInt().toFloat(), at, 0f)
+        }
+        assertEquals("the second row needs no scrolling", 0f, plan.rest(4, 0f), 0f)
+    }
+
+    @Test
     fun `a grid that fits never scrolls`() {
         val plan = grid(5)
         assertEquals(0f, plan.rest(4, 0f), tolerance)

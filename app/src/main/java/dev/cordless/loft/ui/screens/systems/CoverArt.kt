@@ -1,11 +1,9 @@
 package dev.cordless.loft.ui.screens.systems
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -15,27 +13,22 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
+import dev.cordless.loft.data.catalog.Game
 import dev.cordless.loft.data.catalog.SystemDef
 import dev.cordless.loft.data.catalog.SystemMark
-import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.data.scrape.platformArtId
-import dev.cordless.loft.ui.components.LibraryPicture
 import dev.cordless.loft.ui.components.LoftIcon
-import dev.cordless.loft.ui.components.LoftText
-import dev.cordless.loft.ui.components.puffy
 import dev.cordless.loft.ui.screens.home.widgets.PictureStore
 import dev.cordless.loft.ui.screens.home.widgets.PictureView
 import dev.cordless.loft.ui.screens.home.widgets.rememberPicture
@@ -43,7 +36,6 @@ import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.LoftColors
 import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
-import dev.cordless.loft.ui.theme.Space
 import dev.cordless.loft.ui.theme.SystemHues
 
 internal fun hueAt(index: Int): Color = SystemHues[index % SystemHues.size]
@@ -60,30 +52,6 @@ internal data class SystemDress(val hue: Color, val mark: SystemMark, val pictur
 /** Where the player's own covers are kept. */
 internal val LocalCoverPictures = staticCompositionLocalOf<PictureStore?> { null }
 
-/**
- * A system's cover: a coloured plate with one white icon, and its short name on a white label
- * below, like the spine card of a real box. The stage says the full name.
- */
-@Composable
-internal fun SystemCover(system: SystemDef, dress: SystemDress, size: DpSize, modifier: Modifier = Modifier) {
-    if (dress.picture != null) {
-        SystemLabel(system, dress, size, modifier)
-        return
-    }
-    LibraryPicture(
-        platformArtId(system.id), listOf(MediaKind.Cover, MediaKind.Icon),
-        modifier.size(size).clip(RoundedCornerShape(coverRadius(size))), ContentScale.Fit,
-    ) { SystemLabel(system, dress, size, Modifier) }
-}
-
-@Composable
-private fun SystemLabel(system: SystemDef, dress: SystemDress, size: DpSize, modifier: Modifier) {
-    BoxCard(dress.hue, dress.mark.icon, size, modifier, dress.picture) { room ->
-        val type = Loft.type
-        LoftText(system.shortName, fittingStyle(system.shortName, room, type.title, type.headline, type.label))
-    }
-}
-
 internal val SystemMark.icon
     get() = when (this) {
         SystemMark.Controller -> R.drawable.ic_controller
@@ -91,73 +59,69 @@ internal val SystemMark.icon
         SystemMark.Handheld -> R.drawable.ic_handheld
     }
 
-/** A game without art yet, in the shape its real box would have. */
+/** A platform, filled to the edge: the player's own picture, else downloaded art, else Loft's drawn face. */
 @Composable
-internal fun GameCover(game: dev.cordless.loft.data.catalog.Game, shortName: String, hue: Color, size: DpSize, modifier: Modifier = Modifier) {
-    LibraryPicture(
-        game.id, listOf(MediaKind.Cover, MediaKind.Icon, MediaKind.TitleScreen),
-        modifier.size(size).clip(RoundedCornerShape(coverRadius(size))), ContentScale.Fit,
-    ) { GameLabel(game.title, shortName, hue, size) }
-}
-
-@Composable
-private fun GameLabel(title: String, shortName: String, hue: Color, size: DpSize, modifier: Modifier = Modifier) {
-    val fontScale = LocalDensity.current.fontScale
-    if (size.width >= 72.dp * fontScale) {
-        BoxCard(hue, R.drawable.ic_controller, size, modifier) {
-            val isLarge = size.height >= 144.dp * fontScale
-            LoftText(title, if (isLarge) Loft.type.label else Loft.type.caption, maxLines = 2)
-            if (isLarge) LoftText(shortName, Loft.type.caption, color = Loft.colors.textMuted)
-        }
-    } else {
-        val mark = shortMark(title)
-        SmallCard(hue, size, modifier) {
-            LoftText(mark, fittingStyle(mark, size.width - Space.x3, Loft.type.title, Loft.type.headline, Loft.type.label), color = Color.White)
-        }
-    }
-}
-
-@Composable
-private fun BoxCard(hue: Color, icon: Int, size: DpSize, modifier: Modifier, picture: String? = null, label: @Composable (room: Dp) -> Unit) {
-    val colors = Loft.colors
-    val radius = coverRadius(size)
-    val inner = radius - Size.rim
-    val padding = if (size.width >= 120.dp) Space.x3 else Space.x2
-    val paper = if (colors.isLight) colors.bgRaised else colors.surface
-    Column(modifier.size(size).puffy(paper, colors, radius).padding(Size.rim)) {
-        Box(
-            Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(inner))
-                .drawBehind { drawRect(Brush.verticalGradient(listOf(lerp(hue, Color.White, 0.2f), hue))) },
-            Alignment.Center,
-        ) {
-            val pictures = LocalCoverPictures.current
-            if (picture == null || pictures == null) {
-                LoftIcon(icon, size = minOf(size.width, size.height) * 0.42f, tint = Color.White)
-            } else {
-                key(picture) {
-                    val density = LocalDensity.current
-                    val loaded = rememberPicture(
-                        pictures, picture, with(density) { size.width.roundToPx() }, with(density) { size.height.roundToPx() }, fill = true,
-                    ) { }
-                    PictureView(loaded, playing = false, Modifier.fillMaxSize())
-                }
+internal fun SystemCover(system: SystemDef, dress: SystemDress, size: DpSize, modifier: Modifier = Modifier) {
+    val pictures = LocalCoverPictures.current
+    val art = rememberArt(platformArtId(system.id), PlatformArt)
+    FilledTile(dress.hue, size, art.isNotEmpty() || dress.picture != null, modifier) {
+        val waiting = facePaper(dress.hue, !Loft.colors.isLight)
+        if (dress.picture != null && pictures != null) {
+            OwnPicture(pictures, dress.picture, size, waiting)
+        } else {
+            ArtPicture(art, waiting, Modifier.fillMaxSize()) {
+                PlatformFace(system.shortName, seedOf(system.id), dress.hue, dress.mark.icon, size)
             }
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = padding, vertical = Space.x1 + Space.x1 / 2)) {
-            label(size.width - (padding + Size.rim) * 2)
+    }
+}
+
+/** A game's real box, or a plain one with its title on it. */
+@Composable
+internal fun GameCover(
+    game: Game,
+    shortName: String,
+    hue: Color,
+    size: DpSize,
+    modifier: Modifier = Modifier,
+    mark: SystemMark = SystemMark.Controller,
+) {
+    val art = rememberArt(game.id, GameArt)
+    FilledTile(hue, size, art.isNotEmpty(), modifier) {
+        ArtPicture(art, facePaper(hue, !Loft.colors.isLight), Modifier.fillMaxSize()) {
+            GameFace(game.title, shortName, hue, mark.icon, size)
         }
     }
 }
 
-/** The same card without words, for rows that already carry the title beside it. */
+/** The same box without words, for rows that already carry the title beside it. */
 @Composable
-internal fun BlankGameCover(hue: Color, size: DpSize, modifier: Modifier = Modifier) = SmallCard(hue, size, modifier) {
-    LoftIcon(R.drawable.ic_controller, size = minOf(size.width, size.height) * 0.5f, tint = Color.White)
+internal fun BlankGameCover(hue: Color, size: DpSize, modifier: Modifier = Modifier) = FilledTile(hue, size, hasArt = false, modifier) {
+    val paper = facePaper(hue, !Loft.colors.isLight)
+    Box(Modifier.fillMaxSize().background(paper), Alignment.Center) {
+        LoftIcon(
+            R.drawable.ic_controller, size = minOf(size.width, size.height) * 0.56f,
+            tint = remember(paper, hue) { inkOn(paper, hue, MARK_CONTRAST) },
+        )
+    }
 }
 
 @Composable
-private fun SmallCard(hue: Color, size: DpSize, modifier: Modifier, mark: @Composable () -> Unit) =
-    Box(modifier.size(size).puffy(hue, Loft.colors, coverRadius(size), Size.lip * 2), Alignment.Center) { mark() }
+private fun FilledTile(hue: Color, size: DpSize, hasArt: Boolean, modifier: Modifier, content: @Composable () -> Unit) {
+    val colors = Loft.colors
+    val radius = coverRadius(size)
+    val edge = if (hasArt) artEdge(hue, colors) else faceEdge(hue, colors)
+    Box(modifier.size(size).clip(RoundedCornerShape(radius)).tileEdge(edge, radius)) { content() }
+}
+
+@Composable
+private fun OwnPicture(pictures: PictureStore, name: String, size: DpSize, waiting: Color) = key(name) {
+    val density = LocalDensity.current
+    val loaded = rememberPicture(
+        pictures, name, with(density) { size.width.roundToPx() }, with(density) { size.height.roundToPx() }, fill = true,
+    ) { }
+    Box(Modifier.fillMaxSize().background(waiting)) { PictureView(loaded, playing = false, Modifier.fillMaxSize()) }
+}
 
 /** What fits on a cover too small for a title: the number it ends with, or its first letter. */
 internal fun shortMark(title: String): String {
@@ -166,19 +130,15 @@ internal fun shortMark(title: String): String {
     return title.trimStart().take(1).uppercase()
 }
 
-/** The one badge a cover may carry. */
+/** A small tab in the corner of a favourite. */
 @Composable
 internal fun BoxScope.FavouriteBadge() {
-    val scrim = Loft.colors.scrim
+    val colors = Loft.colors
     Box(
-        Modifier.align(Alignment.TopEnd).padding(Space.x1).size(Size.iconMd)
-            .drawBehind { drawCircle(scrim, alpha = 0.6f) },
+        Modifier.align(Alignment.TopEnd).size(Size.iconMd).clip(RoundedCornerShape(bottomStart = Radius.sm)).background(colors.accentLamp),
         Alignment.Center,
     ) {
-        LoftIcon(
-            R.drawable.ic_star, size = Size.iconXs, tint = Loft.colors.accentLamp,
-            description = stringResource(R.string.systems_favourite),
-        )
+        LoftIcon(R.drawable.ic_star, size = Size.iconXs, tint = colors.bgRaised, description = stringResource(R.string.systems_favourite))
     }
 }
 
@@ -190,5 +150,24 @@ internal fun fittingStyle(text: String, width: Dp, vararg styles: TextStyle): Te
     return remember(text, width, density, styles.first()) {
         val room = with(density) { width.toPx() }
         styles.firstOrNull { measurer.measure(text, it, maxLines = 1, softWrap = false).size.width <= room } ?: styles.last()
+    }
+}
+
+internal class FittedBlock(val style: TextStyle, val lines: Int)
+
+/** The largest of [styles] in which the whole [text] fits [room] over a few lines without breaking a word. */
+@Composable
+internal fun fittingBlock(text: String, room: DpSize, styles: List<TextStyle>, mostLines: Int = Int.MAX_VALUE): FittedBlock {
+    val measurer = rememberTextMeasurer(cacheSize = 0)
+    val density = LocalDensity.current
+    return remember(text, room, density, styles, mostLines) {
+        val width = with(density) { room.width.roundToPx() }.coerceAtLeast(1)
+        val height = with(density) { room.height.toPx() }
+        fun linesOf(style: TextStyle) = (height / with(density) { style.lineHeight.toPx() }).toInt().coerceIn(1, mostLines)
+        val fits = styles.firstOrNull { style ->
+            val laid = measurer.measure(text, style, maxLines = linesOf(style), constraints = Constraints(maxWidth = width))
+            !laid.hasVisualOverflow && laid.multiParagraph.intrinsics.minIntrinsicWidth <= width
+        } ?: styles.last()
+        FittedBlock(fits, linesOf(fits))
     }
 }

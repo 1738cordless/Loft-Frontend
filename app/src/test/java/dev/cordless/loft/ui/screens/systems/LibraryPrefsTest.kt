@@ -42,7 +42,7 @@ class LibraryPrefsTest {
         assertEquals(LibraryPrefs(), read("{}"))
         val prefs = read("""{"sort":"Weekday","perSystem":{"psx":{"look":{"view":"Spiral","size":99}}}}""")
         assertEquals(SystemSort.Maker, prefs.sort)
-        assertEquals(LibraryView.Carousel, prefs.viewOf("psx"))
+        assertEquals("an unknown view counts as not chosen", LibraryView.Grid, prefs.viewOf("psx"))
         assertEquals(1f, prefs.of("psx").look.sizeFraction, 0f)
     }
 
@@ -51,6 +51,12 @@ class LibraryPrefsTest {
         val prefs = LibraryPrefs().with("psx") { it.copy(sort = GameSort.NameReversed) }
         assertEquals(GameSort.NameReversed, prefs.of("psx").sort)
         assertEquals(SystemPrefs(), prefs.of("nes"))
+    }
+
+    @Test
+    fun `platforms start as a grid and their games follow the view they were opened from`() {
+        assertEquals(LibraryView.Grid, LibraryPrefs().shelfView)
+        for (view in LibraryView.entries) assertEquals(view, LibraryPrefs(shelf = ShelfLook(view = view)).viewOf("psx"))
     }
 
     @Test

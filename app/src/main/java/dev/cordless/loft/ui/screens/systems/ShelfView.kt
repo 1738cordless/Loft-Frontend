@@ -4,7 +4,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
@@ -21,6 +24,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.LoftText
@@ -46,22 +50,36 @@ internal class ShelfItems(
     val onColumns: (Int) -> Unit,
     /** The colour of the platform a cover belongs to. The cursor takes it on. */
     val hueOf: (Int) -> Color,
+    /** Width divided by height of the real art on a cover. Null for one that fills its whole place. */
+    val shapeOf: @Composable (Int) -> Float? = { null },
     val cover: @Composable BoxScope.(Int, DpSize) -> Unit,
 )
 
+/** What lies over the ends of a shelf. A grid scrolls on behind it; everything else stays between. */
+internal data class Covered(val top: Dp = 0.dp, val bottom: Dp = 0.dp) {
+    val padding get() = PaddingValues(top = top, bottom = bottom)
+}
+
 @Composable
-internal fun ShelfView(items: ShelfItems, isGrid: Boolean, look: ShelfLook, places: CoverPlaces, active: Boolean) {
+internal fun ShelfView(
+    items: ShelfItems,
+    isGrid: Boolean,
+    look: ShelfLook,
+    places: CoverPlaces,
+    active: Boolean,
+    covered: Covered = Covered(),
+) {
     if (items.count == 0) {
-        Box(Modifier.fillMaxSize(), Alignment.Center) {
+        Box(Modifier.fillMaxSize().padding(covered.padding), Alignment.Center) {
             LoftText(stringResource(R.string.systems_no_games), Loft.type.body, color = Loft.colors.textSecondary)
         }
         return
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (isGrid) {
-            GridShelf(items, look, places, active, maxWidth, maxHeight)
+            GridShelf(items, look, places, active, maxWidth, maxHeight, covered)
         } else {
-            CarouselShelf(items, look, places, active, maxWidth, maxHeight)
+            CarouselShelf(items, look, places, active, maxWidth, maxHeight, covered)
         }
     }
 }
@@ -70,16 +88,16 @@ internal fun ShelfView(items: ShelfItems, isGrid: Boolean, look: ShelfLook, plac
 private fun labelLine(): Dp = with(LocalDensity.current) { Loft.type.label.lineHeight.toDp() }
 
 @Composable
-private fun CarouselShelf(items: ShelfItems, look: ShelfLook, places: CoverPlaces, active: Boolean, width: Dp, height: Dp) {
+private fun CarouselShelf(items: ShelfItems, look: ShelfLook, places: CoverPlaces, active: Boolean, width: Dp, height: Dp, covered: Covered) {
     val density = LocalDensity.current
     val line = labelLine()
     val fraction by animateFloatAsState(look.sizeFraction, Motion.focus(Loft.reduceMotion), label = "cover size")
-    val metrics = carouselMetrics(width, height, items.aspect, look, line, fraction)
-    val plan = remember(items.count, items.aspect, metrics, look.gap, width, density) {
+    val metrics = carouselMetrics(width, height - covered.top - covered.bottom, items.aspect, look, line, fraction)
+    val plan = remember(items.count, items.aspect, metrics, covered, look.gap, width, density) {
         with(density) {
             CarouselPlan(
                 List(items.count) { items.aspect }, metrics.coverHeight.toPx(), look.gap.dp.toPx(),
-                metrics.anchor.toPx(), metrics.top.toPx(), width.toPx(),
+                metrics.anchor.toPx(), (covered.top + metrics.top).toPx(), width.toPx(),
             )
         }
     }
@@ -88,7 +106,7 @@ private fun CarouselShelf(items: ShelfItems, look: ShelfLook, places: CoverPlace
     FocusArea(Modifier.fillMaxSize(), active) {
         CoverField(plan, items.focus, items.name + "/row", places, items.idOf, items.onFocus) { index ->
             val focused = index == items.focus
-            ShelfTile(items, index, places, Resting.Carousel, cover)
+            ShelfTile(items, index, places, Resting.Carousel, cover, Alignment.Center)
             if (look.titles) {
                 val shown by animateFloatAsState(if (focused) 1f else 0f, Motion.fast(), label = "title")
                 Title(
@@ -105,12 +123,12 @@ private fun CarouselShelf(items: ShelfItems, look: ShelfLook, places: CoverPlace
 }
 
 @Composable
-private fun GridShelf(items: ShelfItems, look: ShelfLook, places: CoverPlaces, active: Boolean, width: Dp, height: Dp) {
+private fun GridShelf(items: ShelfItems, look: ShelfLook, places: CoverPlaces, active: Boolean, width: Dp, height: Dp, covered: Covered) {
     val density = LocalDensity.current
     val line = labelLine()
-    val metrics = gridMetrics(width, height, items.aspect, look, line)
+    val metrics = gridMetrics(width, height - covered.top - covered.bottom, items.aspect, look, line)
     SideEffect { items.onColumns(metrics.columns) }
-    val plan = remember(items.count, metrics, look.gap, height, density) {
+    val plan = remember(items.count, metrics, covered, look.gap, height, density) {
         with(density) {
             GridPlan(
                 count = items.count,
@@ -121,8 +139,8 @@ private fun GridShelf(items: ShelfItems, look: ShelfLook, places: CoverPlaces, a
                 gapAcross = look.gap.dp.toPx(),
                 gapDown = look.gap.dp.toPx(),
                 startX = Size.marginHands.toPx(),
-                padTop = Space.x4.toPx(),
-                padBottom = Space.x4.toPx(),
+                padTop = (covered.top + Space.x4).toPx(),
+                padBottom = (covered.bottom + Space.x3).toPx(),
                 viewport = height.toPx(),
             )
         }
@@ -131,8 +149,9 @@ private fun GridShelf(items: ShelfItems, look: ShelfLook, places: CoverPlaces, a
     FocusArea(Modifier.fillMaxSize(), active) {
         CoverField(
             plan, items.focus, items.name + "/grid", places, items.idOf, items.onFocus, Modifier.clipToBounds(),
+            fadesAtTop = covered.top == 0.dp,
         ) { index ->
-            ShelfTile(items, index, places, Resting.Level, cover)
+            ShelfTile(items, index, places, Resting.Level, cover, Alignment.BottomCenter)
             if (look.titles) {
                 Title(
                     items.titleOf(index), index == items.focus,
@@ -147,11 +166,16 @@ private fun GridShelf(items: ShelfItems, look: ShelfLook, places: CoverPlaces, a
 }
 
 @Composable
-private fun ShelfTile(items: ShelfItems, index: Int, places: CoverPlaces, resting: Resting, cover: DpSize) {
+private fun BoxScope.ShelfTile(
+    items: ShelfItems, index: Int, places: CoverPlaces, resting: Resting, cell: DpSize, align: Alignment,
+) {
     val focused = index == items.focus
+    // The outline goes around the art itself. In a grid all art stands on one line, like boxes on a shelf.
+    val cover = fitted(cell, items.shapeOf(index))
     CoverTile(
         items.group + items.idOf(index), places, current = focused, focused = focused, resting = resting,
-        radius = coverRadius(cover), onTap = { items.onTap(index) }, onLongPress = { items.onHold(index) }, hue = items.hueOf(index),
+        radius = coverRadius(cover), onTap = { items.onTap(index) }, onLongPress = { items.onHold(index) },
+        modifier = if (cover == cell) Modifier else Modifier.align(align).size(cover), hue = items.hueOf(index),
     ) { items.cover(this, index, cover) }
 }
 

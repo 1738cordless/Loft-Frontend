@@ -1,6 +1,7 @@
 package dev.cordless.loft.ui.screens.systems
 
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.coerceIn
@@ -11,15 +12,20 @@ import androidx.compose.ui.unit.min
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
-/** Loft's own system covers all share one book-like shape. */
+/** Platforms are always square tiles. */
 internal const val SYSTEM_ASPECT = 1f
 internal const val FOCUS_GAIN = 1.18f
 
 /** The smallest cover that still holds readable words. */
 private val SmallestCover = 96.dp
-private val SmallestGridCover = 88.dp
+
+/** In a grid the smallest tile only has to be a clear target. A short screen still gets one good row. */
+private val SmallestGridCover = 64.dp
+private val LeastLargeCover = 112.dp
 
 /** How far the focus outline reaches past a cover, and a little air. */
 internal val OutlineRoom = Size.focusGap + Size.focusStroke
@@ -70,19 +76,50 @@ internal val GridTitleTop = OutlineRoom + Space.x2
 
 internal data class GridMetrics(val columns: Int, val coverWidth: Dp, val coverHeight: Dp, val under: Dp)
 
-/** Picks the number of columns whose covers come closest to the wanted size, then fills the width. */
+/**
+ * Picks the number of columns whose covers come closest to the wanted size, then fills the width. Tall
+ * and wide boxes get the same area as a square, so every shelf looks equally full. [height] is what can
+ * be seen between the bars.
+ */
 internal fun gridMetrics(width: Dp, height: Dp, aspect: Float, look: ShelfLook, titleLine: Dp): GridMetrics {
     val gap = look.gap.dp
     val room = width - Size.marginHands * 2
     val under = if (look.titles) GridTitleTop + titleLine else 0.dp
-    val largest = (height * 0.58f).coerceAtLeast(SmallestGridCover)
-    val wanted = lerp(SmallestGridCover, largest, look.sizeFraction) * aspect
+    val largest = (height * 0.5f).coerceAtLeast(LeastLargeCover)
+    // Squared, because the last steps are the ones that take a whole column away.
+    val wanted = lerp(SmallestGridCover, largest, look.sizeFraction * look.sizeFraction) * sqrt(aspect)
     var columns = ((room + gap) / (wanted + gap)).roundToInt().coerceAtLeast(1)
     val tallest = (height - Space.x4 * 2 - under).coerceAtLeast(SmallestGridCover / 2)
     while (coverWidth(room, gap, columns) / aspect > tallest) columns++
     val cover = coverWidth(room, gap, columns)
     return GridMetrics(columns, cover, cover / aspect, under)
 }
+
+/** Real covers this close to the shape of the shelf are trimmed to it, so rows stay perfectly even. */
+private const val NEAR = 0.1f
+
+/** The room a cover of shape [art] takes inside [cell]: its own shape, never cut and never boxed in. */
+internal fun fitted(cell: DpSize, art: Float?): DpSize {
+    if (art == null || !art.isFinite() || art <= 0f) return cell
+    val shape = cell.width / cell.height
+    return when {
+        abs(art / shape - 1f) <= NEAR -> cell
+        art > shape -> DpSize(cell.width, cell.width / art)
+        else -> DpSize(cell.height * art, cell.height)
+    }
+}
+
+/**
+ * The shape a shelf is laid out for. Downloaded covers rarely have the shape of the box that stood in the
+ * shop, so once a good part of the games has art, the most common shape of that art decides.
+ */
+internal fun shelfAspect(box: Float, art: List<Float>, games: Int): Float {
+    if (art.isEmpty() || art.size * ENOUGH < games) return box
+    return art.sorted()[art.size / 2].coerceIn(SaneShapes)
+}
+
+private const val ENOUGH = 3
+private val SaneShapes = 0.5f..1.8f
 
 private fun coverWidth(room: Dp, gap: Dp, columns: Int) = (room - gap * (columns - 1)) / columns
 
