@@ -48,6 +48,11 @@ class ScanRulesTest {
         assertTrue(nothing.counts.isEmpty() && nothing.entriesFor(catalog).isEmpty() && nothing.issueCount == 0)
     }
 
+    @Test fun `installers and helpers next to a computer game are not games`() = runTest {
+        val tree = FakeTree().files("pc/Comet/COMET.EXE", "pc/Comet/SETUP.EXE", "pc/Comet/DOS4GW.EXE", "pc/Comet/Install.bat", "pc/Setup Rally.exe")
+        assertEquals(setOf("COMET", "Setup Rally"), scan(tree).titles("pc").toSet())
+    }
+
     @Test fun `without a system folder next to them, other folders are looked into`() = runTest {
         val tree = FakeTree().files("My Stuff/old/nes/Alpha.nes", "Download/nes/Never.nes", "a/b/c/nes/Too Deep.nes")
         assertEquals(listOf("Alpha"), scan(tree).titles("nes"))

@@ -1014,6 +1014,37 @@
       "playOn": "top",
       "emulators": [
         "retroarch:dosbox_pure"
+      ],
+      "biosFiles": [
+        "setup",
+        "install",
+        "uninstall",
+        "uninst",
+        "unins000",
+        "unwise",
+        "config",
+        "setsound",
+        "sndsetup",
+        "soundset",
+        "readme",
+        "readme1st",
+        "order",
+        "dos4gw",
+        "dos32a",
+        "cwsdpmi",
+        "pmodew",
+        "univbe",
+        "vesa",
+        "himem",
+        "emm386",
+        "command",
+        "dosbox",
+        "dosboxx",
+        "vcredistx86",
+        "vcredistx64",
+        "dxsetup",
+        "dxwebsetup",
+        "oalinst"
       ]
     },
     {
