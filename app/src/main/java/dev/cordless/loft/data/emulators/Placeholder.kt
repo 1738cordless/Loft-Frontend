@@ -6,6 +6,12 @@ enum class Placeholder(val key: String) {
     FilePath("file.path"),
     FileName("file.name"),
     FileBasename("file.basename"),
+
+    /** What the emulator calls the game. It is read from the file, see [readGameId]. */
+    FileId("file.id"),
+
+    /** The real path of the folder a whole game is in, for a game that Loft lists by a file inside it. */
+    GameFolder("game.folder"),
     Package("package"),
     Core("core"),
     ;

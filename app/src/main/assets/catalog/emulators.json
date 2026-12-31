@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "2026.12.0",
+  "catalogVersion": "2026.12.1",
   "emulators": [
     {
       "id": "eden",
@@ -127,7 +127,8 @@
       "officialSource": "https://github.com/1738cordless/Prism-Native",
       "status": "sourceVerified",
       "systems": [
-        "switch"
+        "switch",
+        "switch2"
       ],
       "extensions": [
         "nup",
@@ -953,6 +954,457 @@
       "notes": "The app reads only the address, never the declared type. The second profile uses the archive type from its other filter, for names with extra dots that Android 13 would block; it is only tried when Android finds no match for the first. Not run on a device yet."
     },
     {
+      "id": "vita3k",
+      "name": "Vita3K",
+      "packages": ["org.vita3k.emulator", "org.vita3k.emulator.ikhoeyZX"],
+      "officialSource": "https://github.com/Vita3K/Vita3K",
+      "status": "sourceVerified",
+      "systems": ["psvita"],
+      "extensions": ["psvita", "vpk", "zip", "pkg", "sfo"],
+      "profiles": [
+        {
+          "id": "title",
+          "activity": "org.vita3k.emulator.Emulator",
+          "action": "android.intent.action.MAIN",
+          "extras": {
+            "AppStartParameters": { "type": "stringArray", "value": "-r,{file.id}" }
+          },
+          "flags": ["NEW_TASK", "CLEAR_TASK"],
+          "handover": "gameId"
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/Vita3K/Vita3K/blob/c804ebf31ddb088818507312dcbf2ff7b6e1727a/android/app/src/main/AndroidManifest.xml",
+          "https://github.com/Vita3K/Vita3K/blob/c804ebf31ddb088818507312dcbf2ff7b6e1727a/android/app/src/main/java/org/vita3k/emulator/Emulator.java"
+        ],
+        "revision": "c804ebf31ddb088818507312dcbf2ff7b6e1727a",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "Starts a game by its title ID, so the game has to be installed in Vita3K first. Loft reads the ID from the shortcut or from the game file. Not run on a device yet."
+    },
+    {
+      "id": "aps3e",
+      "name": "aPS3e",
+      "packages": ["aenu.aps3e.premium", "aenu.aps3e"],
+      "officialSource": "https://github.com/aenu1/aps3e",
+      "status": "sourceVerified",
+      "systems": ["ps3"],
+      "extensions": ["iso", "ps3", "sfo"],
+      "profiles": [
+        {
+          "id": "disc",
+          "extensions": ["iso"],
+          "activity": "aenu.aps3e.EmulatorActivity",
+          "action": "aenu.intent.action.APS3E",
+          "extras": {
+            "iso_uri": { "type": "string", "value": "{file.uri}" }
+          },
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        },
+        {
+          "id": "installed",
+          "extensions": ["ps3"],
+          "activity": "aenu.aps3e.EmulatorActivity",
+          "action": "aenu.intent.action.APS3E",
+          "extras": {
+            "game_dir": {
+              "type": "string",
+              "value": "/storage/emulated/0/Android/data/{package}/files/aps3e/config/dev_hdd0/game/{file.id}"
+            }
+          },
+          "flags": ["NEW_TASK"],
+          "handover": "gameId"
+        },
+        {
+          "id": "folder",
+          "extensions": ["sfo"],
+          "activity": "aenu.aps3e.EmulatorActivity",
+          "action": "aenu.intent.action.APS3E",
+          "extras": {
+            "game_dir": { "type": "string", "value": "{game.folder}" }
+          },
+          "flags": ["NEW_TASK"],
+          "handover": "filePath",
+          "grantReadUri": false
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/aenu1/aps3e/blob/b5ae1af50d5e2f3b705506e7380a4504e086840b/app/src/main/AndroidManifest.xml",
+          "https://github.com/aenu1/aps3e/blob/b5ae1af50d5e2f3b705506e7380a4504e086840b/app/src/main/java/aenu/aps3e/EmulatorActivity.java"
+        ],
+        "revision": "b5ae1af50d5e2f3b705506e7380a4504e086840b",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "Needs the PlayStation 3 firmware, which Loft never supplies. A game kept as a folder needs aPS3e to have its own access to that folder. Not run on a device yet."
+    },
+    {
+      "id": "armsx3",
+      "name": "ARMSX3",
+      "packages": ["com.armsx3", "com.armsx3.play"],
+      "officialSource": "https://github.com/ARMSX2/ARMSX3",
+      "status": "sourceVerified",
+      "systems": ["ps3"],
+      "extensions": ["iso", "ps3", "sfo"],
+      "profiles": [
+        {
+          "id": "disc",
+          "extensions": ["iso"],
+          "activity": "com.armsx2.Main",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/octet-stream",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        },
+        {
+          "id": "installed",
+          "extensions": ["ps3"],
+          "activity": "com.armsx2.Main",
+          "action": "android.intent.action.VIEW",
+          "extras": {
+            "title_id": { "type": "string", "value": "{file.id}" }
+          },
+          "flags": ["NEW_TASK"],
+          "handover": "gameId"
+        },
+        {
+          "id": "folder",
+          "extensions": ["sfo"],
+          "activity": "com.armsx2.Main",
+          "action": "android.intent.action.MAIN",
+          "extras": {
+            "path": { "type": "string", "value": "{game.folder}" }
+          },
+          "flags": ["NEW_TASK"],
+          "handover": "filePath",
+          "grantReadUri": false
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/ARMSX2/ARMSX3/blob/dd817deddc913cde94285c820f352503f51d8e1f/android/armsx3-ui/app/src/main/AndroidManifest.xml",
+          "https://github.com/ARMSX2/ARMSX3/blob/dd817deddc913cde94285c820f352503f51d8e1f/android/armsx3-ui/app/src/main/java/com/armsx2/packages/FrontendExport.kt",
+          "https://github.com/ARMSX2/ARMSX3/blob/dd817deddc913cde94285c820f352503f51d8e1f/android/armsx3-ui/app/build.gradle.kts"
+        ],
+        "revision": "dd817deddc913cde94285c820f352503f51d8e1f",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "Its own notes say it starts an installed game by title ID and writes .ps3 files for frontends. How it takes a game folder is not in the source that was read, so that way is a guess. Needs the PlayStation 3 firmware, which Loft never supplies. Not run on a device yet."
+    },
+    {
+      "id": "ax360e",
+      "name": "aX360e",
+      "packages": ["aenu.ax360e", "aenu.ax360e.free"],
+      "officialSource": "https://github.com/aenu1/ax360e",
+      "status": "sourceVerified",
+      "systems": ["xbox360"],
+      "extensions": ["", "iso", "xex", "zar"],
+      "profiles": [
+        {
+          "id": "game",
+          "activity": "aenu.ax360e.EmulatorActivity",
+          "action": "aenu.intent.action.AX360E",
+          "extras": {
+            "game_uri": { "type": "string", "value": "{file.uri}" }
+          },
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/aenu1/ax360e/blob/7563c4092e818504851e2b47278c62c44a25ba6b/app/src/main/AndroidManifest.xml",
+          "https://github.com/aenu1/ax360e/blob/7563c4092e818504851e2b47278c62c44a25ba6b/app/src/main/java/aenu/ax360e/EmulatorActivity.java"
+        ],
+        "revision": "7563c4092e818504851e2b47278c62c44a25ba6b",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "Takes the address of the game as text. Not run on a device yet."
+    },
+    {
+      "id": "xendroid",
+      "name": "XenDroid",
+      "packages": ["xendroid.compose"],
+      "officialSource": "https://github.com/rfandango/XenDroid",
+      "status": "sourceVerified",
+      "systems": ["xbox360"],
+      "extensions": ["", "iso", "xex", "zar"],
+      "profiles": [
+        {
+          "id": "view",
+          "activity": "xendroid.compose.EmulatorHostActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        },
+        {
+          "id": "own",
+          "activity": "xendroid.compose.EmulatorHostActivity",
+          "action": "xendroid.intent.action.xendroid",
+          "extras": {
+            "game_uri": { "type": "string", "value": "{file.uri}" }
+          },
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/rfandango/XenDroid/blob/779680ade075d2d2a4c589c6a8d57a8e26c116c0/app/src/main/AndroidManifest.xml",
+          "https://github.com/rfandango/XenDroid/blob/779680ade075d2d2a4c589c6a8d57a8e26c116c0/app/src/main/java/xendroid/compose/core/FrontendLaunch.kt"
+        ],
+        "revision": "779680ade075d2d2a4c589c6a8d57a8e26c116c0",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "Turns the address into a path itself and uses the open file when it cannot. Its declared filter for viewing names no data, so the second profile is the way its own library starts a game. Not run on a device yet."
+    },
+    {
+      "id": "gamenative",
+      "name": "GameNative",
+      "packages": ["app.gamenative"],
+      "officialSource": "https://github.com/utkarshdalal/GameNative",
+      "status": "sourceVerified",
+      "systems": ["steam", "epic", "gog", "windows"],
+      "extensions": ["steam", "epic", "gog", "amazon", "pcgame"],
+      "profiles": [
+        {
+          "id": "steam",
+          "extensions": ["steam"],
+          "activity": "app.gamenative.MainActivity",
+          "action": "app.gamenative.LAUNCH_GAME",
+          "extras": {
+            "app_id": { "type": "int", "value": "{file.id}" },
+            "game_source": { "type": "string", "value": "STEAM" }
+          },
+          "flags": ["NEW_TASK"],
+          "handover": "gameId"
+        },
+        {
+          "id": "epic",
+          "extensions": ["epic"],
+          "activity": "app.gamenative.MainActivity",
+          "action": "app.gamenative.LAUNCH_GAME",
+          "extras": {
+            "app_id": { "type": "int", "value": "{file.id}" },
+            "game_source": { "type": "string", "value": "EPIC" }
+          },
+          "flags": ["NEW_TASK"],
+          "handover": "gameId"
+        },
+        {
+          "id": "gog",
+          "extensions": ["gog"],
+          "activity": "app.gamenative.MainActivity",
+          "action": "app.gamenative.LAUNCH_GAME",
+          "extras": {
+            "app_id": { "type": "int", "value": "{file.id}" },
+            "game_source": { "type": "string", "value": "GOG" }
+          },
+          "flags": ["NEW_TASK"],
+          "handover": "gameId"
+        },
+        {
+          "id": "amazon",
+          "extensions": ["amazon"],
+          "activity": "app.gamenative.MainActivity",
+          "action": "app.gamenative.LAUNCH_GAME",
+          "extras": {
+            "app_id": { "type": "int", "value": "{file.id}" },
+            "game_source": { "type": "string", "value": "AMAZON" }
+          },
+          "flags": ["NEW_TASK"],
+          "handover": "gameId"
+        },
+        {
+          "id": "pcgame",
+          "extensions": ["pcgame"],
+          "activity": "app.gamenative.MainActivity",
+          "action": "app.gamenative.LAUNCH_GAME",
+          "extras": {
+            "app_id": { "type": "int", "value": "{file.id}" },
+            "game_source": { "type": "string", "value": "CUSTOM_GAME" }
+          },
+          "flags": ["NEW_TASK"],
+          "handover": "gameId"
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/utkarshdalal/GameNative/blob/f7e76fa0cb00c6d538e8163356ebed351a5a18f8/app/src/main/AndroidManifest.xml",
+          "https://github.com/utkarshdalal/GameNative/blob/f7e76fa0cb00c6d538e8163356ebed351a5a18f8/app/src/main/java/app/gamenative/utils/IntentLaunchManager.kt",
+          "https://github.com/utkarshdalal/GameNative/blob/f7e76fa0cb00c6d538e8163356ebed351a5a18f8/app/src/main/java/app/gamenative/sync/FrontendSyncManager.kt"
+        ],
+        "revision": "f7e76fa0cb00c6d538e8163356ebed351a5a18f8",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "Starts a game by the number in the shortcut file that GameNative exports for frontends. The game has to be installed there. Not run on a device yet."
+    },
+    {
+      "id": "droiddeck",
+      "name": "DroidDeck",
+      "packages": ["com.droiddeck.launcher"],
+      "officialSource": "https://github.com/The412Banner/DroidDeck",
+      "status": "sourceVerified",
+      "systems": ["steam", "epic", "gog", "windows"],
+      "extensions": ["steam", "epic", "gog", "amazon", "pcgame"],
+      "profiles": [
+        {
+          "id": "steam",
+          "extensions": ["steam"],
+          "activity": "com.droiddeck.launcher.FrontEndActivity",
+          "action": "com.droiddeck.launcher.LAUNCH_GAME",
+          "extras": {
+            "app_id": { "type": "string", "value": "{file.id}" },
+            "game_source": { "type": "string", "value": "steam" }
+          },
+          "flags": ["NEW_TASK"],
+          "handover": "gameId"
+        },
+        {
+          "id": "epic",
+          "extensions": ["epic"],
+          "activity": "com.droiddeck.launcher.FrontEndActivity",
+          "action": "com.droiddeck.launcher.LAUNCH_GAME",
+          "extras": {
+            "app_id": { "type": "string", "value": "{file.id}" },
+            "game_source": { "type": "string", "value": "epic" }
+          },
+          "flags": ["NEW_TASK"],
+          "handover": "gameId"
+        },
+        {
+          "id": "gog",
+          "extensions": ["gog"],
+          "activity": "com.droiddeck.launcher.FrontEndActivity",
+          "action": "com.droiddeck.launcher.LAUNCH_GAME",
+          "extras": {
+            "app_id": { "type": "string", "value": "{file.id}" },
+            "game_source": { "type": "string", "value": "gog" }
+          },
+          "flags": ["NEW_TASK"],
+          "handover": "gameId"
+        },
+        {
+          "id": "amazon",
+          "extensions": ["amazon"],
+          "activity": "com.droiddeck.launcher.FrontEndActivity",
+          "action": "com.droiddeck.launcher.LAUNCH_GAME",
+          "extras": {
+            "app_id": { "type": "string", "value": "{file.id}" },
+            "game_source": { "type": "string", "value": "amazon" }
+          },
+          "flags": ["NEW_TASK"],
+          "handover": "gameId"
+        },
+        {
+          "id": "pcgame",
+          "extensions": ["pcgame"],
+          "activity": "com.droiddeck.launcher.FrontEndActivity",
+          "action": "com.droiddeck.launcher.LAUNCH_GAME",
+          "extras": {
+            "app_id": { "type": "string", "value": "{file.id}" },
+            "game_source": { "type": "string", "value": "CUSTOM_GAME" }
+          },
+          "flags": ["NEW_TASK"],
+          "handover": "gameId"
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/The412Banner/DroidDeck/blob/3f3b4618436bddd0bf3ef33cf50d589afea2c500/app/src/main/AndroidManifest.xml",
+          "https://github.com/The412Banner/DroidDeck/blob/3f3b4618436bddd0bf3ef33cf50d589afea2c500/app/src/main/java/com/droiddeck/launcher/frontend/GameLaunchIntent.kt",
+          "https://github.com/The412Banner/DroidDeck/blob/3f3b4618436bddd0bf3ef33cf50d589afea2c500/app/src/main/java/com/droiddeck/launcher/frontend/GameRequest.kt"
+        ],
+        "revision": "3f3b4618436bddd0bf3ef33cf50d589afea2c500",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "Steam numbers are the same everywhere. Numbers for other stores belong to the app that exported the file. Not run on a device yet."
+    },
+    {
+      "id": "gamehub-lite",
+      "name": "GameHub Lite",
+      "packages": ["gamehub.lite"],
+      "officialSource": "https://github.com/Producdevity/gamehub-lite",
+      "status": "unverified",
+      "systems": ["steam"],
+      "extensions": ["steam"],
+      "profiles": [
+        {
+          "id": "detail",
+          "activity": "com.xj.landscape.launcher.ui.gamedetail.GameDetailActivity",
+          "action": "gamehub.lite.LAUNCH_GAME",
+          "extras": {
+            "steamAppId": { "type": "string", "value": "{file.id}" },
+            "localGameId": { "type": "string", "value": "{file.id}" },
+            "autoStartGame": { "type": "boolean", "value": "true" }
+          },
+          "flags": ["NEW_TASK"],
+          "handover": "gameId"
+        },
+        {
+          "id": "link",
+          "activity": "com.xiaoji.egggame.DeepLinkActivity",
+          "action": "gamehub.lite.LAUNCH_GAME",
+          "extras": {
+            "steamAppId": { "type": "string", "value": "{file.id}" },
+            "localGameId": { "type": "string", "value": "{file.id}" },
+            "autoStartGame": { "type": "boolean", "value": "true" }
+          },
+          "flags": ["NEW_TASK"],
+          "handover": "gameId"
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/Producdevity/gamehub-lite/blob/9de742e3b53b3a2111e082cd5bca3c0ac3474064/patches/diffs/AndroidManifest.xml.patch",
+          "https://github.com/The412Banner/bannerhub-revanced/blob/ce0218ec932bf3c45b941cf5f2cc4da2bc1babdf/beacon-setup.md"
+        ],
+        "revision": "9de742e3b53b3a2111e082cd5bca3c0ac3474064",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "The project names the action but does not describe the extras, so they are a guess. Its other builds carry the names of unrelated apps and are left out on purpose. Not run on a device yet."
+    },
+    {
+      "id": "winlator-cmod",
+      "name": "Winlator CMOD",
+      "packages": ["com.winlator.cmod"],
+      "officialSource": "https://github.com/coffincolors/winlator",
+      "status": "sourceVerified",
+      "systems": ["windows", "steam", "epic", "gog"],
+      "extensions": ["desktop"],
+      "profiles": [
+        {
+          "id": "shortcut",
+          "activity": "com.winlator.cmod.XServerDisplayActivity",
+          "action": "android.intent.action.MAIN",
+          "extras": {
+            "shortcut_path": { "type": "string", "value": "{file.path}" }
+          },
+          "flags": ["NEW_TASK", "CLEAR_TASK"],
+          "handover": "filePath",
+          "grantReadUri": false
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/coffincolors/winlator/blob/49bfb90fce932107cf6a7c1af62f910e7a1a2bfd/app/src/main/AndroidManifest.xml",
+          "https://github.com/coffincolors/winlator/blob/49bfb90fce932107cf6a7c1af62f910e7a1a2bfd/app/src/main/java/com/winlator/cmod/XServerDisplayActivity.java"
+        ],
+        "revision": "49bfb90fce932107cf6a7c1af62f910e7a1a2bfd",
+        "checkedOn": "2026-12-30"
+      },
+      "notes": "Opens a shortcut that Winlator made with Export for Frontend. It reads the file itself, so it needs its own access to storage. Not run on a device yet."
+    },
+    {
       "id": "retroarch",
       "name": "RetroArch",
       "packages": ["com.retroarch.aarch64", "com.retroarch", "com.retroarch.ra32"],
@@ -1034,7 +1486,7 @@
         {
           "id": "genesis_plus_gx",
           "name": "Genesis Plus GX",
-          "systems": ["megadrive", "mastersystem", "gamegear", "segacd"],
+          "systems": ["megadrive", "mastersystem", "gamegear", "segacd", "sg-1000"],
           "extensions": ["md", "gen", "smd", "bin", "68k", "sms", "gg", "sg", "cue", "iso", "chd", "m3u", "zip", "7z"]
         },
         {
@@ -1132,6 +1584,144 @@
           "name": "Handy",
           "systems": ["atarilynx"],
           "extensions": ["lnx", "lyx", "zip", "7z"]
+        },
+        {
+          "id": "dosbox_pure",
+          "name": "DOSBox Pure",
+          "systems": ["pc"],
+          "extensions": ["dosz", "exe", "com", "bat", "conf", "iso", "chd", "cue", "m3u", "m3u8", "zip"]
+        },
+        {
+          "id": "fbneo",
+          "name": "FinalBurn Neo",
+          "systems": ["arcade", "neogeo"],
+          "extensions": ["zip", "7z"]
+        },
+        {
+          "id": "mamearcade",
+          "name": "MAME",
+          "systems": ["arcade"],
+          "extensions": ["zip", "7z"]
+        },
+        {
+          "id": "mame2003_plus",
+          "name": "MAME 2003-Plus",
+          "systems": ["arcade"],
+          "extensions": ["zip"]
+        },
+        {
+          "id": "geolith",
+          "name": "Geolith",
+          "systems": ["neogeo"],
+          "extensions": ["neo"]
+        },
+        {
+          "id": "neocd",
+          "name": "NeoCD",
+          "systems": ["neogeocd"],
+          "extensions": ["cue", "chd"]
+        },
+        {
+          "id": "opera",
+          "name": "Opera",
+          "systems": ["3do"],
+          "extensions": ["iso", "chd", "cue"]
+        },
+        {
+          "id": "mednafen_supergrafx",
+          "name": "Beetle SuperGrafx",
+          "systems": ["supergrafx"],
+          "extensions": ["pce", "sgx", "cue", "chd"]
+        },
+        {
+          "id": "mednafen_pcfx",
+          "name": "Beetle PC-FX",
+          "systems": ["pcfx"],
+          "extensions": ["cue", "ccd", "chd"]
+        },
+        {
+          "id": "pokemini",
+          "name": "PokeMini",
+          "systems": ["pokemini"],
+          "extensions": ["min", "zip", "7z"]
+        },
+        {
+          "id": "a5200",
+          "name": "a5200",
+          "systems": ["atari5200"],
+          "extensions": ["a52", "bin", "zip", "7z"]
+        },
+        {
+          "id": "atari800",
+          "name": "Atari800",
+          "systems": ["atari5200"],
+          "extensions": ["a52", "bin", "zip"]
+        },
+        {
+          "id": "virtualjaguar",
+          "name": "Virtual Jaguar",
+          "systems": ["atarijaguar"],
+          "extensions": ["j64", "jag", "zip", "7z"]
+        },
+        {
+          "id": "gearcoleco",
+          "name": "Gearcoleco",
+          "systems": ["colecovision"],
+          "extensions": ["col", "cv", "bin", "rom", "zip", "7z"]
+        },
+        {
+          "id": "bluemsx",
+          "name": "blueMSX",
+          "systems": ["msx", "colecovision"],
+          "extensions": ["rom", "mx1", "mx2", "dsk", "cas", "m3u", "col", "zip", "7z"]
+        },
+        {
+          "id": "fmsx",
+          "name": "fMSX",
+          "systems": ["msx"],
+          "extensions": ["rom", "mx1", "mx2", "dsk", "cas", "m3u", "zip", "7z"]
+        },
+        {
+          "id": "freeintv",
+          "name": "FreeIntv",
+          "systems": ["intellivision"],
+          "extensions": ["int", "bin", "rom", "zip", "7z"]
+        },
+        {
+          "id": "vecx",
+          "name": "vecx",
+          "systems": ["vectrex"],
+          "extensions": ["vec", "bin", "zip", "7z"]
+        },
+        {
+          "id": "vice_x64",
+          "name": "VICE x64",
+          "systems": ["c64"],
+          "extensions": ["d64", "d71", "d81", "g64", "t64", "tap", "prg", "crt", "nib", "m3u", "zip", "7z"]
+        },
+        {
+          "id": "puae",
+          "name": "PUAE",
+          "systems": ["amiga"],
+          "extensions": ["adf", "adz", "dms", "ipf", "hdf", "lha", "chd", "cue", "iso", "m3u", "zip", "7z"]
+        },
+        {
+          "id": "fuse",
+          "name": "Fuse",
+          "systems": ["zxspectrum"],
+          "extensions": ["tzx", "tap", "z80", "sna", "szx", "trd", "scl", "dsk", "zip", "7z"]
+        },
+        {
+          "id": "cap32",
+          "name": "Caprice32",
+          "systems": ["amstradcpc"],
+          "extensions": ["dsk", "sna", "cdt", "cpr", "m3u", "zip", "7z"]
+        },
+        {
+          "id": "scummvm",
+          "name": "ScummVM",
+          "systems": ["scummvm"],
+          "extensions": ["scummvm"]
         }
       ],
       "profiles": [

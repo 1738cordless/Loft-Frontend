@@ -75,6 +75,7 @@ private val LaunchFlag.value: Int
 private fun Intent.put(key: String, extra: ExtraValue) {
     when (extra) {
         is ExtraValue.Text -> putExtra(key, extra.value)
+        is ExtraValue.Texts -> putExtra(key, extra.values.toTypedArray())
         is ExtraValue.YesNo -> putExtra(key, extra.value)
         is ExtraValue.Whole -> putExtra(key, extra.value)
         is ExtraValue.BigWhole -> putExtra(key, extra.value)

@@ -11,6 +11,8 @@ data class GameToLaunch(
     val uri: String,
     val partUris: List<String> = emptyList(),
     val isComplete: Boolean = true,
+    /** What the emulator calls the game, when it is needed and the file says so. */
+    val id: String? = null,
 )
 
 /**
@@ -27,6 +29,7 @@ val NoPaths = PathResolver { null }
 
 sealed interface ExtraValue {
     data class Text(val value: String) : ExtraValue
+    data class Texts(val values: List<String>) : ExtraValue
     data class YesNo(val value: Boolean) : ExtraValue
     data class Whole(val value: Int) : ExtraValue
     data class BigWhole(val value: Long) : ExtraValue
@@ -62,6 +65,10 @@ sealed interface PlanResult {
     data class Blocked(val problem: LaunchProblem) : PlanResult
 }
 
+/** True when one of the ways to open this file tells the emulator an id, so it has to be read first. */
+fun EmulatorOption.needsGameId(extension: String): Boolean =
+    emulator.profiles.any { it.handover == Handover.GameId && it.opens(extension) }
+
 /** [allowIncomplete] is for a player who wants to try a game with a missing disc anyway. */
 fun planLaunch(
     option: EmulatorOption,
@@ -71,10 +78,11 @@ fun planLaunch(
     paths: PathResolver = NoPaths,
     allowIncomplete: Boolean = false,
 ): PlanResult {
-    if (!option.opens(extensionOf(game.fileName))) return PlanResult.Blocked(LaunchProblem.FileTypeUnsupported)
+    val extension = extensionOf(game.fileName)
+    val profiles = option.emulator.profiles.filter { it.opens(extension) }
+    if (!option.opens(extension) || profiles.isEmpty()) return PlanResult.Blocked(LaunchProblem.FileTypeUnsupported)
     if (!game.isComplete && !allowIncomplete) return PlanResult.Blocked(LaunchProblem.IncompleteSet)
 
-    val profiles = option.emulator.profiles
     val path = if (profiles.any { it.handover == Handover.FilePath }) {
         paths.pathOf(game.uri)?.takeIf { it.startsWith("/") }
     } else {
@@ -83,18 +91,29 @@ fun planLaunch(
     val values = buildMap {
         put(Placeholder.FileUri, game.uri)
         path?.let { put(Placeholder.FilePath, it) }
+        path?.let(::gameFolderOf)?.let { put(Placeholder.GameFolder, it) }
+        game.id?.let { put(Placeholder.FileId, it) }
         put(Placeholder.FileName, game.fileName)
         put(Placeholder.FileBasename, game.fileName.substringBeforeLast('.'))
         put(Placeholder.Package, build.packageName)
         option.core?.let { put(Placeholder.Core, it.id) }
     }
     val attempts = profiles
-        .filter { it.handover == Handover.ContentUri || path != null }
+        .filter { it.handover != Handover.FilePath || path != null }
         .mapNotNull { attempt(it, build.packageName, game, values) }
-    // The only thing a checked profile can still be missing is the path.
-    if (attempts.isEmpty()) return PlanResult.Blocked(LaunchProblem.NeedsFilePath)
+    // The only things a checked profile can still be missing are the id, or one of the right kind, and the path.
+    if (attempts.isEmpty()) {
+        val wantsId = profiles.any { it.handover == Handover.GameId }
+        return PlanResult.Blocked(if (wantsId) LaunchProblem.NoGameId else LaunchProblem.NeedsFilePath)
+    }
     return PlanResult.Ready(LaunchPlan(option, build.packageName, displayId, attempts))
 }
+
+/**
+ * A game that is a whole folder is listed by one file, which is one folder further in: Game/PS3_GAME/PARAM.SFO. Null
+ * when there is no folder of its own above that.
+ */
+private fun gameFolderOf(path: String): String? = path.substringBeforeLast('/').substringBeforeLast('/').takeIf { it.count('/'::equals) > 1 }
 
 private fun attempt(
     profile: LaunchProfile,
@@ -111,7 +130,7 @@ private fun attempt(
         data = profile.data?.let { fill(it) ?: return null },
         mimeType = profile.mimeType,
         categories = profile.categories.map { fill(it) ?: return null },
-        extras = profile.extras.mapValues { (_, extra) -> valueOf(extra.type, fill(extra.value) ?: return null) ?: return null },
+        extras = profile.extras.mapValues { (_, extra) -> valueOf(extra, ::fill) ?: return null },
         flags = profile.flags.map { LaunchFlag.of(it) ?: return null }.toSet(),
         readableUris = if (profile.grantReadUri) readable(profile.clip, game) else emptyList(),
     )
@@ -122,10 +141,12 @@ private fun readable(clip: ClipContent, game: GameToLaunch): List<String> = when
     ClipContent.Discs -> game.partUris.distinct().ifEmpty { listOf(game.uri) }
 }
 
-private fun valueOf(type: ExtraType, value: String): ExtraValue? = when (type) {
-    ExtraType.Text -> ExtraValue.Text(value)
-    ExtraType.YesNo -> value.toBooleanStrictOrNull()?.let(ExtraValue::YesNo)
-    ExtraType.Whole -> value.toIntOrNull()?.let(ExtraValue::Whole)
-    ExtraType.BigWhole -> value.toLongOrNull()?.let(ExtraValue::BigWhole)
-    ExtraType.Address -> ExtraValue.Address(value)
+private fun valueOf(extra: ExtraDef, fill: (String) -> String?): ExtraValue? = when (extra.type) {
+    ExtraType.Text -> fill(extra.value)?.let(ExtraValue::Text)
+    // Split before anything is filled in, so a value with a comma stays one text.
+    ExtraType.Texts -> ExtraValue.Texts(extra.value.split(',').map { fill(it) ?: return null })
+    ExtraType.YesNo -> fill(extra.value)?.toBooleanStrictOrNull()?.let(ExtraValue::YesNo)
+    ExtraType.Whole -> fill(extra.value)?.toIntOrNull()?.let(ExtraValue::Whole)
+    ExtraType.BigWhole -> fill(extra.value)?.toLongOrNull()?.let(ExtraValue::BigWhole)
+    ExtraType.Address -> fill(extra.value)?.let(ExtraValue::Address)
 }

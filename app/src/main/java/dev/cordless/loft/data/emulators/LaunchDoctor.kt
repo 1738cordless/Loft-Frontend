@@ -15,6 +15,9 @@ enum class LaunchProblem(val id: String) {
     /** It can only open files by their path, and Loft only has an address. */
     @SerialName("needs_file_path") NeedsFilePath("needs_file_path"),
 
+    /** The emulator wants to be told which game it is, and the file does not say. */
+    @SerialName("no_game_id") NoGameId("no_game_id"),
+
     /** Loft may no longer read the folder. */
     @SerialName("no_access") NoAccess("no_access"),
     @SerialName("file_missing") FileMissing("file_missing"),
@@ -57,7 +60,7 @@ fun diagnose(problem: LaunchProblem, option: EmulatorOption? = null, hasOthers: 
         LaunchProblem.NotInstalled -> listOf(LaunchFix.GetEmulator) + pick
         LaunchProblem.ActivityMissing -> listOf(LaunchFix.CheckForUpdates) + pick
         LaunchProblem.FileTypeUnsupported -> listOf(LaunchFix.ShowFileTypes) + pick
-        LaunchProblem.NeedsFilePath -> pick
+        LaunchProblem.NeedsFilePath, LaunchProblem.NoGameId -> pick
         LaunchProblem.NoAccess -> listOf(LaunchFix.PickFolderAgain)
         LaunchProblem.FileMissing -> listOf(LaunchFix.ScanAgain, LaunchFix.PickFolderAgain)
         LaunchProblem.IncompleteSet -> listOf(LaunchFix.ScanAgain, LaunchFix.TryAnyway)
@@ -65,6 +68,6 @@ fun diagnose(problem: LaunchProblem, option: EmulatorOption? = null, hasOthers: 
         LaunchProblem.ClosedAtOnce -> listOf(LaunchFix.OpenLaunchLog) + pick
     }
     return LaunchDiagnosis(
-        problem, fixes, option?.emulator?.name, option?.emulator?.officialSource, option?.extensions.orEmpty(),
+        problem, fixes, option?.emulator?.name, option?.emulator?.officialSource, option?.extensions.orEmpty().filter(String::isNotEmpty),
     )
 }

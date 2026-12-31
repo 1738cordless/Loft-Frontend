@@ -19,13 +19,18 @@ fun addressProfile(
     extras: Map<String, ExtraDef> = emptyMap(),
     clip: ClipContent = ClipContent.Game,
 ) = LaunchProfile(
-    id, "test.app.PlayActivity", "android.intent.action.VIEW", data,
+    id, emptyList(), "test.app.PlayActivity", "android.intent.action.VIEW", data,
     extras = extras, flags = listOf("NEW_TASK"), handover = Handover.ContentUri, grantReadUri = true, clip = clip,
 )
 
 fun pathProfile(extras: Map<String, String> = mapOf("ROM" to "{file.path}")) = LaunchProfile(
-    "path", "test.app.PlayActivity", "android.intent.action.MAIN",
+    "path", emptyList(), "test.app.PlayActivity", "android.intent.action.MAIN",
     extras = extras.mapValues { ExtraDef(ExtraType.Text, it.value) }, handover = Handover.FilePath,
+)
+
+fun idProfile(id: String = "id", type: ExtraType = ExtraType.Text, extensions: List<String> = emptyList()) = LaunchProfile(
+    id, extensions, "test.app.PlayActivity", "android.intent.action.MAIN",
+    extras = mapOf("id" to ExtraDef(type, "{file.id}")), handover = Handover.GameId,
 )
 
 fun build(packageName: String) = InstalledPackage(packageName, "1.0", 1)

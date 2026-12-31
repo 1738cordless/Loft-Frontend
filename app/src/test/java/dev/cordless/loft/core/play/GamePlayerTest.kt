@@ -5,6 +5,7 @@ import dev.cordless.loft.core.device.DebugLog
 import dev.cordless.loft.data.emulators.EmulatorChoices
 import dev.cordless.loft.data.emulators.EmulatorSet
 import dev.cordless.loft.data.emulators.EvidenceStatus
+import dev.cordless.loft.data.emulators.ExtraValue
 import dev.cordless.loft.data.emulators.IntentPlan
 import dev.cordless.loft.data.emulators.LaunchFix
 import dev.cordless.loft.data.emulators.LaunchFlag
@@ -14,6 +15,7 @@ import dev.cordless.loft.data.emulators.SavedDocument
 import dev.cordless.loft.data.emulators.addressProfile
 import dev.cordless.loft.data.emulators.emulator
 import dev.cordless.loft.data.emulators.game
+import dev.cordless.loft.data.emulators.idProfile
 import dev.cordless.loft.data.emulators.installed
 import dev.cordless.loft.data.emulators.pathProfile
 import kotlinx.coroutines.Dispatchers
@@ -43,18 +45,24 @@ class GamePlayerTest {
         emulator("two"),
         emulator("paths", systems = listOf("beta"), profiles = listOf(pathProfile())),
         emulator("guess", systems = listOf("gamma"), status = EvidenceStatus.Unverified),
+        emulator("ids", systems = listOf("delta"), profiles = listOf(idProfile())),
     ))
     private val choices = Memory(EmulatorChoices())
     private val log = Memory(LaunchLog())
     private val started = mutableListOf<Pair<IntentPlan, Int?>>()
     private var outcomes = listOf(StartOutcome.Started)
     private var fileProblem: LaunchProblem? = null
-    private var packages = installed("test.one", "test.two", "test.paths", "test.guess")
+    private var fileId: String? = "PCSF00007"
+    private var idsRead = 0
+    private var packages = installed("test.one", "test.two", "test.paths", "test.guess", "test.ids")
     private var time = 1_000L
 
     private val player = GamePlayer(
         finder = { asked -> packages.filterKeys { it in asked } },
-        files = { fileProblem },
+        files = object : GameFiles {
+            override suspend fun problemWith(uri: String) = fileProblem
+            override suspend fun idOf(uri: String, fileName: String): String? = fileId.also { idsRead++ }
+        },
         starter = { plan, display ->
             started += plan to display
             outcomes[(started.size - 1).coerceAtMost(outcomes.lastIndex)]
@@ -115,6 +123,22 @@ class GamePlayerTest {
         assertEquals(LaunchProblem.NotInstalled, problem(play()))
         assertEquals(emptyList<Any>(), started)
         assertEquals(3, log.state.value.entries.size)
+    }
+
+    @Test
+    fun `an id is read only for an emulator that asks for one, and only from a file that opens`() = runTest {
+        play()
+        assertEquals(0, idsRead)
+        assertTrue(play("delta") is PlayResult.Started)
+        assertEquals(ExtraValue.Text("PCSF00007"), started.last().first.extras["id"])
+        assertEquals("the file itself stays with Loft", emptyList<String>(), started.last().first.readableUris)
+        fileId = null
+        assertEquals(LaunchProblem.NoGameId, problem(play("delta")))
+        fileProblem = LaunchProblem.FileMissing
+        assertEquals(LaunchProblem.FileMissing, problem(play("delta")))
+        assertEquals(2, idsRead)
+        assertEquals(2, started.size)
+        assertFalse("PCSF" in log.state.value.toString() + DebugLog.lines.joinToString { it.message })
     }
 
     @Test

@@ -12,7 +12,7 @@ class LaunchDoctorTest {
 
     @Test
     fun `ids are unique, and the saved word is the id`() {
-        assertEquals(9, LaunchProblem.entries.map { it.id }.distinct().size)
+        assertEquals(10, LaunchProblem.entries.map { it.id }.distinct().size)
         assertEquals(LaunchFix.entries.size, LaunchFix.entries.map { it.id }.distinct().size)
         LaunchProblem.entries.forEach { assertEquals("\"${it.id}\"", LoftJson.encodeToString(LaunchProblem.serializer(), it)) }
     }
@@ -30,6 +30,12 @@ class LaunchDoctorTest {
         assertEquals("https://example.org/one", diagnosis.officialSource)
         assertEquals(listOf("rom", "zip"), diagnosis.supportedExtensions)
         assertEquals(LaunchFix.GetEmulator, diagnosis.fixes.first())
+    }
+
+    @Test
+    fun `a file without an ending is not a file type to show`() {
+        val option = EmulatorOption(emulator("one", extensions = listOf("", "iso")))
+        assertEquals(listOf("iso"), diagnose(LaunchProblem.FileTypeUnsupported, option).supportedExtensions)
     }
 
     @Test

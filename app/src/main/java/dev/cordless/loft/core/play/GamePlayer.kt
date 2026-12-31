@@ -22,6 +22,7 @@ import dev.cordless.loft.data.emulators.chooseEmulator
 import dev.cordless.loft.data.emulators.diagnose
 import dev.cordless.loft.data.emulators.extensionOf
 import dev.cordless.loft.data.emulators.launchOptionsFor
+import dev.cordless.loft.data.emulators.needsGameId
 import dev.cordless.loft.data.emulators.planLaunch
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -112,7 +113,14 @@ class GamePlayer(
         val option = chosen.option
         val others = othersThan(option, game, emulators, preferred, installed)
 
-        val planned = withContext(work) { planLaunch(option, chosen.build, game, displayId, paths, allowIncomplete) }
+        val told = if (option.needsGameId(extensionOf(game.fileName))) {
+            // First, or a file that is gone would look like one that says nothing.
+            files.problemWith(game.uri)?.let { return failed(game, it, option, chosen.build, null, displayId, others) }
+            game.copy(id = files.idOf(game.uri, game.fileName))
+        } else {
+            game
+        }
+        val planned = withContext(work) { planLaunch(option, chosen.build, told, displayId, paths, allowIncomplete) }
         val plan = when (planned) {
             is PlanResult.Ready -> planned.plan
             is PlanResult.Blocked -> return failed(game, planned.problem, option, chosen.build, null, displayId, others)
