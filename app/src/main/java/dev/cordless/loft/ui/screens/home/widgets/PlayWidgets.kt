@@ -239,7 +239,8 @@ internal class AddedWidget(activity: ShelfActivity) : PlayWidget(activity, R.str
 }
 
 internal class PlaytimeWidget(activity: ShelfActivity) : PlayWidget(activity, R.string.shelf_week_empty) {
-    override val id = "playtime"
+    companion object { const val ID = "playtime" }
+    override val id = ID
     override val title = R.string.home_playtime
     override val about = R.string.shelf_week_about
     override val icon = R.drawable.ic_gauge

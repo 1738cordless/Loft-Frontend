@@ -186,6 +186,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
             val used = (state.layout.shelves.flatMap { it.tiles } + grid.tiles).mapNotNull { it.picture }.toSet()
             app.io.launch { pictures.sweep(used) }
             launch { watchLaunches() }
+            if (saved.shelves.isEmpty()) grid.start()
             launch { fillFirstHome() }
             snapshotFlow { subjectNow() }.collectLatest {
                 if (isScrollingFast) delay(Motion.REST)
@@ -202,7 +203,9 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
     /** The first time there are games, Home is given something to begin with. An empty one says nothing about what it is for. */
     private suspend fun fillFirstHome() {
         if (grid.isSeeded) return
-        val entries = app.library.snapshot.filterNotNull().map { it.entries.filter { entry -> entry.games.isNotEmpty() } }.first { it.isNotEmpty() }
+        // An app or two that Android calls games are there before any folder was chosen. Home waits for the real library.
+        val entries = app.library.snapshot.filterNotNull().map { it.entries.filter { entry -> entry.games.isNotEmpty() } }
+            .first { all -> all.any { it.system.installedApps == null && it.system.appInstallers.isEmpty() } }
         val byGames = entries.sortedByDescending { it.games.size }
         fun pin(game: Game) = GamePin(game.id, game.systemId, game.title)
         grid.seed(

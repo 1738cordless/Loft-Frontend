@@ -16,7 +16,7 @@
     <!-- Where artwork goes -->
     <string name="setup_art">Where should artwork go?</string>
     <string name="setup_internal">Internal Storage</string>
-    <string name="setup_internal_about">Covers and backgrounds stay on this device, always at hand.</string>
+    <string name="setup_internal_about">Covers and other art stay on this device.</string>
     <string name="setup_card">SD Card</string>
     <string name="setup_card_numbered">SD Card %1$d</string>
     <string name="setup_card_about">Leaves room on the device. Artwork shows while the card is in.</string>

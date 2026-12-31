@@ -17,7 +17,7 @@ import dev.cordless.loft.ui.theme.SystemHues
 
 /** A way into the platforms, made of the cards of the player's own. */
 internal class SystemsWidget(private val activity: ShelfActivity) : LoftWidget {
-    override val id = "systems"
+    override val id = ID
     override val title = R.string.home_systems
     override val about = R.string.home_systems_about
     override val icon = R.drawable.ic_controller
@@ -49,7 +49,8 @@ internal class SystemsWidget(private val activity: ShelfActivity) : LoftWidget {
     @Composable
     override fun Poster(tile: Tile, live: Boolean) = Poster(stringResource(title), null, hue) { size -> MarkTile(icon, hue, size) }
 
-    private companion object {
+    companion object {
+        const val ID = "systems"
         const val MOST = 4
     }
 }

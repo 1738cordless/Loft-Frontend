@@ -346,7 +346,7 @@ class HomeGridTest {
         val fresh = HomeGrid(isWidget = { true }) { saves.add(it) }
         fresh.load(GridLayout())
         fresh.seed(first)
-        assertEquals(setOf(0, 2, 3, 4, 6), saves.single().pins.keys)
+        assertEquals(setOf(0, 2, 3, 4, 6, 8), saves.single().pins.keys)
         fresh.load(saves.single())
         assertEquals(first, saves.single().pins)
         fresh.seed(mapOf(9 to a))
@@ -355,6 +355,33 @@ class HomeGridTest {
         grid.seed(first)
         assertEquals(mapOf(0 to a), saves.last().pins)
         assertEquals(true, saves.last().seeded)
+    }
+
+    @Test fun `before there are games home shows widgets, and gives way to games only while it is untouched`() {
+        val first = HomeGrid.firstPins(listOf(ShelfPin("gba", "gba")), listOf(GamePin("one", "gba", "One")), "continue_playing")
+        val fresh = HomeGrid(isWidget = { true }) { saves.add(it) }
+        fresh.load(GridLayout())
+        fresh.start()
+        val started = saves.last()
+        assertEquals(false, started.seeded)
+        assertEquals(HomeGrid.starterPins, started.pins)
+
+        val again = HomeGrid(isWidget = { true }) { saves.add(it) }
+        again.load(started)
+        assertEquals(started.pins.values.map { it.size }, started.pins.keys.map { again.at(it)?.size })
+        again.seed(first)
+        assertEquals(first, saves.last().pins)
+        assertEquals(true, saves.last().seeded)
+
+        val changed = started.copy(pins = started.pins - 4)
+        val touched = HomeGrid(isWidget = { true }) { saves.add(it) }
+        touched.load(changed)
+        touched.seed(first)
+        assertEquals(changed.pins, saves.last().pins)
+        assertEquals(true, saves.last().seeded)
+        val before = saves.size
+        touched.start()
+        assertEquals(before, saves.size)
     }
 
     @Test fun `a game on the grid is found by its id`() {

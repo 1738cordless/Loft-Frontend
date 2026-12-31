@@ -32,7 +32,7 @@ import dev.cordless.loft.ui.theme.SystemHues
 
 /** A picture or a GIF of the player's own. */
 class PictureWidget(private val store: PictureStore, private val choose: (Tile) -> PadResult) : LoftWidget {
-    override val id = "picture"
+    override val id = ID
     override val title = R.string.home_picture
     override val about = R.string.home_picture_about
     override val icon = R.drawable.ic_image
@@ -124,7 +124,8 @@ class PictureWidget(private val store: PictureStore, private val choose: (Tile) 
         }
     }
 
-    private companion object {
+    companion object {
+        const val ID = "picture"
         const val MOST_ENLARGED = 1.5f
     }
 }

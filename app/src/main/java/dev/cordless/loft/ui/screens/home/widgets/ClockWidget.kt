@@ -38,7 +38,8 @@ import java.util.Locale
 
 /** The time, the day and the battery. A opens its options, because there is nothing else to open. */
 class ClockWidget(private val status: DeviceStatus, private val openOptions: (Tile) -> PadResult) : LoftWidget {
-    override val id = "clock"
+    companion object { const val ID = "clock" }
+    override val id = ID
     override val title = R.string.home_clock
     override val about = R.string.home_clock_about
     override val icon = R.drawable.ic_clock

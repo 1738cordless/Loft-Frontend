@@ -18,6 +18,11 @@ import dev.cordless.loft.ui.screens.home.shelves.Tile
 import dev.cordless.loft.ui.screens.home.shelves.TileSize
 import dev.cordless.loft.ui.screens.home.shelves.newId
 import dev.cordless.loft.ui.screens.home.widgets.AppWidget
+import dev.cordless.loft.ui.screens.home.widgets.ClockWidget
+import dev.cordless.loft.ui.screens.home.widgets.ContinueWidget
+import dev.cordless.loft.ui.screens.home.widgets.PictureWidget
+import dev.cordless.loft.ui.screens.home.widgets.PlaytimeWidget
+import dev.cordless.loft.ui.screens.home.widgets.SystemsWidget
 import kotlin.math.abs
 
 /**
@@ -313,10 +318,16 @@ internal class HomeGrid(
         update(layout.copy(enabled = !enabled))
     }
 
+    /** Something to see on a new Home before there are games. It is not the arrangement of games itself, see [seed]. */
+    fun start() {
+        if (isSeeded || moving || layout.pins.isNotEmpty()) return
+        update(layout.copy(pins = starterPins))
+    }
+
     /** Once, for a Home nobody has touched yet. After that an empty one is what the player wants. */
     fun seed(pins: Map<Int, Tile>) {
         if (isSeeded || moving) return
-        update(layout.copy(seeded = true, pins = layout.pins.ifEmpty { pins }))
+        update(layout.copy(seeded = true, pins = if (layout.pins.isEmpty() || layout.pins == starterPins) pins else layout.pins))
     }
 
     private fun edit(pins: Map<Int, Tile>) {
@@ -387,6 +398,17 @@ internal class HomeGrid(
             return pins
         }
 
+        /** Home before there are games. The ids are fixed, which is how an untouched one is told from one the player changed. */
+        internal val starterPins: Map<Int, Tile> = mapOf(
+            0 to starter(ContinueWidget.ID, TileSize.Wide),
+            2 to starter(ClockWidget.ID, TileSize.Wide),
+            4 to starter(SystemsWidget.ID, TileSize.Small),
+            6 to starter(PictureWidget.ID, TileSize.Large),
+            8 to starter(PlaytimeWidget.ID, TileSize.Wide),
+        )
+
+        private fun starter(widget: String, size: TileSize) = Tile("starter-$widget", widget, size)
+
         /**
          * What Home looks like the first time there are games: the way back into the last one, the platforms,
          * and a few games to start with, one of them large.
@@ -402,6 +424,9 @@ internal class HomeGrid(
             game(6, 0, TileSize.Large)
             game(8, 1)
             game(9, 2)
+            // A small library leaves room for something else that is worth a look.
+            if (platforms.size <= 2) put(4, Tile(id(), ClockWidget.ID, TileSize.Wide))
+            if (games.size <= 1) put(8, Tile(id(), PlaytimeWidget.ID, TileSize.Wide))
         }
     }
 }
