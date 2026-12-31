@@ -100,8 +100,9 @@ private class Page(val screen: SetupScreen, val sight: SetupSight, val focused: 
                 Others(sight.items)
             }
             SetupPage.Done -> {
-                Title(R.string.setup_done, 2)
-                Summary(Modifier.weight(1f))
+                // A single screen has no room for both, and the number says more.
+                if (compact) PanelTitle(summary(), 2.takeIf { state.isFirstRun }) else Title(R.string.setup_done, 2)
+                if (compact) Box(Modifier.weight(1f)) else Summary(Modifier.weight(1f))
                 Main()
                 Others()
             }
@@ -181,24 +182,30 @@ private class Page(val screen: SetupScreen, val sight: SetupSight, val focused: 
     private fun StorageFace(option: StorageOption, name: String, icon: Int, hue: Color, chosen: Boolean) {
         val colors = Loft.colors
         val mark = if (chosen) Color.White else colors.ringFor(hue)
-        Box(Modifier.fillMaxSize().padding(if (compact) Space.x3 else Space.x4)) {
+        val words = @Composable {
+            LoftText(name, if (state.storage.size > 2) Loft.type.body else Loft.type.headline)
+            option.used?.let { used ->
+                Room(used, mark, if (chosen) Color.White.copy(alpha = 0.3f) else colors.line)
+                LoftText(
+                    stringResource(R.string.setup_free, Formatter.formatShortFileSize(LocalContext.current, option.free)),
+                    Loft.type.label, color = colors.textSecondary,
+                )
+            }
+        }
+        if (compact) {
+            Row(Modifier.fillMaxSize().padding(horizontal = Space.x4), Arrangement.spacedBy(Space.x4), Alignment.CenterVertically) {
+                LoftIcon(icon, size = Size.iconLg, tint = mark)
+                Column(Modifier.weight(1f), Arrangement.spacedBy(Space.x2)) { words() }
+                if (chosen) LoftIcon(R.drawable.ic_check, size = Size.iconMd, tint = Color.White)
+            }
+            return
+        }
+        Box(Modifier.fillMaxSize().padding(Space.x4)) {
             if (chosen) LoftIcon(R.drawable.ic_check, Modifier.align(Alignment.TopEnd), Size.iconMd, Color.White)
-            LoftIcon(
-                icon, Modifier.align(if (compact) Alignment.TopStart else Alignment.TopCenter).padding(top = if (compact) 0.dp else Space.x4),
-                if (compact) Size.iconLg else Size.feature, mark,
-            )
+            LoftIcon(icon, Modifier.align(Alignment.TopCenter).padding(top = Space.x4), Size.feature, mark)
             Column(
                 Modifier.fillMaxWidth().align(Alignment.BottomCenter), Arrangement.spacedBy(Space.x2), Alignment.CenterHorizontally,
-            ) {
-                LoftText(name, if (state.storage.size > 2) Loft.type.body else Loft.type.headline)
-                option.used?.let { used ->
-                    Room(used, mark, if (chosen) Color.White.copy(alpha = 0.3f) else colors.line)
-                    LoftText(
-                        stringResource(R.string.setup_free, Formatter.formatShortFileSize(LocalContext.current, option.free)),
-                        Loft.type.label, color = colors.textSecondary,
-                    )
-                }
-            }
+            ) { words() }
         }
     }
 
@@ -209,11 +216,11 @@ private class Page(val screen: SetupScreen, val sight: SetupSight, val focused: 
         val hue = hueOf(item.id)
         ChoiceBox(item.id == focused, { screen.tap(item) }, hue, modifier.fillMaxWidth()) {
             Column(
-                Modifier.align(Alignment.Center).padding(Space.x4),
+                Modifier.align(Alignment.Center).padding(if (compact) Space.x2 else Space.x4),
                 Arrangement.spacedBy(Space.x1), Alignment.CenterHorizontally,
             ) {
                 LoftIcon(R.drawable.ic_folder, Modifier.padding(bottom = Space.x1), if (compact) Size.iconLg else BigIcon, colors.ringFor(hue))
-                LoftText(item.label.get(), Loft.type.title)
+                LoftText(item.label.get(), if (compact) Loft.type.headline else Loft.type.title)
                 LoftText(stringResource(R.string.setup_folder_line), Loft.type.body, color = colors.textSecondary, maxLines = 2, align = TextAlign.Center)
             }
         }
@@ -245,25 +252,25 @@ private class Page(val screen: SetupScreen, val sight: SetupSight, val focused: 
         if (!compact) Box(Modifier.height(Space.x1))
     }
 
+    private val total get() = NumberFormat.getIntegerInstance().format(state.total)
+
+    /** "games on 14 platforms", what the number counts. */
+    @Composable
+    private fun counted() = pluralStringResource(R.plurals.setup_games, state.total) + " " +
+        pluralStringResource(R.plurals.setup_platforms, state.found.size, state.found.size)
+
+    @Composable
+    private fun summary() = "$total ${counted()}"
+
     @Composable
     private fun Summary(modifier: Modifier) {
         val colors = Loft.colors
-        val games = pluralStringResource(R.plurals.setup_games, state.total)
-        val platforms = pluralStringResource(R.plurals.setup_platforms, state.found.size, state.found.size)
-        val total = remember(state.total) { NumberFormat.getIntegerInstance().format(state.total) }
-        if (compact) {
-            Row(modifier.fillMaxWidth(), Arrangement.spacedBy(Space.x2), Alignment.CenterVertically) {
-                LoftText(total, Loft.type.title)
-                LoftText("$games $platforms", Loft.type.body, color = colors.textSecondary)
-            }
-            return
-        }
         Column(
             modifier.fillMaxWidth().paper(SystemHues[0], colors, Radius.lg, flat = true),
             Arrangement.Center, Alignment.CenterHorizontally,
         ) {
             LoftText(total, Loft.type.display.copy(fontSize = Figure, lineHeight = Figure))
-            LoftText("$games $platforms", Loft.type.headline, color = colors.textSecondary)
+            LoftText(counted(), Loft.type.headline, color = colors.textSecondary)
         }
     }
 

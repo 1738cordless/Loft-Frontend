@@ -55,5 +55,6 @@ class BoxWalkTest {
         }
         assertEquals(TileFit(5, 126.99999f).side, fitTiles(5, 683f, 295f, 12f, 128f).side, 0.1f)
         assertEquals(4, fitTiles(4, 683f, 295f, 12f, 128f).columns)
+        assertEquals("a low room", 7, fitTiles(14, 683f, 100f, 12f, 128f).columns)
     }
 }

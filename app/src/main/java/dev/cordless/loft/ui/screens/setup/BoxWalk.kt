@@ -56,7 +56,10 @@ fun fitTiles(count: Int, width: Float, height: Float, gap: Float, most: Float): 
     }
     // Hardly any smaller but in fewer lines is calmer: five in a row instead of three and two.
     val largest = all.maxOf { it.side }
-    return all.last { it.side >= largest * NEARLY }
+    val large = all.filter { it.side >= largest * NEARLY }
+    // And among those, lines of the same length: seven and seven instead of thirteen and one.
+    val fewest = large.minOf { (count + it.columns - 1) / it.columns }
+    return large.first { (count + it.columns - 1) / it.columns == fewest }
 }
 
 private const val NEARLY = 0.92f

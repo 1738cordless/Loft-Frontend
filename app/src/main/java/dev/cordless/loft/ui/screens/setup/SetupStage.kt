@@ -54,7 +54,9 @@ internal fun SetupStage(screen: SetupScreen, modifier: Modifier) {
             }
             Scene.FolderNames -> StageRoom {
                 val names = sight.state.folderNames.filter { it.shortName.length <= LONGEST_NAME }.take(MOST_NAMES)
-                SystemGrid(names, names.size, showGames = false, arrives = false)
+                if (LocalSingleScreen.current) {
+                    LoftText(names.take(MOST_IN_A_LINE).joinToString(", ") { it.shortName }, Loft.type.body, Modifier.widthIn(max = 560.dp), maxLines = 2, align = TextAlign.Center)
+                } else SystemGrid(names, names.size, showGames = false, arrives = false)
             }
             Scene.Help -> Help(screen, sight)
         }
@@ -74,6 +76,7 @@ private val SetupPage.scene
 
 private const val LONGEST_NAME = 7
 private const val MOST_NAMES = 18
+private const val MOST_IN_A_LINE = 12
 
 @Composable
 private fun StageRoom(content: @Composable () -> Unit) {
@@ -93,17 +96,18 @@ private fun Help(screen: SetupScreen, sight: SetupSight) = StageRoom {
     TakeTurns(focused, Modifier.fillMaxSize(), Alignment.Center, contentKey = { it.id }) { item ->
         val hue = hueOf(item.id)
         Column(
-            Modifier.fillMaxSize(), Arrangement.spacedBy(if (single) 0.dp else Space.x2, Alignment.CenterVertically), Alignment.CenterHorizontally,
+            Modifier.fillMaxSize(), Arrangement.spacedBy(Space.x2, Alignment.CenterVertically), Alignment.CenterHorizontally,
         ) {
             if (!single) {
                 Box(Modifier.padding(bottom = Space.x4).size(Picture).paper(hue, colors, Radius.lg), Alignment.Center) {
                     LoftIcon(item.icon ?: R.drawable.ic_folder, size = Picture * 0.5f, tint = colors.ringFor(hue))
                 }
             }
-            LoftText(item.label.get(), if (single) Loft.type.headline else Loft.type.display, align = TextAlign.Center, maxLines = if (single) 1 else 2)
+            // On a single screen the box right below already says its name.
+            if (!single) LoftText(item.label.get(), Loft.type.display, align = TextAlign.Center, maxLines = 2)
             LoftText(
-                item.about?.get().orEmpty(), if (single) Loft.type.label else Loft.type.headline, Modifier.widthIn(max = 560.dp),
-                colors.textSecondary, maxLines = if (single) 1 else 2, align = TextAlign.Center,
+                item.about?.get().orEmpty(), if (single) Loft.type.body else Loft.type.headline, Modifier.widthIn(max = 560.dp),
+                colors.textSecondary, maxLines = 2, align = TextAlign.Center,
             )
         }
     }
