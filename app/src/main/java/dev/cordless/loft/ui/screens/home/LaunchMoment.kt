@@ -15,3 +15,10 @@ class LaunchMoment {
         const val GROWTH = 1.08f
     }
 }
+
+/**
+ * Between the press and Android opening the app. The new app takes the focus away from Loft, and a button
+ * let go of after that has nowhere to go: Android then says that Loft is not responding. The picture on
+ * the stage is already growing meanwhile.
+ */
+internal const val LAUNCH_WAIT = 200L

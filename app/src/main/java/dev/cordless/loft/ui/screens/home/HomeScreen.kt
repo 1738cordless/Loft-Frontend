@@ -561,7 +561,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         moment.refused = null
         moment.tileId = tile.id
         app.main.launch {
-            // The picture on the stage grows while Android opens the app. Nothing waits for it.
+            delay(LAUNCH_WAIT)
             val outcome = launcher.launch(ref, screen)
             if (outcome == LaunchOutcome.Started) {
                 // On one screen Android pauses Loft itself.

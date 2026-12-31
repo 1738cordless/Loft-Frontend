@@ -26,6 +26,7 @@ import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.home.LaunchChooser
+import dev.cordless.loft.ui.screens.home.LAUNCH_WAIT
 import dev.cordless.loft.ui.screens.home.LaunchScreenPoster
 import dev.cordless.loft.ui.screens.home.pageStep
 import dev.cordless.loft.ui.screens.home.widgets.AppIcon
@@ -237,22 +238,26 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
 
     private fun start(item: InstalledApp, screen: LaunchScreen?): PadResult {
         if (launching) return PadResult.Quiet
-        when (launcher.launch(item.ref, screen)) {
-            LaunchOutcome.Started -> {
-                launching = true
-                app.main.launch {
-                    delay(Motion.SLOW.toLong())
-                    launching = false
+        launching = true
+        failure = null
+        app.main.launch {
+            delay(LAUNCH_WAIT)
+            when (launcher.launch(item.ref, screen)) {
+                LaunchOutcome.Started -> delay(Motion.SLOW.toLong())
+                LaunchOutcome.Missing -> {
+                    refuse(R.string.android_missing)
+                    apps.refresh()
                 }
-                return PadResult.Launched
+                LaunchOutcome.Refused -> refuse(R.string.home_app_refused)
             }
-            LaunchOutcome.Missing -> {
-                failure = R.string.android_missing
-                apps.refresh()
-            }
-            LaunchOutcome.Refused -> failure = R.string.home_app_refused
+            launching = false
         }
-        return PadResult.Failed
+        return PadResult.Launched
+    }
+
+    private fun refuse(reason: Int) {
+        failure = reason
+        app.session.finish(PadResult.Failed)
     }
 
     @Composable
