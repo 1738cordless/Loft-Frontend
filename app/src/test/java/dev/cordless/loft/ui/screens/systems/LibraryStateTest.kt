@@ -48,7 +48,7 @@ class LibraryStateTest {
 
     private fun def(id: String, name: String) = SystemDef(id, name, id, listOf(id), listOf(id), 1f)
 
-    private fun library(prefs: LibraryPrefs = LibraryPrefs()): LibraryState {
+    private fun library(prefs: LibraryPrefs = row()): LibraryState {
         saved = prefs
         val samples = SampleLibrary { "Sample game $it" }
         val entries = samples.entriesFor(listOf(def("c", "Charlie"), def("a", "Alpha"), def("b", "Bravo")))
@@ -60,6 +60,9 @@ class LibraryStateTest {
     private fun LibraryState.press(vararg actions: PadAction) = actions.map { move(it, isRepeat = false) }.last()
 
     private fun cross() = LibraryPrefs(shelf = ShelfLook(view = LibraryView.Cross))
+
+    /** Everything in one line, so left and right alone reach every cover. */
+    private fun row() = LibraryPrefs(shelf = ShelfLook(view = LibraryView.Carousel))
 
     @Test
     fun `A opens a system and B goes back up, then leaves B to the shell`() {
@@ -183,7 +186,7 @@ class LibraryStateTest {
 
     @Test
     fun `a system shown as a cross on its own has no line of systems to climb to`() {
-        val state = library(LibraryPrefs().with("c") { it.copy(look = it.look.copy(view = LibraryView.Cross)) })
+        val state = library(row().with("c") { it.copy(look = it.look.copy(view = LibraryView.Cross)) })
         state.openSystem()
         assertFalse(state.gamesInShelfCross)
         assertEquals(PadResult.Edge, state.press(PadAction.Up))
@@ -192,7 +195,7 @@ class LibraryStateTest {
 
     @Test
     fun `the grid uses the columns the layout reported`() {
-        val state = library(LibraryPrefs().with("c") { it.copy(look = it.look.copy(view = LibraryView.Grid)) })
+        val state = library(row().with("c") { it.copy(look = it.look.copy(view = LibraryView.Grid)) })
         state.openSystem()
         state.gameColumns = 7
         state.press(PadAction.Down)
@@ -240,7 +243,7 @@ class LibraryStateTest {
 
     @Test
     fun `the badge stays away when the list is not in name order`() {
-        val state = library(LibraryPrefs().with("c") { it.copy(sort = GameSort.FavouritesFirst) })
+        val state = library(row().with("c") { it.copy(sort = GameSort.FavouritesFirst) })
         state.openSystem()
         state.press(PadAction.Right)
         now += 2000

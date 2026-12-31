@@ -12,11 +12,11 @@ import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.launch.LaunchPreference
 import dev.cordless.loft.core.settings.JsonStore
+import dev.cordless.loft.data.scrape.ArtworkTarget
 import dev.cordless.loft.ui.components.Hint
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.RowItem
-import dev.cordless.loft.ui.components.RowListState
 import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.home.widgets.PhotoPicker
@@ -47,24 +47,14 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
     }
 
     /** What can be done on a game's own page. */
-    private val detailRows = RowListState {
-        val system = state.system?.system
-        val screenValue = if (app.roles.isDual && system != null) {
-            text(effectivePlatformScreen(state.prefs.of(system.id).playOn, system.playOn, app.settings.value.launchScreen).label)
-        } else {
-            null
-        }
+    private val detail = DetailActions(
         listOf(
-            RowItem.Action(
-                "play", text(R.string.systems_play), text(R.string.systems_play_about), R.drawable.ic_play,
-                value = screenValue,
-            ) { launchCurrentGame() },
-            RowItem.Toggle(
-                "favourite", text(R.string.systems_favourite), icon = R.drawable.ic_star,
-                isOn = state.game?.let(state::isFavourite) == true,
-            ) { state.toggleFavourite() },
-        )
-    }
+            DetailAction(R.string.platforms_play, R.drawable.ic_play, R.string.platforms_play) { launchCurrentGame() },
+            DetailAction(R.string.systems_favourite, R.drawable.ic_star, R.string.hint_change) { state.toggleFavourite() },
+            DetailAction(R.string.platforms_art, R.drawable.ic_art, R.string.hint_open) { openArtwork() },
+            DetailAction(R.string.platforms_more, R.drawable.ic_list, R.string.hint_open) { menus.openGame() },
+        ),
+    )
 
     /** Held directions knock once at an edge, not on every repeat. */
     private var lastWasEdge = false
@@ -100,12 +90,8 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
                 hint(PadButton.Start, R.string.hint_menu, PadAction.Menu),
             )
             else -> listOf(
-                hint(
-                    PadButton.A,
-                    if (detailRows.focused?.id == "play") R.string.systems_play else R.string.hint_change,
-                    PadAction.Open,
-                ),
-                hint(PadButton.Select, R.string.systems_about_game, PadAction.Sort),
+                hint(PadButton.A, detail.focused.verb, PadAction.Open),
+                hint(PadButton.B, R.string.hint_back, PadAction.Back),
                 hint(PadButton.Start, R.string.hint_menu, PadAction.Menu),
             )
         }
@@ -130,7 +116,7 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
 
     private fun onDirection(event: PadEvent): PadResult {
         val result = if (state.level == Level.Detail) {
-            detailRows.onPad(event).let { if (it == PadResult.Ignored) PadResult.Edge else it }
+            if (detail.move(event.action)) PadResult.Moved else PadResult.Edge
         } else {
             state.move(event.action, event.isRepeat)
         }
@@ -145,10 +131,16 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
             PadResult.Opened
         }
         Level.Games -> launchCurrentGame()
-        Level.Detail -> detailRows.onPad(event)
+        Level.Detail -> detail.focused.onOpen()
     }
 
     private fun launchCurrentGame() = state.game?.let { playGame(it.id) } ?: PadResult.Edge
+    private fun openArtwork(): PadResult {
+        val game = state.game ?: return PadResult.Edge
+        app.session.artwork.item(ArtworkTarget(game.systemId, game.title, game.id)) { app.session.dismissPages() }
+        return PadResult.Opened
+    }
+
     internal fun playGame(id: String, screen: LaunchPreference? = null) = handoff.play(id, screen)
 
     internal fun showGame(id: String): PadResult {
@@ -183,15 +175,15 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
     private fun hint(button: PadButton, verb: Int, action: PadAction) = Hint(button, text(verb)) { actions.press(action) }
 
     @Composable
-    override fun Stage(modifier: Modifier) = WithPictures { SystemsStage(state, app.settings.value.launchScreen, modifier) }
+    override fun Stage(modifier: Modifier) = WithPictures { SystemsStage(state, actions::press, modifier) }
 
     @Composable
     override fun Hands(modifier: Modifier) {
         photoPicker.Register()
-        WithPictures { SystemsHands(state, actions, detailRows, null, modifier) }
+        WithPictures { SystemsHands(state, actions, detail, modifier) }
     }
 
     @Composable
     private fun WithPictures(content: @Composable () -> Unit) =
-        CompositionLocalProvider(LocalCoverPictures provides pictures, content = content)
+        CompositionLocalProvider(LocalCoverPictures provides pictures) { ProvideArt(content) }
 }

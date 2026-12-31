@@ -27,6 +27,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.lerp
+import dev.cordless.loft.ui.theme.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -42,6 +47,7 @@ import dev.cordless.loft.ui.components.focusTarget
 import dev.cordless.loft.ui.components.lifted
 import dev.cordless.loft.ui.components.onTap
 import dev.cordless.loft.ui.components.pressScale
+import dev.cordless.loft.ui.shell.LocalHandsActive
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import kotlin.math.abs
@@ -82,7 +88,7 @@ internal class CoverPlaces {
     fun find(key: String): LayoutCoordinates? = covers[key]?.takeIf { it.isAttached }
 
     companion object {
-        /** Files the whole hands area below the header. */
+        /** Files the whole hands area. */
         const val AREA = "area"
     }
 }
@@ -104,6 +110,8 @@ internal fun CoverField(
     keyOf: (Int) -> String,
     onFocus: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    /** Covers that leave at the top are gone by the time they pass this line, so nothing is cut there. */
+    fadeLine: Dp? = null,
     cover: @Composable BoxScope.(Int) -> Unit,
 ) {
     val reduced = Loft.reduceMotion
@@ -180,7 +188,7 @@ internal fun CoverField(
                             )
                         }
                         .requiredSize(with(density) { plan.width(index).toDp() }, with(density) { plan.height(index).toDp() })
-                        .then(if (plan.vertical) Modifier.fadeAtTop(plan, index) { position.value } else Modifier)
+                        .then(if (fadeLine != null) Modifier.fadeAtTop(plan, index, fadeLine) { position.value } else Modifier)
                         .domino(if (isEntering) abs(index - focus) * 2 else null),
                 ) { cover(index) }
             }
@@ -188,9 +196,8 @@ internal fun CoverField(
     }
 }
 
-/** Covers leaving at the top fade away, so they never meet the header with a hard cut. */
-private fun Modifier.fadeAtTop(plan: FieldPlan, index: Int, at: () -> Float) = graphicsLayer {
-    val over = -plan.top(index, at())
+private fun Modifier.fadeAtTop(plan: FieldPlan, index: Int, line: Dp, at: () -> Float) = graphicsLayer {
+    val over = line.toPx() - plan.top(index, at())
     alpha = (1f - over / (plan.height(index) * 0.7f)).coerceIn(0f, 1f)
 }
 
@@ -223,8 +230,9 @@ internal fun CoverTile(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val reduced = Loft.reduceMotion
+    val colors = Loft.colors
     // Under a finger a grid shows no focus, but a carousel keeps the front cover in front.
-    val raised = current && (LocalPadInUse.current || resting != Resting.Level)
+    val raised = current && (resting != Resting.Level || LocalPadInUse.current && LocalHandsActive.current)
     val scale by animateFloatAsState(
         when {
             reduced -> 1f
@@ -248,6 +256,11 @@ internal fun CoverTile(
                 this.alpha = alpha
             }
             .lifted(radius)
+            .drawBehind {
+                // The lower side of the block, so it has some thickness.
+                val side = lerp(colors.edge, colors.shade, if (colors.isLight) 0.35f else 0.6f)
+                drawRoundRect(side, Offset(0f, Size.lip.toPx() * 2), size, CornerRadius(radius.toPx()))
+            }
             .clip(RoundedCornerShape(radius))
             .onTap(onLongPress, onTap),
         content = content,

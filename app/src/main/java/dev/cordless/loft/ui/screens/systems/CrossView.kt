@@ -22,8 +22,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.data.catalog.Game
+import dev.cordless.loft.data.catalog.SystemMark
 import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.LocalPadInUse
 import dev.cordless.loft.ui.components.LoftIcon
@@ -120,6 +122,7 @@ private fun HangingGames(
     val focus = state.gameIndex(systemId)
     val hue = state.hueOf(systemId)
     val gap = state.prefs.of(systemId).look.gap
+    val aspect = rememberShelfAspect(entry.system.coverAspect, games)
     val density = LocalDensity.current
     val rowWidth = width - metrics.listStart - Size.marginHands
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -144,11 +147,12 @@ private fun HangingGames(
             plan, focus, "cross/$systemId", actions.places,
             keyOf = { games[it].id },
             onFocus = { actions.dragToGame(systemId, games[it].id) },
+            fadeLine = 0.dp,
         ) { index ->
             val game = games[index]
             HangingGame(
-                game, DpSize(metrics.rowCover * entry.system.coverAspect, metrics.rowCover), hue,
-                focused = onGames && index == focus, favourite = state.isFavourite(game), actions,
+                game, fitted(DpSize(metrics.rowCover * aspect, metrics.rowCover), rememberArt(game.id, GameArt).firstOrNull()?.aspect), hue,
+                state.dressOf(entry.system).mark, focused = onGames && index == focus, favourite = state.isFavourite(game), actions,
             )
         }
     }
@@ -159,6 +163,7 @@ private fun HangingGame(
     game: Game,
     cover: DpSize,
     hue: androidx.compose.ui.graphics.Color,
+    mark: SystemMark,
     focused: Boolean,
     favourite: Boolean,
     actions: LibraryActions,
@@ -178,7 +183,7 @@ private fun HangingGame(
         Arrangement.spacedBy(Space.x3),
         Alignment.CenterVertically,
     ) {
-        GameCover(game, "", hue, cover, Modifier.filedIn(actions.places, CROSS + game.id))
+        GameCover(game, "", hue, cover, mark = mark, modifier = Modifier.filedIn(actions.places, CROSS + game.id))
         LoftText(
             game.title, Loft.type.body, Modifier.weight(1f),
             if (focused) colors.textPrimary else colors.textSecondary,
