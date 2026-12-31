@@ -80,7 +80,6 @@ internal fun ChoiceBox(
     modifier: Modifier = Modifier,
     look: BoxLook = BoxLook.Paper,
     radius: Dp = Radius.lg,
-    enabled: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = Loft.colors
@@ -91,7 +90,6 @@ internal fun ChoiceBox(
             .graphicsLayer {
                 scaleX = press()
                 scaleY = scaleX
-                alpha = if (enabled) 1f else Motion.DISABLED_ALPHA
             }
             .then(
                 when (look) {
@@ -106,14 +104,15 @@ internal fun ChoiceBox(
 
 /** The main thing to do: one wide solid box. */
 @Composable
-internal fun MainBox(@DrawableRes icon: Int, label: String, focused: Boolean, compact: Boolean, onTap: () -> Unit, enabled: Boolean = true) {
+internal fun MainBox(@DrawableRes icon: Int, label: String, focused: Boolean, compact: Boolean, onTap: () -> Unit, value: String? = null) {
     ChoiceBox(
         focused, onTap, Loft.colors.accent, Modifier.fillMaxWidth().height(if (compact) Size.touch else MainHeight),
-        BoxLook.Solid, enabled = enabled,
+        BoxLook.Solid,
     ) {
         Row(Modifier.align(Alignment.Center), Arrangement.spacedBy(Space.x3), Alignment.CenterVertically) {
             LoftIcon(icon, size = if (compact) Size.iconMd else Space.x8, tint = Color.White)
             LoftText(label, if (compact) Loft.type.headline else Loft.type.title)
+            value?.let { LoftText(it, Loft.type.body) }
         }
     }
 }

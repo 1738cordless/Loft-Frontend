@@ -28,6 +28,9 @@
     <string name="update_hint_select">Select</string>
     <string name="update_size">%1$s MB</string>
     <string name="update_progress">%1$s of %2$s MB</string>
+    <string name="update_label_value">%1$s · %2$s</string>
+    <string name="update_on">On</string>
+    <string name="update_off">Off</string>
     <string name="update_notes">What is new</string>
     <string name="update_checked">Last checked %1$s</string>
     <string name="update_checked_now">Checked just now</string>

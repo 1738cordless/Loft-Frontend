@@ -1,7 +1,6 @@
 package dev.cordless.loft.ui.screens.update
 
 import android.text.format.DateUtils
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,199 +9,138 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.progressSemantics
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
-import dev.cordless.loft.core.update.UpdateBuild
 import dev.cordless.loft.core.update.UpdateState
 import dev.cordless.loft.core.update.Updater
-import dev.cordless.loft.core.update.megabytes
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.get
+import dev.cordless.loft.ui.screens.setup.paper
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.shell.LocalStageInsets
 import dev.cordless.loft.ui.theme.Loft
-import dev.cordless.loft.ui.theme.Motion
+import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
+import dev.cordless.loft.ui.theme.SystemHues
 
 private const val MOST_NOTES = 12
-private val WordmarkSize = 160.dp
 
 /**
- * On the left where the update stands, on the right what is new. [about] explains the focused row;
- * with little height it takes the place of the detail unless the first row has focus.
+ * Where the update stands, large and in the middle; with news to tell, the news stand beside it.
+ * [about] explains the focused box, and takes the place of the detail where there is little height.
  */
 @Composable
 fun UpdateStage(updater: Updater, time: String, about: UiText?, onFirstRow: Boolean, modifier: Modifier) {
     val state = updater.state
     val words = wordsFor(state, updater.app)
-    val notes = (state as? UpdateState.Updated)?.notes ?: state.build?.notes.orEmpty()
-    val checked = lastChecked(updater.lastCheck, time)
+    val notes = ((state as? UpdateState.Updated)?.notes ?: state.build?.notes.orEmpty()).take(MOST_NOTES)
+    val isResting = state == UpdateState.Idle || state == UpdateState.UpToDate
+    val checked = if (isResting) lastChecked(updater.lastCheck, time) else ""
     val single = LocalSingleScreen.current
     val margin = if (single) Size.marginHands else Size.marginStage
+    val sight = Sight(iconFor(state), hueFor(state), words.headline, if (single && !onFirstRow) about ?: words.detail else words.detail)
     Row(
-        modifier.padding(LocalStageInsets.current).padding(horizontal = margin, vertical = Space.x2),
-        Arrangement.spacedBy(Space.x8),
+        modifier.padding(LocalStageInsets.current).padding(horizontal = margin, vertical = if (single) Space.x2 else Space.x4),
+        Arrangement.spacedBy(Space.x6),
     ) {
-        val left = Modifier.weight(0.55f).fillMaxHeight()
-        if (single) {
-            Column(left, Arrangement.spacedBy(Space.x1, Alignment.CenterVertically)) {
-                val detail = if (onFirstRow) words.detail else about ?: words.detail
-                Words(UpdateWords(words.headline, detail), Loft.type.headline, Loft.type.label, headlineLines = 1, detailLines = 2)
-                Foot(state, checked, oneLine = true)
-            }
-        } else {
-            Column(left) {
-                Column(Modifier.weight(1f), Arrangement.spacedBy(Space.x3, Alignment.CenterVertically)) {
-                    Versions(updater, state.build)
-                    Words(words, Loft.type.title, Loft.type.body, headlineLines = 2, detailLines = 3)
-                    Foot(state, checked, oneLine = false)
-                }
-                TakeTurns(about, Modifier.heightIn(min = Space.x8 + Space.x1)) {
-                    LoftText(it?.get().orEmpty(), Loft.type.label, color = Loft.colors.textMuted, maxLines = 2)
+        Column(Modifier.weight(0.5f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+            TakeTurns(sight, Modifier.weight(1f).fillMaxWidth(), Alignment.Center) { Standing(it, single, beside = notes.isNotEmpty()) }
+            if (!single) {
+                TakeTurns(if (onFirstRow) null else about, Modifier.height(Space.x8), Alignment.Center) {
+                    LoftText(it?.get() ?: checked, Loft.type.label, color = Loft.colors.textMuted, maxLines = 2, align = TextAlign.Center)
                 }
             }
         }
-        TakeTurns(notes.take(MOST_NOTES), Modifier.weight(0.45f).fillMaxHeight()) {
-            if (it.isEmpty()) {
-                Box(Modifier.fillMaxSize(), Alignment.Center) {
-                    LoftIcon(R.drawable.loft_wordmark, size = WordmarkSize, tint = Loft.colors.textPrimary)
-                }
-            } else {
-                Notes(it, single)
-            }
-        }
+        if (notes.isNotEmpty()) TakeTurns(notes, Modifier.weight(0.5f).fillMaxHeight()) { Notes(it, single) }
     }
 }
 
+private data class Sight(val icon: Int, val hue: Color, val headline: UiText, val detail: UiText)
+
+private fun iconFor(state: UpdateState) = when (state) {
+    UpdateState.UpToDate, is UpdateState.Updated, is UpdateState.Ready -> R.drawable.ic_check
+    is UpdateState.Available, is UpdateState.Downloading -> R.drawable.ic_download
+    is UpdateState.NeedsPermission, is UpdateState.Verifying -> R.drawable.ic_shield
+    is UpdateState.Failed, is UpdateState.NotInstalled -> R.drawable.ic_warning
+    else -> R.drawable.ic_update
+}
+
+private fun hueFor(state: UpdateState) = SystemHues[
+    when (state) {
+        UpdateState.UpToDate, is UpdateState.Updated, is UpdateState.Ready -> 2
+        is UpdateState.Failed, is UpdateState.NotInstalled -> 4
+        else -> 0
+    },
+]
+
 @Composable
-private fun Versions(updater: Updater, build: UpdateBuild?) {
+private fun Standing(sight: Sight, single: Boolean, beside: Boolean) {
     val colors = Loft.colors
-    Row(horizontalArrangement = Arrangement.spacedBy(Space.x3), verticalAlignment = Alignment.CenterVertically) {
-        LoftText(
-            updater.app.label(build), if (build == null) Loft.type.display else Loft.type.title,
-            color = if (build == null) colors.textPrimary else colors.textMuted,
-        )
-        if (build != null) {
-            LoftIcon(R.drawable.ic_caret_right, tint = colors.textMuted)
-            LoftText(build.label(updater.app), Loft.type.display)
-        }
-    }
-}
-
-@Composable
-private fun Words(
-    words: UpdateWords,
-    headline: TextStyle,
-    detail: TextStyle,
-    headlineLines: Int,
-    detailLines: Int,
-) {
-    val room = with(LocalDensity.current) { (detail.lineHeight * detailLines).toDp() }
-    TakeTurns(words) {
-        Column(verticalArrangement = Arrangement.spacedBy(Space.x1)) {
-            LoftText(it.headline.get(), headline, maxLines = headlineLines)
-            // The room for every line is always there, so nothing below moves when the words change.
-            LoftText(it.detail.get(), detail, Modifier.heightIn(min = room), Loft.colors.textSecondary, detailLines)
-        }
-    }
-}
-
-/** Progress while there is some, otherwise when Loft last looked. */
-@Composable
-private fun Foot(state: UpdateState, checked: String, oneLine: Boolean) {
-    val done = when (state) {
-        is UpdateState.Downloading -> state.done
-        is UpdateState.Verifying -> state.build.size
-        else -> null
-    }
-    val build = state.build
-    val room = if (oneLine) Space.x6 - Space.x1 else Space.x8 + Space.x2
-    if (done == null || build == null) {
-        val isResting = state == UpdateState.Idle || state == UpdateState.UpToDate
-        LoftText(if (isResting) checked else "", Loft.type.caption, Modifier.height(room), Loft.colors.textMuted)
-        return
-    }
-    val amount = stringResource(
-        R.string.update_progress, megabytes(done, build.size), megabytes(build.size),
-    )
-    val fraction = (done.toFloat() / build.size).coerceIn(0f, 1f)
-    if (oneLine) {
-        Row(Modifier.height(room), Arrangement.spacedBy(Space.x3), Alignment.CenterVertically) {
-            ProgressBar(fraction, Modifier.weight(1f))
-            LoftText(amount, Loft.type.label, color = Loft.colors.textSecondary)
-        }
-    } else {
-        Column(Modifier.height(room), Arrangement.spacedBy(Space.x2)) {
-            ProgressBar(fraction, Modifier.fillMaxWidth())
-            LoftText(amount, Loft.type.label, color = Loft.colors.textSecondary)
-        }
-    }
-}
-
-@Composable
-private fun ProgressBar(fraction: Float, modifier: Modifier) {
-    val shown = animateFloatAsState(fraction, Motion.base(), label = "progress")
-    val track = Loft.colors.line
-    val fill = Loft.colors.focusRing
-    Box(
-        modifier.progressSemantics(fraction).height(Space.x3).drawBehind {
-            val corner = CornerRadius(size.height / 2)
-            drawRoundRect(track, cornerRadius = corner)
-            val width = size.width * shown.value
-            // Never narrower than its own round ends.
-            if (width > 0f) {
-                drawRoundRect(
-                    fill, Offset.Zero,
-                    androidx.compose.ui.geometry.Size(width.coerceAtLeast(size.height), size.height), corner,
-                )
+    Column(
+        Modifier.fillMaxSize(), Arrangement.spacedBy(if (single) Space.x1 else Space.x2, Alignment.CenterVertically), Alignment.CenterHorizontally,
+    ) {
+        if (!single) {
+            val side = if (beside) SmallPicture else Picture
+            Box(Modifier.padding(bottom = Space.x3).size(side).paper(sight.hue, colors, Radius.lg), Alignment.Center) {
+                LoftIcon(sight.icon, size = side * 0.5f, tint = colors.ringFor(sight.hue))
             }
-        },
-    )
+        }
+        LoftText(
+            sight.headline.get(), if (single) Loft.type.headline else if (beside) Loft.type.title else Loft.type.display,
+            maxLines = 2, align = TextAlign.Center,
+        )
+        LoftText(
+            sight.detail.get(), if (single) Loft.type.label else if (beside) Loft.type.body else Loft.type.headline, Modifier.widthIn(max = 560.dp),
+            colors.textSecondary, maxLines = if (single) 2 else 3, align = TextAlign.Center,
+        )
+    }
 }
 
+private val Picture = 132.dp
+private val SmallPicture = 88.dp
+
+/** What is new, on a sheet of its own. */
 @Composable
 private fun Notes(notes: List<String>, single: Boolean) {
-    val line = Loft.colors.line
-    val dot = Loft.colors.textMuted
+    val colors = Loft.colors
+    val dot = colors.ringFor(colors.accent)
     val style = if (single) Loft.type.label else Loft.type.body
     WholeItems(
-        Modifier
-            .fillMaxSize()
-            .drawBehind { drawLine(line, Offset.Zero, Offset(0f, size.height), Size.hairline.toPx()) }
-            .padding(start = if (single) Space.x4 else Space.x6, top = Space.x1, bottom = Space.x1),
+        Modifier.fillMaxSize().paper(colors.accent, colors, Radius.lg).padding(if (single) Space.x3 else Space.x4),
         gap = if (single) Space.x1 else Space.x2,
     ) {
-        LoftText(stringResource(R.string.update_notes), Loft.type.label, color = Loft.colors.textSecondary)
+        LoftText(stringResource(R.string.update_notes), if (single) Loft.type.body else Loft.type.headline)
         notes.forEach { note ->
             LoftText(
                 note, style,
                 Modifier
                     .drawBehind {
-                        val radius = Space.x1.toPx() / 2
-                        drawCircle(dot, radius, Offset(radius, style.lineHeight.toPx() / 2))
+                        // Small blocks instead of dots, like everything else here.
+                        val side = Space.x2.toPx()
+                        val top = (style.lineHeight.toPx() - side) / 2
+                        drawRoundRect(dot, Offset(0f, top), androidx.compose.ui.geometry.Size(side, side), CornerRadius(side * 0.3f))
                     }
-                    .padding(start = Space.x3),
+                    .padding(start = Space.x4),
                 maxLines = if (single) 2 else 3,
             )
         }
