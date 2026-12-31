@@ -31,8 +31,8 @@ import dev.cordless.loft.core.launch.AppLauncher
 import dev.cordless.loft.core.launch.AppRef
 import dev.cordless.loft.core.launch.InstalledApp
 import dev.cordless.loft.core.launch.LaunchDecision
-import dev.cordless.loft.core.launch.LaunchPreference
 import dev.cordless.loft.core.launch.LaunchOutcome
+import dev.cordless.loft.core.launch.LaunchPreference
 import dev.cordless.loft.core.launch.LaunchScreen
 import dev.cordless.loft.core.launch.decideAppLaunch
 import dev.cordless.loft.core.settings.JsonStore
@@ -513,7 +513,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
                     kicker = text(R.string.launch_ask_kicker),
                     hue = hue,
                     art = { size -> widget.Art(tile, size) },
-                    poster = { rowId -> LaunchScreenPoster(rowId, hue) { size -> widget.Art(tile, size) } },
+                    poster = { LaunchScreenPoster { size -> widget.Art(tile, size) } },
                 )
                 app.session.openMenu(
                     LaunchChooser.menu(

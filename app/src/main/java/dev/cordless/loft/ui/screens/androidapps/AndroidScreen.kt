@@ -148,7 +148,7 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
             art = { size -> AppIcon(apps, item.ref, size) },
             poster = { row ->
                 if (asking || row == "screen") {
-                    LaunchScreenPoster(row, hue) { size -> AppIcon(apps, item.ref, size) }
+                    LaunchScreenPoster { size -> AppIcon(apps, item.ref, size) }
                 } else AppIcon(apps, item.ref, Size.feature)
             },
         )

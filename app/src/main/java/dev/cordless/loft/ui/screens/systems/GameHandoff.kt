@@ -61,7 +61,7 @@ internal class GameHandoff(
                     art = { size -> LibraryPicture(game.id, listOf(MediaKind.Icon, MediaKind.Cover), Modifier.size(size)) {
                         GameThumb(hue, system.coverAspect, size)
                     } },
-                    poster = { row -> LaunchScreenPoster(row, hue) { size ->
+                    poster = { LaunchScreenPoster { size ->
                         LibraryPicture(game.id, listOf(MediaKind.Cover, MediaKind.Icon), Modifier.size(size)) {
                             GameThumb(hue, system.coverAspect, size)
                         }

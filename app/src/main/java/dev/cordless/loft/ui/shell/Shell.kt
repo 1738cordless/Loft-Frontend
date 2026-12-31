@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -43,7 +42,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.AppContainer
@@ -63,11 +61,9 @@ import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.ProvideTouch
 import dev.cordless.loft.ui.components.ScreenEdge
 import dev.cordless.loft.ui.components.Sheet
-import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.arrive
 import dev.cordless.loft.ui.components.edgeBar
 import dev.cordless.loft.ui.components.focusTarget
-import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.leave
 import dev.cordless.loft.ui.components.onTap
 import dev.cordless.loft.ui.components.softBottom
@@ -152,7 +148,7 @@ private fun StagePane(app: AppContainer) {
                 session.screenAt(place).Stage(Modifier.fillMaxSize())
             }
         }
-        SheetStage(session, explaining)
+        SheetStage(session, explaining::value)
         StatusBar(app.status, Modifier.align(Alignment.TopEnd), Size.marginStage)
         HintRow(session.hints, Modifier.align(Alignment.BottomEnd))
     }
@@ -235,35 +231,6 @@ private fun MenuLayer(session: LoftSession) {
             session.finish(dev.cordless.loft.core.input.PadResult.Closed)
         },
     )
-}
-
-/** While a page is open on the hands, the stage shows what it is about and says what the focused row does. */
-@Composable
-private fun SheetStage(session: LoftSession, shown: State<Float>) {
-    val spec = session.menu ?: return
-    val face = spec.faceNow()
-    val row = spec.list.focused
-    Column(
-        Modifier
-            .fillMaxSize()
-            // It waits for the page behind to be gone, so two texts never cross.
-            .graphicsLayer { alpha = (shown.value * 2 - 1).coerceAtLeast(0f) }
-            .padding(horizontal = Size.marginStage)
-            .padding(top = Size.statusRow, bottom = Size.hintRow),
-        Arrangement.spacedBy(Space.x3, Alignment.CenterVertically),
-        Alignment.CenterHorizontally,
-    ) {
-        face.poster?.let { poster -> Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) { poster(row?.id) } }
-        TakeTurns(row, alignment = Alignment.TopCenter, contentKey = { it?.id }) { said ->
-            Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(Space.x1), Alignment.CenterHorizontally) {
-                LoftText(said?.label?.get().orEmpty(), Loft.type.title)
-                LoftText(
-                    said?.about?.get().orEmpty(), Loft.type.body, Modifier.widthIn(max = 460.dp),
-                    Loft.colors.textSecondary, maxLines = 3, align = TextAlign.Center,
-                )
-            }
-        }
-    }
 }
 
 /**

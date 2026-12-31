@@ -232,7 +232,7 @@ internal class ArtworkPages(private val app: AppContainer) {
         page = MenuSpec(
             face = { SheetFace(text(slot.displayName), text(match.titles.firstOrNull() ?: target.title), poster = { ArtPreview(state.focused) }) },
             onClosed = { clear(); back() },
-            custom = { ArtGallery(state, { session.finish(choose(it)) }, it) },
+            custom = { modifier, finish -> ArtGallery(state, { finish(choose(it)) }, modifier) },
             onInput = { event -> when {
                 event.action.isDirection -> if (state.move(event.action)) PadResult.Moved else PadResult.Edge
                 event.action == PadAction.Open -> choose(state.focused)
