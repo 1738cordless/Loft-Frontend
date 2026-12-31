@@ -228,7 +228,7 @@ internal fun BoxScope.BoxFace(
             Column(Modifier.weight(1f)) {
                 if (valueFirst && value != null) {
                     LoftText(value, type.headline, color = nameColor, maxLines = 2)
-                    LoftText(name, type.label, color = colors.textSecondary)
+                    LoftText(name, type.label, color = colors.textSecondary, maxLines = 2)
                 } else {
                     LoftText(name, type.headline, color = nameColor, maxLines = 2)
                     value?.let { LoftText(it, type.label, color = colors.textSecondary, maxLines = 2) }

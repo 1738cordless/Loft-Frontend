@@ -71,7 +71,7 @@ private fun Panes(pane: Pane, model: SettingsModel, modifier: Modifier, content:
         transitionSpec = {
             val deeper = targetState.depth - initialState.depth
             val rows = if (maxOf(targetState.depth, initialState.depth) == 2) model.listOf(model.section) else model.sections
-            val plan = rows.planOf(rows.tab, SettingsModel.COLUMNS)
+            val plan = rows.planOf(rows.tab, rows.columns)
             val from = plan.cellOf(rows.focus)
             val origin = if (from == null) {
                 TransformOrigin.Center

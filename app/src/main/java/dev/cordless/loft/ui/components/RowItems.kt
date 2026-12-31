@@ -153,6 +153,9 @@ class RowListState(columns: Int = 0, private val rows: () -> List<RowItem>) : Pa
     /** Set by whatever draws the boxes, because only it knows how many fit side by side. */
     var columns by mutableIntStateOf(columns)
 
+    /** True in a low space, where every box is one row high. */
+    var isFlat by mutableStateOf(false)
+
     private var wanted by mutableIntStateOf(-1)
     /** The box that had focus, so it keeps it while others come and go around it. */
     private var wantedId by mutableStateOf<String?>(null)
@@ -233,12 +236,17 @@ class RowListState(columns: Int = 0, private val rows: () -> List<RowItem>) : Pa
     }
 
     /** Where the boxes of a tab lie in a grid of [columns]. */
-    fun planOf(tab: Int, columns: Int): BoxPlan {
+    fun planOf(tab: Int, columns: Int, flat: Boolean = isFlat): BoxPlan {
         val wishes = itemsOf(tab).mapIndexedNotNull { index, row ->
-            if (row is RowItem.Gap) null else BoxWish(index, row.boxSpan(columns), row.enabled, isLabel = row is RowItem.Header)
+            if (row is RowItem.Gap) null else BoxWish(index, row.boxSpan(columns).let { if (flat) it.copy(rows = 1) else it }, row.enabled, isLabel = row is RowItem.Header)
         }
         return planBoxes(wishes, columns)
     }
+
+    /** How many cells the boxes of all tabs take side by side, at most, when each is one row high. */
+    fun cellsInLine(): Int = (0 until tabs.size.coerceAtLeast(1)).maxOf { tab ->
+        itemsOf(tab).sumOf { if (it is RowItem.Header || it is RowItem.Gap) 0 else it.boxSpan(MOST_IN_LINE).cols }
+    }.coerceIn(1, MOST_IN_LINE)
 
     /** The choices of [row], laid out as boxes. */
     fun optionPlan(row: RowItem.Choice): BoxPlan =
@@ -380,3 +388,6 @@ internal fun RowItem.boxSpan(columns: Int): BoxSpan = span ?: when (this) {
     is RowItem.Action -> if (!isFeature) BoxSpan.One else if (art != null) BoxSpan.Big else BoxSpan.Wide
     else -> BoxSpan.One
 }
+
+/** More than this side by side and names no longer fit. */
+private const val MOST_IN_LINE = 8

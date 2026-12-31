@@ -49,7 +49,7 @@ import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 
 /** The measures of one page of boxes, worked out once for all of its tabs so turning them changes no size. */
-private class BoxMetrics(val columns: Int, val cellWidth: Dp, val cellHeight: Dp) {
+private class BoxMetrics(val columns: Int, val isFlat: Boolean, val cellWidth: Dp, val cellHeight: Dp) {
     fun left(cell: BoxCell) = (cellWidth + Size.gap) * cell.col
     fun width(cell: BoxCell) = cellWidth * cell.cols + Size.gap * (cell.cols - 1)
     fun height(cell: BoxCell) = cellHeight * cell.rows + Size.gap * (cell.rows - 1)
@@ -63,14 +63,17 @@ private class BoxMetrics(val columns: Int, val cellWidth: Dp, val cellHeight: Dp
 private val LabelRoom = 26.dp
 
 private fun metricsFor(state: RowListState, width: Dp, height: Dp, fixed: Int?): BoxMetrics {
-    val columns = fixed ?: boxColumns(width.value, BoxSize.ideal.value, Size.gap.value)
+    // A composed page needs its three rows. Without room for them its boxes stand in a single line instead.
+    val rowsInRoom = ((height + Size.gap) / (BoxSize.least + Size.gap)).toInt()
+    val flat = rowsInRoom < if (fixed != null) COMPOSED_ROWS else 2
+    val columns = if (fixed != null) { if (flat) state.cellsInLine() else fixed } else boxColumns(width.value, BoxSize.ideal.value, Size.gap.value)
     val cell = (width - Size.gap * (columns - 1)) / columns
-    val plans = (0 until state.tabs.size.coerceAtLeast(1)).map { state.planOf(it, columns) }
+    val plans = (0 until state.tabs.size.coerceAtLeast(1)).map { state.planOf(it, columns, flat) }
     val tallest = plans.minOf { plan ->
         val rows = plan.rows.coerceAtLeast(1)
         (height - LabelRoom * plan.labels.size - Size.gap * (rows - 1)) / rows
     }
-    return BoxMetrics(columns, cell, tallest.coerceIn(BoxSize.least, maxOf(cell, BoxSize.least)))
+    return BoxMetrics(columns, flat, cell, tallest.coerceIn(BoxSize.least, maxOf(cell, BoxSize.least)))
 }
 
 /**
@@ -92,8 +95,11 @@ fun BoxGrid(
         val side = padding.calculateStartPadding(LayoutDirection.Ltr) + padding.calculateEndPadding(LayoutDirection.Ltr)
         val ends = padding.calculateTopPadding() + padding.calculateBottomPadding()
         val metrics = metricsFor(state, maxWidth - side, maxHeight - ends, columns)
-        SideEffect { state.columns = metrics.columns }
-        val high = (0 until state.tabs.size.coerceAtLeast(1)).maxOf { metrics.whole(state.planOf(it, metrics.columns)).value }.dp + ends
+        SideEffect {
+            state.columns = metrics.columns
+            state.isFlat = metrics.isFlat
+        }
+        val high = (0 until state.tabs.size.coerceAtLeast(1)).maxOf { metrics.whole(state.planOf(it, metrics.columns, metrics.isFlat)).value }.dp + ends
         val room = min(high, maxHeight)
         val open = state.open
         val stepsBack = animateFloatAsState(if (open != null) 1f else 0f, Motion.base(), label = "page steps back")
@@ -108,6 +114,7 @@ fun BoxGrid(
     }
 }
 
+private const val COMPOSED_ROWS = 3
 private const val STEPS_BACK = 0.78f
 
 @Composable
@@ -121,7 +128,7 @@ private fun BoxTab(
     hue: Color,
 ) {
     val items = state.itemsOf(tab)
-    val plan = state.planOf(tab, metrics.columns)
+    val plan = state.planOf(tab, metrics.columns, metrics.isFlat)
     val here = tab == state.tab
     val focus = if (here) state.focus else -1
     val entering = rememberEntrance()
@@ -198,7 +205,7 @@ private fun Choices(
     val last = remember { arrayOfNulls<RowItem.Choice>(1) }
     if (open != null) last[0] = open
     val row = open ?: last[0] ?: return
-    val from = state.planOf(state.tab, metrics.columns).cellOf(state.items.indexOfFirst { it.id == row.id })
+    val from = state.planOf(state.tab, metrics.columns, metrics.isFlat).cellOf(state.items.indexOfFirst { it.id == row.id })
     val origin = if (from == null) TransformOrigin.Center else TransformOrigin((from.col + from.cols / 2f) / metrics.columns, 0.5f)
     val reduced = Loft.reduceMotion
     AnimatedVisibility(

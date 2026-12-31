@@ -12,6 +12,7 @@ import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.ui.components.BoxHues
+import dev.cordless.loft.ui.components.BoxSpan
 import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.OptionMark
@@ -151,7 +152,7 @@ class HomeMenus(
             RowItem.Choice(
                 "name", text(R.string.home_shelf_name), text(R.string.home_shelf_name_about), R.drawable.ic_rename,
                 options = ShelfName.entries.map { text(it.label) },
-                selected = shelf.name.ordinal,
+                selected = shelf.name.ordinal, span = BoxSpan.Wide,
                 onSelect = { index -> state.change { it.withShelf(shelf.id) { old -> old.copy(name = ShelfName.entries[index]) } } },
             ),
         )
@@ -159,7 +160,7 @@ class HomeMenus(
             RowItem.Choice(
                 "height", text(R.string.home_shelf_height), text(R.string.home_shelf_height_about), R.drawable.ic_resize,
                 options = listOf(text(R.string.home_shelf_short), text(R.string.home_shelf_tall)),
-                selected = shelf.rows - 1,
+                selected = shelf.rows - 1, span = BoxSpan.Wide,
                 onSelect = { index -> state.change { it.withShelf(shelf.id) { old -> old.copy(rows = (index + 1).coerceAtMost(MAX_ROWS)) } } },
             ),
         )

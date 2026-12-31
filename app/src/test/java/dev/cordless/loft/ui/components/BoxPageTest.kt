@@ -78,6 +78,16 @@ class BoxPageTest {
     }
 
     @Test
+    fun `in a low space every box is one row high and all of them stand in line`() {
+        rows = listOf(RowItem.Action("big", text("Big"), span = BoxSpan.Big) { PadResult.Opened }) + boxes("a", "b", "c", "d", "e", "f")
+        assertEquals(8, page.cellsInLine())
+        page.isFlat = true
+        page.columns = page.cellsInLine()
+        assertEquals("0 0 1 2 3 4 5 6", page.planOf(0, page.columns).toString())
+        assertEquals(PadResult.Edge, press(PadAction.Down))
+    }
+
+    @Test
     fun `tabs hold their own boxes and remember where the player was`() {
         rows = listOf(RowItem.Header("one", text("1"), isTab = true)) + boxes("a", "b") +
             RowItem.Header("two", text("2"), isTab = true) + boxes("c", "d")
