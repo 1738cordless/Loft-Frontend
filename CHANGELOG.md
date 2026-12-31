@@ -24,7 +24,8 @@ What changed for players, newest first.
 ### Home
 
 - **Tiles come in four sizes**: small, tall, wide and big. Their neighbors make room, and dots show which page you are on.
-- A new Home starts with a filled first page.
+- A new Home starts with a clock, your play time and room for a picture, and fills up with your platforms and a few games
+  as soon as Loft knows them. One you have already changed is left alone.
 
 ### Smaller things
 

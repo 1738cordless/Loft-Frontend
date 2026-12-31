@@ -17,6 +17,7 @@ import dev.cordless.loft.data.library.OtherFolder
 import dev.cordless.loft.data.library.ScanEnd
 import dev.cordless.loft.data.library.partOf
 import dev.cordless.loft.dual.LoftActivity
+import dev.cordless.loft.ui.components.ConsoleScene
 import dev.cordless.loft.ui.components.BoxHues
 import dev.cordless.loft.ui.components.BoxSpan
 import dev.cordless.loft.ui.components.ConsoleGroup
@@ -267,7 +268,11 @@ internal class FoldersPage(private val app: AppContainer) {
         val folder = state.all.firstOrNull { FOLDER + it.treeUri == shown }
         val found = if (folder != null) contents[folder.treeUri].orEmpty() else contents.values.flatten()
         val only = found.map { it.first }.distinct().singleOrNull()
-        if (only != null) ShelfPaper(only) else ConsoleGroup(BoxHues.Files, found.mapNotNull { consoleOf(it.first) }.distinct())
+        when {
+            only != null -> ShelfPaper(only)
+            found.isEmpty() -> ConsoleScene(BoxHues.Files, null, R.drawable.ic_folder)
+            else -> ConsoleGroup(BoxHues.Files, found.mapNotNull { consoleOf(it.first) }.distinct())
+        }
         val trouble = folder?.let { state.troubles[it.treeUri] }
         PosterWords(
             when {
