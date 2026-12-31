@@ -80,6 +80,7 @@ internal class LibraryHub(private val app: AppContainer) {
     private val catalog = CompletableDeferred<List<SystemDef>>()
     var systems by mutableStateOf(emptyList<SystemDef>())
         private set
+    private var places = emptyMap<String, Int>()
     var emulators by mutableStateOf<EmulatorSet?>(null)
         private set
     var emulatorPackages by mutableStateOf(emptySet<String>())
@@ -128,6 +129,9 @@ internal class LibraryHub(private val app: AppContainer) {
         current.games.filter { it.id in hidden }.mapNotNull { game -> byId[game.systemId]?.let { HiddenGame(game, it) } }
     }.flowOn(Dispatchers.Default).stateIn(app.io, SharingStarted.Eagerly, emptyList())
 
+    /** Where a system is in the catalog. Its colour goes by that. */
+    fun placeOf(systemId: String): Int? = places[systemId]
+
     /** True for a game that opens as an Android app, so there is no emulator to pick for it. */
     fun isApp(gameId: String): Boolean {
         if (isInstalledAppId(gameId)) return true
@@ -169,6 +173,7 @@ internal class LibraryHub(private val app: AppContainer) {
                 null
             }
             withContext(Dispatchers.Main.immediate) {
+                places = definitions.withIndex().associate { (place, system) -> system.id to place }
                 systems = definitions
                 emulators = set
                 emulatorPackages = set?.packages.orEmpty().toSet()

@@ -30,7 +30,7 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
     private val store = JsonStore(
         app.context.filesDir.resolve("systems_look.json"), LibraryPrefs.serializer(), LibraryPrefs(), app.io,
     )
-    private val state = LibraryState(SystemClock::uptimeMillis, store::update) { id, on ->
+    private val state = LibraryState(SystemClock::uptimeMillis, store::update, app.library::placeOf) { id, on ->
         app.library.marks.update { it.withFavourite(id, on) }
     }
     private val places = CoverPlaces()

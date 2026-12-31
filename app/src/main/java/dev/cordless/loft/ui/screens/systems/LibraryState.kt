@@ -31,6 +31,8 @@ internal class LibraryState(
     /** Milliseconds, for telling a long hold from a few quick presses. */
     private val clock: () -> Long,
     private val onSave: ((LibraryPrefs) -> LibraryPrefs) -> Unit = {},
+    /** A system's place among all that Loft knows, or null when it is not one of those. */
+    private val placeOf: (String) -> Int? = { null },
     private val onFavourite: ((String, Boolean) -> Unit)? = null,
 ) {
     var loading by mutableStateOf(Loading.Waiting)
@@ -79,8 +81,8 @@ internal class LibraryState(
 
     fun entry(systemId: String): SystemEntry? = entries.firstOrNull { it.system.id == systemId }
 
-    /** Steady while the player sorts and filters, so each system keeps its colour and its motif. */
-    fun lookIndexOf(systemId: String): Int = entries.indexOfFirst { it.system.id == systemId }.coerceAtLeast(0)
+    /** The same in setup, and whatever else is in the library, so each system keeps its colour. */
+    fun lookIndexOf(systemId: String): Int = placeOf(systemId) ?: entries.indexOfFirst { it.system.id == systemId }.coerceAtLeast(0)
 
     /** How a system is dressed: its colour, its mark and, if the player chose one, its picture. */
     fun dressOf(system: SystemDef): SystemDress {

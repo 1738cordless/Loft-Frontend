@@ -131,6 +131,16 @@ class LibraryStateTest {
     }
 
     @Test
+    fun `a platform keeps its colour when others join the library`() {
+        val entries = SampleLibrary { "Sample game $it" }.entriesFor(listOf(def("c", "Charlie"), def("a", "Alpha")))
+        val state = LibraryState({ 0 }, placeOf = mapOf("c" to 2, "b" to 4, "a" to 5)::get)
+        state.load(entries.filter { it.system.id == "a" }, LibraryPrefs())
+        assertEquals(SystemHues[5], state.hueOf("a"))
+        state.load(entries, LibraryPrefs())
+        assertEquals(listOf(SystemHues[2], SystemHues[5]), listOf("c", "a").map(state::hueOf))
+    }
+
+    @Test
     fun `a platform wears what the player gave it, everywhere`() {
         val state = library()
         val system = state.systems.first { it.system.id == "a" }.system
