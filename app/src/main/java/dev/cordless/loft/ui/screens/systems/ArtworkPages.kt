@@ -200,8 +200,8 @@ internal class ArtworkPages(private val app: AppContainer) {
     }
 
     private fun gallery(target: ArtworkTarget, match: Candidate, options: List<MediaOption>, back: () -> Unit, done: () -> Unit) {
-        val state = GalleryState()
         val slot = options.first().kind
+        val state = GalleryState(galleryColumns(slot))
         val files = mutableMapOf<String, File>()
         var loader: Job? = null
         val skipped = mutableSetOf<Int>()
@@ -210,7 +210,7 @@ internal class ArtworkPages(private val app: AppContainer) {
             state.update(options.mapIndexed { i, option ->
                 val caption = if (option.width > 0 && option.height > 0) app.context.getString(R.string.find_dimensions, option.width, option.height)
                     else app.context.getString(slot.displayName)
-                ArtTile(i.toString(), caption, files[i.toString()], if (option.height > 0 && option.width > 0) option.width.toFloat() / option.height else 1f)
+                ArtTile(i.toString(), caption, files[i.toString()], if (option.height > 0 && option.width > 0) option.width.toFloat() / option.height else 1f, i in skipped)
             })
         }
         fun clear() {
@@ -232,6 +232,7 @@ internal class ArtworkPages(private val app: AppContainer) {
                             error = answer.problem
                             if (answer.problem.stopsRun) break
                             skipped.add(index)
+                            state.update(state.items.mapIndexed { i, tile -> if (i == index) tile.copy(isLost = true) else tile })
                         }
                         is Answer.Found -> {
                             files[index.toString()] = answer.value
@@ -246,7 +247,7 @@ internal class ArtworkPages(private val app: AppContainer) {
             if (!current(page) || tile?.file == null) return PadResult.Quiet
             val option = options.getOrNull(tile.id.toInt()) ?: return PadResult.Edge
             loader?.cancel()
-            return confirm(text(R.string.find_use, app.context.getString(slot.displayName)), ::fill, tile) {
+            return confirm(text(R.string.find_use, app.context.getString(slot.displayName)), ::fill, { ArtPreview(tile, slot, target) }) {
                 busy(text(R.string.find_saving), ::fill, { library.select(target, match, option) }) {
                     clear()
                     done()
@@ -255,9 +256,12 @@ internal class ArtworkPages(private val app: AppContainer) {
         }
         refresh()
         page = MenuSpec(
-            face = { SheetFace(text(slot.displayName), text(match.titles.firstOrNull() ?: target.title), poster = { ArtPreview(state.focused) }) },
+            face = {
+                val place = text(R.string.loft_gallery_position, state.index + 1, state.items.size, state.focused?.label.orEmpty())
+                SheetFace(text(slot.displayName), place, BoxHues.Art, poster = { ArtPreview(state.focused, slot, target) }, fillsStage = true)
+            },
             onClosed = { clear(); back() },
-            custom = { modifier, finish -> ArtGallery(state, { finish(choose(it)) }, modifier) },
+            custom = { modifier, finish -> ArtGallery(state, slot, { finish(choose(it)) }, modifier) },
             onInput = { event -> when {
                 event.action.isDirection -> if (state.move(event.action)) PadResult.Moved else PadResult.Edge
                 event.action == PadAction.Open -> choose(state.focused)
@@ -267,11 +271,11 @@ internal class ArtworkPages(private val app: AppContainer) {
         fill()
     }
 
-    private fun confirm(title: UiText, back: () -> Unit, tile: ArtTile? = null, accept: () -> Unit): PadResult =
-        show(MenuSpec({ SheetFace(title, poster = if (tile == null) null else ({ _ -> ArtPreview(tile) })) }, onClosed = back) {
+    private fun confirm(title: UiText, back: () -> Unit, preview: (@Composable () -> Unit)? = null, accept: () -> Unit): PadResult =
+        show(MenuSpec({ SheetFace(title, hue = BoxHues.Art, poster = preview?.let { { _ -> it() } }, fillsStage = preview != null) }, onClosed = back) {
             listOf(
                 RowItem.Action("cancel", text(R.string.art_cancel), icon = R.drawable.ic_close, hue = BoxHues.Quiet) { session.closeMenu(); PadResult.WentBack },
-                RowItem.Action("accept", text(if (tile == null) R.string.menu_remove else R.string.menu_use), icon = if (tile == null) R.drawable.ic_trash else R.drawable.ic_check, isDanger = tile == null, hue = BoxHues.Art) {
+                RowItem.Action("accept", text(if (preview == null) R.string.menu_remove else R.string.menu_use), icon = if (preview == null) R.drawable.ic_trash else R.drawable.ic_check, isDanger = preview == null, hue = BoxHues.Art) {
                     accept()
                     PadResult.Selected
                 },

@@ -1,6 +1,7 @@
 package dev.cordless.loft.ui.screens.systems
 
 import dev.cordless.loft.core.input.PadAction
+import dev.cordless.loft.data.scrape.MediaKind
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -63,5 +64,22 @@ class GalleryStateTest {
         assertNull(state.focused)
         state.update(tiles)
         assertEquals(tiles.first(), state.focused)
+    }
+
+    @Test fun widePicturesStandTwoInARow() {
+        val wide = GalleryState(galleryColumns(MediaKind.Hero))
+        wide.update(tiles)
+        assertTrue(wide.move(PadAction.Right))
+        assertFalse(wide.move(PadAction.Right))
+        assertTrue(wide.move(PadAction.Down))
+        assertEquals(tiles[3], wide.focused)
+        assertEquals(4, galleryColumns(MediaKind.Cover))
+    }
+
+    @Test fun boxesTakeTheMostCommonCoverShapeAndNeverFallFlat() {
+        assertEquals(0.7f, cellAspect(MediaKind.Cover, listOf(0.7f, 0.7f, 2.1f)), 0.001f)
+        assertEquals(1f, cellAspect(MediaKind.Cover, List(5) { 2.1f }), 0.001f)
+        assertEquals(2f / 3f, cellAspect(MediaKind.Cover, listOf(0f, Float.NaN)), 0.001f)
+        assertEquals(1f, cellAspect(MediaKind.Icon, listOf(3f)), 0.001f)
     }
 }

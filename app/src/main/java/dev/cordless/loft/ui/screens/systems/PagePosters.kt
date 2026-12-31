@@ -92,18 +92,27 @@ internal fun PlatformArt(system: SystemDef, dress: SystemDress) {
 internal fun GameScene(gameId: String, title: String, line: String) = ArtScene(gameId, title, line)
 
 @Composable
-internal fun ArtScene(id: String, title: String, line: String) {
-    val hasBackground = hasArt(id, MediaKind.Hero)
-    val hasMarquee = hasArt(id, MediaKind.Logo)
+internal fun ArtScene(
+    id: String,
+    title: String,
+    line: String,
+    /** Pictures that are only being tried on, in place of the saved ones. */
+    background: (@Composable (Modifier) -> Unit)? = null,
+    marquee: (@Composable (Modifier) -> Unit)? = null,
+) {
+    val hasBackground = background != null || hasArt(id, MediaKind.Hero)
+    val hasMarquee = marquee != null || hasArt(id, MediaKind.Logo)
     val scrim = Loft.colors.scrim
     if (hasBackground) {
-        LibraryPicture(id, listOf(MediaKind.Hero), Modifier.fillMaxSize(), ContentScale.Crop)
+        if (background != null) background(Modifier.fillMaxSize())
+        else LibraryPicture(id, listOf(MediaKind.Hero), Modifier.fillMaxSize(), ContentScale.Crop)
         // Words on a picture need a quiet ground; a marquee brings its own.
         if (!hasMarquee) Box(Modifier.fillMaxSize().drawBehind { drawRect(scrim, alpha = 0.5f) })
     }
     BoxWithConstraints(Modifier.fillMaxSize().padding(LocalStageInsets.current).padding(horizontal = Size.marginStage), Alignment.Center) {
         if (hasMarquee) {
-            LibraryPicture(id, listOf(MediaKind.Logo), Modifier.size(maxWidth * 0.6f, maxHeight * 0.62f))
+            val room = Modifier.size(maxWidth * 0.6f, maxHeight * 0.62f)
+            if (marquee != null) marquee(room) else LibraryPicture(id, listOf(MediaKind.Logo), room)
         } else {
             val words: @Composable () -> Unit = {
                 Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(Space.x1), Alignment.CenterHorizontally) {
