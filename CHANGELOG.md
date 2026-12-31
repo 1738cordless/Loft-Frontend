@@ -2,6 +2,27 @@
 
 What changed for players, newest first.
 
+## 0.4.0 — not published yet
+
+After updating, open Settings and scan your games once more, so the new rules are used.
+
+- **New look.** Every page is made of square blocks. The status bar, the dock and the button hints grow out of the
+  edge of the screen, and one new outline shows where you are.
+- **Platforms.** The bottom screen shows only square tiles. The top screen shows the background and the marquee, or
+  the name when there is no marquee yet.
+- **Start and Select** open pages of boxes instead of lists. Settings and the update pages match them.
+- **Setup.** One large page on the bottom screen, a new intro, and a loading bar that fills with blocks. Storage is
+  called Internal Storage and SD Card.
+- **Scanning** reads several folders at a time and looks inside subfolders. Firmware, BIOS files, updates, installers
+  and folders that are no platform are passed over without a warning. Platforms without games stay hidden.
+- **More platforms.** The list grows from 32 to 62, with Epic, Steam, Android games, Android apps, IBM PC, Xbox 360
+  and Switch 2. Installed Android games are listed without a folder.
+- **Hide a game** from its options and bring it back under Hidden games. The file is never touched.
+- **ROM details** show the name, size, kind of file and folder of a game.
+- **Artwork.** Found pictures are shown in their own shape and tried on the top screen before you choose.
+- Loft waits until you let go of the button before it opens an app or game, so Android no longer reports it as
+  not responding.
+
 ## 0.3.0 — Loft Dev
 
 - Pick internal or available SD storage for artwork, then select a ROM root with Android’s folder picker.

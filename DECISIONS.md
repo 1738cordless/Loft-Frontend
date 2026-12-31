@@ -54,9 +54,9 @@ object that receives `PadEvent`s and answers with a `PadResult`. The result pick
 First repeat after 350 ms, then every 90 ms. Only long lists speed up to 45 ms, after 1.2 seconds. A slow frame delays
 the next step instead of causing a burst.
 
-### Cushions, not glass
-Everything Loft draws is one material: a soft cushion with a pale rim, on pearl or near black with a fine weave of
-dots. Colour belongs to small icon plates and to the outline; words always stand on white or black. There is no
+### Blocks, not glass
+Everything Loft draws is one material: a square block with small corners, a thin edge and a visible lower side. Bars grow
+out of the edge of the screen. Each box wears one colour and words stand on paper or on a calm shade. There is no
 real-time blur, because it drops frames on handheld GPUs.
 
 ### Two themes, Shiro and Kuro
@@ -83,8 +83,20 @@ The old page has faded out before the new one fades in. Nothing in Loft fades ov
 Up and down move, Open acts. Left goes back. Only a slider that Open took hold of, and the row of tile sizes, use left and right.
 
 ### Select is about the thing, Start is the menu
-Select opens everything that can be changed about the focused item. Start shows its picture and actions first and Loft's
-own settings after. Both are the same centred page, so there is one thing to learn.
+Select opens everything that can be changed about the focused item. Start holds the general controls. Both are the same
+page of boxes that rises from the lower edge, so there is one thing to learn. A page is never a list.
+
+### An app opens only after the button is up
+An app that takes the focus while a button is still down leaves Android waiting for the release, and it reports Loft as
+not responding. Loft waits until no key is down, for two seconds at most, instead of a fixed pause.
+
+### A platform keeps one colour
+Its colour comes from its place in the catalog, not from its place on the screen, so it is the same in setup, on Home
+and in the library, and does not change when another platform appears.
+
+### Folders that are no platform are passed over in silence
+BIOS, firmware, updates, installers and unknown folders are normal in a ROM folder. Only something the player can act on,
+such as a folder Android refuses to open, is reported.
 
 ### Four tile sizes
 Small, tall, wide and big, for every tile. The extra large size of 0.1.0 becomes big when a saved home is read.

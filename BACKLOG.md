@@ -1,4 +1,4 @@
-# After Loft Dev 0.3.0
+# Before Loft 1.0
 
 This is a testing checklist, not a promise that a particular emulator or artwork match works. The Dev build and the eventual stable release share the same app code. Keep the Dev install and its saved data while testing.
 
@@ -14,11 +14,11 @@ This is a testing checklist, not a promise that a particular emulator or artwork
 
 ### Library and emulator compatibility
 
-- [ ] Add Hide ROM with a searchable restore list **together**. Hiding the last game must not strand the player, erase pins or remove a file.
+- [x] Hide a game and bring it back from Hidden games.
 - [ ] Surface search, filters, recently added, recently played, favourites, collections and play history consistently across Home and Platforms. Make duplicate titles, folders, regions and multi-disc sets easy to distinguish.
-- [ ] Finish multi-root management, manual folder-to-platform mapping, safe rescan recovery and backup/restore for settings, artwork choices and pins. Verify moved-game links across all stores. Measure large-library indexing and memory; evaluate a database migration against the current index.
+- [ ] Finish search across the whole library and multi-root management, manual folder-to-platform mapping, safe rescan recovery and backup/restore for settings, artwork choices and pins. Verify moved-game links across all stores. Measure large-library indexing and memory; evaluate a database migration against the current index.
 - [ ] Check the remaining emulator and core mappings against published launch contracts. Test at least one owned game per combination before marking it verified. Add missing variants, including the requested PS2 options where supported, local overrides and validated catalog updates with rollback.
-- [ ] Let players map Prism’s standalone `Frontend` folder. For now use a `switch` folder and lowercase extensions. Add tested aliases for `3ds`, `gamecube` and `ps1` (currently `n3ds`, `gc` and `psx`). Distinguish an installed RetroArch package from an available core. Recheck all discs and tracks at launch.
+- [ ] Check whether players still need to map Prism’s standalone `Frontend` folder. Distinguish an installed RetroArch package from an available core. Recheck all discs and tracks at launch.
 - [ ] Improve launch diagnostics, especially emulator-specific permissions and emulator-controlled displays. Validate playtime through sleep and interrupted launches. Test rapid external relaunches and companion recovery during a game; the free screen must not take focus.
 
 ### Artwork, Home and presentation
@@ -32,6 +32,7 @@ This is a testing checklist, not a promise that a particular emulator or artwork
 ### Setup and release quality
 
 - [ ] Round out the setup walkthrough, resume and rerun options, explicit read-only imports and optional Android Home integration. Do not enable Home by default.
+- [ ] Smooth the first scroll through a large platform. On the test emulator 45 of 102 frames were late the first time and none the second.
 - [ ] Measure a 1,000-file scan, fast scrolling and a busy widget layout on actual hardware. Target 60 fps on Pocket 5. Check memory, battery, readable contrast, larger type, touch targets, gamepad-only operation and focus after dismissing every sheet.
 - [ ] Expand automated interaction coverage and CI. Recheck upgrade cancellation, offline and invalid updates, data migration, privacy-safe diagnostic export and recovery on a physical device.
 - [ ] Review full-size device screenshots and collect creator approval before merging visual changes. Finish the public guide, compatibility list, screenshots, licensing and credits review. Stable distribution needs a separate sign-off.
