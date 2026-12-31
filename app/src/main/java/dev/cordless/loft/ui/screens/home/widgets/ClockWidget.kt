@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,6 +24,7 @@ import dev.cordless.loft.core.device.DeviceStatus
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.Scene
 import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.screens.home.label
@@ -66,11 +68,14 @@ class ClockWidget(private val status: DeviceStatus, private val openOptions: (Ti
                     TileSize.Wide -> Row(
                         Modifier.fillMaxSize().padding(horizontal = Space.x3), Arrangement.SpaceBetween, Alignment.CenterVertically,
                     ) {
-                        Figures(digits, min(box.width * 0.27f, box.height * 0.5f))
-                        Column(horizontalAlignment = Alignment.End) {
+                        // On the smallest tiles the time alone reads better than a day cut in half.
+                        val hasDay = box.width >= RoomForBoth
+                        if (!hasDay) Spacer(Modifier)
+                        Figures(digits, min(box.width * if (hasDay) 0.27f else 0.32f, box.height * if (hasDay) 0.5f else 0.62f))
+                        if (hasDay) Column(horizontalAlignment = Alignment.End) {
                             LoftText(shortDay(), type.label)
                             BatteryWord()
-                        }
+                        } else Spacer(Modifier)
                     }
                     // The hours stand over the minutes.
                     TileSize.Tall -> Column(Modifier.fillMaxSize().padding(box.padding), Arrangement.SpaceBetween) {
@@ -111,6 +116,10 @@ class ClockWidget(private val status: DeviceStatus, private val openOptions: (Ti
         LoftText(stringResource(R.string.home_percent, status.batteryPercent), Loft.type.label, color = Loft.colors.textSecondary)
     }
 
+    /** The time stands across the whole stage, so nothing may cross behind it. */
+    @Composable
+    override fun Ground(tile: Tile) = Scene(hue, band = false)
+
     @Composable
     override fun Poster(tile: Tile, live: Boolean) = ClockPoster(
         status,
@@ -129,3 +138,4 @@ class ClockWidget(private val status: DeviceStatus, private val openOptions: (Ti
 }
 
 private val RoomForDay = 72.dp
+private val RoomForBoth = 148.dp

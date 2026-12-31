@@ -101,11 +101,12 @@ internal fun StageName(words: String, room: Dp, modifier: Modifier = Modifier, c
         // Sized in dp, so a larger system font cannot push the name off a stage it already fills.
         val sizes = (if (high < Dp.Infinity) NameSizes + LowSizes else NameSizes).filter { it <= largest }
         val width = with(density) { room.roundToPx() }
+        val tallest = if (high < Dp.Infinity) with(density) { high.roundToPx() } else Int.MAX_VALUE
         fun styled(size: Int) = with(density) { base.copy(fontSize = size.dp.toSp(), lineHeight = (size * 1.12f).dp.toSp(), textAlign = align) }
         sizes.firstOrNull { size ->
             val laid = measurer.measure(text, styled(size), constraints = Constraints(maxWidth = width))
             // A word that had to be broken in two does not fit, whatever the number of lines says.
-            laid.lineCount <= lines && laid.lineCount * size * 1.12f <= high.value && (0 until laid.lineCount - 1).all { text[laid.getLineEnd(it) - 1].let { c -> c.isWhitespace() || c == '-' } }
+            laid.lineCount <= lines && laid.size.height <= tallest && (0 until laid.lineCount - 1).all { text[laid.getLineEnd(it) - 1].let { c -> c.isWhitespace() || c == '-' } }
         }.let { styled(it ?: sizes.last()) }
     }
     LoftText(text, style, modifier.widthIn(max = room), color, maxLines = lines, align = align)
