@@ -27,6 +27,9 @@ internal class ScanShow {
         private set
     var slots by mutableStateOf(0)
         private set
+    /** Whether the scan has said how many platforms there are to read. */
+    var knowsSlots by mutableStateOf(false)
+        private set
     var isOver by mutableStateOf(false)
         private set
 
@@ -50,6 +53,7 @@ internal class ScanShow {
         name(seconds, scan.reading)
         arrive(seconds, goal)
         slots = maxOf(slots, scan.slots, scan.arrived.size)
+        knowsSlots = scan.slots > 0
         val isFull = goal.isFinished && bar.shown >= 1f && scan.arrived === settled
         full = if (isFull) full + seconds else 0f
         if (isFull && full >= HOLD && elapsed >= SHORTEST) isOver = true
@@ -89,6 +93,12 @@ internal class ScanShow {
         const val COUNT_CATCHES_UP = 7f
         const val COUNT_LEAST = 12f
     }
+}
+
+/** [found] in the order the platforms were seen to arrive, so nothing changes places when the scan is over. */
+internal fun inOrderOf(arrived: List<FoundSystem>, found: List<FoundSystem>): List<FoundSystem> {
+    val places = arrived.withIndex().associate { (place, system) -> system.id to place }
+    return found.sortedBy { places[it.id] ?: Int.MAX_VALUE }
 }
 
 /**

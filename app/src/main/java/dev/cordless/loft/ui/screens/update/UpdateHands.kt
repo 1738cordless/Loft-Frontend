@@ -58,7 +58,7 @@ internal fun UpdateHands(
         if (others.isNotEmpty()) {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Space.x3)) {
                 others.forEachIndexed { place, item ->
-                    QuietBox(item.icon, item.words(), item.id == focused, tall = !compact, Modifier.weight(1f)) { onTap(place + 1) }
+                    QuietBox(item.icon, item.words(), item.id == focused, tall = !compact && others.size > 1, Modifier.weight(1f)) { onTap(place + 1) }
                 }
             }
         }

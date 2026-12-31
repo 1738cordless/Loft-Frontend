@@ -48,7 +48,10 @@ internal fun SetupStage(screen: SetupScreen, modifier: Modifier) {
         when (sight.page.scene) {
             Scene.Wordmark -> WelcomeStage(plays = screen.isNew) { screen.isNew = false }
             Scene.Arriving -> remember { screen.show }?.let { Arriving(it) }
-            Scene.Library -> StageRoom { SystemGrid(sight.state.found, sight.state.found.size, showGames = true, arrives = false) }
+            Scene.Library -> StageRoom {
+                val found = remember(sight.state.found) { inOrderOf(screen.lastArrived, sight.state.found) }
+                SystemGrid(found, found.size, showGames = true, arrives = false)
+            }
             Scene.FolderNames -> StageRoom {
                 val names = sight.state.folderNames.filter { it.shortName.length <= LONGEST_NAME }.take(MOST_NAMES)
                 SystemGrid(names, names.size, showGames = false, arrives = false)
@@ -69,7 +72,7 @@ private val SetupPage.scene
         else -> Scene.Help
     }
 
-private const val LONGEST_NAME = 9
+private const val LONGEST_NAME = 7
 private const val MOST_NAMES = 18
 
 @Composable
@@ -110,7 +113,7 @@ private val Picture = 148.dp
 
 @Composable
 private fun Arriving(show: ScanShow) = StageRoom {
-    SystemGrid(show.arrived, maxOf(show.slots, show.arrived.size, FIRST_SLOTS), showGames = false, arrives = true)
+    SystemGrid(show.arrived, maxOf(show.slots, show.arrived.size, FIRST_SLOTS), showGames = false, arrives = true, fillsRows = !show.knowsSlots)
 }
 
 private const val FIRST_SLOTS = 5
@@ -118,14 +121,16 @@ private val LargestTile = 128.dp
 
 /** Platforms as squares, as large as the room allows. Places still to come are outlines. */
 @Composable
-private fun SystemGrid(systems: List<FoundSystem>, slots: Int, showGames: Boolean, arrives: Boolean) = BoxWithConstraints(
+private fun SystemGrid(systems: List<FoundSystem>, slots: Int, showGames: Boolean, arrives: Boolean, fillsRows: Boolean = false) = BoxWithConstraints(
     Modifier.fillMaxSize(), Alignment.Center,
 ) {
     val fit = fitTiles(slots, maxWidth.value, maxHeight.value, Space.x3.value, LargestTile.value)
     val side = fit.side.dp
     val line = Loft.colors.gridOutline
     Column(verticalArrangement = Arrangement.spacedBy(Space.x3)) {
-        (0 until slots).chunked(fit.columns).forEach { places ->
+        // While nobody knows how many will come, a row with one lonely outline in it would look broken.
+        val shown = if (fillsRows) (slots + fit.columns - 1) / fit.columns * fit.columns else slots
+        (0 until shown).chunked(fit.columns).forEach { places ->
             Row(horizontalArrangement = Arrangement.spacedBy(Space.x3)) {
                 places.forEach { place ->
                     Box(Modifier.size(side)) {

@@ -1,8 +1,5 @@
 package dev.cordless.loft.ui.screens.setup
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,7 +8,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -60,6 +61,7 @@ private const val WORD_HEIGHT = 195f
 private const val WORD_LEFT = 39f
 private const val WORD_TOP = 24f
 private const val WORD_STROKE = 38f
+private const val LONGEST_FRAME = 34L
 
 /**
  * The first thing anyone sees of Loft. Boxes of the backdrop slide along their rows into place, then the
@@ -69,14 +71,22 @@ private const val WORD_STROKE = 38f
 internal fun WelcomeStage(plays: Boolean, onPlayed: () -> Unit) {
     val reduced = Loft.reduceMotion
     val single = LocalSingleScreen.current
-    val time = remember { Animatable(if (plays) 0f else 1f) }
+    var time by remember { mutableFloatStateOf(if (plays) 0f else 1f) }
     LaunchedEffect(Unit) {
-        if (time.value < 1f) time.animateTo(1f, tween(if (reduced) Motion.BASE else Motion.INTRO, easing = LinearEasing))
+        val lasts = if (reduced) Motion.BASE else Motion.INTRO
+        var before = withFrameMillis { it }
+        while (time < 1f) {
+            // The app is still starting up. A slow frame makes this wait instead of skipping a letter.
+            withFrameMillis { now ->
+                time = (time + (now - before).coerceAtMost(LONGEST_FRAME).toFloat() / lasts).coerceAtMost(1f)
+                before = now
+            }
+        }
         onPlayed()
     }
     // How far a part of the show has come. With Reduce motion everything simply fades in together.
-    fun part(from: Float, to: Float) = if (reduced) 1f else Motion.Decelerate.transform(((time.value - from) / (to - from)).coerceIn(0f, 1f))
-    val fade = Modifier.graphicsLayer { alpha = if (reduced) time.value else 1f }
+    fun part(from: Float, to: Float) = if (reduced) 1f else Motion.Decelerate.transform(((time - from) / (to - from)).coerceIn(0f, 1f))
+    val fade = Modifier.graphicsLayer { alpha = if (reduced) time else 1f }
 
     Box(Modifier.fillMaxSize().then(fade)) {
         if (!single) Crates { place -> part(place * 0.045f, 0.52f + place * 0.045f) }

@@ -53,6 +53,13 @@ class ScanShowTest {
         assertEquals(5, show.arrived.size)
     }
 
+    @Test fun `the finished library keeps the order the platforms arrived in`() {
+        val found = systems(5)
+        val arrived = listOf(found[3], found[0], found[4])
+        assertEquals(listOf(found[3], found[0], found[4], found[1], found[2]), inOrderOf(arrived, found))
+        assertEquals(found, inOrderOf(emptyList(), found))
+    }
+
     @Test fun `the count only goes up`() {
         val show = ScanShow()
         var before = 0f

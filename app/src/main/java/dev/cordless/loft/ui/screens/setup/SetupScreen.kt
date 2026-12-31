@@ -44,6 +44,10 @@ class SetupScreen(private val app: AppContainer) : LoftScreen {
         private set
     private var showing: Job? = null
 
+    /** The platforms in the order the last scan brought them. */
+    internal var lastArrived = emptyList<FoundSystem>()
+        private set
+
     /** The wordmark makes its entrance once. */
     internal var isNew = true
 
@@ -91,10 +95,11 @@ class SetupScreen(private val app: AppContainer) : LoftScreen {
         return when (step) {
             Step.Start -> row(R.string.setup_start, R.string.setup_welcome_line, R.drawable.ic_play) { show(SetupPhase.Storage) }
             Step.ChangeStorage -> row(R.string.setup_storage, R.string.setup_storage_about, R.drawable.ic_drive) { show(SetupPhase.Storage) }
-            Step.Folder -> if (state.phase == SetupPhase.Folder) {
-                row(R.string.setup_folder, R.string.setup_folder_about, R.drawable.ic_folder, port::chooseFolder)
-            } else {
-                row(R.string.setup_folder_other, R.string.setup_folder_other_about, R.drawable.ic_folder, port::chooseFolder)
+            Step.Folder -> when {
+                state.phase == SetupPhase.Folder -> row(R.string.setup_folder, R.string.setup_folder_about, R.drawable.ic_folder, port::chooseFolder)
+                state.total == 0 && state.phase != SetupPhase.Cancelled ->
+                    row(R.string.setup_folder_again, R.string.setup_folder_other_about, R.drawable.ic_folder, port::chooseFolder)
+                else -> row(R.string.setup_folder_other, R.string.setup_folder_other_about, R.drawable.ic_folder, port::chooseFolder)
             }
             Step.Skip -> row(if (state.isFirstRun) R.string.setup_skip else R.string.setup_leave, R.string.setup_skip_about, R.drawable.ic_caret_right, port::finish)
             Step.Cancel -> row(R.string.setup_stop, null, R.drawable.ic_close, port::cancelScan)
@@ -158,10 +163,11 @@ class SetupScreen(private val app: AppContainer) : LoftScreen {
             var last = 0L
             while (!running.isOver) {
                 withFrameNanos { now ->
-                    if (last != 0L) running.step((now - last) / 1e9f, goalOf(port.state.value))
+                    if (last != 0L) running.step(((now - last) / 1e9f).coerceAtMost(LONGEST_STEP), goalOf(port.state.value))
                     last = now
                 }
             }
+            lastArrived = running.arrived
             show = null
             inIssues = false
             resetFocus()
@@ -268,6 +274,8 @@ class SetupScreen(private val app: AppContainer) : LoftScreen {
     override fun Stage(modifier: Modifier) = SetupStage(this, modifier)
 
     private companion object {
+        /** After a hiccup the show goes on from where it was instead of jumping ahead. */
+        const val LONGEST_STEP = 0.1f
         val BeforeScan = setOf(SetupPhase.Folder, SetupPhase.Failed, SetupPhase.Cancelled)
     }
 }

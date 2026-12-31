@@ -30,6 +30,7 @@
     <string name="setup_folder_line">The folder that holds psp, snes and so on.</string>
     <string name="setup_folder_about">Loft reads the games in it and never changes a file.</string>
     <string name="setup_folder_other">Other folder</string>
+    <string name="setup_folder_again">Choose again</string>
     <string name="setup_folder_other_about">Pick a different folder. Your library stays until the new one is read.</string>
 
     <!-- Scanning -->
