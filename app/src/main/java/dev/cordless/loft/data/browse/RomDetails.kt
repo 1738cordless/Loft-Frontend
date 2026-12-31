@@ -10,8 +10,11 @@ import dev.cordless.loft.data.library.titleIdOf
 import dev.cordless.loft.data.scrape.CleanName
 import dev.cordless.loft.data.scrape.cleanName
 
-/** The ending of the file inside a game that is a folder. */
+/** The ending of the file that is one folder further in than the game it stands for. */
 private const val FOLDER_GAME = "sfo"
+
+/** The file at the top of a game that is a folder. */
+private const val FOLDER_PROGRAM = "default.xex"
 
 /** What stands behind an entry. Only a [File] has a size worth showing. */
 enum class EntryKind {
@@ -69,14 +72,14 @@ fun romDetails(index: GameIndex, facts: GameFacts, gameId: String, now: Long, is
     val ending = extensionOf(game.file.name)
     val kind = when {
         isApp || game.isInstalledApp -> EntryKind.App
-        ending == FOLDER_GAME -> EntryKind.Folder
+        ending == FOLDER_GAME || game.file.name.equals(FOLDER_PROGRAM, ignoreCase = true) -> EntryKind.Folder
         ending in shortcutEndings || isShortcut(game.file.name) -> EntryKind.Shortcut
         else -> EntryKind.File
     }
     val inside = generateSequence(index.folders.getOrNull(game.file.folder)) { folder -> folder.parent?.let(index.folders::getOrNull) }
         .map { it.name }.toList().asReversed()
     // The file Loft found is one folder further in than the game.
-    val folders = if (kind == EntryKind.Folder) inside.dropLast(1) else inside
+    val folders = if (ending == FOLDER_GAME) inside.dropLast(1) else inside
     val files = listOf(game.file) + game.parts
     val isSizeKnown = kind == EntryKind.File && !game.partsUnknown && files.all { it.size >= 0 }
     val play = facts.plays.of(gameId)

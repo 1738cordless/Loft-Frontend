@@ -74,6 +74,16 @@ class RomDetailsTest {
         assertNull(details.size)
     }
 
+    @Test
+    fun `a folder with its program at the top is the game itself`() {
+        val program = GameFile("doc/xex", "default.xex", 2, 900, 50)
+        val details = details(LibraryGame("g", "xbox360", "Racing", program))
+        assertEquals(EntryKind.Folder, details.kind)
+        assertEquals(listOf("Games", "psx", "Racing"), details.folders)
+        assertEquals("Racing", details.fileName)
+        assertNull(details.size)
+    }
+
     @Test fun `an app has no file, and a file that names one is still an app`() {
         val app = AppGame("androidgames", AppRef("test.star", "Main", "Star: The Game (2)"))
         val both = withApps(index(), emptyList(), listOf(app))!!

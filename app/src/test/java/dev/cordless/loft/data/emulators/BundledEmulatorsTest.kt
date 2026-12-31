@@ -191,7 +191,7 @@ class BundledEmulatorsTest {
     fun `every ending a system lists can be opened by something`() {
         val closed = systems.flatMap { system ->
             val options = set.optionsFor(system.id)
-            val listed = system.extensions + listOfNotNull("sfo".takeIf { system.folderGame != null }, "".takeIf { system.bareFiles })
+            val listed = system.extensions + listOfNotNull(system.folderGame?.let(::extensionOf), "".takeIf { system.bareFiles })
             listed.filter { ending -> options.none { it.opens(ending) } && !(system.appFiles && ending == "app") }.map { "${system.id} $it" }
         }
         assertEquals(emptyList<String>(), closed)
