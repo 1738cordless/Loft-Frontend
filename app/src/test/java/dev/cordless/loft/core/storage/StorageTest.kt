@@ -46,7 +46,7 @@ class StorageTest {
             listOf(null, "No id", "text/plain", 1L, 1L, 0),
             listOf("5", "Virtual.nes", "x/y", 1L, 1L, 1 shl 9),
             listOf("6", "Unsized.nes", null, null, null, null),
-        ).eachDocument(isCancelled = { false }, seen::add)
+        ).eachDocument(isCancelled = { false }, onEach = seen::add)
         assertEquals(
             listOf(
                 TreeDocument("1", "psx", isFolder = true, size = -1, modified = -1),
@@ -55,6 +55,12 @@ class StorageTest {
             ),
             seen,
         )
+    }
+
+    @Test fun `rows without flags are read as they are`() {
+        val seen = mutableListOf<TreeDocument>()
+        cursor(listOf("2", "Alpha.chd", "application/octet-stream", 42L, 9L)).eachDocument(isCancelled = { false }, hasFlags = false, onEach = seen::add)
+        assertEquals(listOf(TreeDocument("2", "Alpha.chd", isFolder = false, size = 42, modified = 9)), seen)
     }
 
     @Test fun `reading rows stops when cancelled`() {

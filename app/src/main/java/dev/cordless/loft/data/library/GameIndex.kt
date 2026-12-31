@@ -19,10 +19,11 @@ data class GameIndex(
     val folders: List<IndexedFolder>,
     /** In catalog order, and by title within a system. */
     val games: List<LibraryGame>,
-    val unknownFolders: List<UnknownFolder>,
+    /** Always empty now: a folder that is not for a system is nobody's trouble. Older saved files still have some. */
+    val unknownFolders: List<UnknownFolder> = emptyList(),
     /** The first issues. [issueCount] is how many there were. */
-    val issues: List<ScanIssue>,
-    val issueCount: Int,
+    val issues: List<ScanIssue> = emptyList(),
+    val issueCount: Int = 0,
     /** Games whose file has another name or place since the scan before: old id to new id. */
     val moves: Map<String, String> = emptyMap(),
 ) {
@@ -62,7 +63,7 @@ data class LibraryGame(
     /** Stays the same for as long as the file keeps its place. See [gameId]. */
     val id: String,
     val systemId: String,
-    /** The file's name without its ending, exactly as the player wrote it. See [titleOf] for shortcuts. */
+    /** The file's name without its ending, exactly as the player wrote it, or its folder's name. See [titleOf]. */
     val title: String,
     /** What an emulator should open: the playlist, the cue sheet or the game itself. */
     val file: GameFile,
@@ -81,23 +82,34 @@ data class LibraryGame(
 @Serializable
 data class GameFile(val documentId: String, val name: String, val folder: Int, val size: Long, val modified: Long)
 
-/** The highest folder with no system in or under it. [files] counts what is directly inside. */
+/** Only in files saved by older versions. See [GameIndex.unknownFolders]. */
 @Serializable
 data class UnknownFolder(val documentId: String, val name: String, val files: Int)
 
 @Serializable
 enum class IssueKind {
+    /** Android would not open a folder that may have games in it. */
     FolderUnreadable,
+
+    /** No longer told, because the player can do nothing about it. Older saved files still have some. */
     FolderRepeated,
+
+    /** No longer told, for the same reason. */
     FolderTooDeep,
     PlaylistUnreadable,
+
+    /** A cue sheet with text in it that names no file. */
     PlaylistEmpty,
     PlaylistNested,
     PartMissing,
     PartOutsideFolder,
+    ;
+
+    /** True when the player can do something about it. */
+    val isWorthTelling get() = this != FolderRepeated && this != FolderTooDeep
 }
 
-/** Something to tell the player. [name] is the file or folder it is about, for the screen and never for the log. */
+/** Something the player can put right, once per list or folder. [name] is the file or folder it is about, for the screen and never for the log. */
 @Serializable
 data class ScanIssue(val kind: IssueKind, val name: String, val systemId: String? = null)
 

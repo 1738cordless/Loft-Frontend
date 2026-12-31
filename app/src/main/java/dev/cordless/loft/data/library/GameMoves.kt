@@ -34,8 +34,11 @@ internal fun movedGames(before: GameIndex?, after: GameIndex): Map<String, Strin
     pair { _, game -> game.shortcutId()?.let { listOf(game.systemId, it) } }
     gone.removeAll { it.shortcutId() != null }
     new.removeAll { it.shortcutId() != null }
-    pair { _, game -> game.sizes()?.let { listOf(game.systemId, it, game.file.name, game.file.modified) } }
-    pair { _, game -> game.sizes()?.let { listOf(game.systemId, it, game.file.name) } }
+    pair { _, game -> game.sizes()?.let { listOf(game.systemId, it, game.ownName(), game.file.modified) } }
+    pair { _, game -> game.sizes()?.let { listOf(game.systemId, it, game.ownName()) } }
+    // What is left would go by size and date, and these files are nearly all alike in both.
+    gone.removeAll { isShortcut(it.file.name, appFiles = true) || it.isNamedByFolder() }
+    new.removeAll { isShortcut(it.file.name, appFiles = true) || it.isNamedByFolder() }
     pair(isSame = { old, match -> old.sizes()!!.sum() >= RARELY_THE_SAME || shareWord(old.title, match.title) }) { index, game ->
         val folder = index.folders.getOrNull(game.file.folder)?.documentId
         val sizes = game.sizes()
@@ -49,6 +52,12 @@ internal fun movedGames(before: GameIndex?, after: GameIndex): Map<String, Strin
 private const val RARELY_THE_SAME = 64L * 1024 * 1024
 
 private fun LibraryGame.shortcutId(): String? = if (isShortcut(file.name)) titleIdOf(file.name) else null
+
+/** True for a folder that is one game. Its file is called the same in every game, such as PARAM.SFO. */
+private fun LibraryGame.isNamedByFolder(): Boolean = title != titleOf(file.name) && !isLongNumber(file.name) && !isShortcut(file.name)
+
+/** What tells the game's file from others. */
+private fun LibraryGame.ownName(): String = if (isNamedByFolder()) "$title/${file.name}" else file.name
 
 /** Null when a size is not known. */
 private fun LibraryGame.sizes(): List<Long>? = (listOf(file) + parts).map { it.size }.takeIf { sizes -> sizes.all { it > 0 } }

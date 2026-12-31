@@ -8,7 +8,10 @@
       "folders": [
         "nes",
         "famicom",
-        "nintendo"
+        "nesj",
+        "nesu",
+        "nese",
+        "fc"
       ],
       "extensions": [
         "nes",
@@ -33,7 +36,12 @@
       "folders": [
         "snes",
         "sfc",
-        "superfamicom"
+        "superfamicom",
+        "snesj",
+        "snesu",
+        "snese",
+        "snesna",
+        "supernes"
       ],
       "extensions": [
         "sfc",
@@ -56,7 +64,10 @@
       "name": "Nintendo 64",
       "shortName": "N64",
       "folders": [
-        "n64"
+        "n64",
+        "n64j",
+        "n64u",
+        "n64e"
       ],
       "extensions": [
         "z64",
@@ -81,7 +92,8 @@
       "folders": [
         "gc",
         "gamecube",
-        "ngc"
+        "ngc",
+        "nintendogamecube"
       ],
       "extensions": [
         "rvz",
@@ -106,7 +118,10 @@
       "shortName": "GB",
       "folders": [
         "gb",
-        "gameboy"
+        "gameboy",
+        "gbj",
+        "gbu",
+        "gbe"
       ],
       "extensions": [
         "gb",
@@ -129,7 +144,10 @@
       "shortName": "GBA",
       "folders": [
         "gba",
-        "gameboyadvance"
+        "gameboyadvance",
+        "gbaj",
+        "gbau",
+        "gbae"
       ],
       "extensions": [
         "gba",
@@ -151,7 +169,10 @@
       "shortName": "DS",
       "folders": [
         "nds",
-        "ds"
+        "ds",
+        "ndsj",
+        "ndsu",
+        "ndse"
       ],
       "extensions": [
         "nds",
@@ -201,7 +222,9 @@
         "megadrive",
         "genesis",
         "md",
-        "segagenesis"
+        "segagenesis",
+        "megadrivejp",
+        "smd"
       ],
       "extensions": [
         "md",
@@ -218,6 +241,12 @@
         "md-emu",
         "retroarch:genesis_plus_gx",
         "retroarch:picodrive"
+      ],
+      "biosFiles": [
+        "biosmd",
+        "areplay",
+        "ggenie",
+        "sk2chip"
       ]
     },
     {
@@ -253,7 +282,8 @@
       "name": "PlayStation 2",
       "shortName": "PS2",
       "folders": [
-        "ps2"
+        "ps2",
+        "playstation2"
       ],
       "extensions": [
         "chd",
@@ -276,7 +306,8 @@
       "name": "PlayStation 3",
       "shortName": "PS3",
       "folders": [
-        "ps3"
+        "ps3",
+        "playstation3"
       ],
       "extensions": [
         "iso",
@@ -295,7 +326,8 @@
       "name": "PlayStation Portable",
       "shortName": "PSP",
       "folders": [
-        "psp"
+        "psp",
+        "playstationportable"
       ],
       "extensions": [
         "iso",
@@ -319,7 +351,8 @@
       "folders": [
         "psvita",
         "psv",
-        "vita"
+        "vita",
+        "playstationvita"
       ],
       "extensions": [
         "psvita",
@@ -340,7 +373,8 @@
       "shortName": "NSW",
       "folders": [
         "switch",
-        "nsw"
+        "nsw",
+        "nintendoswitch"
       ],
       "extensions": [
         "xci",
@@ -358,7 +392,8 @@
         "eden",
         "eden-duo",
         "prism-native"
-      ]
+      ],
+      "titleIds": true
     },
     {
       "id": "switch2",
@@ -368,7 +403,8 @@
       "folders": [
         "switch2",
         "nsw2",
-        "ns2"
+        "ns2",
+        "nintendoswitch2"
       ],
       "extensions": [
         "nup",
@@ -379,7 +415,8 @@
       "playOn": "top",
       "emulators": [
         "prism-native"
-      ]
+      ],
+      "titleIds": true
     },
     {
       "id": "wii",
@@ -434,7 +471,10 @@
       "shortName": "GBC",
       "folders": [
         "gbc",
-        "gameboycolor"
+        "gameboycolor",
+        "gbcj",
+        "gbcu",
+        "gbce"
       ],
       "extensions": [
         "gbc",
@@ -514,6 +554,11 @@
         "md-emu",
         "retroarch:genesis_plus_gx",
         "retroarch:picodrive"
+      ],
+      "biosFiles": [
+        "biosu",
+        "biose",
+        "biosj"
       ]
     },
     {
@@ -545,7 +590,8 @@
       "folders": [
         "segacd",
         "megacd",
-        "scd"
+        "scd",
+        "megacdjp"
       ],
       "extensions": [
         "chd",
@@ -567,7 +613,9 @@
       "shortName": "32X",
       "folders": [
         "sega32x",
-        "32x"
+        "32x",
+        "sega32xjp",
+        "sega32xna"
       ],
       "extensions": [
         "32x",
@@ -589,7 +637,9 @@
       "name": "Saturn",
       "shortName": "SAT",
       "folders": [
-        "saturn"
+        "saturn",
+        "saturnjp",
+        "segasaturn"
       ],
       "extensions": [
         "chd",
@@ -613,7 +663,8 @@
       "shortName": "DC",
       "folders": [
         "dreamcast",
-        "dc"
+        "dc",
+        "segadreamcast"
       ],
       "extensions": [
         "chd",
@@ -637,7 +688,9 @@
       "shortName": "360",
       "folders": [
         "xbox360",
-        "x360"
+        "x360",
+        "xboxlivearcade",
+        "xbla"
       ],
       "extensions": [
         "iso",
@@ -649,7 +702,8 @@
       "emulators": [
         "ax360e",
         "xendroid"
-      ]
+      ],
+      "folderGame": "default.xex"
     },
     {
       "id": "pcengine",
@@ -661,7 +715,8 @@
         "pce",
         "turbografx16",
         "pcenginecd",
-        "tgcd"
+        "tgcd",
+        "tg-cd"
       ],
       "extensions": [
         "pce",
@@ -677,6 +732,9 @@
       "emulators": [
         "pce-emu",
         "retroarch:mednafen_pce_fast"
+      ],
+      "biosFiles": [
+        "gexpress"
       ]
     },
     {
@@ -804,6 +862,11 @@
       "playOn": "top",
       "emulators": [
         "retroarch:prosystem"
+      ],
+      "biosFiles": [
+        "7800bios",
+        "7800bios(u)",
+        "7800bios(e)"
       ]
     },
     {
@@ -998,7 +1061,10 @@
         "cps",
         "cps1",
         "cps2",
-        "cps3"
+        "cps3",
+        "mame2003",
+        "mame2003plus",
+        "finalburnneo"
       ],
       "extensions": [
         "zip",
@@ -1010,6 +1076,88 @@
         "retroarch:fbneo",
         "retroarch:mamearcade",
         "retroarch:mame2003_plus"
+      ],
+      "biosFiles": [
+        "3dobios",
+        "acpsx",
+        "aleck64",
+        "algbios",
+        "arbios",
+        "atarisy1",
+        "atluspsx",
+        "awbios",
+        "bubsys",
+        "cchip",
+        "cdibios",
+        "chihiro",
+        "coh1000c",
+        "coh1000t",
+        "coh1000w",
+        "coh1001l",
+        "coh1002e",
+        "coh1002m",
+        "coh1002v",
+        "coh3002c",
+        "coh3002t",
+        "cpzn1",
+        "cpzn2",
+        "crysbios",
+        "decocass",
+        "f355bios",
+        "f355dlx",
+        "galgbios",
+        "gp110",
+        "gq863",
+        "hikaru",
+        "hng64",
+        "hod2bios",
+        "isgsm",
+        "iteagle",
+        "konamigv",
+        "konamigx",
+        "konendev",
+        "kviper",
+        "lindbios",
+        "macsbios",
+        "maxaflex",
+        "megaplay",
+        "megatech",
+        "midssio",
+        "namcoc69",
+        "namcoc70",
+        "namcoc75",
+        "naomi",
+        "naomi2",
+        "naomigd",
+        "neocdz",
+        "neogeo",
+        "nmk004",
+        "nss",
+        "pgm",
+        "playch10",
+        "psarc95",
+        "pyson",
+        "qsound",
+        "qsoundhle",
+        "sammymdl",
+        "segasp",
+        "sfcbox",
+        "shtzone",
+        "skns",
+        "stvbios",
+        "su2000",
+        "sys107x",
+        "sys246",
+        "sys256",
+        "sys573",
+        "taitofx1",
+        "taitogn",
+        "taitotz",
+        "tps",
+        "triforce",
+        "v4bios",
+        "vspsx",
+        "ym2608"
       ]
     },
     {
@@ -1029,6 +1177,10 @@
       "emulators": [
         "retroarch:fbneo",
         "retroarch:geolith"
+      ],
+      "biosFiles": [
+        "neogeo",
+        "neocdz"
       ]
     },
     {
@@ -1037,7 +1189,9 @@
       "name": "Neo Geo CD",
       "shortName": "NGCD",
       "folders": [
-        "neogeocd"
+        "neogeocd",
+        "neogeocdjp",
+        "ngcd"
       ],
       "extensions": [
         "chd",
@@ -1165,6 +1319,10 @@
       "emulators": [
         "retroarch:a5200",
         "retroarch:atari800"
+      ],
+      "biosFiles": [
+        "5200",
+        "a5200"
       ]
     },
     {
@@ -1208,6 +1366,10 @@
       "emulators": [
         "retroarch:gearcoleco",
         "retroarch:bluemsx"
+      ],
+      "biosFiles": [
+        "colecovision",
+        "coleco"
       ]
     },
     {
@@ -1229,6 +1391,12 @@
       "playOn": "top",
       "emulators": [
         "retroarch:freeintv"
+      ],
+      "biosFiles": [
+        "exec",
+        "grom",
+        "ecs",
+        "ivoice"
       ]
     },
     {
@@ -1257,7 +1425,8 @@
       "folders": [
         "msx",
         "msx1",
-        "msx2"
+        "msx2",
+        "msxturbor"
       ],
       "extensions": [
         "rom",
@@ -1274,6 +1443,18 @@
       "emulators": [
         "retroarch:bluemsx",
         "retroarch:fmsx"
+      ],
+      "biosFiles": [
+        "msx",
+        "msx2",
+        "msx2ext",
+        "msx2p",
+        "msx2pext",
+        "msxdos2",
+        "disk",
+        "fmpac",
+        "fmpac16",
+        "kanji"
       ]
     },
     {

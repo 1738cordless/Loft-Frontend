@@ -17,12 +17,19 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 
 private val Columns = arrayOf(
     Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE,
-    Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED, Document.COLUMN_FLAGS,
+    Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED,
 )
+private val ColumnsWithFlags = Columns + Document.COLUMN_FLAGS
+
+/** Android's own provider for internal storage and cards. It only has real files. */
+private const val DEVICE_STORAGE = "com.android.externalstorage.documents"
 
 /** A folder from Android's own folder picker. Call it from a background thread. */
 class SafFolderTree(private val resolver: ContentResolver, private val tree: Uri) : FolderTree {
     override val authority: String = tree.authority.orEmpty()
+
+    // To fill in the flags, Android checks every single file. They are only needed for files that live in a cloud.
+    private val hasFlags = authority != DEVICE_STORAGE
 
     override suspend fun root(): TreeDocument {
         var root: TreeDocument? = null
@@ -36,9 +43,9 @@ class SafFolderTree(private val resolver: ContentResolver, private val tree: Uri
 
     private suspend fun rows(address: Uri, onEach: (TreeDocument) -> Unit) = blocking { signal ->
         // A provider answers with nothing at all when the folder is gone, such as a card that was taken out.
-        val cursor = resolver.query(address, Columns, null, null, null, signal) ?: throw FileNotFoundException()
+        val cursor = resolver.query(address, if (hasFlags) ColumnsWithFlags else Columns, null, null, null, signal) ?: throw FileNotFoundException()
         cursor.use {
-            it.eachDocument(signal::isCanceled, onEach)
+            it.eachDocument(signal::isCanceled, hasFlags, onEach)
             // Half a list would make the missing half look deleted.
             if (it.extras?.getBoolean(DocumentsContract.EXTRA_LOADING) == true) throw IOException()
         }
@@ -67,13 +74,13 @@ class SafFolderTree(private val resolver: ContentResolver, private val tree: Uri
     }
 }
 
-/** Reads the rows of [Columns]. Rows without an id or a name, and ones that are not real files, are left out. */
-internal fun Cursor.eachDocument(isCancelled: () -> Boolean, onEach: (TreeDocument) -> Unit) {
+/** Reads the rows of [Columns], and the flags if they were asked for. Rows without an id or a name, and ones that are not real files, are left out. */
+internal fun Cursor.eachDocument(isCancelled: () -> Boolean, hasFlags: Boolean = true, onEach: (TreeDocument) -> Unit) {
     fun number(column: Int) = if (isNull(column)) -1L else getLong(column)
     while (moveToNext()) {
         if (isCancelled()) throw CancellationException("Reading a folder was cancelled")
         if (isNull(0) || isNull(1)) continue
-        val flags = if (isNull(5)) 0 else getInt(5)
+        val flags = if (!hasFlags || isNull(5)) 0 else getInt(5)
         if (flags and Document.FLAG_VIRTUAL_DOCUMENT != 0) continue
         val kind = if (isNull(2)) null else getString(2)
         onEach(TreeDocument(getString(0), getString(1), kind == Document.MIME_TYPE_DIR, number(3), number(4)))

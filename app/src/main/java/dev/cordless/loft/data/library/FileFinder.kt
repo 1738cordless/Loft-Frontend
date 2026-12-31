@@ -4,17 +4,30 @@ import dev.cordless.loft.core.storage.TreeDocument
 import java.text.Normalizer
 
 /** How names are compared: case does not matter, and neither does the way an accent was typed. */
-internal fun fold(name: String): String = Normalizer.normalize(name, Normalizer.Form.NFC).lowercase()
+internal fun fold(name: String): String =
+    (if (name.all { it.code < 128 }) name else Normalizer.normalize(name, Normalizer.Form.NFC)).lowercase()
 
 internal fun endingOf(name: String): String = name.substringAfterLast('.', "").lowercase()
 
-/** One folder of a system while it is being scanned. [place] is where it is in the folder list. */
-internal class ScannedFolder(val place: Int, val name: String, val parent: ScannedFolder?) {
-    val files = mutableListOf<TreeDocument>()
+/** A file that was kept, with what is known from its name alone. */
+internal class ScannedFile(val document: TreeDocument, val ending: String, val isGame: Boolean, val isBare: Boolean = false)
+
+/** One folder of a system while it is being scanned. The system's own folder has no [parent]. */
+internal class ScannedFolder(val document: TreeDocument, val parent: ScannedFolder?) {
+    val name get() = document.name
+
+    /** Where it is in the list of its system's folders. */
+    var place = 0
+
+    /** True when it could not be opened. */
+    var isRefused = false
+    val files = mutableListOf<ScannedFile>()
     val folders = mutableListOf<ScannedFolder>()
 }
 
-internal class FoundFile(val document: TreeDocument, val folder: ScannedFolder)
+internal class FoundFile(val file: ScannedFile, val folder: ScannedFolder) {
+    val document get() = file.document
+}
 
 internal sealed interface Lookup {
     data class Found(val file: FoundFile) : Lookup
@@ -29,7 +42,7 @@ internal sealed interface Lookup {
  * never builds an address out of the text, so no text can lead it out of the chosen folder.
  */
 internal class FileFinder {
-    private val byName = mutableMapOf<ScannedFolder, Map<String, List<TreeDocument>>>()
+    private val byName = mutableMapOf<ScannedFolder, Map<String, List<ScannedFile>>>()
 
     fun find(text: String, from: ScannedFolder): Lookup {
         fileIn(from, text)?.let { return Lookup.Found(it) }
@@ -43,9 +56,9 @@ internal class FileFinder {
     }
 
     private fun fileIn(folder: ScannedFolder, name: String): FoundFile? {
-        val alike = byName.getOrPut(folder) { folder.files.groupBy { fold(it.name) } }[fold(name)] ?: return null
+        val alike = byName.getOrPut(folder) { folder.files.groupBy { fold(it.document.name) } }[fold(name)] ?: return null
         // Some storage tells "a" from "A". The exact name wins, and otherwise always the same one.
-        val file = alike.firstOrNull { it.name == name } ?: alike.minBy { it.id }
+        val file = alike.firstOrNull { it.document.name == name } ?: alike.minBy { it.document.id }
         return FoundFile(file, folder)
     }
 

@@ -6,22 +6,8 @@ import dev.cordless.loft.core.storage.StorageProblem
 import dev.cordless.loft.core.storage.TreeDocument
 import dev.cordless.loft.data.catalog.NaturalOrder
 import dev.cordless.loft.data.catalog.SystemDef
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-
-/** How far a scan has come. The totals are not known until it ends, so there is no percentage to show. */
-data class ScanProgress(
-    val folders: Int = 0,
-    val files: Int = 0,
-    val games: Int = 0,
-    val systemId: String? = null,
-    /** Systems that are read, and how many folders of systems were found. The total is 0 until that is known. */
-    val systemsDone: Int = 0,
-    val systemsTotal: Int = 0,
-) {
-    /** 0 to 1, or null while it is still finding out how much there is. */
-    val share: Float? get() = if (systemsTotal > 0) systemsDone.toFloat() / systemsTotal else null
-}
+import dev.cordless.loft.data.catalog.SystemFolders
+import java.util.concurrent.atomic.AtomicInteger
 
 /** What keeps a strange folder from filling the memory or never ending. */
 data class ScanLimits(
@@ -32,13 +18,26 @@ data class ScanLimits(
     val systemDepth: Int = 3,
     val playlistBytes: Int = 256 * 1024,
     val issues: Int = 200,
+    /** Folders and lists that are read at the same time. Nearly all of a scan is waiting for Android to answer. */
+    val atOnce: Int = 5,
+    val progressMillis: Long = 80,
 )
 
-/** Reads a chosen folder once, from top to bottom, and never changes anything in it. */
-class LibraryScanner(private val systems: List<SystemDef>, private val limits: ScanLimits = ScanLimits()) {
+/**
+ * Reads a chosen folder once and never changes anything in it. Folders come in as fast as Android gives them,
+ * but the index is put together afterwards in the order of the folders, so the same card always gives the same index.
+ */
+class LibraryScanner(
+    private val systems: List<SystemDef>,
+    private val limits: ScanLimits = ScanLimits(),
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
+) {
+    private val systemFolders = SystemFolders(systems)
+
     /**
      * Throws [StorageException] when the chosen folder itself can't be read. Trouble further down is
-     * listed as an issue, and the games in there are taken over from [previous].
+     * listed as an issue, and the games in there are taken over from [previous]. Call it from a dispatcher
+     * with several threads, because reading a folder keeps one busy.
      */
     suspend fun scan(
         tree: FolderTree,
@@ -48,165 +47,256 @@ class LibraryScanner(private val systems: List<SystemDef>, private val limits: S
         onProgress: (ScanProgress) -> Unit = {},
     ): GameIndex = Scan(tree, treeUri, previous?.takeIf { it.treeUri == treeUri }, at, onProgress).run()
 
+    /** A folder on the way to the systems. [found] is set when it is a system's folder itself. */
+    private class Explored(val document: TreeDocument, val parent: Explored?) {
+        val depth: Int = if (parent == null) 0 else parent.depth + 1
+        val inside = mutableListOf<Explored>()
+        var found: FoundSystem? = null
+        var isRefused = false
+    }
+
+    /** One system folder while it is read. */
+    private class FoundSystem(val rules: SystemRules, val home: Explored, val rank: Int) {
+        val top = ScannedFolder(home.document, null)
+        val work = WorkCount()
+        val texts = HashMap<String, ListText>()
+        val folderGames = mutableListOf<FolderGame>()
+        val issues = mutableListOf<ScanIssue>()
+
+        /** From the top down, once all of them are read. */
+        val folders = mutableListOf<ScannedFolder>()
+        var grouped = GroupedGames(emptyList(), emptySet())
+
+        fun report(kind: IssueKind, name: String) { issues += ScanIssue(kind, name, rules.system.id) }
+
+        fun isAbove(folder: ScannedFolder, id: String) = generateSequence(folder) { it.parent }.any { it.document.id == id } ||
+            generateSequence(home) { it.parent }.any { it.document.id == id }
+    }
+
     private inner class Scan(
         private val tree: FolderTree,
         private val treeUri: String,
         private val previous: GameIndex?,
         private val at: Long,
-        private val onProgress: (ScanProgress) -> Unit,
+        onProgress: (ScanProgress) -> Unit,
     ) {
-        private val byFolder = systems.flatMap { system -> system.folders.map { fold(it) to system } }.toMap()
+        private val pool = ScanPool(limits.atOnce)
+        private val meter = ScanMeter(limits.progressMillis, clock, onProgress)
+        private val documents = AtomicInteger()
+        private val found = mutableListOf<FoundSystem>()
+        private var exploring = 0
+
         private val folders = mutableListOf<IndexedFolder>()
-        private val visited = mutableSetOf<String>()
         private val unreadable = mutableSetOf<String>()
         private val emptyLists = mutableSetOf<String>()
         private val games = mutableListOf<LibraryGame>()
-        private val unknown = mutableListOf<UnknownFolder>()
         private val issues = mutableListOf<ScanIssue>()
-        private var issueCount = 0
-        private var documents = 0
-        private var progress = ScanProgress()
 
         suspend fun run(): GameIndex {
-            val root = tree.root()
-            explore(root, parent = null, depth = 0)
+            val root = Explored(tree.root(), null)
+            explore(root)
+            pool.finish()
             // A card can be taken out halfway. Then everything after it only looked unreadable or empty.
             tree.root()
+            layOut(root, parent = null)
             val order = systems.withIndex().associate { (place, system) -> system.id to place }
             val listed = withKept(games.distinctBy { it.id })
                 .sortedWith(compareBy<LibraryGame> { order[it.systemId] }.thenBy(NaturalOrder) { it.title }.thenBy { it.id })
-            show { copy(games = listed.size, systemId = null) }
+            meter.end(listed.size)
             return GameIndex(
-                GameIndex.SCHEMA_VERSION, treeUri, root.name, at, isFullScan = unreadable.isEmpty(), folders = emptyList(),
-                listed, unknown, issues, issueCount,
+                GameIndex.SCHEMA_VERSION, treeUri, root.document.name, at, isFullScan = unreadable.isEmpty(), folders = emptyList(),
+                games = listed, issues = issues.take(limits.issues), issueCount = issues.size,
             ).withFoldersFrom(folders)
         }
 
-        /** Looks for system folders. True when there is one here or below. */
-        private suspend fun explore(folder: TreeDocument, parent: Int?, depth: Int): Boolean {
-            val system = byFolder[fold(folder.name)]
-            if (system != null) {
-                readSystem(system, folder, parent)
-                return true
-            }
-            if (!isNew(folder, null)) return true
-            val place = add(folder, parent)
-            val inside = mutableListOf<TreeDocument>()
-            var files = 0
-            val isRead = open(folder, null) { if (it.isFolder) inside += it else files++ }
-            if (!isRead) return true
-            var hasSystem = depth == 0
-            inside.forEach { child ->
-                if (depth < limits.systemDepth) {
-                    if (explore(child, place, depth + 1)) hasSystem = true
-                }
-            }
-            if (hasSystem) return true
-            // Only the highest folder is worth telling, so it takes the place of the ones below it.
-            val below = descendants(place)
-            unknown.removeAll { it.documentId in below }
-            unknown += UnknownFolder(folder.id, folder.name, files)
-            return false
-        }
+        // Reading. These run several at a time and only touch the counter.
 
-        private fun descendants(place: Int): Set<String> {
-            val places = mutableSetOf(place)
-            // A folder is always added after the one above it.
-            for (i in place + 1..folders.lastIndex) if (folders[i].parent in places) places += i
-            return places.mapTo(mutableSetOf()) { folders[it].documentId }
-        }
-
-        private suspend fun readSystem(system: SystemDef, top: TreeDocument, parent: Int?) {
-            if (!isNew(top, system)) return
-            show { copy(systemId = system.id) }
-            val usesLists = system.extensions.any { it == "cue" || it == "m3u" }
-            val found = mutableListOf<ScannedFolder>()
-            val waiting = ArrayDeque(listOf(Waiting(top, null, 0)))
-            while (waiting.isNotEmpty()) {
-                val next = waiting.removeLast()
-                val folder = ScannedFolder(add(next.document, next.parent?.place ?: parent), next.document.name, next.parent)
-                next.parent?.folders?.add(folder)
-                val inside = mutableListOf<TreeDocument>()
-                val isRead = open(next.document, system) { document ->
-                    when {
-                        document.isFolder -> inside += document
-                        // Tracks have other endings than games, so they are only kept where a list may name them.
-                        usesLists || endingOf(document.name) in system.extensions -> folder.files += document
-                    }
-                }
-                if (!isRead) continue
-                found += folder
-                inside.forEach { child ->
-                    when {
-                        next.depth + 1 > limits.depth -> report(IssueKind.FolderTooDeep, child.name, system)
-                        isNew(child, system) -> waiting += Waiting(child, folder, next.depth + 1)
-                    }
-                }
-            }
-            val grouper = GameGrouper(
-                system, tree.authority,
-                read = { document ->
-                    currentCoroutineContext().ensureActive()
-                    try {
-                        tree.read(document.id, limits.playlistBytes)
-                    } catch (e: StorageException) {
-                        if (e.problem != StorageProblem.TooLarge) tree.root()
-                        throw e
-                    }
-                },
-                report = { kind, name -> report(kind, name, system) },
-            )
-            val grouped = grouper.group(found)
-            games += grouped.games
-            emptyLists += grouped.emptyLists
-            show { copy(games = games + grouped.games.size) }
-        }
-
-        /** False when the folder can't be opened. Throws when that is because the chosen folder is gone. */
-        private suspend fun open(folder: TreeDocument, system: SystemDef?, onEach: (TreeDocument) -> Unit): Boolean {
-            currentCoroutineContext().ensureActive()
-            var files = 0
+        /** What is in a folder, or null when it can't be opened. Throws when that is because the chosen folder is gone. */
+        private suspend fun open(folder: TreeDocument): List<TreeDocument>? {
             // Handed over only when the list is whole, because half a folder must not count as read.
-            val listed = mutableListOf<TreeDocument>()
+            val listed = ArrayList<TreeDocument>()
             try {
                 tree.list(folder.id) { document ->
-                    if (document.name.startsWith(".")) return@list
-                    if (!document.isFolder) files++
-                    if (++documents > limits.documents) throw StorageException(StorageProblem.TooLarge)
-                    listed += document
+                    if (documents.incrementAndGet() > limits.documents) throw StorageException(StorageProblem.TooLarge)
+                    if (!document.name.startsWith(".")) listed += document
                 }
             } catch (e: StorageException) {
                 if (e.problem == StorageProblem.TooLarge) throw e
                 tree.root()
-                unreadable += folder.id
-                report(IssueKind.FolderUnreadable, folder.name, system)
-                return false
+                return null
             }
-            listed.forEach(onEach)
-            show { copy(folders = folders + 1, files = this.files + files) }
+            return listed
+        }
+
+        private suspend fun textOf(list: TreeDocument, kind: ListKind): ListText = try {
+            kind.read(tree.read(list.id, limits.playlistBytes))
+        } catch (e: StorageException) {
+            if (e.problem != StorageProblem.TooLarge) tree.root()
+            ListText(null)
+        }
+
+        // Finding the systems. From here on everything runs alone.
+
+        private fun explore(folder: Explored) {
+            exploring++
+            pool.add(rank = 0) {
+                val inside = open(folder.document);
+                {
+                    if (inside == null) folder.isRefused = true else look(folder, inside)
+                    count(inside)
+                    if (--exploring == 0) meter.begin(found.filter { it.work.known > 0 || it.top.files.isNotEmpty() }.map { it.work })
+                }
+            }
+        }
+
+        private fun look(folder: Explored, documents: List<TreeDocument>) {
+            val inside = documents.filter { it.isFolder && !it.name.startsWith("_") }.map { it to systemFolders.systemFor(it.name) }
+            val system = systemFolders.systemFor(folder.document.name)
+            if (system != null) {
+                val rules = SystemRules(system)
+                // "PlayStation" may be the console, or hold ps2, psp and more.
+                val others = inside.mapNotNullTo(mutableSetOf()) { (_, other) -> other?.id?.takeIf { it != system.id } }
+                val isGathering = others.size > 1 && documents.none { !it.isFolder && rules.keep(it)?.isGame == true }
+                if (!isGathering) return begin(FoundSystem(rules, folder, rank = found.size + 1), documents)
+            }
+            if (folder.depth >= limits.systemDepth) return
+            val hasSystems = inside.any { (_, other) -> other != null }
+            inside.forEach { (child, other) ->
+                val isWorthALook = other != null || isGathering(child.name) || !hasSystems && !isClosed(child.name)
+                val isAbove = generateSequence(folder) { it.parent }.any { it.document.id == child.id }
+                if (isWorthALook && !isAbove) Explored(child, folder).let { folder.inside += it; explore(it) }
+            }
+        }
+
+        // Reading a system.
+
+        private fun begin(system: FoundSystem, documents: List<TreeDocument>) {
+            system.home.found = system
+            found += system
+            take(system, system.top, documents, depth = 0)
+            finishIfDone(system)
+        }
+
+        private fun visit(system: FoundSystem, folder: ScannedFolder, next: (List<TreeDocument>) -> Unit) {
+            system.work.known++
+            pool.add(system.rank) {
+                val inside = open(folder.document);
+                {
+                    system.work.done++
+                    if (inside == null) folder.isRefused = true else next(inside)
+                    count(inside, system.rules.system.id)
+                    finishIfDone(system)
+                }
+            }
+        }
+
+        private fun take(system: FoundSystem, folder: ScannedFolder, documents: List<TreeDocument>, depth: Int) {
+            val isGame = system.rules.marker.isNotEmpty() && folder.parent != null &&
+                follow(system, folder, folder, documents, step = 0) { takeAll(system, folder, documents, depth) }
+            if (!isGame) takeAll(system, folder, documents, depth)
+        }
+
+        private fun takeAll(system: FoundSystem, folder: ScannedFolder, documents: List<TreeDocument>, depth: Int) {
+            documents.forEach { document ->
+                if (!document.isFolder) {
+                    val file = system.rules.keep(document) ?: return@forEach
+                    folder.files += file
+                    if (file.isGame) ListKind.of(file.ending)?.let { readList(system, document, it) }
+                } else if (depth < limits.depth && system.rules.isLookedInto(document.name) && !system.isAbove(folder, document.id)) {
+                    val child = ScannedFolder(document, folder)
+                    folder.folders += child
+                    visit(system, child) { inside -> take(system, child, inside, depth + 1) }
+                }
+            }
+        }
+
+        /**
+         * Looks for the file that makes [game] one game, one folder at a time. False when it is not on the way.
+         * [otherwise] is called when that only shows further down.
+         */
+        private fun follow(
+            system: FoundSystem, game: ScannedFolder, folder: ScannedFolder, documents: List<TreeDocument>, step: Int, otherwise: () -> Unit,
+        ): Boolean {
+            val marker = system.rules.marker
+            val isLast = step == marker.lastIndex
+            val next = documents.firstOrNull { it.isFolder != isLast && fold(it.name) == marker[step] } ?: return false
+            if (isLast) {
+                system.folderGames += FolderGame(game, FoundFile(ScannedFile(next, endingOf(next.name), isGame = true), folder))
+                return true
+            }
+            val child = ScannedFolder(next, folder)
+            folder.folders += child
+            visit(system, child) { inside ->
+                if (!follow(system, game, child, inside, step + 1, otherwise)) {
+                    game.folders.clear()
+                    otherwise()
+                }
+            }
             return true
         }
 
-        private fun isNew(folder: TreeDocument, system: SystemDef?): Boolean {
-            if (visited.add(folder.id)) return true
-            report(IssueKind.FolderRepeated, folder.name, system)
-            return false
+        private fun readList(system: FoundSystem, list: TreeDocument, kind: ListKind) {
+            system.work.known++
+            pool.add(system.rank) {
+                val text = textOf(list, kind);
+                {
+                    system.work.done++
+                    system.texts[list.id] = text
+                    meter.update()
+                    finishIfDone(system)
+                }
+            }
         }
 
-        private fun add(folder: TreeDocument, parent: Int?): Int {
-            folders += IndexedFolder(folder.id, folder.name, parent)
-            return folders.lastIndex
+        private fun finishIfDone(system: FoundSystem) {
+            if (system.work.done < system.work.known || system.work.isFinished) return
+            system.work.isFinished = true
+            fun add(folder: ScannedFolder) {
+                folder.place = system.folders.size
+                system.folders += folder
+                if (folder.isRefused) system.report(IssueKind.FolderUnreadable, folder.name)
+                folder.folders.forEach(::add)
+            }
+            add(system.top)
+            system.grouped = GameGrouper(system.rules.system, tree.authority, system.texts, system::report).group(system.folders, system.folderGames)
+            meter.update { copy(games = games + system.grouped.games.size) }
         }
 
-        private fun report(kind: IssueKind, name: String, system: SystemDef?) {
-            issueCount++
-            if (issues.size < limits.issues) issues += ScanIssue(kind, name, system?.id)
+        private fun count(inside: List<TreeDocument>?, systemId: String? = null) = meter.update {
+            if (inside == null) this
+            else copy(folders = folders + 1, files = files + inside.count { !it.isFolder }, systemId = systemId ?: this.systemId)
         }
 
-        private fun show(change: ScanProgress.() -> ScanProgress) {
-            progress = progress.change()
-            onProgress(progress)
+        // Putting the index together.
+
+        /** Gives every folder its place, in the order the folders were listed and not the order they were read. */
+        private fun layOut(folder: Explored, parent: Int?) {
+            val name = folder.document.name
+            val system = folder.found
+            if (system == null) {
+                folders += IndexedFolder(folder.document.id, name, parent)
+                val place = folders.lastIndex
+                if (folder.isRefused) {
+                    unreadable += folder.document.id
+                    val systemId = systemFolders.systemFor(name)?.id
+                    if (parent == null || systemId != null || isGathering(name) || hadGames(folder.document.id)) {
+                        issues += ScanIssue(IssueKind.FolderUnreadable, name, systemId)
+                    }
+                }
+                return folder.inside.forEach { layOut(it, place) }
+            }
+            val first = folders.size
+            system.folders.forEach {
+                folders += IndexedFolder(it.document.id, it.name, it.parent?.let { above -> first + above.place } ?: parent)
+                if (it.isRefused) unreadable += it.document.id
+            }
+            fun GameFile.moved() = copy(folder = first + this.folder)
+            system.grouped.games.mapTo(games) { game -> game.copy(file = game.file.moved(), parts = game.parts.map { it.moved() }) }
+            emptyLists += system.grouped.emptyLists
+            issues += system.issues
         }
+
+        private fun hadGames(folderId: String) = previous?.folders?.any { it.documentId == folderId } == true
 
         /** Adds the games of [previous] that this scan had no way to see. */
         private fun withKept(found: List<LibraryGame>): List<LibraryGame> {
@@ -248,8 +338,6 @@ class LibraryScanner(private val systems: List<SystemDef>, private val limits: S
             }
         }
     }
-
-    private class Waiting(val document: TreeDocument, val parent: ScannedFolder?, val depth: Int)
 }
 
 /** Keeps only the folders the games are in, and the ones above those. */

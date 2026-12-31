@@ -66,6 +66,19 @@ class GameMovesTest {
         assertEquals(emptyMap<String, String>(), moves(before, listOf(shortcut("b", "Star [0100AB00CD00E001].nutshell"))))
     }
 
+    @Test fun `folders that are one game go by their name, because the file in them is always called the same`() {
+        fun folderGame(id: String, title: String, modified: Long = 50) =
+            LibraryGame(id, "ps3", title, file("doc-$id", "PARAM.SFO", 1, size = 1200, modified = modified))
+        assertEquals(mapOf("a" to "b"), moves(listOf(folderGame("a", "Star")), listOf(folderGame("b", "Star", modified = 99))))
+        assertEquals("another game must not get its play time", emptyMap<String, String>(), moves(listOf(folderGame("a", "Star")), listOf(folderGame("b", "Star Racer"))))
+    }
+
+    @Test fun `store shortcuts of the same size and date are not the same game`() {
+        fun shortcut(id: String, name: String, folder: Int = 0) = game(id, name, folder, size = 3, system = "steam")
+        assertEquals(emptyMap<String, String>(), moves(listOf(shortcut("a", "Star Racer.steam")), listOf(shortcut("b", "Star Racer 2.steam"))))
+        assertEquals(mapOf("a" to "b"), moves(listOf(shortcut("a", "Star Racer.steam")), listOf(shortcut("b", "Star Racer.steam", folder = 1))))
+    }
+
     @Test fun `an index knows where a pinned game went`() {
         val after = index(game("b", "Star.chd")).copy(moves = mapOf("a" to "b"))
         assertEquals(listOf("b", "b", "x"), listOf("a", "b", "x").map(after::currentId))

@@ -4,6 +4,40 @@ import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.Charset
 
+/** Text files that name the files a game is made of. */
+internal enum class ListKind(val ending: String) {
+    Cue("cue"),
+    Gdi("gdi"),
+    M3u("m3u"),
+    ;
+
+    /** Everything a list of this kind names. Null when it is not text, and for a GDI also when it is not a GDI. */
+    fun read(content: ByteArray): ListText = when (this) {
+        Cue -> cueFiles(content)
+        Gdi -> gdiFiles(content)
+        M3u -> m3uEntries(content)
+    }.let { entries -> ListText(entries, isBlank = if (entries == null) this == Gdi else this == M3u || content.isEmpty()) }
+
+    companion object {
+        fun of(ending: String): ListKind? = when (ending) {
+            Cue.ending -> Cue
+            Gdi.ending -> Gdi
+            M3u.ending -> M3u
+            else -> null
+        }
+    }
+}
+
+/** What a list says. [entries] is null when there are none to be had. [isBlank] is true when that is nothing to worry about. */
+internal class ListText(val entries: List<String>?, val isBlank: Boolean = false)
+
+private val GdiTrack = Regex("""^\s*\d+\s+\d+\s+\d+\s+\d+\s+(?:"([^"]+)"|(\S.*?))\s+-?\d+\s*$""")
+
+/** The tracks of a Dreamcast disc, in order. */
+internal fun gdiFiles(content: ByteArray): List<String>? = textOf(content)?.lineSequence()
+    ?.mapNotNull { line -> GdiTrack.matchEntire(line)?.let { it.groupValues[1].ifEmpty { it.groupValues[2] } } }
+    ?.distinct()?.toList()?.ifEmpty { null }
+
 private val CueFile = Regex(
     """^\s*FILE\s+(?:"([^"]+)".*|(.+?)(?:\s+(?:BINARY|MOTOROLA|AIFF|WAVE|MP3|FLAC|OGG))?)\s*$""", RegexOption.IGNORE_CASE,
 )

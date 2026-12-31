@@ -11,7 +11,6 @@ enum class PlayOn {
     @SerialName("emulator") Emulator,
 }
 
-/** One entry of systems.json. Folder names follow the common layout, so existing game folders work unchanged. */
 /** The icon a system wears until its own art is downloaded. */
 @Serializable
 enum class SystemMark {
@@ -20,6 +19,7 @@ enum class SystemMark {
     @SerialName("handheld") Handheld,
 }
 
+/** One entry of systems.json. Folder names follow the common layout, so existing game folders work unchanged. */
 @Serializable
 data class SystemDef(
     val id: String,
@@ -42,6 +42,10 @@ data class SystemDef(
     val appInstallers: List<String> = emptyList(),
     /** Android apps that belong here without any file in a folder. */
     val installedApps: InstalledKind? = null,
+    /** File names carry a 16-digit title id in brackets. One that does not end in 000 is an update or extra content. */
+    val titleIds: Boolean = false,
+    /** Files of the console itself that would pass for games, without their ending and as [folderKey] writes them. */
+    val biosFiles: List<String> = emptyList(),
 )
 
 @Serializable

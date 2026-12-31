@@ -1,72 +1,78 @@
 package dev.cordless.loft.data.library
 
-import dev.cordless.loft.core.storage.StorageException
-import dev.cordless.loft.core.storage.TreeDocument
 import dev.cordless.loft.data.catalog.SystemDef
-
-private const val CUE = "cue"
-private const val M3U = "m3u"
 
 /** The games of one system folder. [emptyLists] are the lists with none of their files, by document id. */
 internal class GroupedGames(val games: List<LibraryGame>, val emptyLists: Set<String>)
 
-/** Turns the files of one system into games: discs and tracks go with the list that names them. */
+/** A whole folder that is one game, and the file in it that says so. */
+internal class FolderGame(val folder: ScannedFolder, val file: FoundFile)
+
+/**
+ * Turns the files of one system into games: discs and tracks go with the list that names them. [texts] is
+ * what the lists say, by document id. Everything is read by now, so this never waits.
+ */
 internal class GameGrouper(
     private val system: SystemDef,
     private val authority: String,
-    private val read: suspend (TreeDocument) -> ByteArray,
+    private val texts: Map<String, ListText>,
     private val report: (IssueKind, String) -> Unit,
 ) {
     private class Contents(val files: List<FoundFile>, val missing: Int, val isKnown: Boolean = true)
 
     private val finder = FileFinder()
 
-    suspend fun group(folders: List<ScannedFolder>): GroupedGames {
-        val playable = folders.flatMap { folder -> folder.files.filter { endingOf(it.name) in system.extensions }.map { FoundFile(it, folder) } }
-            .distinctBy { it.document.id }
-        val cues = playable.filter { endingOf(it.document.name) == CUE }.associate { it.document.id to contentsOf(it, ::cueFiles, CUE) }
-        val playlists = playable.filter { endingOf(it.document.name) == M3U }.associate { it.document.id to contentsOf(it, ::m3uEntries, M3U) }
-        val lists = cues + playlists.mapValues { (_, playlist) -> withTracks(playlist, cues) }
+    fun group(folders: List<ScannedFolder>, folderGames: List<FolderGame>): GroupedGames {
+        val playable = folders.flatMap { folder -> folder.files.filter { it.isGame }.map { FoundFile(it, folder) } }.distinctBy { it.document.id }
+        fun listsOf(kind: ListKind) = buildMap {
+            playable.forEach { if (it.file.ending == kind.ending) contentsOf(it, kind)?.let { contents -> put(it.document.id, contents) } }
+        }
+        val sheets = listsOf(ListKind.Cue) + listsOf(ListKind.Gdi)
+        val lists = sheets + listsOf(ListKind.M3u).mapValues { (_, playlist) -> withTracks(playlist, sheets) }
 
         val empty = lists.filterValues { it.isKnown && it.files.isEmpty() }.keys
-        val inside = lists.values.flatMap { list -> list.files.map { it.document.id } }.toSet()
-        val games = playable.filter { it.document.id !in inside && it.document.id !in empty }.map { gameOf(it, lists[it.document.id]) }
+        val inside = lists.values.flatMapTo(HashSet()) { list -> list.files.map { it.document.id } }
+        val games = playable.filter { it.document.id !in inside && it.document.id !in empty }.mapTo(mutableListOf()) { file ->
+            gameOf(file, titleFor(file), lists[file.document.id])
+        }
+        folderGames.mapTo(games) { gameOf(it.file, folderTitle(it.folder.name)) }
+        if (system.bareFiles) packageGames(folders).mapTo(games) { gameOf(it.file, it.title) }
         return GroupedGames(games, empty)
     }
 
-    /** A list may not hold a list of its own kind, so nothing can go round in circles. */
-    private suspend fun contentsOf(list: FoundFile, parse: (ByteArray) -> List<String>?, kind: String): Contents {
+    /** Null when the file turns out to be no list, so it is a game like any other. A list may not hold a list of its own kind. */
+    private fun contentsOf(list: FoundFile, kind: ListKind): Contents? {
         val name = list.document.name
-        val entries = try {
-            parse(read(list.document))
-        } catch (_: StorageException) {
-            null
-        }
-        if (entries == null) {
+        val text = texts[list.document.id] ?: ListText(null)
+        if (text.entries == null) {
+            if (text.isBlank) return null
             report(IssueKind.PlaylistUnreadable, name)
             return Contents(emptyList(), missing = 0, isKnown = false)
         }
-        if (entries.isEmpty()) report(IssueKind.PlaylistEmpty, name)
+        if (text.entries.isEmpty() && !text.isBlank) report(IssueKind.PlaylistEmpty, name)
         val files = mutableListOf<FoundFile>()
+        // One game with ten missing tracks is one thing to put right.
+        val issues = LinkedHashSet<IssueKind>()
         var missing = 0
-        entries.forEach { entry ->
+        text.entries.forEach { entry ->
             val found = finder.find(entry, list.folder)
-            val issue = when {
+            issues += when {
                 found is Lookup.Outside -> IssueKind.PartOutsideFolder
                 found !is Lookup.Found -> IssueKind.PartMissing
-                endingOf(found.file.document.name).let { it == M3U || it == kind } -> IssueKind.PlaylistNested
-                else -> { files += found.file; null }
+                found.file.file.ending.let { it == ListKind.M3u.ending || it == kind.ending } -> IssueKind.PlaylistNested
+                else -> {
+                    files += found.file
+                    return@forEach
+                }
             }
-            if (issue != null) {
-                missing++
-                report(issue, name)
-            }
+            missing++
         }
+        issues.firstOrNull()?.let { report(it, name) }
         return Contents(files.distinctBy { it.document.id }, missing)
     }
 
-    private fun withTracks(playlist: Contents, cues: Map<String, Contents>): Contents {
-        val discs = playlist.files.map { it to cues[it.document.id] }
+    private fun withTracks(playlist: Contents, sheets: Map<String, Contents>): Contents {
+        val discs = playlist.files.map { it to sheets[it.document.id] }
         return Contents(
             discs.flatMap { (disc, tracks) -> listOf(disc) + tracks?.files.orEmpty() }.distinctBy { it.document.id },
             playlist.missing + discs.sumOf { (_, tracks) -> tracks?.missing ?: 0 },
@@ -74,10 +80,18 @@ internal class GameGrouper(
         )
     }
 
-    private fun gameOf(file: FoundFile, list: Contents?) = LibraryGame(
+    private fun titleFor(file: FoundFile): String = when {
+        isSharedName(file.document.name) && file.folder.parent != null -> folderTitle(file.folder.name)
+        else -> titleOf(file.document.name, system.appFiles)
+    }
+
+    /** Some folders carry an ending as if they were a file: "Game.ps3". */
+    private fun folderTitle(name: String): String = if (endingOf(name) in system.extensions) name.substringBeforeLast('.').ifEmpty { name } else name
+
+    private fun gameOf(file: FoundFile, title: String, list: Contents? = null) = LibraryGame(
         id = gameId(authority, file.document.id, system.id),
         systemId = system.id,
-        title = titleOf(file.document.name),
+        title = title,
         file = file.saved(),
         parts = list?.files.orEmpty().map { it.saved() },
         missingParts = list?.missing ?: 0,

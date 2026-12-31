@@ -50,10 +50,12 @@ class LibraryScannerTest {
         assertTrue(nested.unknownFolders.isEmpty())
     }
 
-    @Test fun `folders that match nothing are listed once, by their highest folder`() = runTest {
-        val index = scan(FakeTree().files("psx/Alpha.chd", "Holiday/one.jpg", "Holiday/two.jpg", "Holiday/more/three.jpg", ".trash/x.nes"))
-        assertEquals(listOf("Holiday"), index.unknownFolders.map { it.name })
-        assertEquals(2, index.unknownFolders.single().files)
+    @Test fun `folders that match nothing are not looked into and not told`() = runTest {
+        val tree = FakeTree().files("psx/Alpha.chd", "Holiday/one.jpg", "Holiday/more/three.jpg", "Holiday/nes/Hidden.nes", ".trash/x.nes")
+        val index = scan(tree)
+        assertTrue(index.unknownFolders.isEmpty())
+        assertEquals(0, index.issueCount)
+        assertEquals(listOf("root", "psx"), tree.listed)
     }
 
     @Test fun `international names survive untouched and are in a natural order`() = runTest {
@@ -159,12 +161,13 @@ class LibraryScannerTest {
         assertEquals(listOf(IssueKind.PartMissing), index.kinds())
     }
 
-    @Test fun `a playlist with nothing behind it is reported, not shown as a game`() = runTest {
+    @Test fun `a list with nothing behind it is reported, not shown as a game, and an empty one is passed over`() = runTest {
         val tree = FakeTree().files("psx/Real.chd").text("psx/Gone.m3u", "a.chd\nb.chd").text("psx/Blank.m3u", "# nothing\n").text("psx/Gone.cue", "FILE x.bin BINARY")
+            .text("psx/Odd.cue", "TITLE \"No files\"").text("psx/Nothing.cue", "")
         val index = scan(tree)
         assertEquals(listOf("Real"), index.titles("psx"))
-        assertTrue(IssueKind.PlaylistEmpty in index.kinds())
-        assertTrue(IssueKind.PartMissing in index.kinds())
+        assertEquals(setOf(ScanIssue(IssueKind.PartMissing, "Gone.cue", "psx"), ScanIssue(IssueKind.PartMissing, "Gone.m3u", "psx"), ScanIssue(IssueKind.PlaylistEmpty, "Odd.cue", "psx")), index.issues.toSet())
+        assertEquals("one thing to put right, however many discs are gone", 3, index.issueCount)
     }
 
     @Test fun `playlists inside playlists are refused, so they cannot go round in circles`() = runTest {
@@ -246,7 +249,7 @@ class LibraryScannerTest {
         val tree = FakeTree().files("nes/in/Alpha.nes").link("nes", inside = "nes/in")
         val index = scan(tree)
         assertEquals(1, index.games.size)
-        assertEquals(listOf(IssueKind.FolderRepeated), index.kinds())
+        assertTrue(index.issues.isEmpty())
         assertEquals(tree.listed.distinct(), tree.listed)
     }
 
@@ -254,7 +257,7 @@ class LibraryScannerTest {
         val tree = FakeTree().files("nes/" + "loop/".repeat(30) + "Alpha.nes", "nes/Beta.nes")
         val index = scan(tree)
         assertEquals(listOf("Beta"), index.titles("nes"))
-        assertEquals(listOf(IssueKind.FolderTooDeep), index.kinds())
+        assertTrue(index.issues.isEmpty())
     }
 
     @Test fun `a folder with far too much in it fails instead of filling the memory`() = runTest {
@@ -284,7 +287,7 @@ class LibraryScannerTest {
     }
 
     @Test fun `folders above a game can be followed to the top`() = runTest {
-        val index = scan(FakeTree().files("other/a.txt", "roms/psx/in/Alpha.chd", "nes/empty/x.txt"))
+        val index = scan(FakeTree().files("notes/a.txt", "roms/psx/in/Alpha.chd", "nes/empty/x.txt"))
         val names = generateSequence(index.games.single().file.folder as Int?) { index.folders[it].parent }.map { index.folders[it].name }
         assertEquals(listOf("in", "psx", "roms", "Games"), names.toList())
         assertEquals(4, index.folders.size)
@@ -310,7 +313,9 @@ class LibraryScannerTest {
         val index = scan(FakeTree().files("nes/Alpha.nes", "nes/a/Beta.nes", "psx/Gamma.chd"), onProgress = seen::add)
         assertEquals(index.games.size, seen.last().games)
         assertEquals(3, seen.last().files)
-        assertTrue(seen.zipWithNext().all { (a, b) -> b.folders >= a.folders && b.files >= a.files && b.games >= a.games })
+        assertTrue(seen.zipWithNext().all { (a, b) -> b.folders >= a.folders && b.files >= a.files && b.games >= a.games && (b.share ?: 0f) >= (a.share ?: 0f) })
+        assertEquals(1f, seen.last().share)
+        assertEquals(2 to 2, seen.last().systemsDone to seen.last().systemsTotal)
     }
 
     // Launching later

@@ -325,4 +325,22 @@ class GameLibraryTest {
         val private = listOf("content:", "Alpha", "Beta", "Games", "nes/", "psx", TREE)
         assertTrue(lines.toString(), lines.none { line -> private.any { it in line } })
     }
+
+    @Test fun `an index of an older version opens, without what nobody can put right`() = runTest {
+        chosen()
+        val file = dir.resolve(FileLibraryStore.INDEX)
+        val saved = file.readText()
+        assertTrue("\"unknownFolders\":[]" in saved && "\"issues\":[]" in saved)
+        file.writeText(
+            saved.replace("\"unknownFolders\":[]", "\"unknownFolders\":[{\"documentId\":\"x\",\"name\":\"Holiday\",\"files\":2}]").replace(
+                "\"issues\":[],\"issueCount\":0",
+                "\"issues\":[{\"kind\":\"FolderTooDeep\",\"name\":\"a\"},{\"kind\":\"PartMissing\",\"name\":\"b\"}],\"issueCount\":2",
+            ),
+        )
+        val library = library()
+        assertEquals(listOf("Alpha", "Beta"), library.titles)
+        assertEquals(listOf(ScanIssue(IssueKind.PartMissing, "b")), library.now.index?.issues)
+        assertEquals(1, library.now.index?.issueCount)
+        assertEquals(emptyList<UnknownFolder>(), library.now.index?.unknownFolders)
+    }
 }

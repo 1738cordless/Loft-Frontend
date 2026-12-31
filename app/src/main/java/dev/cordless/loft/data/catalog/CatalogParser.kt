@@ -18,6 +18,10 @@ object CatalogParser {
     private val saneAspects = 0.4f..2f
     private val idShape = Regex("[a-z0-9][a-z0-9-]*")
     private val extensionShape = Regex("[a-z0-9]+")
+    private val packageShape = Regex("""[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+""")
+
+    /** A scan opens one folder for each step, for every game. */
+    private const val MOST_STEPS = 3
 
     // Newer files may carry fields this version does not know. Wrong values are still refused.
     private val json = Json { ignoreUnknownKeys = true }
@@ -38,7 +42,8 @@ object CatalogParser {
         }
         if (catalog.systems.isEmpty()) add("The file lists no systems.")
         repeated(catalog.systems.map { it.id }).forEach { add("The id \"$it\" is used more than once.") }
-        repeated(catalog.systems.flatMap { it.folders.distinct() }).forEach {
+        // An id is a folder name too, and names are compared without spaces and dashes.
+        repeated(catalog.systems.flatMap { system -> (system.folders + system.id).map(::folderKey).distinct() }).forEach {
             add("The folder \"$it\" belongs to more than one system.")
         }
         catalog.systems.forEach { addAll(problemsIn(it)) }
@@ -51,6 +56,16 @@ object CatalogParser {
         if (system.shortName.isBlank()) add("$who has no short name.")
         if (system.folders.isEmpty() || system.folders.any(String::isBlank)) add("$who needs at least one folder name.")
         if (system.folders.any { '/' in it || '\\' in it || it == ".." }) add("$who has a folder that is a path, not a name.")
+        system.folderGame?.split('/')?.let { steps ->
+            if (steps.size > MOST_STEPS || steps.any { it.isBlank() || it == "." || it == ".." || '\\' in it || ':' in it }) {
+                add("$who has the folder game \"${system.folderGame}\", which should be a file inside the game's folder.")
+            }
+        }
+        if (system.appFiles && "app" !in system.extensions) add("$who opens .app files but does not list that extension.")
+        system.appInstallers.filterNot(packageShape::matches).forEach { add("$who has the store \"$it\", which is not a package name.") }
+        system.biosFiles.filter { it.isEmpty() || it != folderKey(it) }.forEach {
+            add("$who has the system file \"$it\", which should be in small letters without spaces, dashes or dots.")
+        }
         if (system.extensions.isEmpty()) add("$who needs at least one file extension.")
         system.extensions.filterNot(extensionShape::matches).forEach {
             add("$who has the extension \"$it\", which should be small letters and digits without a dot.")
