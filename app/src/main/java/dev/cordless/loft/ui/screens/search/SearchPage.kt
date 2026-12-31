@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -43,6 +45,7 @@ import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.focusTarget
 import dev.cordless.loft.ui.components.lifted
 import dev.cordless.loft.ui.components.onTap
+import dev.cordless.loft.ui.components.puffyPanel
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.home.widgets.GameBlock
 import dev.cordless.loft.ui.screens.home.widgets.SquareArt
@@ -161,10 +164,24 @@ private fun Results(model: SearchModel, modifier: Modifier, finish: (PadResult) 
 }
 
 @Composable
-private fun Result(game: Game, focused: Boolean, side: Dp, onTap: () -> Unit) = Box(
-    Modifier.size(side).focusTarget(focused, Radius.md, scale = 1f).lifted(Radius.md).clip(RoundedCornerShape(Radius.md)).onTap { onTap() },
-) {
-    GameBlock(game.id, game.title, LocalContext.current.loft.library.lookOf(game.systemId), SquareArt, side, Radius.md, Modifier.fillMaxSize())
+private fun Result(game: Game, focused: Boolean, side: Dp, onTap: () -> Unit) {
+    val look = LocalContext.current.loft.library.lookOf(game.systemId)
+    val frame = Modifier.focusTarget(focused, Radius.md, scale = 1f).onTap { onTap() }
+    if (side >= Size.feature) {
+        Box(frame.size(side).lifted(Radius.md).clip(RoundedCornerShape(Radius.md))) {
+            GameBlock(game.id, game.title, look, SquareArt, side, Radius.md, Modifier.fillMaxSize())
+        }
+        return
+    }
+    // Too low for a name on the picture, so it stands beside it.
+    Row(
+        frame.size(side * LOW_SHAPE, side).puffyPanel(Radius.md).padding(Space.x1), Arrangement.spacedBy(Space.x2), Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(side - Space.x2).clip(RoundedCornerShape(Radius.sm))) {
+            GameBlock(game.id, game.title, look, SquareArt, side - Space.x2, Radius.sm, Modifier.fillMaxSize())
+        }
+        LoftText(game.title, Loft.type.label, Modifier.weight(1f).padding(end = Space.x1), maxLines = 2)
+    }
 }
 
 private suspend fun LazyListState.show(index: Int, reduced: Boolean) {
@@ -181,4 +198,5 @@ private suspend fun LazyListState.show(index: Int, reduced: Boolean) {
 internal fun LibraryGame.toGame() = Game(id, systemId, title)
 
 private const val MOST = 40
+private const val LOW_SHAPE = 2.6f
 private val LargestResult = Size.feature * 1.6f

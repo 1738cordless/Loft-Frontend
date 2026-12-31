@@ -58,6 +58,26 @@ class GameLibraryTest {
         assertTrue("starting up reads no folders", one.listed.isEmpty())
     }
 
+    @Test fun `after an update that knows more systems it scans again by itself, once`() = runTest {
+        catalog = Systems.filter { it.id != "psx" }
+        assertEquals(listOf("Alpha"), chosen().titles)
+        catalog = Systems
+        assertEquals(listOf("Alpha", "Beta"), library().titles)
+        one.listed.clear()
+        library()
+        assertTrue("the second start reads no folders", one.listed.isEmpty())
+    }
+
+    @Test fun `without access an update leaves the saved games alone`() = runTest {
+        catalog = Systems.filter { it.id != "psx" }
+        chosen()
+        catalog = Systems
+        grants.held.clear()
+        val again = library()
+        assertEquals(listOf("Alpha"), again.titles)
+        assertEquals(ScanEnd.Failed(LibraryProblem.AccessLost), again.now.last)
+    }
+
     @Test fun `without lasting read access nothing changes`() = runTest {
         val library = chosen()
         mapOf(

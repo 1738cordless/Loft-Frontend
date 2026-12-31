@@ -135,12 +135,12 @@ internal fun shortMark(title: String): String {
     return title.trimStart().take(1).uppercase()
 }
 
-/** A small tab in the corner of a favourite. */
+/** A small tab in the lower corner of a favourite, because the title of a cover without art has the top. */
 @Composable
 internal fun BoxScope.FavouriteBadge() {
     val colors = Loft.colors
     Box(
-        Modifier.align(Alignment.TopEnd).size(Size.iconMd).clip(RoundedCornerShape(bottomStart = Radius.sm)).background(colors.accentLamp),
+        Modifier.align(Alignment.BottomEnd).size(Size.iconMd).clip(RoundedCornerShape(topStart = Radius.sm)).background(colors.accentLamp),
         Alignment.Center,
     ) {
         LoftIcon(R.drawable.ic_star, size = Size.iconXs, tint = colors.bgRaised, description = stringResource(R.string.systems_favourite))

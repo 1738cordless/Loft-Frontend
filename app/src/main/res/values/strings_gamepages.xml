@@ -56,7 +56,7 @@
     <string name="gp_back">Back</string>
     <string name="gp_pair">%1$s · %2$s</string>
     <plurals name="gp_games">
-        <item quantity="one">%1$d game</item>
-        <item quantity="other">%1$d games</item>
+        <item quantity="one">%1$,d game</item>
+        <item quantity="other">%1$,d games</item>
     </plurals>
 </resources>

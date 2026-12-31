@@ -18,6 +18,7 @@
     <string name="menu_storage">Art storage</string>
     <string name="menu_storage_about">Where Loft keeps the pictures it saves.</string>
     <string name="menu_folder">Game folder</string>
+    <string name="menu_scan_about">Look for games you added or took away.</string>
     <string name="menu_folder_about">Choose the folder that holds your platform folders.</string>
     <string name="menu_platform">Platform</string>
     <string name="menu_platform_about">Its art, emulator, colour and the look of its covers.</string>
@@ -51,7 +52,7 @@
     <string name="menu_replace">Replace it</string>
     <string name="menu_stop_ask">Stop getting art?</string>
     <plurals name="menu_platforms">
-        <item quantity="one">%1$d platform</item>
-        <item quantity="other">%1$d platforms</item>
+        <item quantity="one">%1$,d platform</item>
+        <item quantity="other">%1$,d platforms</item>
     </plurals>
 </resources>

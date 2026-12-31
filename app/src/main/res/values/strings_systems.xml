@@ -5,8 +5,8 @@
     <string name="systems_failed_fix">Install Loft again to put it right.</string>
 
     <plurals name="systems_games">
-        <item quantity="one">%1$d game</item>
-        <item quantity="other">%1$d games</item>
+        <item quantity="one">%1$,d game</item>
+        <item quantity="other">%1$,d games</item>
     </plurals>
     <string name="systems_fact_ask">Asks which screen</string>
     <string name="systems_fact_top">Played on the top screen</string>

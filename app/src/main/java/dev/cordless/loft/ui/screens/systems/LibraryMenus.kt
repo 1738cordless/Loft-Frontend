@@ -50,6 +50,16 @@ internal class LibraryMenus(
         if (state.loading != Loading.Ready) return@buildList
         val id = if (state.collectionScope == CollectionScope.Platforms) null else state.system?.system?.id
         add(RowItem.Header("tab library", text(R.string.menu_tab_library), R.drawable.ic_folder, isTab = true))
+        if (app.library.folders.state.value.folder != null) {
+            add(RowItem.Action(
+                "scan", text(R.string.setup_again), text(R.string.menu_scan_about), R.drawable.ic_reset, hue = BoxHues.Play, span = BoxSpan.Wide,
+            ) {
+                leaving {
+                    app.library.setup.open(false)
+                    app.library.setup.rescan()
+                }
+            })
+        }
         add(RowItem.Action(
             "folder", text(R.string.menu_folder), text(R.string.menu_folder_about), R.drawable.ic_folder, hue = BoxHues.Files,
         ) { leaving { app.library.setup.open(false) } })
@@ -215,7 +225,7 @@ internal class LibraryMenus(
             if (system.emulators.isNotEmpty()) add(RowItem.Action(
                 "emulator", text(R.string.gp_launch), text(R.string.control_system_emulator), R.drawable.ic_controller, value = pages.pickedName(system, null), hue = BoxHues.Play,
             ) { deeper { back -> pages.launchWith(system, null, back) } })
-            if (!isGroup(id)) add(
+            if (!isGroup(id) && app.roles.isDual) add(
                 RowItem.Choice(
                     "screen", text(R.string.systems_play_on), text(R.string.systems_play_on_about), R.drawable.ic_monitor,
                     options = listOf(text(R.string.systems_play_default)) + PlatformScreen.entries.map { text(it.label) },

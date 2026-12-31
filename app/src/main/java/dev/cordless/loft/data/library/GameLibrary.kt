@@ -97,6 +97,7 @@ class GameLibrary(
     init {
         scope.launch {
             load()
+            if (isOutdated()) start()
             for (command in commands) carryOut(command)
         }
     }
@@ -152,6 +153,17 @@ class GameLibrary(
         if (problem == null && folder != null && !grants.isHeld(folder.treeUri)) problem = LibraryProblem.AccessLost
         problem?.let { log("saved library: $it") }
         current.value = GameLibraryState(isLoaded = true, folder, pending, index, last = problem?.let(ScanEnd::Failed))
+    }
+
+    /** True after an update that taught Loft new systems: the games are there, but no scan ever looked for them. */
+    private suspend fun isOutdated(): Boolean {
+        val now = current.value
+        val index = now.index ?: return false
+        if (now.last != null || now.pending != null) return false
+        val known = try { systems() } catch (_: IOException) { return false }
+        if (known.isEmpty() || index.lookedFor == GameIndex.lookingFor(known)) return false
+        log("other systems than in the last scan, so it scans again")
+        return true
     }
 
     /** True when there is something new to scan. */

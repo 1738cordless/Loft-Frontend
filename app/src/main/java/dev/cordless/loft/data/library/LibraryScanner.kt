@@ -106,6 +106,7 @@ class LibraryScanner(
             return GameIndex(
                 GameIndex.SCHEMA_VERSION, treeUri, root.document.name, at, isFullScan = unreadable.isEmpty(), folders = emptyList(),
                 games = listed, issues = issues.take(limits.issues), issueCount = issues.size,
+                lookedFor = GameIndex.lookingFor(systems),
             ).withFoldersFrom(folders)
         }
 

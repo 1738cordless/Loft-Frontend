@@ -26,6 +26,8 @@ data class GameIndex(
     val issueCount: Int = 0,
     /** Games whose file has another name or place since the scan before: old id to new id. */
     val moves: Map<String, String> = emptyMap(),
+    /** What Loft was looking for in this scan, from [lookingFor]. Files saved before this was kept have 0. */
+    val lookedFor: Int = 0,
 ) {
     private val bySystem by lazy { games.groupBy { it.systemId } }
     private val byId by lazy { games.associateBy { it.id } }
@@ -51,6 +53,12 @@ data class GameIndex(
 
     companion object {
         const val SCHEMA_VERSION = 1
+
+        /** Raise this when the scanner itself starts to find files it used to pass over. */
+        private const val SCAN_RULES = 1
+
+        /** Another number as soon as Loft knows other systems, folders or file types. It is the same after every start. */
+        fun lookingFor(systems: List<SystemDef>): Int = (systems.map { listOf(it.id) + it.folders + it.extensions } to SCAN_RULES).hashCode()
     }
 }
 

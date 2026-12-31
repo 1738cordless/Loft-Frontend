@@ -173,8 +173,10 @@ internal fun GameFace(title: String, shortName: String, hue: Color, @DrawableRes
         val room = DpSize(size.width - inset * 2, size.height - inset * 2 - foot - Space.x1)
         Column(Modifier.fillMaxSize().padding(inset), Arrangement.SpaceBetween) {
             val small = minOf(size.width, size.height)
-            val styles = remember(type, small >= RoomyFace, small >= LargeFace) {
-                listOfNotNull(
+            // On a narrow cover every title has the same size: next to each other, several sizes look like a mistake.
+            val isNarrow = small < NarrowFace * scale
+            val styles = remember(type, isNarrow, small >= RoomyFace, small >= LargeFace) {
+                if (isNarrow) listOf(type.label) else listOfNotNull(
                     type.display.takeIf { small >= LargeFace }, type.title.takeIf { small >= RoomyFace },
                     type.headline, type.body, type.label,
                 )
@@ -190,3 +192,4 @@ internal fun GameFace(title: String, shortName: String, hue: Color, @DrawableRes
 }
 
 private val WordedBox = 72.dp
+private val NarrowFace = 100.dp

@@ -31,7 +31,7 @@
     <string name="key_delete">Delete</string>
     <string name="key_done">Done</string>
     <plurals name="search_found">
-        <item quantity="one">%1$d game</item>
-        <item quantity="other">%1$d games</item>
+        <item quantity="one">%1$,d game</item>
+        <item quantity="other">%1$,d games</item>
     </plurals>
 </resources>
