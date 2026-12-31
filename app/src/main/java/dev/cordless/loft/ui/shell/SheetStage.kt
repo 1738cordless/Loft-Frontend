@@ -3,6 +3,7 @@ package dev.cordless.loft.ui.shell
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,9 +12,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.LoftText
@@ -72,15 +75,24 @@ private fun Subject(face: SheetFace, row: RowItem?) {
 /** The name of the focused box and a short line of help, on a bar that grows out of the lower corner. */
 @Composable
 internal fun BoxScope.StageCaption(row: RowItem) {
+    BoxWithConstraints(Modifier.matchParentSize(), Alignment.BottomStart) {
+        // On a narrow screen the help wraps earlier, so it never runs under the button hints.
+        val room = maxWidth - LocalHintsWidth.current - Size.marginStage - Space.x6 - Space.x2
+        CaptionBar(row, room.coerceIn(CaptionLeast, CaptionWidth))
+    }
+}
+
+@Composable
+private fun CaptionBar(row: RowItem, width: Dp) {
     Box(
-        Modifier.align(Alignment.BottomStart).edgeBar(ScreenEdge.BottomStart).heightIn(min = Size.hintRow)
+        Modifier.edgeBar(ScreenEdge.BottomStart).heightIn(min = Size.hintRow)
             .padding(start = Size.marginStage, end = Space.x6, top = Space.x2, bottom = Space.x2),
         Alignment.CenterStart,
     ) {
         TakeTurns(row, contentKey = { it.id }) { said ->
-            Column(Modifier.widthIn(max = CaptionWidth), Arrangement.Center) {
+            Column(Modifier.widthIn(max = width), Arrangement.Center) {
                 LoftText(said.label.get(), Loft.type.body)
-                said.about?.let { LoftText(it.get(), Loft.type.label, color = Loft.colors.textSecondary, maxLines = 2) }
+                said.about?.let { LoftText(it.get(), Loft.type.label, color = Loft.colors.textSecondary, maxLines = CAPTION_LINES) }
             }
         }
     }
@@ -89,4 +101,9 @@ internal fun BoxScope.StageCaption(row: RowItem) {
 /** What the bar takes from the lower end of the stage. */
 internal val CaptionRoom = 80.dp
 private val CaptionWidth = 336.dp
+private val CaptionLeast = 160.dp
+private const val CAPTION_LINES = 4
+
+/** What the button hints take from the lower corner of the stage. */
+internal val LocalHintsWidth = compositionLocalOf { 0.dp }
 private val SubjectMark = 144.dp
