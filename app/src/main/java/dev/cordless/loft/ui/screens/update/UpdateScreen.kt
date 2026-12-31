@@ -2,7 +2,6 @@ package dev.cordless.loft.ui.screens.update
 
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -17,16 +16,16 @@ import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.update.Updater
+import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.Hint
 import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.RowItem
-import dev.cordless.loft.ui.components.RowList
 import dev.cordless.loft.ui.components.RowListState
 import dev.cordless.loft.ui.components.text
+import dev.cordless.loft.ui.screens.setup.BoxWalk
 import dev.cordless.loft.ui.shell.LocalHandsActive
+import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.shell.LoftScreen
-import dev.cordless.loft.ui.theme.Size
-import dev.cordless.loft.ui.theme.Space
 import kotlinx.coroutines.launch
 
 class UpdateScreen(private val app: AppContainer) : LoftScreen {
@@ -43,6 +42,7 @@ class UpdateScreen(private val app: AppContainer) : LoftScreen {
     // The saved setting is a flow; rows need state that both screens can watch.
     private var isAutomatic by mutableStateOf(app.settings.state.value.checkForUpdates)
     private val list = RowListState { rows.rowsFor(updater.state, updater.publicCopy, isAutomatic) }
+    private val walk = BoxWalk()
 
     init {
         // Every new state starts on its most useful row, wherever focus was before.
@@ -50,7 +50,10 @@ class UpdateScreen(private val app: AppContainer) : LoftScreen {
         app.main.launch { app.settings.state.collect { isAutomatic = it.checkForUpdates } }
     }
 
-    private fun focusFirst() = list.focusOn(list.items.first().id)
+    private fun focusFirst() {
+        walk.forget()
+        list.focusOn(list.items.first().id)
+    }
 
     override val hints: List<Hint>
         get() = listOf(
@@ -65,7 +68,12 @@ class UpdateScreen(private val app: AppContainer) : LoftScreen {
     override fun onLeave() = updater.onNewsSeen()
 
     /** B is not used here, so the shell goes back. A download carries on. */
-    override fun onPad(event: PadEvent): PadResult = list.onPad(event)
+    override fun onPad(event: PadEvent): PadResult {
+        if (!event.action.isDirection) return list.onPad(event)
+        val next = walk.next(updateRowsOf(list.items), list.focus, event.action) ?: return PadResult.Edge
+        list.focusOn(list.items[next].id)
+        return PadResult.Moved
+    }
 
     @Composable
     override fun Stage(modifier: Modifier) {
@@ -77,11 +85,11 @@ class UpdateScreen(private val app: AppContainer) : LoftScreen {
     @Composable
     override fun Hands(modifier: Modifier) {
         WatchForReturn(updater)
-        RowList(
-            list, app.session::finish, modifier,
-            active = LocalHandsActive.current,
-            padding = PaddingValues(horizontal = Size.marginHands, vertical = Space.x2),
-        )
+        FocusArea(modifier, LocalHandsActive.current) {
+            UpdateHands(updater.app, updater.state, list.items, list.focused?.id, LocalSingleScreen.current) {
+                app.session.finish(list.activate(it))
+            }
+        }
     }
 }
 

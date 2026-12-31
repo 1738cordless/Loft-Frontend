@@ -61,4 +61,5 @@ object Size {
     val row = 52.dp
     val option = 44.dp
     val feature = 80.dp
+    val blockBar = 40.dp
 }

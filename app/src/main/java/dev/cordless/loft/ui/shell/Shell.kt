@@ -303,9 +303,9 @@ private fun Backdrop(tint: Color?, hingeBelow: Boolean) {
     )
 }
 
-private val CrateSize = 128.dp
-private val CrateGap = 20.dp
-private const val CRATE_TURN = -14f
+internal val CrateSize = 128.dp
+internal val CrateGap = 20.dp
+internal const val CRATE_TURN = -14f
 private const val CRATE_ALPHA = 0.24f
 
 /** Date, time, Wi-Fi and battery, on a bar that grows out of the top corner. */
