@@ -3,6 +3,9 @@ package dev.cordless.loft.ui.screens.androidapps
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.launch.InstalledApp
 import dev.cordless.loft.core.launch.LaunchPreference
+import dev.cordless.loft.data.catalog.InstalledKind
+import dev.cordless.loft.data.catalog.SystemDef
+import dev.cordless.loft.data.library.AppGame
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -31,6 +34,31 @@ internal fun InstalledApp.detectedGroup(emulatorPackages: Set<String>) = when {
     isGame -> AppGroup.Games
     else -> AppGroup.Apps
 }
+
+/**
+ * Which installed apps are listed as games, and under which system. What the player chose for an app wins. Emulators
+ * and Loft itself are never games. A store's own system goes before the one for all games, so no game is listed twice.
+ */
+internal fun appGames(
+    systems: List<SystemDef>, apps: List<InstalledApp>, choices: AppChoices, emulatorPackages: Set<String>, own: String,
+): List<AppGame> {
+    val loft = own.removeSuffix(DEV)
+    val forGames = systems.firstOrNull { it.installedApps == InstalledKind.Games }
+    return apps.mapNotNull { app ->
+        val name = app.ref.packageName
+        if (name in emulatorPackages || name.removeSuffix(DEV) == loft) return@mapNotNull null
+        val chosen = choices[app.key].group
+        val store = systems.firstOrNull { app.installer in it.appInstallers && name !in it.appInstallers }
+        when {
+            chosen != null && chosen != AppGroup.Games -> null
+            store != null -> store
+            chosen == AppGroup.Games || app.isGame -> forGames
+            else -> null
+        }?.let { AppGame(it.id, app.ref) }
+    }
+}
+
+private const val DEV = ".dev"
 
 internal data class AppCursor(val key: String? = null, val slot: Int = 0) {
     fun index(items: List<InstalledApp>): Int {

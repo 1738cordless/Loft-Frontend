@@ -5,6 +5,8 @@ import dev.cordless.loft.core.launch.AppRef
 import dev.cordless.loft.core.launch.InstalledApp
 import dev.cordless.loft.core.launch.LaunchPreference
 import dev.cordless.loft.core.settings.LoftJson
+import dev.cordless.loft.data.catalog.InstalledKind
+import dev.cordless.loft.data.catalog.SystemDef
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -40,6 +42,30 @@ class AndroidLibraryTest {
         assertEquals(listOf(player, games, alternate), auto.group(all, emptySet())[AppGroup.Games])
         assertEquals(AppChoices().edit(alternate.key) { it.copy(group = AppGroup.Games) },
             auto.edit(player.key) { AppChoice() })
+    }
+
+    private fun system(id: String, stores: List<String> = emptyList(), installed: InstalledKind? = null) =
+        SystemDef(id, id, id, listOf(id), listOf("app"), 1f, appFiles = true, appInstallers = stores, installedApps = installed)
+
+    private val systems = listOf(system("store", stores = listOf("store.portal")), system("all", installed = InstalledKind.Games), system("apps"))
+
+    private fun listed(vararg apps: InstalledApp, choices: AppChoices = AppChoices()) =
+        appGames(systems, apps.toList(), choices, catalog, "dev.loft.dev").map { it.systemId to it.ref.packageName }
+
+    @Test fun onlyGamesAreListedAndNeverAnEmulatorOrLoft() {
+        assertEquals(listOf("all" to "example.game"), listed(player, games, utility, entry("dev.loft", game = true), entry("dev.loft.dev", game = true)))
+        val chosen = AppChoices().edit(utility.key) { it.copy(group = AppGroup.Games) }.edit(games.key) { it.copy(group = AppGroup.Apps) }
+            .edit(player.key) { it.copy(group = AppGroup.Games) }
+        assertEquals("the player's word counts, except for emulators", listOf("all" to "example.player.extra"), listed(player, games, utility, choices = chosen))
+        assertEquals(emptyList<Any>(), appGames(systems.take(1), all, AppChoices(), emptySet(), "dev.loft"))
+    }
+
+    @Test fun gamesFromAStoreGoToThatStoreAndAreNotListedTwice() {
+        val sold = entry("example.sold", game = true).copy(installer = "store.portal")
+        val plain = entry("example.plain").copy(installer = "store.portal")
+        val portal = entry("store.portal").copy(installer = "store.portal")
+        assertEquals(listOf("store" to "example.sold", "store" to "example.plain"), listed(sold, plain, portal))
+        assertEquals(listOf("store" to "example.sold"), listed(sold, plain, choices = AppChoices().edit(plain.key) { it.copy(group = AppGroup.Apps) }))
     }
 
     @Test fun cursorSurvivesReorderAndFallsBackToNearestSlotOnRemoval() {

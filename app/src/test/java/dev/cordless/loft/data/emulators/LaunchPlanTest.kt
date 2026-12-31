@@ -83,6 +83,48 @@ class LaunchPlanTest {
     }
 
     @Test
+    fun `a profile is only used for its own endings`() {
+        val def = emulator("one", extensions = listOf("", "rom", "id"), profiles = listOf(
+            addressProfile("files").copy(extensions = listOf("rom", "")), idProfile("ids", extensions = listOf("id")),
+        ))
+        assertEquals(listOf("files"), attempts(plan(def)).map { it.profileId })
+        assertEquals(listOf("files"), attempts(plan(def, game("584111F7"))).map { it.profileId })
+        assertEquals(listOf("ids"), attempts(plan(def, game("Game.id").copy(id = "ABCD12345"))).map { it.profileId })
+        val option = EmulatorOption(def)
+        assertEquals(listOf(false, true, false), listOf("rom", "id", "").map(option::needsGameId))
+    }
+
+    @Test
+    fun `an id is handed over alone, and has to be a number where one is wanted`() {
+        val text = attempts(plan(emulator("one", profiles = listOf(idProfile())), game().copy(id = "PCSF00007"))).single()
+        assertEquals(ExtraValue.Text("PCSF00007"), text.extras["id"])
+        assertEquals(emptyList<String>(), text.readableUris)
+        assertNull(text.data)
+        val number = emulator("one", profiles = listOf(idProfile(type = ExtraType.Whole)))
+        assertEquals(ExtraValue.Whole(620), attempts(plan(number, game().copy(id = "620"))).single().extras["id"])
+        listOf(null, "PCSF00007", "99999999999").forEach {
+            assertEquals(it, PlanResult.Blocked(LaunchProblem.NoGameId), plan(number, game().copy(id = it)))
+        }
+    }
+
+    @Test
+    fun `a list of texts is split before it is filled in`() {
+        val profile = idProfile().copy(extras = mapOf("args" to ExtraDef(ExtraType.Texts, "-r,{file.id}")))
+        val attempt = attempts(plan(emulator("one", profiles = listOf(profile)), game().copy(id = "A,B"))).single()
+        assertEquals(ExtraValue.Texts(listOf("-r", "A,B")), attempt.extras["args"])
+    }
+
+    @Test
+    fun `the folder of a game is only known from a real path`() {
+        val def = emulator("one", extensions = listOf("sfo"), profiles = listOf(pathProfile(mapOf("dir" to "{game.folder}"))))
+        val sfo = game("PARAM.SFO")
+        val attempt = attempts(plan(def, sfo, paths = { "/storage/1234-ABCD/ps3/My Game/PS3_GAME/PARAM.SFO" })).single()
+        assertEquals(ExtraValue.Text("/storage/1234-ABCD/ps3/My Game"), attempt.extras["dir"])
+        assertEquals(PlanResult.Blocked(LaunchProblem.NeedsFilePath), plan(def, sfo))
+        assertEquals("no folder of its own", PlanResult.Blocked(LaunchProblem.NeedsFilePath), plan(def, sfo, paths = { "/PS3_GAME/PARAM.SFO" }))
+    }
+
+    @Test
     fun `the display is passed on as it is`() {
         val option = EmulatorOption(emulator("one"))
         listOf(null, 0, 4).forEach {

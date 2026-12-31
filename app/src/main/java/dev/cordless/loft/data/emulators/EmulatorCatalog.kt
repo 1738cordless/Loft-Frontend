@@ -34,6 +34,8 @@ data class CoreDef(val id: String, val name: String, val systems: List<String>, 
 @Serializable
 data class LaunchProfile(
     val id: String,
+    /** The endings this way is for, out of the emulator's own. Empty means all of them, "" a file without an ending. */
+    val extensions: List<String> = emptyList(),
     /** The full class name. The package comes from the build that is installed, so no other app can answer. */
     val activity: String,
     val action: String,
@@ -46,7 +48,12 @@ data class LaunchProfile(
     val handover: Handover,
     val grantReadUri: Boolean = false,
     val clip: ClipContent = ClipContent.Game,
-)
+) {
+    fun opens(extension: String) = extensions.isEmpty() || extension in extensions
+
+    /** Everything that may hold a placeholder. */
+    internal val templates get() = listOfNotNull(data, action) + categories + extras.values.map { it.value }
+}
 
 @Serializable
 data class ExtraDef(val type: ExtraType, val value: String)
@@ -54,6 +61,9 @@ data class ExtraDef(val type: ExtraType, val value: String)
 @Serializable
 enum class ExtraType {
     @SerialName("string") Text,
+
+    /** Several texts with commas in between. */
+    @SerialName("stringArray") Texts,
     @SerialName("boolean") YesNo,
     @SerialName("int") Whole,
     @SerialName("long") BigWhole,
@@ -67,6 +77,9 @@ enum class Handover {
 
     /** The emulator opens the file itself and needs its own access to it. */
     @SerialName("filePath") FilePath,
+
+    /** Nothing of the file, only the id of the game that is read from it. The emulator has the game itself. */
+    @SerialName("gameId") GameId,
 }
 
 /** What travels next to the data address. Reading is only allowed for addresses that travel along. */

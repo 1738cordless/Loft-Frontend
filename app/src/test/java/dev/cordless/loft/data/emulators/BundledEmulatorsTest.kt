@@ -1,5 +1,7 @@
 package dev.cordless.loft.data.emulators
 
+import dev.cordless.loft.data.catalog.CatalogParser
+import dev.cordless.loft.data.catalog.CatalogResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -9,6 +11,7 @@ import java.io.File
 class BundledEmulatorsTest {
     private val catalog = bundled()
     private val set = EmulatorSet(catalog.emulators)
+    private val systems = (CatalogParser.parse(File("src/main/assets/catalog/systems.json").readText()) as CatalogResult.Valid).catalog.systems
 
     private fun plan(ref: String, name: String, parts: List<String> = emptyList(), paths: PathResolver = NoPaths): PlanResult {
         val option = set.option(ref)!!
@@ -36,10 +39,14 @@ class BundledEmulatorsTest {
         set.options.forEach { option ->
             option.emulator.packages.forEach { packageName ->
                 option.extensions.forEach { extension ->
-                    val game = GameToLaunch("g", option.systems.first(), "It's a Gäme (日本) v1.0.$extension", URI)
-                    val result = planLaunch(option, build(packageName), game, null, { "/storage/games/file.$extension" })
+                    val name = if (extension.isEmpty()) "584111F7" else "It's a Gäme (日本) v1.0.$extension"
+                    val id = if (option.needsGameId(extension)) "1234" else null
+                    val game = GameToLaunch("g", option.systems.first(), name, URI, id = id)
+                    val result = planLaunch(option, build(packageName), game, null, { "/storage/games/Game/inside/$name" })
                     val attempts = (result as? PlanResult.Ready ?: error("${option.ref} $extension: $result")).plan.attempts
-                    assertEquals(option.emulator.profiles.size, attempts.size)
+                    val meant = option.emulator.profiles.filter { it.opens(extension) }.map { it.id }
+                    assertEquals("${option.ref} $extension", meant, attempts.map { it.profileId })
+                    assertTrue(option.ref, meant.isNotEmpty())
                     attempts.forEach { attempt ->
                         assertEquals(packageName, attempt.packageName)
                         val texts = listOfNotNull(attempt.action, attempt.data) + attempt.extras.values.map { it.toString() }
@@ -50,13 +57,69 @@ class BundledEmulatorsTest {
         }
     }
 
+    /** By emulator, the endings that fail in this way without a path and without an id. */
+    private fun stoppedBy(problem: LaunchProblem) = set.options.flatMap { option ->
+        option.extensions.filter {
+            planLaunch(option, build(option.emulator.packages.first()), GameToLaunch("g", "s", "a.$it".removeSuffix("."), URI), null) == PlanResult.Blocked(problem)
+        }.map { option.emulator.id to it }
+    }.groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }
+
     @Test
-    fun `only the path emulator is stopped without a path`() {
-        val blocked = set.options.filter {
-            planLaunch(it, build(it.emulator.packages.first()), GameToLaunch("g", "s", "a.${it.extensions.first()}", URI), null) ==
-                PlanResult.Blocked(LaunchProblem.NeedsFilePath)
-        }
-        assertEquals(setOf("retroarch"), blocked.map { it.emulator.id }.toSet())
+    fun `only these are stopped without a path, and nothing is made up for them`() {
+        val stopped = stoppedBy(LaunchProblem.NeedsFilePath)
+        assertEquals(setOf("retroarch", "aps3e", "armsx3", "winlator-cmod"), stopped.keys)
+        assertEquals(setOf("sfo"), stopped["aps3e"])
+        assertEquals(setOf("sfo"), stopped["armsx3"])
+        assertEquals(setOf("desktop"), stopped["winlator-cmod"])
+    }
+
+    @Test
+    fun `only these need an id, which the file has to say`() {
+        val stores = setOf("steam", "epic", "gog", "amazon", "pcgame")
+        assertEquals(
+            mapOf(
+                "vita3k" to setOf("psvita", "vpk", "zip", "pkg", "sfo"), "aps3e" to setOf("ps3"), "armsx3" to setOf("ps3"),
+                "gamenative" to stores, "droiddeck" to stores, "gamehub-lite" to setOf("steam"),
+            ),
+            stoppedBy(LaunchProblem.NoGameId),
+        )
+    }
+
+    private fun byId(ref: String, name: String, id: String): IntentPlan {
+        val option = set.option(ref)!!
+        val game = GameToLaunch("g", option.systems.first(), name, URI, id = id)
+        return (planLaunch(option, build(option.emulator.packages.first()), game, 0) as PlanResult.Ready).plan.attempts.first()
+    }
+
+    @Test
+    fun `an installed game is started by its id and nothing else`() {
+        assertEquals(mapOf("AppStartParameters" to ExtraValue.Texts(listOf("-r", "PCSF00007"))), byId("vita3k", "a.psvita", "PCSF00007").extras)
+        assertEquals(
+            ExtraValue.Text("/storage/emulated/0/Android/data/aenu.aps3e.premium/files/aps3e/config/dev_hdd0/game/NPUB30133"),
+            byId("aps3e", "a.ps3", "NPUB30133").extras["game_dir"],
+        )
+        val epic = byId("gamenative", "a.epic", "17")
+        assertEquals(mapOf("app_id" to ExtraValue.Whole(17), "game_source" to ExtraValue.Text("EPIC")), epic.extras)
+        assertEquals(emptyList<String>(), epic.readableUris)
+        assertEquals(ExtraValue.Text("CUSTOM_GAME"), byId("droiddeck", "a.pcgame", "17").extras["game_source"])
+    }
+
+    @Test
+    fun `a game that is a folder is handed over as that folder`() {
+        val attempt = first("aps3e", "PARAM.SFO", paths = { "/storage/1234-ABCD/ps3/Game/PS3_GAME/PARAM.SFO" })
+        assertEquals(mapOf("game_dir" to ExtraValue.Text("/storage/1234-ABCD/ps3/Game")), attempt.extras)
+    }
+
+    @Test
+    fun `Switch 2 starts with Prism Native, and a guess is asked about first`() {
+        val everything = set.packages.associateWith(::build)
+        fun choose(system: String, name: String, installed: Map<String, InstalledPackage> = everything) =
+            chooseEmulator(set, EmulatorChoices(), system, "g", name, systems.first { it.id == system }.emulators, installed)
+        assertEquals("prism-native", set.optionsFor("switch2").first().ref)
+        listOf("a.nup", "a.nsp", "a.nutshell").forEach { assertEquals(it, "prism-native", (choose("switch2", it) as ChoiceResult.Chosen).option.ref) }
+        assertEquals("gamenative", (choose("steam", "a.steam") as ChoiceResult.Chosen).option.ref)
+        val guess = choose("steam", "a.steam", mapOf("gamehub.lite" to build("gamehub.lite")))
+        assertEquals(listOf("gamehub-lite"), (guess as ChoiceResult.AskFirst).options.map { it.ref })
     }
 
     @Test
@@ -117,9 +180,27 @@ class BundledEmulatorsTest {
 
     @Test
     fun `the systems Loft lists today have something to play them with`() {
-        val listed = Regex(""""id": "([a-z0-9]+)"""").findAll(File("src/main/assets/catalog/systems.json").readText())
-            .map { it.groupValues[1] }.toList()
-        assertEquals(emptyList<String>(), listed.filter { set.optionsFor(it).isEmpty() })
+        val alone = systems.filter { set.optionsFor(it.id, it.emulators).isEmpty() }
+        assertEquals("apps open by themselves", setOf("androidgames", "androidapps"), alone.map { it.id }.toSet())
+        assertTrue(alone.all { it.appFiles && it.emulators.isEmpty() })
+        val unknown = systems.flatMap { system -> system.emulators.filter { set.option(it)?.supports(system.id) != true }.map { "${system.id} $it" } }
+        assertEquals(emptyList<String>(), unknown)
+    }
+
+    @Test
+    fun `every ending a system lists can be opened by something`() {
+        val closed = systems.flatMap { system ->
+            val options = set.optionsFor(system.id)
+            val listed = system.extensions + listOfNotNull("sfo".takeIf { system.folderGame != null }, "".takeIf { system.bareFiles })
+            listed.filter { ending -> options.none { it.opens(ending) } && !(system.appFiles && ending == "app") }.map { "${system.id} $it" }
+        }
+        assertEquals(emptyList<String>(), closed)
+    }
+
+    @Test
+    fun `Android may tell Loft about every package in the list`() {
+        val manifest = File("src/main/AndroidManifest.xml").readText()
+        assertEquals(emptyList<String>(), set.packages.filterNot { "<package android:name=\"$it\" />" in manifest })
     }
 
     private companion object {

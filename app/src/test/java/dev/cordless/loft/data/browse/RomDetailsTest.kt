@@ -1,9 +1,12 @@
 package dev.cordless.loft.data.browse
 
+import dev.cordless.loft.core.launch.AppRef
+import dev.cordless.loft.data.library.AppGame
 import dev.cordless.loft.data.library.GameFile
 import dev.cordless.loft.data.library.GameIndex
 import dev.cordless.loft.data.library.IndexedFolder
 import dev.cordless.loft.data.library.LibraryGame
+import dev.cordless.loft.data.library.withApps
 import dev.cordless.loft.data.play.HOUR
 import dev.cordless.loft.data.play.at
 import dev.cordless.loft.data.play.played
@@ -51,6 +54,40 @@ class RomDetailsTest {
         assertEquals("0100AB00CD00E000", details.titleId)
         assertEquals("NUTSHELL", details.format)
         assertEquals("Star Racer", details.name.title)
+    }
+
+    @Test fun `a shortcut to a store or an installed game has no size either`() {
+        listOf("steam", "epic", "gog", "amazon", "pcgame", "psvita", "ps3", "desktop").forEach {
+            val details = details(LibraryGame("g", "steam", "Star", file("Star.$it", 4)))
+            assertEquals(it, EntryKind.Shortcut, details.kind)
+            assertNull(it, details.size)
+        }
+    }
+
+    @Test fun `a game that is a folder is named after it and not after the file inside`() {
+        val sfo = GameFile("doc/sfo", "PARAM.SFO", 2, 900, 50)
+        val details = details(LibraryGame("g", "ps3", "Racing", sfo))
+        assertEquals(EntryKind.Folder, details.kind)
+        assertEquals(listOf("Games", "psx"), details.folders)
+        assertEquals("psx", details.fileName)
+        assertEquals("Racing", details.name.title)
+        assertNull(details.size)
+    }
+
+    @Test fun `an app has no file, and a file that names one is still an app`() {
+        val app = AppGame("androidgames", AppRef("test.star", "Main", "Star: The Game (2)"))
+        val both = withApps(index(), emptyList(), listOf(app))!!
+        val installed = romDetails(both, GameFacts(), app.id, 1)!!
+        assertEquals(EntryKind.App, installed.kind)
+        assertEquals("", installed.fileName)
+        assertEquals(emptyList<String>(), installed.folders)
+        assertNull(installed.size)
+        assertNull(installed.modified)
+        val named = LibraryGame("g", "androidgames", "Star", file("Star.app", 30))
+        val details = romDetails(index(named), GameFacts(), "g", 1, isApp = true)!!
+        assertEquals(EntryKind.App to "Star.app", details.kind to details.fileName)
+        assertNull(details.size)
+        assertEquals("a Nintendo 3DS file", EntryKind.File, details(named.copy(systemId = "n3ds")).kind)
     }
 
     @Test fun `what is not known is left out`() {

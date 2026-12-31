@@ -5,15 +5,19 @@ import androidx.core.net.toUri
 import dev.cordless.loft.core.storage.documentUri
 import dev.cordless.loft.data.emulators.GameToLaunch
 import dev.cordless.loft.data.emulators.LaunchProblem
+import dev.cordless.loft.data.emulators.readGameId
 import dev.cordless.loft.data.library.LaunchReference
 import java.io.FileNotFoundException
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 
-fun interface GameFiles {
+interface GameFiles {
     /** Null when Loft can open the file right now. */
     suspend fun problemWith(uri: String): LaunchProblem?
+
+    /** What an emulator calls the game in this file, or null when the file does not say. */
+    suspend fun idOf(uri: String, fileName: String): String?
 }
 
 /** Opens the file and closes it again. An emulator could only say that it failed, not why. */
@@ -26,6 +30,16 @@ class ContentGameFiles(private val resolver: ContentResolver) : GameFiles {
         } catch (e: RuntimeException) {
             // Providers are other apps, and Android passes on whatever they throw.
             accessProblem(e)
+        }
+    }
+
+    override suspend fun idOf(uri: String, fileName: String): String? = runInterruptible(Dispatchers.IO) {
+        try {
+            readGameId(fileName) { resolver.openInputStream(uri.toUri()) }
+        } catch (_: IOException) {
+            null
+        } catch (_: RuntimeException) {
+            null
         }
     }
 }

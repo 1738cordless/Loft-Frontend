@@ -160,6 +160,33 @@ class EmulatorCatalogParserTest {
     }
 
     @Test
+    fun `a profile may be for some endings, and every ending needs one`() {
+        val two = entry("extensions" to "[\"rom\",\"\"]", profiles = profileWith("extensions" to "[\"rom\"]") + "," +
+            profileWith("id" to "\"bare\"", "extensions" to "[\"\"]"))
+        assertEquals(emptyList<String>(), reasons(file(two)))
+        assertRefused("no profile is for it", file(entry("extensions" to "[\"rom\",\"iso\"]", profiles = profileWith("extensions" to "[\"rom\"]"))))
+        assertRefused("does not open", file(entry(profiles = profileWith("extensions" to "[\"rom\",\"iso\"]"))))
+        assertRefused("more than once", file(entry(profiles = profileWith("extensions" to "[\"rom\",\"rom\"]"))))
+    }
+
+    @Test
+    fun `an id is handed over without anything of the file`() {
+        val id = arrayOf<Pair<String, String?>>("handover" to "\"gameId\"", "grantReadUri" to null, "data" to null)
+        fun with(type: String, value: String) =
+            file(entry(profiles = profileWith(*id).removeSuffix("}") + ""","extras":{"key":{"type":"$type","value":"$value"}}}"""))
+        listOf("string" to "{file.id}", "int" to "{file.id}", "stringArray" to "-r,{file.id}", "string" to "/data/{package}/{file.id}").forEach { (type, value) ->
+            assertEquals("$type $value", emptyList<String>(), reasons(with(type, value)))
+        }
+        assertProfileRefused("never hands over", *id)
+        assertRefused("can't use {file.name}", with("string", "{file.id}{file.name}"))
+        assertRefused("only goes with filePath", with("string", "{file.id}{game.folder}"))
+        assertRefused("does not fit its type", with("stringArray", "-r,,{file.id}"))
+        assertRefused("does not fit its type", with("int", "1{file.id}"))
+        assertRefused("only goes with gameId", file(entry(profiles = extra("string", "{file.id}"))))
+        assertRefused("no address to allow", with("string", "{file.id}").replace("\"handover\":\"gameId\"", "\"handover\":\"gameId\",\"grantReadUri\":true"))
+    }
+
+    @Test
     fun `cores and the core placeholder belong together`() {
         assertRefused("has no cores", file(entry(profiles = extra("string", "{core}"))))
         val cores = "[{\"id\":\"c_1\",\"name\":\"C\",\"systems\":[\"alpha\"]}]"

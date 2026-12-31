@@ -28,6 +28,8 @@ object EmulatorCatalogParser {
     private val actionShape = Regex("""(\{package\}|[A-Za-z]\w*)(\.\w+)+""")
     private val mimeShape = Regex("""[a-z0-9][a-z0-9.+-]*/[a-z0-9][a-z0-9.+-]*""")
 
+    private val ofTheFile = setOf(Placeholder.FileUri, Placeholder.FilePath, Placeholder.FileName, Placeholder.FileBasename)
+
     // Newer files may carry fields this version does not know. Wrong values are still refused.
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -84,12 +86,17 @@ object EmulatorCatalogParser {
         if (emulator.profiles.isEmpty()) add("$who has no way to start a game.")
         repeated(emulator.profiles.map { it.id }).forEach { add("$who has the profile \"$it\" more than once.") }
         emulator.profiles.forEach { addAll(problemsIn(who, emulator, it)) }
+        if (emulator.profiles.isNotEmpty()) {
+            emulator.extensions.filter { extension -> emulator.profiles.none { it.opens(extension) } }
+                .forEach { add("$who opens \"$it\", but no profile is for it.") }
+        }
     }
 
     private fun coverageProblems(who: String, systems: List<String>, extensions: List<String>) = buildList {
         if (systems.isEmpty()) add("$who needs at least one system.")
         systems.filterNot(idShape::matches).forEach { add("$who has the system \"$it\", which is not a system id.") }
-        extensions.filterNot(extensionShape::matches).forEach {
+        // Nothing at all stands for a file without an ending.
+        extensions.filterNot { it.isEmpty() || extensionShape.matches(it) }.forEach {
             add("$who has the extension \"$it\", which should be small letters and digits without a dot.")
         }
         (repeated(systems) + repeated(extensions)).forEach { add("$who lists \"$it\" more than once.") }
@@ -120,12 +127,21 @@ object EmulatorCatalogParser {
             add("$who may only have ${Placeholder.FileUri.text} as its data.")
         }
 
-        val templates = listOfNotNull(profile.data, profile.action) + profile.categories + profile.extras.values.map { it.value }
+        repeated(profile.extensions).forEach { add("$who lists \"$it\" more than once.") }
+        if (emulator.cores.isEmpty()) {
+            (profile.extensions - emulator.extensions.toSet()).forEach { add("$who is for \"$it\", which $owner does not open.") }
+        } else if (profile.extensions.isNotEmpty()) {
+            add("$who has cores, so extensions belong to those.")
+        }
+
+        val templates = profile.templates
         templates.flatMap(Placeholder::unknownIn).distinct().forEach { add("$who has $it, which is not a known placeholder.") }
         val used = templates.flatMap(Placeholder::usedIn).toSet()
         if (Placeholder.Core in used && emulator.cores.isEmpty()) add("$who uses {core}, but $owner has no cores.")
         if (Placeholder.Core !in used && emulator.cores.isNotEmpty()) add("$who never says which core to use.")
 
+        if (Placeholder.FileId in used && profile.handover != Handover.GameId) add("$who uses {file.id}, which only goes with gameId.")
+        if (Placeholder.GameFolder in used && profile.handover != Handover.FilePath) add("$who uses {game.folder}, which only goes with filePath.")
         when (profile.handover) {
             Handover.ContentUri -> {
                 if (Placeholder.FilePath in used) add("$who hands over an address, so it can't use {file.path}.")
@@ -135,8 +151,13 @@ object EmulatorCatalogParser {
             Handover.FilePath -> {
                 if (Placeholder.FileUri in used) add("$who hands over a path, so it can't use {file.uri}.")
                 if (profile.grantReadUri) add("$who hands over a path, so there is no address to allow.")
-                if (Placeholder.FilePath !in used) add("$who never hands over the game.")
+                if (Placeholder.FilePath !in used && Placeholder.GameFolder !in used) add("$who never hands over the game.")
                 if (profile.clip != ClipContent.Game) add("$who hands over a path, so it can't send discs along.")
+            }
+            Handover.GameId -> {
+                (used intersect ofTheFile).forEach { add("$who hands over an id, so it can't use ${it.text}.") }
+                if (profile.grantReadUri || profile.clip != ClipContent.Game) add("$who hands over an id, so there is no address to allow.")
+                if (Placeholder.FileId !in used) add("$who never hands over the game.")
             }
         }
     }
@@ -156,9 +177,11 @@ object EmulatorCatalogParser {
 
     private fun fitsType(extra: ExtraDef): Boolean = when (extra.type) {
         ExtraType.Text -> true
+        ExtraType.Texts -> extra.value.split(',').none(String::isBlank)
         ExtraType.YesNo -> extra.value.toBooleanStrictOrNull() != null
-        ExtraType.Whole -> extra.value.toIntOrNull() != null
-        ExtraType.BigWhole -> extra.value.toLongOrNull() != null
+        // Whether the id is a number is only known once it is read.
+        ExtraType.Whole -> extra.value.toIntOrNull() != null || extra.value == Placeholder.FileId.text
+        ExtraType.BigWhole -> extra.value.toLongOrNull() != null || extra.value == Placeholder.FileId.text
         ExtraType.Address -> extra.value == Placeholder.FileUri.text
     }
 

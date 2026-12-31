@@ -1,5 +1,7 @@
 package dev.cordless.loft.ui.components
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -8,21 +10,28 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import dev.cordless.loft.core.launch.AppRef
 import dev.cordless.loft.data.scrape.MediaKey
 import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.loft
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-/** Coil receives a private, sized local image only. A cache miss never issues a network request. */
+/**
+ * Coil receives a private, sized local image only. A cache miss never issues a network request. A game that is an
+ * app wears the app's icon until it has art of its own.
+ */
 @Composable
 internal fun LibraryPicture(
     id: String,
@@ -32,11 +41,13 @@ internal fun LibraryPicture(
     fallback: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val ref = if (MediaKind.Icon in kinds || MediaKind.Cover in kinds) context.loft.library.appOf(id) else null
+    val plain: @Composable () -> Unit = if (ref == null) fallback else ({ AppPicture(ref, fallback) })
     val volume by context.loft.library.artwork.volume.collectAsState()
     val cache = volume?.cache
     Box(modifier, contentAlignment = Alignment.Center) {
         if (cache == null) {
-            fallback()
+            plain()
             return@Box
         }
         val keys = remember(id, kinds) { kinds.map { MediaKey(id, it) } }
@@ -47,14 +58,14 @@ internal fun LibraryPicture(
             var position by remember(images) { mutableIntStateOf(0) }
             val image = images.getOrNull(position)
             if (image == null) {
-                fallback()
+                plain()
             } else androidx.compose.runtime.key(image) {
                 val request = remember(context, image) {
                     val file = cache.fileOf(image)
                     ImageRequest.Builder(context).data(file).memoryCacheKey("${file.path}:${image.addedAt}").build()
                 }
                 var ready by remember { mutableStateOf(false) }
-                if (!ready) fallback()
+                if (!ready) plain()
                 AsyncImage(
                     request, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = scale,
                     onSuccess = { ready = true },
@@ -65,3 +76,28 @@ internal fun LibraryPicture(
         }
     }
 }
+
+/** Icons are square and boxes often are not, so the rest of the box takes the icon's colour. */
+@Composable
+private fun AppPicture(ref: AppRef, fallback: @Composable () -> Unit) {
+    val apps = LocalContext.current.loft.installedApps
+    var px by remember { mutableIntStateOf(0) }
+    val onSize = Modifier.fillMaxSize().onSizeChanged { px = iconSizeFor(minOf(it.width, it.height)) }
+    Box(onSize, contentAlignment = Alignment.Center) {
+        if (px > 0) androidx.compose.runtime.key(ref, px) {
+            val icon by produceState(apps.cachedIcon(ref, px), apps.changes) { value = apps.icon(ref, px) ?: value }
+            val image = icon
+            if (image == null) {
+                fallback()
+            } else {
+                val behind = apps.tintOf(ref) ?: Color.Transparent
+                Image(image, contentDescription = null, Modifier.fillMaxSize().background(behind), contentScale = ContentScale.Fit)
+            }
+        }
+    }
+}
+
+/** A few fixed sizes, so a cover that grows does not have its icon drawn again at every step. */
+internal fun iconSizeFor(side: Int): Int = if (side <= 0) 0 else iconSizes.firstOrNull { it >= side } ?: iconSizes.last()
+
+private val iconSizes = listOf(96, 192, 320)

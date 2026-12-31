@@ -53,6 +53,19 @@
         <package android:name="com.retroarch.aarch64" />
         <package android:name="com.retroarch" />
         <package android:name="com.retroarch.ra32" />
+        <package android:name="org.vita3k.emulator" />
+        <package android:name="org.vita3k.emulator.ikhoeyZX" />
+        <package android:name="aenu.aps3e.premium" />
+        <package android:name="aenu.aps3e" />
+        <package android:name="com.armsx3" />
+        <package android:name="com.armsx3.play" />
+        <package android:name="aenu.ax360e" />
+        <package android:name="aenu.ax360e.free" />
+        <package android:name="xendroid.compose" />
+        <package android:name="app.gamenative" />
+        <package android:name="com.droiddeck.launcher" />
+        <package android:name="gamehub.lite" />
+        <package android:name="com.winlator.cmod" />
     </queries>
 
     <application
