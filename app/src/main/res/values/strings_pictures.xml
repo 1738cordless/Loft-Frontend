@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="picture_add">Add pictures</string>
+    <string name="picture_add_about">They take turns with this one. GIFs too, up to 12 together.</string>
+    <string name="picture_count">%1$d pictures</string>
+    <string name="picture_one">Only the first</string>
+    <string name="picture_one_about">Takes the other pictures away again.</string>
+    <string name="picture_pace">Next picture</string>
+    <string name="picture_pace_about">How long each one stays.</string>
+    <string name="picture_seconds">After %1$d seconds</string>
+    <plurals name="picture_minutes">
+        <item quantity="one">After a minute</item>
+        <item quantity="other">After %1$d minutes</item>
+    </plurals>
+    <string name="picture_stage">On the top screen</string>
+    <string name="picture_stage_about">In a frame on your theme, or from edge to edge.</string>
+    <string name="picture_stage_framed">Framed</string>
+    <string name="picture_stage_full">Full screen</string>
+    <string name="picture_fit">Fit</string>
+    <string name="picture_fit_about">Fill the space, or show all of the picture.</string>
+    <string name="picture_fill">Fill</string>
+    <string name="picture_whole">Show all</string>
+    <string name="picture_part">Keep in sight</string>
+    <string name="picture_part_about">The part that stays when the picture is cropped.</string>
+    <string name="picture_part_middle">Middle</string>
+    <string name="picture_part_top">Top</string>
+    <string name="picture_part_bottom">Bottom</string>
+    <string name="picture_part_left">Left</string>
+    <string name="picture_part_right">Right</string>
+    <string name="picture_mat">Photo border</string>
+    <string name="picture_mat_about">A wide edge around it, like a printed photo.</string>
+    <string name="picture_caption">Caption</string>
+    <string name="picture_caption_about">A few words with the picture.</string>
+    <string name="picture_caption_hint">Your caption</string>
+</resources>

@@ -23,27 +23,31 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.unit.coerceAtLeast
 import coil3.asDrawable
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.size.Precision
 import coil3.size.Scale
+import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.theme.Motion
 
 /** A decoded picture that asks to be drawn again whenever its next frame is due. */
 @Stable
-class LoadedPicture(private val drawable: Drawable) : Drawable.Callback {
+class LoadedPicture(private val drawable: Drawable) : Drawable.Callback, MovingPicture {
     private val clock = Handler(Looper.getMainLooper())
     private var frame by mutableIntStateOf(0)
     private val animation = drawable as? Animatable
-    val isAnimated get() = animation != null
-    val aspect = drawable.intrinsicWidth.toFloat() / drawable.intrinsicHeight.coerceAtLeast(1)
+    private val spot = Spot()
+    override val isAnimated get() = animation != null
+    override val isReady get() = true
+    override val aspect = drawable.intrinsicWidth.toFloat() / drawable.intrinsicHeight.coerceAtLeast(1)
     val widthPx get() = drawable.intrinsicWidth
 
     fun attach() { drawable.callback = this }
 
-    fun play(on: Boolean) {
+    override fun play(on: Boolean) {
         val animation = animation ?: return
         if (on == animation.isRunning) return
         if (on) animation.start() else animation.stop()
@@ -55,15 +59,15 @@ class LoadedPicture(private val drawable: Drawable) : Drawable.Callback {
         drawable.callback = null
     }
 
-    /** Fills the space, cropping what does not fit from both sides evenly. */
-    fun DrawScope.drawFilling() {
+    override fun close() = detach()
+
+    override fun DrawScope.draw(whole: Boolean) = draw(whole, 0.5f, 0.5f)
+
+    /** Fills the space, or shows [whole] of it. [x] and [y] say which part stays in sight when some has to go. */
+    fun DrawScope.draw(whole: Boolean, x: Float, y: Float) {
         frame
-        val scale = maxOf(size.width / drawable.intrinsicWidth, size.height / drawable.intrinsicHeight)
-        val width = drawable.intrinsicWidth * scale
-        val height = drawable.intrinsicHeight * scale
-        val left = ((size.width - width) / 2).toInt()
-        val top = ((size.height - height) / 2).toInt()
-        drawable.setBounds(left, top, (left + width + 1).toInt(), (top + height + 1).toInt())
+        spot.place(size.width, size.height, drawable.intrinsicWidth.toFloat(), drawable.intrinsicHeight.toFloat(), whole, x, y)
+        drawable.setBounds(spot.left.toInt(), spot.top.toInt(), (spot.left + spot.wide + 1).toInt(), (spot.top + spot.high + 1).toInt())
         drawIntoCanvas { drawable.draw(it.nativeCanvas) }
     }
 
@@ -108,12 +112,12 @@ fun rememberPicture(
 }
 
 @Composable
-fun PictureView(picture: LoadedPicture?, playing: Boolean, modifier: Modifier = Modifier) {
+fun PictureView(picture: LoadedPicture?, playing: Boolean, modifier: Modifier = Modifier, whole: Boolean = false, x: Float = 0.5f, y: Float = 0.5f) {
     LaunchedEffect(picture, playing) { picture?.play(playing) }
     val alpha by animateFloatAsState(if (picture == null) 0f else 1f, Motion.fast(), label = "picture")
     Box(
         modifier
             .graphicsLayer { this.alpha = alpha }
-            .drawBehind { picture?.run { drawFilling() } },
+            .drawBehind { picture?.run { draw(whole, x, y) } },
     )
 }
