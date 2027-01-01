@@ -1,6 +1,5 @@
 package dev.cordless.loft.ui.components
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -17,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
@@ -42,14 +42,11 @@ fun <T> TakeTurns(
     modifier: Modifier = Modifier,
     alignment: Alignment = Alignment.TopStart,
     grow: Float = 1f,
+    /** How far the new one comes from. The old one leaves to the other side. */
+    way: () -> Offset = { Offset.Zero },
     contentKey: (T) -> Any? = { it },
     content: @Composable (T) -> Unit,
-) {
-    val from = if (Loft.reduceMotion) 1f else grow
-    AnimatedContent(target, modifier, { takeTurns(from) }, alignment, "take turns", contentKey) { shown ->
-        CursorFollows { content(shown) }
-    }
-}
+) = PageTurn(target, modifier, over = false, way, grow, alignment, contentKey, content)
 
 /** True for the first moments of whatever remembers it, while its things may still make an entrance. */
 @Composable

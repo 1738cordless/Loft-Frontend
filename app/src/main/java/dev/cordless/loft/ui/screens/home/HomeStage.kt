@@ -1,13 +1,9 @@
 package dev.cordless.loft.ui.screens.home
 
 import android.os.SystemClock
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,11 +15,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -41,6 +35,7 @@ import dev.cordless.loft.data.catalog.Game
 import dev.cordless.loft.ui.components.Ground
 import dev.cordless.loft.ui.components.Lift
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.PageTurn
 import dev.cordless.loft.ui.components.Scene
 import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.Well
@@ -110,17 +105,9 @@ internal sealed interface Subject {
  */
 @Composable
 internal fun <T : Any> StageLayers(shown: T?, key: (T) -> Any, modifier: Modifier, ground: @Composable (T) -> Unit, poster: @Composable (T) -> Unit) {
-    val reduced = Loft.reduceMotion
     Box(modifier.fillMaxSize()) {
-        AnimatedContent(
-            shown, Modifier.fillMaxSize().clipToBounds(),
-            transitionSpec = {
-                val time = if (reduced) Motion.FAST else Motion.SLOW
-                // The old one stays whole underneath until the new one covers it.
-                fadeIn(tween(time, easing = Motion.Standard)) togetherWith fadeOut(tween(Motion.LEAVE, time)) using null
-            },
-            contentKey = { it?.let(key) }, label = "ground",
-        ) { it?.let { subject -> ground(subject) } }
+        // The old one stays whole underneath until the new one covers it.
+        PageTurn(shown, Modifier.fillMaxSize().clipToBounds(), over = true, contentKey = { it?.let(key) }) { it?.let { subject -> ground(subject) } }
         TakeTurns(shown, Modifier.fillMaxSize(), grow = 0.95f, contentKey = { it?.let(key) }) { it?.let { subject -> poster(subject) } }
     }
 }

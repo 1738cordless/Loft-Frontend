@@ -1,0 +1,9 @@
+# Loft's own screens and the code under them, compiled before they are first needed, so that opening a page for
+# the first time is as smooth as the tenth. The libraries bring rules of their own.
+HSPLdev/cordless/loft/ui/**->**(**)**
+HSPLdev/cordless/loft/core/**->**(**)**
+HSPLdev/cordless/loft/data/browse/**->**(**)**
+HSPLdev/cordless/loft/data/catalog/**->**(**)**
+HSPLdev/cordless/loft/dual/**->**(**)**
+HSPLdev/cordless/loft/*;->**(**)**
+Ldev/cordless/loft/**;

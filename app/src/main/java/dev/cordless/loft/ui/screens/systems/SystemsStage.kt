@@ -1,16 +1,9 @@
 package dev.cordless.loft.ui.screens.systems
 
-import dev.cordless.loft.ui.screens.home.widgets.alignment
-import dev.cordless.loft.ui.components.asName
 import android.content.Context
 import android.os.SystemClock
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -29,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
@@ -54,10 +48,13 @@ import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.data.scrape.platformArtId
 import dev.cordless.loft.ui.components.ConsoleScene
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.PageTurn
 import dev.cordless.loft.ui.components.TakeTurns
+import dev.cordless.loft.ui.components.asName
 import dev.cordless.loft.ui.components.calmWidth
 import dev.cordless.loft.ui.components.consoleOf
 import dev.cordless.loft.ui.components.title
+import dev.cordless.loft.ui.screens.home.widgets.alignment
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.shell.LocalStageInsets
 import dev.cordless.loft.ui.theme.InLight
@@ -169,14 +166,7 @@ private suspend fun readBoth(context: Context, cache: MediaCache, wish: StageWis
 /** The new background comes in over the old one, so the light never dips between two pictures. */
 @Composable
 private fun Ground(art: StageArt, state: LibraryState) {
-    val layer = remember { floatArrayOf(0f) }
-    AnimatedContent(
-        art, Modifier.fillMaxSize(), contentKey = { it.ground }, label = "background",
-        transitionSpec = {
-            layer[0]++
-            ContentTransform(fadeIn(tween(Motion.SLOW, easing = Motion.Standard)), fadeOut(snap(Motion.SLOW)), layer[0], null)
-        },
-    ) { shown ->
+    PageTurn(art, over = true, grow = SETTLES_FROM, contentKey = { it.ground }) { shown ->
         if (shown.hero != null) {
             val context = LocalContext.current
             Image(
@@ -226,7 +216,18 @@ private fun Marquee(art: StageArt, state: LibraryState, screen: DpSize) {
     val isSingle = LocalSingleScreen.current
     val place = Loft.recipe.marquee
     val scale = Loft.recipe.marqueeSize.scale
-    TakeTurns(art, Modifier.fillMaxSize().padding(LocalStageInsets.current), Alignment.Center, grow = 0.96f, contentKey = { it.subject to it.logo?.media }) { shown ->
+    val drift = with(LocalDensity.current) { Motion.MarqueeSlide.toPx() }
+    // It travels the way the player does: to the right, and the next name comes in from the right.
+    val places = remember { intArrayOf(0, 0) }
+    val at = state.placeOf(art.subject)
+    if (at != places[1]) {
+        places[0] = places[1]
+        places[1] = at
+    }
+    TakeTurns(
+        art, Modifier.fillMaxSize().padding(LocalStageInsets.current), Alignment.Center, grow = 0.96f,
+        way = { Offset(drift * (places[1] - places[0]).coerceIn(-1, 1), 0f) }, contentKey = { it.subject to it.logo?.media },
+    ) { shown ->
         // Beside the console while that is what stands behind it, and in the middle of a picture.
         val aside = shown.hero == null
         BoxWithConstraints(
@@ -250,6 +251,10 @@ private fun Marquee(art: StageArt, state: LibraryState, screen: DpSize) {
         }
     }
 }
+
+/** Where a subject stands in the line it is part of. */
+private fun LibraryState.placeOf(subject: Subject): Int =
+    if (subject.gameId == null) systems.indexOfFirst { it.system.id == subject.systemId } else gameIndex(system?.system?.id ?: subject.systemId)
 
 /** As large as [room] allows, but a small picture is never blown up until it turns soft. */
 internal fun marqueeSize(picture: IntSize, room: DpSize, density: Float): DpSize {
@@ -299,6 +304,9 @@ private fun <T> rested(value: T): T {
     }
     return shown
 }
+
+/** A background comes to rest from a little larger than the screen. */
+private const val SETTLES_FROM = 1.04f
 
 /** Shares of the screen. */
 private const val MARQUEE_WIDTH = 0.6f
