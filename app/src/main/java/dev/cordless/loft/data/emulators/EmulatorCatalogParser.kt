@@ -115,7 +115,9 @@ object EmulatorCatalogParser {
         val who = "$owner profile \"${profile.id}\""
         if (!idShape.matches(profile.id)) add("$who may only use small letters, digits and dashes.")
         if (!classShape.matches(profile.activity)) add("$who needs the full name of its activity, not \"${profile.activity}\".")
-        if (!actionShape.matches(profile.action)) add("$who has the action \"${profile.action}\", which is not an action.")
+        val validAction = profile.action?.let(actionShape::matches) ?: (profile.handover == Handover.GameId &&
+            profile.data == null && profile.mimeType == null && profile.categories.isEmpty())
+        if (!validAction) add("$who has the action \"${profile.action}\", which is not an action.")
         profile.categories.filterNot(actionShape::matches).forEach { add("$who has the category \"$it\", which is not a category.") }
         if (profile.mimeType != null && !mimeShape.matches(profile.mimeType)) {
             add("$who has the type \"${profile.mimeType}\", which is not a file type.")

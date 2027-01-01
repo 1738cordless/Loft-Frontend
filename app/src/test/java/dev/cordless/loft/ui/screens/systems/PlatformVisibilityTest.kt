@@ -2,6 +2,7 @@ package dev.cordless.loft.ui.screens.systems
 
 import dev.cordless.loft.core.settings.LoftJson
 import dev.cordless.loft.data.browse.FAVOURITES_GROUP
+import dev.cordless.loft.data.browse.RECENT_GROUP
 import dev.cordless.loft.data.catalog.SampleLibrary
 import dev.cordless.loft.data.catalog.SystemDef
 import org.junit.Assert.assertEquals
@@ -15,6 +16,18 @@ class PlatformVisibilityTest {
     })
     private var saved = LoftJson.decodeFromString(LibraryPrefs.serializer(), "{}")
     private fun library() = LibraryState({ 0L }, { saved = it(saved) }).apply { load(entries, saved) }
+
+    @Test fun `recent can be hidden and restored without hiding favourites or losing entries`() {
+        val groups = listOf(RECENT_GROUP, FAVOURITES_GROUP).map { id ->
+            entries.first().let { it.copy(system = it.system.copy(id = id)) }
+        }
+        library().apply { loadGroups(groups); hidePlatform(RECENT_GROUP) }
+        val state = library().apply { loadGroups(groups) }
+        assertEquals(groups.drop(1) + entries, state.systems)
+        assertEquals(groups.take(1), state.hiddenPlatforms)
+        state.restorePlatform(RECENT_GROUP)
+        assertEquals(groups + entries, state.systems)
+    }
 
     @Test fun `all hidden survives restart and Start can restore in the original order`() {
         val state = library()

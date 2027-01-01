@@ -100,6 +100,8 @@ class EmulatorCatalogParserTest {
     @Test
     fun `actions, categories and types have a shape`() {
         assertProfileRefused("not an action", "action" to "\"view it\"")
+        assertProfileRefused("not an action", "action" to "null")
+        assertProfileRefusedAsUnreadable("action" to null)
         assertProfileRefused("not a category", "categories" to "[\"\"]")
         assertProfileRefused("not a file type", "mimeType" to "\"rom\"")
         assertEquals(emptyList<String>(), reasons(file(entry(profiles = profileWith("action" to "\"{package}.LAUNCH\"")))))

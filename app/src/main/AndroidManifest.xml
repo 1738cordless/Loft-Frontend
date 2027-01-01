@@ -56,6 +56,7 @@
         <package android:name="com.retroarch.ra32" />
         <package android:name="org.vita3k.emulator" />
         <package android:name="org.vita3k.emulator.ikhoeyZX" />
+        <package android:name="org.vita3kplus.emulator" />
         <package android:name="aenu.aps3e.premium" />
         <package android:name="aenu.aps3e" />
         <package android:name="com.armsx3" />

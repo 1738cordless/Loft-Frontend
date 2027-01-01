@@ -367,6 +367,7 @@
       "playOn": "top",
       "emulators": [
         "vita3k",
+        "vita3k-plus",
         "retroarch:vita3k"
       ]
     },

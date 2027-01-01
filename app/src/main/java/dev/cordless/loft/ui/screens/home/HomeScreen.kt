@@ -59,6 +59,7 @@ import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.arrive
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.leave
+import dev.cordless.loft.ui.components.startPage
 import dev.cordless.loft.ui.components.takeTurns
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.components.title
@@ -108,7 +109,6 @@ import dev.cordless.loft.ui.shell.LocalStageInsets
 import dev.cordless.loft.ui.shell.LoftScreen
 import dev.cordless.loft.ui.shell.Nameplate
 import dev.cordless.loft.ui.shell.Place
-import dev.cordless.loft.ui.shell.startRows
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Radius
@@ -196,7 +196,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
             val saved = store.state.value
             val loaded = if (saved.shelves.isEmpty()) firstLayout().copy(grid = saved.grid) else saved.repaired(widgets::knows)
             grid.load(loaded.grid)
-            launch { app.library.index.filterNotNull().collect { index -> grid.migrate(index.moves) } }
+            launch { app.library.index.filterNotNull().collect { index -> grid.syncGamePins(index) } }
             state.load(loaded)
             if (saved.shelves.isNotEmpty() && saved.version < HomeLayout.CURRENT_VERSION) {
                 store.update { loaded }
@@ -461,16 +461,20 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
 
     private val editing get() = !state.isLoaded || picker.isOpen || grid.moving || state.heldId != null
 
-    override fun subject(): SheetFace? = when {
+    override fun subject(): SheetFace = when {
         editing -> null
         grid.enabled -> gridMenus.face()
         else -> menus.subject()
-    }
+    }.startPage(text(R.string.place_home))
 
-    override fun subjectRows(): List<RowItem> = when {
-        editing -> emptyList()
-        grid.enabled -> gridMenus.startRows { app.session.openDetails() }
-        else -> menus.subjectRows() + gridMenus.layoutRow()
+    override fun subjectRows(): List<RowItem> = buildList {
+        if (editing) return@buildList
+        val icon = if (grid.enabled) R.drawable.ic_grid else R.drawable.ic_shelf
+        add(RowItem.Header("tab home", text(R.string.place_home), icon, isTab = true))
+        if (grid.enabled) addAll(gridMenus.startRows()) else {
+            addAll(menus.subjectRows())
+            add(gridMenus.layoutRow())
+        }
     }
 
     override fun details(): MenuSpec? = when {

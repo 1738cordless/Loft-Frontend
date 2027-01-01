@@ -105,7 +105,7 @@ internal fun ShelfView(
         if (here && logoHeight > 0.dp && items.focus in 0 until items.count) {
             val id = items.idOf(items.focus)
             PanelMarquee(
-                if (items.spotlight) platformArtId(id) else id,
+                if (items.spotlight) platformArtId(id) else id, items.titleOf(items.focus),
                 Modifier.align(Alignment.TopCenter).offset(y = if (centered) covered.top else bands.logoTop)
                     .size(maxWidth * 0.68f, logoHeight),
             )
@@ -172,9 +172,12 @@ private fun SpotlightShelf(items: ShelfItems, look: ShelfLook, places: CoverPlac
     val metrics = spotlightMetrics(width, room, look, labelLine(), fraction, kind)
     val plan = remember(items.count, metrics, covered, room, width, density, kind, look.position) {
         with(density) {
+            val shift = if (look.position == RowPosition.Bottom) {
+                ((room - metrics.big) / 2 - Space.x4).coerceIn(0.dp, Space.x3)
+            } else 0.dp
             SpotlightPlan(
                 items.count, metrics.big.toPx(), metrics.small.toPx(), metrics.gap.toPx(),
-                rowAnchor(width, metrics.big, look.position).toPx(), (covered.top + room / 2).toPx(), width.toPx(), kind,
+                rowAnchor(width, metrics.big, look.position).toPx(), (covered.top + room / 2 + shift).toPx(), width.toPx(), kind,
             )
         }
     }

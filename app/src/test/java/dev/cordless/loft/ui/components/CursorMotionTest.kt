@@ -45,6 +45,26 @@ class CursorMotionTest {
     }
 
     @Test
+    fun `a resizing destination cannot squash the outline during a move`() {
+        val wide = Rect(0f, 0f, 420f, 420f)
+        val compact = Rect(160f, 160f, 260f, 260f)
+        motion.travel(left, 10f, wide, 10f)
+        repeat(9) {
+            val bounds = motion.rectFor(compact)
+            assertTrue("$bounds", bounds.width in 99.9f..105f && bounds.height in 99.9f..105f)
+            motion.step(1 / 60f)
+        }
+        assertClose(compact, motion.rectFor(compact))
+    }
+
+    @Test
+    fun `a scrolling destination carries the moving outline without changing its shape`() {
+        motion.travel(left, 10f, right, 10f)
+        motion.step(1 / 60f)
+        assertClose(motion.rectFor(right).translate(0f, -35f), motion.rectFor(right.translate(0f, -35f)))
+    }
+
+    @Test
     fun `it stretches towards where it is going`() {
         motion.travel(left, 10f, right, 10f)
         motion.step(1 / 60f)

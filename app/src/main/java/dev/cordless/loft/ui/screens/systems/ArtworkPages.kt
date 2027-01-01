@@ -4,7 +4,6 @@ import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -13,7 +12,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.DpSize
@@ -25,9 +23,7 @@ import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.data.scrape.Answer
 import dev.cordless.loft.data.scrape.ArtworkTarget
-import dev.cordless.loft.data.scrape.CachedMedia
 import dev.cordless.loft.data.scrape.Candidate
-import dev.cordless.loft.data.scrape.Framing
 import dev.cordless.loft.data.scrape.MediaKey
 import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.data.scrape.MediaOption
@@ -53,14 +49,14 @@ import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.components.title
 import dev.cordless.loft.ui.screens.home.widgets.FramedArt
 import dev.cordless.loft.ui.screens.home.widgets.lookOf
+import dev.cordless.loft.ui.screens.search.typePage
 import dev.cordless.loft.ui.shell.LocalStageInsets
 import dev.cordless.loft.ui.theme.Loft
-import dev.cordless.loft.ui.theme.Shapes
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
-import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
@@ -189,9 +185,6 @@ internal class ArtworkPages(private val app: AppContainer) {
                         busy(text(R.string.find_saving), ::returnHere, { library.local(target, slot, uri) }) { back() }
                     }
                 })
-                if (image != null && slot != MediaKind.Logo) add(go("frame", text(R.string.find_frame), R.drawable.ic_move, text(R.string.find_frame_help)) {
-                    frame(target, image, ::returnHere)
-                })
                 if (image != null) add(RowItem.Action("remove", text(R.string.find_remove), text(R.string.find_remove_help), R.drawable.ic_trash, isDanger = true, span = BoxSpan.Wide) {
                     val store = library.volume.value ?: return@Action PadResult.Edge
                     confirm(text(R.string.find_confirm, app.context.getString(slot.displayName)), ::returnHere) {
@@ -210,99 +203,59 @@ internal class ArtworkPages(private val app: AppContainer) {
         show(page)
     }
 
-    /** Moves a picture behind its frame. Everything shows it at once, and Back puts it where it was. */
-    private fun frame(target: ArtworkTarget, image: CachedMedia, back: () -> Unit) {
-        val cache = library.volume.value?.cache ?: return
-        val picture = image.aspect ?: return
-        val window = when {
-            image.kind == MediaKind.Hero -> STAGE_SHAPE
-            image.kind == MediaKind.Icon || target.platform -> 1f
-            else -> app.library.cardShapeOf(target.systemId)
-        }
-        var now by mutableStateOf(image.framing)
-        var isKept = false
-        fun set(next: Framing): PadResult {
-            if (next == now) return PadResult.Edge
-            now = next
-            app.main.launch { cache.frame(target.id, image.kind, next) }
-            return PadResult.Moved
-        }
-        fun push(across: Float, down: Float) = set(now.pushed(across, down, picture, window))
-        fun keep(): PadResult {
-            isKept = true
-            session.closeMenu()
-            return PadResult.Selected
-        }
-        show(MenuSpec(
-            face = {
-                SheetFace(text(R.string.find_frame), text(target.title), BoxHues.Art, fillsStage = true, poster = {
-                    if (image.kind == MediaKind.Hero) ArtScene(target.id, target.title, "") else {
-                        Scene(BoxHues.Art, band = false)
-                        Box(Modifier.fillMaxSize().padding(LocalStageInsets.current).padding(Space.x4), Alignment.Center) {
-                            Box(Modifier.aspectRatio(window, matchHeightConstraintsFirst = window < STAGE_SHAPE).clip(Shapes.md)) {
-                                LibraryPicture(target.id, listOf(image.kind), Modifier.fillMaxSize(), ContentScale.Crop)
-                            }
-                        }
-                    }
-                })
-            },
-            onClosed = {
-                if (!isKept) set(image.framing)
-                app.main.launch { cache.flush() }
-                back()
-            },
-            custom = { modifier, _ -> FramingView(cache.fileOf(image), picture, window, now, { set(it) }, modifier) },
-            onInput = { event -> when (event.action) {
-                PadAction.Left -> push(-PUSH, 0f)
-                PadAction.Right -> push(PUSH, 0f)
-                PadAction.Up -> push(0f, -PUSH)
-                PadAction.Down -> push(0f, PUSH)
-                PadAction.PrevTab -> set(now.zoomed(-ZOOM))
-                PadAction.NextTab -> set(now.zoomed(ZOOM))
-                PadAction.Favourite -> set(Framing())
-                PadAction.Open -> if (event.isRepeat) PadResult.Quiet else keep()
-                else -> PadResult.Ignored
-            } },
-            hints = { listOf(
-                Hint(PadButton.A, text(R.string.find_frame_save)) { app.focus.press(PadAction.Open) },
-                Hint(PadButton.B, text(R.string.art_cancel)) { app.focus.press(PadAction.Back) },
-                Hint(PadButton.X, text(R.string.find_frame_center)) { app.focus.press(PadAction.Favourite) },
-                Hint(PadButton.R1, text(R.string.find_frame_zoom)) { app.focus.press(PadAction.NextTab) },
-            ) },
-        ) { emptyList() })
-    }
-
-    private fun search(target: ArtworkTarget, kind: MediaKind, name: String, back: () -> Unit, done: () -> Unit) {
+    private fun search(
+        target: ArtworkTarget, kind: MediaKind, name: String, back: () -> Unit, done: () -> Unit, automatic: Boolean = true,
+    ) {
         busy(text(R.string.find_searching), back, { library.search(target, name) }) { candidates ->
-            if (candidates.isEmpty()) return@busy message(text(R.string.find_none), back)
             lateinit var results: MenuSpec
-            results = MenuSpec(text(R.string.find_pick_match), onClosed = back) {
-                candidates.distinctBy { it.id }.map { game ->
-                    val label = game.titles.firstOrNull() ?: name
-                    RowItem.Action(game.id, text(label), text(R.string.find_title_help),
-                        value = game.year?.let { text(it.toString()) }, hue = BoxHues.Art, span = BoxSpan.Wide) {
-                        fun list() { show(results) }
-                        busy(text(R.string.find_searching), ::list, { library.options(target, game, setOf(kind)) }) { options ->
-                            val choices = options.filter { it.kind == kind }.distinctBy { it.address }
-                            if (choices.isEmpty()) message(text(R.string.find_none), ::list)
-                            else gallery(target, game, choices, ::list, done)
-                        }
-                        PadResult.Opened
+            fun list() { show(results) }
+            fun open(game: Candidate, previous: () -> Unit) {
+                busy(text(R.string.find_searching), ::list, { library.options(target, game, setOf(kind)) }) { options ->
+                    val choices = options.filter { it.kind == kind }.distinctBy { it.address }
+                    if (choices.isEmpty()) message(text(R.string.find_none), ::list)
+                    else gallery(target, game, choices, previous, ::list, done)
+                }
+            }
+            val heading = if (candidates.isEmpty()) R.string.find_none else R.string.find_pick_match
+            results = MenuSpec({ SheetFace(text(heading), text(name), BoxHues.Art) }, onClosed = back) {
+                buildList {
+                    add(go("search", text(R.string.find_edit_search), R.drawable.ic_search, text(R.string.find_search_help, name)) {
+                        // typePage closes itself after save; start the next page from its close callback.
+                        var submitted: String? = null
+                        show(typePage(
+                            app, name, 150, face = { SheetFace(text(R.string.find_search), text(it), BoxHues.Art) },
+                            hint = R.string.find_edit_search, icon = R.drawable.ic_search, refusal = null,
+                            back = {
+                                val query = submitted
+                                if (query == null) list() else search(target, kind, query, back, done, automatic = false)
+                            },
+                            sample = { IconPlate(R.drawable.ic_search, BoxHues.Art, Size.feature) },
+                        ) { query ->
+                            submitted = query.trim().takeIf { it.isNotEmpty() }
+                            submitted != null
+                        })
+                    })
+                    for (game in candidates) {
+                        add(RowItem.Action(game.id, text(game.titles.firstOrNull() ?: name), text(R.string.find_title_help),
+                            value = game.year?.let { text(it.toString()) }, hue = BoxHues.Art, span = BoxSpan.Wide) {
+                            open(game, ::list)
+                            PadResult.Opened
+                        })
                     }
                 }
             }
-            show(results)
+            if (automatic && candidates.isNotEmpty()) open(candidates.first(), back) else list()
         }
     }
 
-    private fun gallery(target: ArtworkTarget, match: Candidate, options: List<MediaOption>, back: () -> Unit, done: () -> Unit) {
+    private fun gallery(
+        target: ArtworkTarget, match: Candidate, options: List<MediaOption>, back: () -> Unit, matches: () -> Unit, done: () -> Unit,
+    ) {
         val slot = options.first().kind
         val state = GalleryState(galleryColumns(slot))
-        // Keep only the settled choice. Gallery tiles remain small; the stage never saves a thumbnail.
-        var focusedHero by mutableStateOf<Pair<MediaOption, ByteArray>?>(null)
-        val files = mutableMapOf<String, File>()
-        var loader: Job? = null
-        val skipped = mutableSetOf<Int>()
+        val previews = GalleryPreviews(app.main, library::original)
+        val title = match.titles.firstOrNull() ?: target.title
+        val matched = match.year?.let { text(R.string.find_match_year, title, it) } ?: text(title)
         lateinit var page: MenuSpec
         fun refresh() {
             state.update(options.mapIndexed { i, option ->
@@ -313,61 +266,58 @@ internal class ArtworkPages(private val app: AppContainer) {
                         app.context.getString(R.string.find_short_banner, option.width, option.height)
                     else -> app.context.getString(R.string.find_dimensions, option.width, option.height)
                 }
-                ArtTile(i.toString(), caption, files[i.toString()], if (option.height > 0 && option.width > 0) option.width.toFloat() / option.height else 1f, i in skipped)
+                ArtTile(i.toString(), caption, null, if (option.height > 0 && option.width > 0) option.width.toFloat() / option.height else 1f)
             })
         }
         fun clear() {
-            loader?.cancel()
-            val paths = files.values.toList()
+            previews.cancel()
+            val paths = state.items.mapNotNull { it.file }
             app.io.launch { paths.forEach { it.delete() } }
         }
-        fun fill() {
-            show(page)
-            loader = app.main.launch {
+        fun focus() {
+            val selected = state.index
+            previews.focus(options[selected]) { original ->
                 var error: ScrapeProblem? = null
                 while (current(page)) {
-                    val index = options.indices.filter { it.toString() !in files && it !in skipped }
-                        .minByOrNull { kotlin.math.abs(it - state.index) } ?: break
-                    val answer = library.preview(options[index])
-                    ensureActive()
+                    val index = state.items.indices.filter { state.items[it].file == null && !state.items[it].isLost }
+                        .minByOrNull { kotlin.math.abs(it - selected) } ?: break
+                    val answer = library.preview(options[index], if (index == selected) original else null)
+                    currentCoroutineContext().ensureActive()
                     when (answer) {
                         is Answer.Failed -> {
                             error = answer.problem
                             if (answer.problem.stopsRun) break
-                            skipped.add(index)
                             state.update(state.items.mapIndexed { i, tile -> if (i == index) tile.copy(isLost = true) else tile })
                         }
                         is Answer.Found -> {
-                            files[index.toString()] = answer.value
                             state.update(state.items.mapIndexed { i, tile -> if (i == index) tile.copy(file = answer.value) else tile })
                         }
                     }
                 }
-                if (files.isEmpty() && current(page)) message(text(error?.messageId ?: R.string.find_none), back)
-            }
-        }
-        fun choose(tile: ArtTile?): PadResult {
-            if (!current(page) || tile?.file == null) return PadResult.Quiet
-            val option = options.getOrNull(tile.id.toInt()) ?: return PadResult.Edge
-            loader?.cancel()
-            fun review(original: ByteArray?): PadResult {
-                val title = text(R.string.find_use, app.context.getString(slot.displayName))
-                return confirm(title, ::fill, {
-                    if (original == null) ArtPreview(tile, slot, target)
-                    else coil3.compose.AsyncImage(
-                        original, tile.label, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
-                        filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
-                    )
-                }) {
-                    busy(text(R.string.find_saving), ::fill, { library.select(target, match, option, original) }) {
-                        clear()
-                        done()
-                    }
+                if (!current(page)) clear()
+                else if (original == null && state.items.none { it.file != null }) {
+                    clear()
+                    message(text(error?.messageId ?: R.string.find_none), matches)
                 }
             }
-            if (slot != MediaKind.Hero) return review(null)
-            focusedHero?.takeIf { it.first == option }?.let { return review(it.second) }
-            busy(text(R.string.find_running), ::fill, { library.original(option) }, note = { text(tile.label) }) { review(it) }
+        }
+        fun fill() { show(page); focus() }
+        fun choose(tile: ArtTile?): PadResult {
+            if (!current(page) || tile == null) return PadResult.Quiet
+            val option = options.getOrNull(tile.id.toInt()) ?: return PadResult.Edge
+            if (tile.file == null && previews.image(option) == null) return PadResult.Quiet
+            busy(text(R.string.find_saving), ::fill, {
+                library.select(target, match, option, previews.forSave(option))
+            }) {
+                clear()
+                done()
+            }
+            return PadResult.Selected
+        }
+        fun wrongGame(): PadResult {
+            if (!current(page)) return PadResult.Quiet
+            clear()
+            matches()
             return PadResult.Opened
         }
         refresh()
@@ -375,43 +325,43 @@ internal class ArtworkPages(private val app: AppContainer) {
             face = {
                 val place = text(R.string.loft_gallery_position, state.index + 1, state.items.size, state.focused?.label.orEmpty())
                 SheetFace(text(slot.displayName), place, BoxHues.Art, poster = {
-                    val tile = state.focused
-                    val option = if (slot == MediaKind.Hero && tile?.file != null) options.getOrNull(state.index) else null
-                    androidx.compose.runtime.LaunchedEffect(option) {
-                        if (option == null || focusedHero?.first == option) return@LaunchedEffect
-                        kotlinx.coroutines.delay(dev.cordless.loft.ui.theme.Motion.SLOW.toLong())
-                        val full = library.original(option) as? Answer.Found ?: return@LaunchedEffect
-                        ensureActive()
-                        if (current(page)) focusedHero = option to full.value
-                    }
-                    val bytes = focusedHero?.takeIf { it.first == option }?.second
-                    if (bytes == null) ArtPreview(tile, slot, target)
-                    else androidx.compose.runtime.key(option) {
-                        ArtScene(target.id, target.title, "", background = { room ->
-                            coil3.compose.AsyncImage(
-                                bytes, tile?.label, room, contentScale = ContentScale.Crop,
-                                filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
-                            )
-                        })
-                    }
+                    ArtPreview(state.focused, slot, target, previews.image(options[state.index]))
                 }, fillsStage = true)
             },
             onClosed = { clear(); back() },
-            custom = { modifier, finish -> ArtGallery(state, slot, { finish(choose(it)) }, modifier) },
+            custom = { modifier, finish ->
+                ArtGallery(state, slot, previews.image(options[state.index]), matched.get(), { finish(wrongGame()) }, { tile ->
+                    if (current(page)) {
+                        val previous = state.index
+                        state.focus(tile.id)
+                        val result = choose(state.focused?.takeIf { it.id == tile.id })
+                        if (result == PadResult.Quiet && previous != state.index) focus()
+                        finish(result)
+                    }
+                }, modifier)
+            },
             onInput = { event -> when {
-                event.action.isDirection -> if (state.move(event.action)) PadResult.Moved else PadResult.Edge
+                event.action.isDirection -> if (state.move(event.action)) { focus(); PadResult.Moved } else PadResult.Edge
+                event.isRepeat -> PadResult.Quiet
                 event.action == PadAction.Open -> choose(state.focused)
+                event.action == PadAction.Options -> wrongGame()
+                event.action == PadAction.Favourite && session.offersSettings -> { clear(); PadResult.Ignored }
                 else -> PadResult.Ignored
             } },
+            hints = { listOf(
+                Hint(PadButton.A, text(R.string.find_use)) { app.focus.press(PadAction.Open) },
+                Hint(PadButton.B, text(R.string.hint_back)) { app.focus.press(PadAction.Back) },
+                Hint(PadButton.Y, text(R.string.find_wrong_game)) { app.focus.press(PadAction.Options) },
+            ) },
         ) { emptyList() }
         fill()
     }
 
-    private fun confirm(title: UiText, back: () -> Unit, preview: (@Composable () -> Unit)? = null, accept: () -> Unit): PadResult =
-        show(MenuSpec({ SheetFace(title, hue = BoxHues.Art, poster = preview?.let { { _ -> it() } }, fillsStage = preview != null) }, onClosed = back) {
+    private fun confirm(title: UiText, back: () -> Unit, accept: () -> Unit): PadResult =
+        show(MenuSpec({ SheetFace(title, hue = BoxHues.Art) }, onClosed = back) {
             listOf(
                 RowItem.Action("cancel", text(R.string.art_cancel), icon = R.drawable.ic_close, hue = BoxHues.Quiet) { session.closeMenu(); PadResult.WentBack },
-                RowItem.Action("accept", text(if (preview == null) R.string.menu_remove else R.string.menu_use), icon = if (preview == null) R.drawable.ic_trash else R.drawable.ic_check, isDanger = preview == null, hue = BoxHues.Art) {
+                RowItem.Action("accept", text(R.string.menu_remove), icon = R.drawable.ic_trash, isDanger = true, hue = BoxHues.Art) {
                     accept()
                     PadResult.Selected
                 },
@@ -473,8 +423,3 @@ internal class ArtworkPages(private val app: AppContainer) {
 
 /** Larger than this, a cover made of a few shapes only looks empty. */
 private val LargestStandIn = 300.dp
-
-/** The shape of a top screen, and how far one press moves or zooms a picture. */
-private const val STAGE_SHAPE = 16f / 9f
-private const val PUSH = 0.04f
-private const val ZOOM = 0.1f

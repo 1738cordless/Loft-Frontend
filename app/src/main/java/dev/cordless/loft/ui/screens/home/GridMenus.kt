@@ -69,15 +69,10 @@ internal class GridMenus(
         PadResult.EditOn
     }
 
-    /** Start: the tile to open and what is done most often with it. Everything else about it is on the page of Select. */
-    fun startRows(customize: () -> PadResult): List<RowItem> {
+    /** Select owns customization; Start keeps the shortcuts for this layout. */
+    fun startRows(): List<RowItem> {
         val tile = grid.focused ?: return listOf(addRow(), layoutRow())
-        return listOfNotNull(
-            openRow(tile),
-            RowItem.Action("customize", text(R.string.hint_customize), text(R.string.home_customize_about), R.drawable.ic_rename, hue = BoxHues.Look, onOpen = customize),
-            moveRow(),
-            layoutRow(),
-        )
+        return listOfNotNull(openRow(tile), moveRow(), layoutRow())
     }
 
     fun rows(): List<RowItem> = buildList {

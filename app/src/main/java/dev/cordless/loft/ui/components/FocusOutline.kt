@@ -4,6 +4,7 @@ import android.graphics.Matrix
 import android.graphics.SweepGradient
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -67,13 +69,34 @@ val LocalDynamicOutline = staticCompositionLocalOf { false }
 /** False inside anything that does not have focus now, or is on its way out. */
 private val LocalMayHold = compositionLocalOf { true }
 
+// A cursor is drawn outside the layers that move its target. Carry their visibility into
+// the overlay, and use the layer's identity to separate page changes from ordinary steps.
+private val LocalCursorLayer = staticCompositionLocalOf<(() -> Float)?> { null }
+
+@Composable
+internal fun CursorLayer(visibility: () -> Float, content: @Composable () -> Unit) {
+    val parent = LocalCursorLayer.current
+    val latest = rememberUpdatedState(visibility)
+    val visible = remember(parent) { { (parent?.invoke() ?: 1f) * latest.value().coerceIn(0f, 1f) } }
+    CompositionLocalProvider(LocalCursorLayer provides visible, content = content)
+}
+
 /**
- * The cursor of one display. There is exactly one, whatever is on screen: it travels between the
- * dock, a page and a menu instead of fading out in one place and in at another.
+ * One cursor per display. Travel within a page; hand off in place between unrelated layers.
  */
 private class Cursor {
     var host by mutableStateOf<LayoutCoordinates?>(null)
     var reduced = false
+        set(value) {
+            if (field == value) return
+            field = value
+            if (value) {
+                motion.stop()
+                leaving = null
+                breath = 0f
+            }
+            isAwake = true
+        }
     var wanted = false
         set(value) {
             field = value
@@ -89,6 +112,8 @@ private class Cursor {
 
     private val motion = CursorMotion()
     private var owner: Any? = null
+    private var layer: (() -> Float)? = null
+    private var follow = 0f
     private var coords: LayoutCoordinates? = null
     private var anchor: CursorAnchor? = null
     private var target = Rect.Zero
@@ -100,8 +125,8 @@ private class Cursor {
     private var fill: CursorFill? = null
     private var lastFilled = false
     private var fromFilled = false
-    var glow = 0f
-    var kind = CursorKind.Ring
+    var glow by mutableStateOf(0f)
+    var kind by mutableStateOf(CursorKind.Ring)
     private var alpha = 0f
     private var angle = 0f
 
@@ -110,7 +135,7 @@ private class Cursor {
     private var drift = 0f
 
     /** In this way of drawing it, light runs round it for as long as somebody is playing with it, and then rests. */
-    var lineScale = 1f
+    var lineScale by mutableStateOf(1f)
     var isDynamic = false
         set(value) {
             if (field == value) return
@@ -128,15 +153,21 @@ private class Cursor {
     /** Where the cursor was when it changed hands, until its new place has been measured for good. */
     private var leaving: Pair<Rect, Float>? = null
 
-    fun hold(by: Any, at: LayoutCoordinates, radiusPx: Float, itemScale: Float, insetPx: Float, colors: Pair<Color, Color>, content: CursorFill?, anchor: CursorAnchor?) {
+    fun hold(by: Any, at: LayoutCoordinates, radiusPx: Float, itemScale: Float, insetPx: Float, colors: Pair<Color, Color>, content: CursorFill?, anchor: CursorAnchor?, layer: (() -> Float)?) {
         val place = placeOf(at, itemScale, insetPx, anchor) ?: return
+        if (place.isEmpty) return
         this.anchor = anchor
-        val isNew = owner !== by
+        val changedLayer = this.layer !== layer
+        val isNew = owner !== by || changedLayer
         if (isNew) {
-            fromFilled = lastFilled
+            this.layer = layer
+            fromFilled = lastFilled && !changedLayer
+            if (changedLayer) alpha = 0f
             leaving = if (alpha > SEEN && !reduced) motion.rectFor(target) to motion.radiusFor(radius * scale) else null
             if (leaving == null) motion.stop()
-            if (reduced || alpha <= SEEN) alpha = 0f
+            // Layer transforms don't necessarily trigger onGloballyPositioned. Follow through
+            // the last staggered arrival even on a plain outline with no rotating colours.
+            follow = (Motion.DOMINO_LAST + Motion.SLOW) / 1000f
             owner = by
             spin = SPIN_KICK
             // Only the kinds that show both colours have something to turn.
@@ -150,7 +181,8 @@ private class Cursor {
         wantedRing = colors
         fill = content
         lastFilled = content != null
-        if (ring.first == Color.Unspecified || alpha <= SEEN) ring = colors
+        if (ring.first == Color.Unspecified || alpha <= SEEN || reduced) ring = colors
+        if (reduced) alpha = if (wanted) 1f else 0f
         // Both the change of hands and the layout that follows it start from the same picture.
         leaving?.let { (from, corner) -> motion.travel(from, corner, target, radius * scale) }
         isAwake = true
@@ -183,11 +215,14 @@ private class Cursor {
     fun step(seconds: Float) {
         leaving = null
         // A page that is still growing or sliding moves its items without telling them.
-        coords?.let { at -> placeOf(at, scale, inset, anchor)?.let { target = it } }
+        coords?.let { at -> placeOf(at, scale, inset, anchor)?.let { if (!it.isEmpty) target = it } }
+        follow = (follow - seconds).coerceAtLeast(0f)
         motion.step(seconds)
         val shows = wanted && owner != null
         val fade = if (shows) FADE_IN else FADE_OUT
-        alpha = (alpha + (if (shows) 1 else -1) * seconds / fade).coerceIn(0f, 1f)
+        alpha = if (reduced) {
+            if (shows) 1f else 0f
+        } else (alpha + (if (shows) 1 else -1) * seconds / fade).coerceIn(0f, 1f)
         val change = 1 - exp(-seconds * COLOUR_SPEED)
         ring = lerp(ring.first, wantedRing.first, change) to lerp(ring.second, wantedRing.second, change)
         spin *= exp(-seconds * SPIN_FADES)
@@ -198,8 +233,9 @@ private class Cursor {
             breath = if (isDynamic) (sin(drift * BREATH) * 0.5f + 0.5f) * drift.coerceAtMost(1f) else 0f
         }
         picture++
-        val isResting = !motion.isMoving && (alpha == 0f || alpha == 1f) && (drift == 0f || reduced)
+        val isResting = !motion.isMoving && (alpha == 0f || alpha == 1f) && (reduced || !shows || drift == 0f && follow == 0f)
         if (isResting) {
+            if (owner == null) layer = null
             ring = wantedRing
             isAwake = false
         }
@@ -207,6 +243,7 @@ private class Cursor {
 
     fun DrawScope.draw() {
         picture
+        val alpha = this@Cursor.alpha * (layer?.invoke() ?: 1f)
         if (alpha <= 0f || target.isEmpty) return
         val stroke = Size.focusStroke.toPx() * lineScale
         val gap = stroke / 2 - Size.focusBite.toPx()
@@ -286,7 +323,8 @@ fun CursorHost(modifier: Modifier = Modifier, content: @Composable BoxScope.() -
         }
     }
     Box(modifier) {
-        CompositionLocalProvider(LocalCursor provides cursor) { content() }
+        // An outer swap already fades this entire host, including its overlay.
+        CompositionLocalProvider(LocalCursor provides cursor, LocalCursorLayer provides null) { content() }
         Box(
             Modifier.fillMaxSize()
                 .onGloballyPositioned { cursor.host = it }
@@ -311,7 +349,12 @@ fun FocusArea(modifier: Modifier = Modifier, active: Boolean = true, content: @C
 @Composable
 fun AnimatedVisibilityScope.CursorFollows(content: @Composable () -> Unit) {
     val stays = transition.targetState == EnterExitState.Visible
-    CompositionLocalProvider(LocalMayHold provides (LocalMayHold.current && stays), content = content)
+    val seen = transition.animateFloat(transitionSpec = { Motion.fast() }, label = "cursor visibility") {
+        if (it == EnterExitState.Visible) 1f else 0f
+    }
+    CompositionLocalProvider(LocalMayHold provides (LocalMayHold.current && stays)) {
+        CursorLayer(visibility = { seen.value }, content = content)
+    }
 }
 
 /**
@@ -336,17 +379,18 @@ fun Modifier.focusTarget(focused: Boolean, radius: Dp, scale: Float = Motion.FOC
     val holds = focused && LocalMayHold.current
     val fill = LocalCursorFill.current
     val anchor = LocalCursorAnchor.current
+    val layer = LocalCursorLayer.current
     val key = remember { Any() }
     val coords = remember { arrayOfNulls<LayoutCoordinates>(1) }
 
     DisposableEffect(cursor, holds) { onDispose { if (holds) cursor.letGo(key) } }
     // A static first tile can be positioned before the overlay. Claim it once the host exists.
-    DisposableEffect(cursor, holds, radiusPx, grow, insetPx, color, fill, anchor, cursor.host != null) {
-        if (holds) coords[0]?.let { cursor.hold(key, it, radiusPx, grow, insetPx, color, fill, anchor) }
+    DisposableEffect(cursor, holds, radiusPx, grow, insetPx, color, fill, anchor, layer, cursor.host != null) {
+        if (holds) coords[0]?.let { cursor.hold(key, it, radiusPx, grow, insetPx, color, fill, anchor, layer) }
         onDispose { }
     }
     return onGloballyPositioned {
         coords[0] = it
-        if (holds) cursor.hold(key, it, radiusPx, grow, insetPx, color, fill, anchor)
+        if (holds) cursor.hold(key, it, radiusPx, grow, insetPx, color, fill, anchor, layer)
     }
 }

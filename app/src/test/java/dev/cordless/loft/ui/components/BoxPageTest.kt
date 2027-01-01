@@ -129,7 +129,12 @@ class BoxPageTest {
         assertNull(page.focused)
         assertEquals(PadResult.Edge, press(PadAction.Left))
         assertEquals(PadResult.TabChanged, press(PadAction.Down))
-        assertEquals(PadResult.Edge, press(PadAction.Down))
+        assertEquals(PadResult.Edge, page.stepTab(1))
+        assertEquals(PadResult.TabChanged, press(PadAction.Down))
+        assertEquals(0, page.tab)
+        assertEquals(PadResult.Edge, page.stepTab(-1))
+        assertEquals(PadResult.TabChanged, press(PadAction.Up))
+        assertEquals(1, page.tab)
         assertEquals(PadResult.Moved, press(PadAction.Right))
         assertFalse(page.onRail)
         assertEquals("c", page.focused?.id)
@@ -142,6 +147,32 @@ class BoxPageTest {
         rows = boxes("a", "b")
         assertEquals(PadResult.Edge, press(PadAction.Left))
         assertFalse(page.onRail)
+    }
+
+    @Test
+    fun `Start names the page while Select keeps the item and both share its stage`() {
+        val item = SheetFace(text("Example App"), text("Apps"), art = {}, poster = {}, fillsStage = true)
+        val start = item.startPage(text("Android Apps"))
+        assertEquals(text("Android Apps"), start.title)
+        assertNull(start.kicker)
+        assertNull(start.art)
+        assertTrue(start.fillsStage && start.poster === item.poster)
+        assertEquals(text("Example App"), item.title)
+        assertEquals(text("Home"), null.startPage(text("Home")).title)
+    }
+
+    @Test
+    fun `a page tab keeps its heading and action boxes instead of a focused item hero`() {
+        val heading = RowItem.Header("apps", text("Android Apps"), isTab = true)
+        val launch = box("launch").copy(isFeature = true)
+        val subject = listOf(heading, launch, box("customize"), box("pin"))
+        rows = startRows(subject, emptyList(), boxes("sounds"), HeroFace(heading.label) { })
+        assertEquals(heading.label, page.tabs.first().label)
+        assertEquals(listOf("launch", "customize", "pin"), page.items.map { it.id })
+        assertNull((page.items.first() as RowItem.Action).hero)
+        assertEquals(PadResult.Moved, press(PadAction.Left))
+        assertEquals(PadResult.TabChanged, page.stepTab(1))
+        assertEquals(listOf("sounds"), page.items.map { it.id })
     }
 
     @Test

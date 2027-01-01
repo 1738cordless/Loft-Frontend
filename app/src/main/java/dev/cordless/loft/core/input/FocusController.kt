@@ -36,6 +36,8 @@ class FocusController(
     }
     private val leftStick = StickInterpreter()
     private val rightStick = StickInterpreter()
+    internal val heldDirection get() = repeater.held
+
     private var stickDirection: PadAction? = null
     private var hatDirection: PadAction? = null
     private val stickButtons = mutableSetOf<Int>()

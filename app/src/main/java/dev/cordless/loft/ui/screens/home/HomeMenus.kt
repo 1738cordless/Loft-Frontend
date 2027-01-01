@@ -106,14 +106,6 @@ class HomeMenus(
                     ) { closing { if (tile == null) openPicker() else widgets.of(tile).open(tile) } },
                 )
             }
-            add(
-                RowItem.Action(
-                    "customize", text(R.string.hint_customize), text(R.string.home_customize_about), R.drawable.ic_rename, hue = BoxHues.Look,
-                ) {
-                    app.session.openMenu(details(onClosed = app.session::openStartMenu) ?: return@Action PadResult.Edge)
-                    PadResult.Opened
-                },
-            )
             if (tile != null) add(moveRow(tile))
         }
     }

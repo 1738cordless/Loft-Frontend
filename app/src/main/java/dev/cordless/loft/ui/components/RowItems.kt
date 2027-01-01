@@ -277,10 +277,10 @@ class RowListState(columns: Int = 0, private val rows: () -> List<RowItem>) : Pa
         busyId = null
     }
 
-    /** Beside the page: up and down turn the tabs, and right or A goes back in. */
+    /** Only the D-pad loops. Where Settings is present, MenuSpec catches the two ends first. */
     private fun onRail(event: PadEvent): PadResult = when (event.action) {
-        PadAction.Up -> stepTab(-1)
-        PadAction.Down -> stepTab(1)
+        PadAction.Up -> openTab(if (tab == 0) tabs.lastIndex else tab - 1)
+        PadAction.Down -> openTab(if (tab == tabs.lastIndex) 0 else tab + 1)
         PadAction.Right, PadAction.Open -> { onRail = false; PadResult.Moved }
         PadAction.Left -> PadResult.Edge
         else -> PadResult.Ignored

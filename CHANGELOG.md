@@ -2,6 +2,12 @@
 
 What changed for players, newest first.
 
+## 0.8.10 — Loft Dev
+
+- Platforms passes the selected marquee screen to games. If a logo is missing, its name appears there instead. Recent games can be hidden and restored separately.
+- Start is for the page. Select a game for Artwork, Recenter and a Loft-only name. Back saves framing. Artwork opens the closest match, with a way to choose another, and prioritizes the focused original on both screens.
+- Revised status, focus, outline editing, menu navigation and expanded Home app tiles. Added a Vita3K+ launch definition for installed titles; handheld checks are pending.
+
 ## 0.8.9 — Loft Dev
 
 - Background searches rank detail left after cropping, flag short banners, and retain original screenshot fallbacks up to 3840 pixels.

@@ -38,6 +38,7 @@ import dev.cordless.loft.data.library.LibraryGame
 import dev.cordless.loft.data.library.isInstalledApp
 import dev.cordless.loft.data.library.isInstalledAppId
 import dev.cordless.loft.data.library.withApps
+import dev.cordless.loft.data.library.withDisplayNames
 import dev.cordless.loft.data.play.DeviceClock
 import dev.cordless.loft.data.play.FileDocumentStore
 import dev.cordless.loft.data.play.Kept
@@ -54,7 +55,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -96,7 +96,6 @@ internal class LibraryHub(private val app: AppContainer) {
         private set
     val folders = GameLibrary.on(context, app.io) { catalog.await() }
     private val prepared = MutableStateFlow<GameIndex?>(null)
-    val index = prepared.asStateFlow()
     private val loaded = MutableStateFlow(false)
     private val installed = app.installedApps
 
@@ -121,15 +120,19 @@ internal class LibraryHub(private val app: AppContainer) {
     private val clock = DeviceClock(context)
     private val history = store("history", PlayHistory.serializer(), PlayHistory.SCHEMA_VERSION, PlayHistory())
     val marks = store("marks", LibraryMarks.serializer(), LibraryMarks.SCHEMA_VERSION, LibraryMarks())
+    // Keep matching, imports and scan bookkeeping on the original index. Only the browsing view gets aliases.
+    val index = combine(prepared, marks.state.map { it.displayNames }.distinctUntilChanged()) { source, names ->
+        source?.withDisplayNames(names, catalog.await())
+    }.stateIn(app.io, SharingStarted.Eagerly, null)
     val added = store("added", AddedGames.serializer(), AddedGames.SCHEMA_VERSION, AddedGames())
     val plays = PlayTracker(history, clock, app.main)
     val browser = LibraryBrowser(index, plays.history, marks.state, added.state, clock)
     val setup = LibrarySetup(app, folders, catalog)
-    val artwork = ArtworkLibrary(app, index, marks.state)
+    val artwork = ArtworkLibrary(app, prepared, marks.state)
 
     // Favourites and play time must not rebuild the whole shelf of covers on every change.
     val snapshot = combine(index, marks.state.map { it.hidden }.distinctUntilChanged(), loaded) { current, hidden, ready ->
-        if (!ready) return@combine null
+        if (!ready || (current == null && prepared.value != null)) return@combine null
         val all = catalog.await()
         LibrarySnapshot(current?.entriesFor(all, hidden).orEmpty(), current?.moves.orEmpty(), all.isEmpty())
     }.flowOn(Dispatchers.Default).stateIn(app.io, SharingStarted.Eagerly, null)
@@ -142,7 +145,7 @@ internal class LibraryHub(private val app: AppContainer) {
     }.distinctUntilChanged().flowOn(Dispatchers.Default).stateIn(app.io, SharingStarted.Eagerly, emptyList())
 
     /** Games that share a title, and what tells them apart. */
-    val versions = index.map { it?.let(::versionsOf) ?: GameVersions() }
+    val versions = prepared.map { it?.let(::versionsOf) ?: GameVersions() }
         .flowOn(Dispatchers.Default).stateIn(app.io, SharingStarted.Eagerly, GameVersions())
 
     private fun shelfFor(group: GameGroup): SystemDef {
@@ -179,6 +182,16 @@ internal class LibraryHub(private val app: AppContainer) {
 
     /** The installed app a game opens. Null for every other game, and for an app that is not here. */
     fun appOf(gameId: String): AppRef? = appRefs[gameId]
+
+    /** The editor can outlive a scan. Never save a stale edit against a missing or unrelated file. */
+    fun originalGame(gameId: String): LibraryGame? = prepared.value?.game(gameId)
+
+    fun setDisplayName(gameId: String, name: String): Boolean {
+        val original = originalGame(gameId) ?: return false
+        if (original.isInstalledApp || isApp(gameId)) return false
+        marks.update { it.withDisplayName(gameId, name.trim().takeUnless { title -> title == original.title }) }
+        return true
+    }
 
     /** Looks again right before a launch, because files and apps change while Loft is open. */
     suspend fun appTarget(game: LibraryGame): AppTarget {

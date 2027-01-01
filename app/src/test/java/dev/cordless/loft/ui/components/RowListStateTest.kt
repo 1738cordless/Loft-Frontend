@@ -9,6 +9,35 @@ import org.junit.Test
 
 class RowListStateTest {
     @Test
+    fun `up and down include Settings in both directions without opening it`() {
+        val menu = MenuSpec(text("Page")) {
+            listOf("First", "Middle", "Last").flatMap { name -> listOf(
+                RowItem.Header(name, text(name), isTab = true),
+                RowItem.Action("open $name", text(name)) { PadResult.Opened },
+            ) }
+        }
+        fun tap(action: PadAction, repeat: Boolean = false): PadResult {
+            val event = PadEvent(action, isRepeat = repeat)
+            return menu.railAction(event) { error("Settings requires a fresh Open press") } ?: menu.list.onPad(event)
+        }
+        tap(PadAction.Left)
+        assertEquals(PadResult.Moved, tap(PadAction.Up))
+        assertEquals(true, menu.gearFocused)
+        assertEquals(PadResult.Quiet, tap(PadAction.Open, repeat = true))
+        tap(PadAction.Up, repeat = true)
+        assertEquals(2, menu.list.tab)
+        assertEquals(false, menu.gearFocused)
+        tap(PadAction.Down)
+        assertEquals(true, menu.gearFocused)
+        tap(PadAction.Down, repeat = true)
+        assertEquals(0, menu.list.tab)
+        assertEquals(false, menu.gearFocused)
+        tap(PadAction.Up)
+        tap(PadAction.Right)
+        assertEquals("open First", menu.list.focused?.id)
+    }
+
+    @Test
     fun `settings on the rail waits for explicit confirmation`() {
         val menu = MenuSpec(text("Platforms")) {
             listOf("Layout", "Library").flatMap { name -> listOf(

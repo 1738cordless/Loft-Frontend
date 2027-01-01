@@ -49,7 +49,8 @@ data class LaunchProfile(
     val extensions: List<String> = emptyList(),
     /** The full class name. The package comes from the build that is installed, so no other app can answer. */
     val activity: String,
-    val action: String,
+    /** An explicit null means component and game ID only, with no Android action. */
+    val action: String?,
     val data: String? = null,
     val mimeType: String? = null,
     val categories: List<String> = emptyList(),

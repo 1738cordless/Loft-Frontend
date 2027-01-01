@@ -95,6 +95,28 @@ class SettingsModelTest {
     }
 
     @Test
+    fun `only the outline toggle offers the customize shortcut and Open still toggles`() {
+        var opens = 0
+        fun shortcut(repeat: Boolean = false) = model.settingsPad(PadEvent(PadAction.Options, repeat)) { opens++ }
+        assertFalse(model.outlineFocused)
+        enter(Section.Look, Rows.OUTLINE)
+        assertTrue(model.outlineFocused)
+        val before = host.saved
+        assertEquals(PadResult.Opened, shortcut())
+        assertEquals(PadResult.Quiet, shortcut(true))
+        assertEquals(before, host.saved)
+        model.settingsPad(PadEvent(PadAction.Open)) { opens++ }
+        assertEquals(!before.dynamicOutline, host.saved.dynamicOutline)
+        press(PadAction.Back)
+        assertFalse(model.outlineFocused)
+        shortcut()
+        enter(Section.Look, Rows.THEME)
+        assertFalse(model.outlineFocused)
+        shortcut()
+        assertEquals(1, opens)
+    }
+
+    @Test
     fun `minimal prompts never change physical controls`() {
         enter(Section.Look, "ui hints")
         press(PadAction.Open)

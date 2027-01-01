@@ -125,7 +125,7 @@ data class Hint(val button: PadButton, val verb: UiText, val onTap: (() -> Unit)
 fun HintRow(hints: List<Hint>, modifier: Modifier = Modifier, isTight: Boolean = false) {
     if (hints.isEmpty()) return
     // Screens list the most useful first; on screen the buttons always stand in the same order.
-    var shown = hints.take(4).sortedBy { it.button }.map { it to it.verb.get() }
+    var shown = hints.take(4).map { it to it.verb.get() }
     // On a narrow screen a hint is left out rather than cut short.
     while (isTight && shown.size > 1 && shown.sumOf { HINT_ALONE + it.second.length } > TIGHT_ROOM) shown = shown.dropLast(1)
     val around = if (Loft.colors.isLight) Color.White else Loft.colors.skyFar
@@ -133,7 +133,7 @@ fun HintRow(hints: List<Hint>, modifier: Modifier = Modifier, isTight: Boolean =
         modifier.padding(start = Size.gap, end = Size.barMargin + Space.x1, top = Size.gap / 2, bottom = Size.barMargin).height(Size.bar),
         Arrangement.spacedBy(Space.x4), Alignment.CenterVertically,
     ) {
-        shown.forEach { (hint, verb) ->
+        shown.sortedBy { it.first.button }.forEach { (hint, verb) ->
             Row(
                 hint.onTap?.let { tap -> Modifier.onTap { tap() } } ?: Modifier,
                 Arrangement.spacedBy(Space.x2),

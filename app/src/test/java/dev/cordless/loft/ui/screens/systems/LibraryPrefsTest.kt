@@ -31,12 +31,24 @@ class LibraryPrefsTest {
     @Test fun `platform and game marquee screens persist independently`() {
         val old = read("""{"shelf":{"marquee":true,"rowLogo":false}}""")
         assertEquals(MarqueeScreen.Top, old.shelf.destination)
+        assertEquals(MarqueeScreen.Top, old.of("gc").look.destination)
         val next = old.withEvery { it.copy(marqueeScreen = MarqueeScreen.Bottom, titles = true) }
         val restored = read(LoftJson.encodeToString(LibraryPrefs.serializer(), next))
         assertEquals(MarqueeScreen.Top, restored.shelf.destination)
         assertEquals(MarqueeScreen.Bottom, restored.of("gc").look.destination)
         assertFalse(restored.of("gc").look.browsingLook().titles)
         assertTrue(restored.games.copy(marqueeScreen = MarqueeScreen.Off).browsingLook().titles)
+    }
+
+    @Test fun `platform display applies to existing and future game shelves without changing layout`() {
+        val saved = read("""{"shelf":{"marqueeScreen":"Top"},"perSystem":{"gc":{"look":{"size":2}}}}""")
+        assertEquals(MarqueeScreen.Top, saved.of("gc").look.destination)
+        val changed = saved.withMarqueeScreen(MarqueeScreen.Bottom)
+        val restored = read(LoftJson.encodeToString(LibraryPrefs.serializer(), changed))
+        assertEquals(MarqueeScreen.Bottom, restored.shelf.destination)
+        assertEquals(MarqueeScreen.Bottom, restored.of("gc").look.destination)
+        assertEquals(MarqueeScreen.Bottom, restored.of("new").look.destination)
+        assertEquals(2, restored.of("gc").look.size)
     }
 
     @Test fun `custom platform order survives JSON without changing the legacy default`() {

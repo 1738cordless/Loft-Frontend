@@ -23,18 +23,17 @@ import dev.cordless.loft.ui.theme.Motion
 import kotlinx.coroutines.delay
 
 /**
- * One thing takes another's place: the old one is gone before the new one arrives, so two titles or
- * two pictures are never on top of each other.
+ * Start both fades on the same frame so a page never flashes its empty background.
  */
 fun takeTurns(grow: Float = 1f): ContentTransform = ContentTransform(
-    targetContentEnter = arrive() + scaleIn(tween(Motion.SLOW, Motion.LEAVE, Motion.Decelerate), grow),
+    targetContentEnter = if (grow == 1f) arrive() else arrive() + scaleIn(Motion.enter(), grow),
     initialContentExit = leave(),
     sizeTransform = null,
 )
 
-/** The two halves of taking turns, for changes that also move. Never fade one page over another. */
-fun arrive(): EnterTransition = fadeIn(tween(Motion.BASE, Motion.LEAVE, Motion.Standard))
-fun leave(): ExitTransition = fadeOut(tween(Motion.LEAVE))
+/** Both halves use the same clock, including when a transition reverses. */
+fun arrive(): EnterTransition = fadeIn(Motion.fast())
+fun leave(): ExitTransition = fadeOut(Motion.fast())
 
 @Composable
 fun <T> TakeTurns(
@@ -67,19 +66,22 @@ fun rememberEntrance(isWanted: Boolean = true): Boolean {
 fun Modifier.domino(order: Int?): Modifier {
     val reduced = Loft.reduceMotion
     val shown = remember { Animatable(if (order == null || reduced) 1f else 0f) }
-    LaunchedEffect(Unit) {
-        if (order == null || shown.value == 1f) return@LaunchedEffect
-        delay((order * Motion.DOMINO).coerceAtMost(Motion.DOMINO_LAST).toLong())
+    LaunchedEffect(reduced) {
+        if (shown.value == 1f) return@LaunchedEffect
+        if (reduced || order == null) {
+            shown.snapTo(1f)
+            return@LaunchedEffect
+        }
+        delay((order * Motion.DOMINO).coerceIn(0, Motion.DOMINO_LAST).toLong())
         shown.animateTo(1f, tween(Motion.SLOW, easing = Motion.Decelerate))
     }
     return graphicsLayer {
         val p = shown.value
-        if (p < 1f) {
-            alpha = p
-            translationY = (1 - p) * Motion.DominoRise.toPx()
-            val s = Motion.DOMINO_FROM + (1 - Motion.DOMINO_FROM) * p
-            scaleX = s
-            scaleY = s
-        }
+        // The page already fades. A second fade from zero leaves the cursor floating over
+        // empty space, especially on a restored selection near the bottom of a grid.
+        val left = if (reduced) 0f else 1f - p
+        translationY = left * Motion.DominoRise.toPx()
+        scaleX = 1f - (1f - Motion.DOMINO_FROM) * left
+        scaleY = scaleX
     }
 }

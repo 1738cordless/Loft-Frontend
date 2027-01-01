@@ -1,7 +1,6 @@
 package dev.cordless.loft.ui.screens.home.widgets
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,14 +10,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
@@ -89,13 +91,23 @@ class AppWidget(
     @Composable
     override fun Art(tile: Tile, size: Dp) = Art(tile, state(tile), size)
 
-    /** Long tiles extend the icon's accent under the label without printing stripes over it. */
+    /** Square pins keep the full icon. Wide and tall pins share one icon between the mark and its wash. */
     @Composable
     override fun Content(tile: Tile, box: TileBox, live: Boolean) {
         val state = state(tile)
         val square = minOf(box.width, box.height)
         if (box.size.cols == box.size.rows) return Art(tile, state, square, 0.dp)
         val hue = tint(tile) ?: SystemHues.last()
+        val side = (square - Space.x2 * 2).coerceAtLeast(0.dp)
+        val radius = blockRadius(side)
+        val picture = tile.app?.takeIf(::isHere)?.let { rememberAppIcon(apps, it, side) }
+        val mark = @Composable {
+            Box(Modifier.size(square), Alignment.Center) {
+                Box(Modifier.size(side).clip(RoundedCornerShape(radius))) {
+                    Art(tile, state, side) { AppIconBlock(picture, hue, side, radius) }
+                }
+            }
+        }
         val words = @Composable { modifier: Modifier, align: TextAlign ->
             Column(modifier, Arrangement.Center, if (align == TextAlign.Center) Alignment.CenterHorizontally else Alignment.Start) {
                 LoftText(labelOf(tile), Loft.type.label, maxLines = 2, align = align)
@@ -105,15 +117,15 @@ class AppWidget(
             }
         }
         OnFace {
-            val face = Modifier.fillMaxSize().background(hue.asWordFace())
+            val face = Modifier.fillMaxSize().appWash(picture, hue)
             if (box.size == TileSize.Wide) {
                 Row(face) {
-                    Art(tile, state, square, 0.dp)
-                    words(Modifier.weight(1f).fillMaxHeight().padding(horizontal = Space.x2), TextAlign.Start)
+                    mark()
+                    words(Modifier.weight(1f).fillMaxHeight().padding(end = Space.x2), TextAlign.Start)
                 }
             } else {
                 Column(face) {
-                    Art(tile, state, square, 0.dp)
+                    mark()
                     words(Modifier.weight(1f).fillMaxWidth().padding(horizontal = Space.x1), TextAlign.Center)
                 }
             }
@@ -138,7 +150,10 @@ class AppWidget(
     }
 
     @Composable
-    private fun Art(tile: Tile, state: WidgetState, size: Dp, radius: Dp = blockRadius(size)) {
+    private fun Art(
+        tile: Tile, state: WidgetState, size: Dp, radius: Dp = blockRadius(size),
+        appIcon: @Composable (AppRef) -> Unit = { AppIcon(apps, it, size, radius) },
+    ) {
         val scale by animateFloatAsState(
             if (moment.tileId == tile.id && !Loft.reduceMotion) LaunchMoment.GROWTH else 1f,
             if (moment.tileId == tile.id) Motion.enter() else Motion.fast(),
@@ -149,8 +164,8 @@ class AppWidget(
             if (ref == null || (state is WidgetState.Error && !isHere(ref))) GlazeBlock(SystemHues.last()) { RaisedMark(icon, size * 0.5f, Modifier.align(Alignment.Center)) }
             else {
                 val id = androidx.compose.runtime.remember(ref) { ref.pinArtwork().id }
-                if (rememberArt(id, PinKinds).isEmpty()) AppIcon(apps, ref, size, radius)
-                else LibraryPicture(id, PinKinds, Modifier.fillMaxSize()) { AppIcon(apps, ref, size, radius) }
+                if (rememberArt(id, PinKinds).isEmpty()) appIcon(ref)
+                else LibraryPicture(id, PinKinds, Modifier.fillMaxSize()) { appIcon(ref) }
             }
         }
     }

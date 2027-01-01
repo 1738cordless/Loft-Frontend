@@ -24,7 +24,8 @@ class DirectionRepeater(
     private val mayGoFast: () -> Boolean = { false },
     private val onStep: (PadAction, isRepeat: Boolean) -> Unit,
 ) {
-    private var held: PadAction? = null
+    var held: PadAction? = null
+        private set
     private var job: Job? = null
 
     fun press(direction: PadAction) {

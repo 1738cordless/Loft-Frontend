@@ -12,20 +12,34 @@ import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadEvent
+import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.ui.components.Hint
 import dev.cordless.loft.ui.components.HintRow
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.text
+import dev.cordless.loft.ui.screens.themes.ThemesScreen
 import dev.cordless.loft.ui.shell.LoftScreen
 import dev.cordless.loft.ui.shell.Nameplate
+import dev.cordless.loft.ui.shell.Place
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Space
 
 /** A secure window on an ordinary secondary panel would render as an opaque black rectangle. */
 internal fun keyPanel(stage: Int, hands: Int?, secure: Set<Int>): Int? =
     hands?.takeIf { it in secure } ?: stage.takeIf { it in secure }
+
+internal val SettingsModel.outlineFocused: Boolean
+    get() = !editingKey && level == Level.Rows && section == Section.Look &&
+        focused?.id == SettingsModel.Rows.OUTLINE && !listOf(section).isBusy
+
+internal fun SettingsModel.settingsPad(event: PadEvent, editOutline: () -> Unit): PadResult {
+    if (event.action != PadAction.Options || !outlineFocused) return onPad(event)
+    if (event.isRepeat || event.isHold) return PadResult.Quiet
+    editOutline()
+    return PadResult.Opened
+}
 
 class SettingsScreen(private val app: AppContainer) : LoftScreen {
     private val model = SettingsModel(AppSettingsHost(app))
@@ -42,10 +56,14 @@ class SettingsScreen(private val app: AppContainer) : LoftScreen {
     override val hints: List<Hint>
         get() = if (model.editingKey) emptyList() else listOfNotNull(
             model.verb?.let { Hint(PadButton.A, text(it)) { app.focus.press(PadAction.Open) } },
+            if (model.outlineFocused) Hint(PadButton.Y, text(R.string.maker_shape)) { app.focus.press(PadAction.Options) } else null,
             Hint(PadButton.B, text(R.string.hint_back)) { app.focus.press(PadAction.Back) },
         )
 
-    override fun onPad(event: PadEvent) = model.onPad(event)
+    override fun onPad(event: PadEvent) = model.settingsPad(event) {
+        (app.session.screenAt(Place.Themes) as ThemesScreen).customizeOutline()
+        app.session.go(Place.Themes)
+    }
 
     override fun onLeave() = model.onLeave()
 

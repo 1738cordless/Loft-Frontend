@@ -164,7 +164,21 @@ data class LibraryPrefs(
     /** Platforms are one large square after the other until the player picks another view. */
     val shelfView: LibraryView get() = shelf.view ?: LibraryView.Carousel
 
-    fun of(systemId: String): SystemPrefs = perSystem[systemId] ?: SystemPrefs(look = games)
+    // A saved shelf with untouched logo switches follows the parent, even after an upgrade.
+    val gameDefaults: ShelfLook get() = games.follow(shelf)
+
+    private fun ShelfLook.follow(parent: ShelfLook): ShelfLook =
+        if (marqueeScreen == null && marquee && rowLogo && parent.destination != MarqueeScreen.Both)
+            copy(marqueeScreen = parent.destination) else this
+
+    fun of(systemId: String): SystemPrefs {
+        val own = perSystem[systemId] ?: return SystemPrefs(look = gameDefaults)
+        val look = own.look.follow(gameDefaults)
+        return if (look === own.look) own else own.copy(look = look)
+    }
+
+    fun withMarqueeScreen(screen: MarqueeScreen): LibraryPrefs =
+        copy(shelf = shelf.copy(marqueeScreen = screen)).withEvery { it.copy(marqueeScreen = screen) }
 
     fun with(systemId: String, change: (SystemPrefs) -> SystemPrefs): LibraryPrefs =
         copy(perSystem = perSystem + (systemId to change(of(systemId))))

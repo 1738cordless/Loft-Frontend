@@ -29,6 +29,7 @@ import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.Scene
 import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.get
+import dev.cordless.loft.ui.components.startPage
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.home.LaunchChooser
 import dev.cordless.loft.ui.screens.home.LaunchScreenPoster
@@ -193,19 +194,18 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
         )
     }
 
-    // Start: the app itself on the card, and what is done most often with it.
-
-    override fun subject(): SheetFace? = selected?.let { face(it) }
+    override fun subject(): SheetFace = selected?.let { face(it) }.startPage(text(R.string.start_android_apps))
 
     override fun subjectRows(): List<RowItem> {
         val item = selected ?: return emptyList()
         return listOf(
+            RowItem.Header("tab android", text(R.string.start_android_apps), R.drawable.ic_app, isTab = true),
             RowItem.Action("launch", text(R.string.hint_open), icon = R.drawable.ic_play, isFeature = true) {
                 app.session.closeMenu()
                 launch(item)
             },
-            pinRow(item),
             RowItem.Action("customize", text(R.string.hint_customize), text(R.string.start_customize_about), R.drawable.ic_rename, hue = BoxHues.Look) { app.session.openDetails() },
+            pinRow(item),
         )
     }
 

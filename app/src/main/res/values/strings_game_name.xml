@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rom_display_name">Display name</string>
+    <string name="game_name_about">Only in Loft. Clear the name to use the original.</string>
+    <string name="game_name_hint">Blank keeps the original name</string>
+    <string name="game_name_gone">Game no longer in the library</string>
+</resources>

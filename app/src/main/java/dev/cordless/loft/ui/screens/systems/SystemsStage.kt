@@ -113,7 +113,7 @@ internal fun SystemsStage(state: LibraryState, modifier: Modifier) {
                 places[1] = at
             }
             CompositionLocalProvider(LocalTravel provides travel) { Ground(art, state, reach) }
-            val foreground = if (enabled) here && art.logo != null else art.logo == null
+            val foreground = if (enabled) here else art.logo == null
             if (foreground) Scrim(art, reach)
             // Tie the numbers to the artwork on screen, not a newer selection still loading.
             val id = art.subject.gameId
@@ -319,20 +319,44 @@ internal fun scrimFor(hero: Float?, hasLogo: Boolean, logo: Float?): Float {
 
 /** Only the physical panel chosen for the covers draws this layer. Never reuse a previous selection. */
 @Composable
-internal fun PanelMarquee(id: String, modifier: Modifier) {
-    val media = rememberArt(id, listOf(MediaKind.Logo)).firstOrNull() ?: return
-    val cache = rememberMediaCache() ?: return
+internal fun PanelMarquee(id: String, title: String, modifier: Modifier) {
+    val media = rememberArt(id, listOf(MediaKind.Logo)).firstOrNull()
+    val cache = rememberMediaCache()
     val context = LocalContext.current
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val pixels = IntSize(constraints.maxWidth, constraints.maxHeight)
         var loaded by remember(cache, media, pixels) { mutableStateOf<LoadedArt?>(null) }
+        var unavailable by remember(cache, media, pixels) { mutableStateOf(false) }
+        if (media == null || cache == null || unavailable) {
+            val block = fittingBlock(title, DpSize(maxWidth, maxHeight), listOf(Loft.type.title, Loft.type.headline, Loft.type.body), mostLines = 2)
+            LoftText(block.text, block.style, Modifier.marqueeShade(), Color.White, maxLines = block.lines, align = TextAlign.Center)
+            return@BoxWithConstraints
+        }
         LaunchedEffect(cache, media, pixels) {
             loaded = readArt(context, cache, media, pixels, fill = false)
-            cache.markUsed(id, MediaKind.Logo)
+            unavailable = loaded == null
+            if (!unavailable) cache.markUsed(id, MediaKind.Logo)
         }
         val logo = loaded ?: return@BoxWithConstraints
         val size = marqueeSize(logo.shape, DpSize(maxWidth, maxHeight), LocalDensity.current.density)
-        LogoFace(logo, size, null)
+        LogoFace(logo, size, title)
+    }
+}
+
+/** A soft black backing tied to the lettering, not to a particular display or backdrop. */
+private fun Modifier.marqueeShade() = drawBehind {
+    if (size.minDimension <= 0f) return@drawBehind
+    val extent = size.width * 0.8f
+    val vertical = maxOf(size.height, extent * 0.38f)
+    drawContext.canvas.save()
+    try {
+        drawContext.transform.scale(1f, vertical / extent, center)
+        drawCircle(Brush.radialGradient(
+            0f to Color.Black.copy(alpha = NAME_SCRIM), 0.46f to Color.Black.copy(alpha = LOGO_SCRIM),
+            1f to Color.Transparent, center = center, radius = extent,
+        ), radius = extent)
+    } finally {
+        drawContext.canvas.restore()
     }
 }
 
@@ -341,8 +365,8 @@ private fun LogoFace(logo: LoadedArt, size: DpSize, description: String?) {
     val context = LocalContext.current
     val painter = remember(logo) { logo.image.asPainter(context) }
     Image(
-        painter, contentDescription = null, Modifier.size(size).offset(y = Size.rim), contentScale = ContentScale.Fit,
-        alpha = LOGO_SIDE, colorFilter = ColorFilter.tint(Loft.colors.scrim),
+        painter, contentDescription = null, Modifier.size(size).marqueeShade().offset(y = Size.rim), contentScale = ContentScale.Fit,
+        alpha = LOGO_SIDE, colorFilter = ColorFilter.tint(Color.Black),
     )
     Image(painter, contentDescription = description, Modifier.size(size), contentScale = ContentScale.Fit)
 }

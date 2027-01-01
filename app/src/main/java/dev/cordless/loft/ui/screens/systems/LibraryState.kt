@@ -17,6 +17,7 @@ import dev.cordless.loft.data.browse.GameVersions
 import dev.cordless.loft.data.browse.VersionMark
 import dev.cordless.loft.data.browse.collectionOf
 import dev.cordless.loft.data.browse.groupHue
+import dev.cordless.loft.data.browse.RECENT_GROUP
 import dev.cordless.loft.data.browse.isGroup
 import dev.cordless.loft.data.catalog.Game
 import dev.cordless.loft.data.catalog.NaturalOrder
@@ -95,14 +96,16 @@ internal class LibraryState(
         orderedPlatforms.filterNot { it.system.id in prefs.hiddenPlatforms }
     }
     val hiddenPlatforms: List<SystemEntry> by derivedStateOf {
-        orderedPlatforms.filter { it.system.id in prefs.hiddenPlatforms }
+        (groups.filter { it.system.id == RECENT_GROUP } + orderedPlatforms).filter { it.system.id in prefs.hiddenPlatforms }
     }
     val systems: List<SystemEntry> by derivedStateOf {
         // A Home shortcut can still open a hidden shelf. Include it only for that visit.
         val shown = if (level != Level.Systems && openSystemId in prefs.hiddenPlatforms) {
             orderedPlatforms.filter { it.system.id == openSystemId || it.system.id !in prefs.hiddenPlatforms }
         } else platforms
-        if (prefs.groups) groups + shown else shown
+        if (!prefs.groups) shown else groups.filterNot {
+            it.system.id in prefs.hiddenPlatforms && (level == Level.Systems || openSystemId != it.system.id)
+        } + shown
     }
     val systemIndex: Int by derivedStateOf {
         systems.indexOfFirst { it.system.id == focusedSystemId }.coerceAtLeast(0)
@@ -322,7 +325,9 @@ internal class LibraryState(
     fun editSystem(systemId: String, change: (SystemPrefs) -> SystemPrefs) = edit { it.with(systemId, change) }
 
     fun hidePlatform(id: String) {
-        if (platforms.none { it.system.id == id }) return
+        if (id == RECENT_GROUP) {
+            if (systems.none { it.system.id == id }) return
+        } else if (platforms.none { it.system.id == id }) return
         val index = systemIndex
         val focused = system?.system?.id == id
         edit { it.copy(hiddenPlatforms = it.hiddenPlatforms + id) }

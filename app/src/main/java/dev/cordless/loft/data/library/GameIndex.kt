@@ -78,7 +78,7 @@ data class LibraryGame(
     /** Stays the same for as long as the file keeps its place. See [gameId]. */
     val id: String,
     val systemId: String,
-    /** The file's name without its ending, exactly as the player wrote it, or its folder's name. See [titleOf]. */
+    /** The name from [titleOf] or the folder. In a browsing view this may be the player's display name. */
     val title: String,
     /** What an emulator should open: the playlist, the cue sheet or the game itself. */
     val file: GameFile,
@@ -89,6 +89,8 @@ data class LibraryGame(
     val partsUnknown: Boolean = false,
     /** True when its folder could not be opened, so this is what the scan before knew. */
     val isUnconfirmed: Boolean = false,
+    /** Only in a renamed browsing copy. Folder games need this for metadata: the file inside is often just PARAM.SFO. */
+    @kotlinx.serialization.Transient val scannedTitle: String? = null,
 ) {
     val isComplete get() = missingParts == 0 && !partsUnknown
 }

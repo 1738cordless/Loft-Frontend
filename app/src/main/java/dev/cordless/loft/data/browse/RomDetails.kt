@@ -100,7 +100,7 @@ fun romDetails(index: GameIndex, facts: GameFacts, gameId: String, now: Long, is
         parts = game.parts,
         missingParts = game.missingParts,
         titleId = titleIdOf(game.file.name),
-        name = cleanName(if (kind == EntryKind.Folder || game.isInstalledApp) game.title else game.file.name.substringBeforeLast('.')),
+        name = cleanName(if (kind == EntryKind.Folder || game.isInstalledApp) game.scannedTitle ?: game.title else game.file.name.substringBeforeLast('.')),
         addedAt = facts.added.addedAt(gameId),
         timesPlayed = play.times,
         played = play.played,

@@ -103,6 +103,9 @@ class MediaCache(
 
     fun find(gameId: String, kind: MediaKind): CachedMedia? = current.value[MediaKey(gameId, kind)]
 
+    /** Unlike a display read, an editor must see any crop already submitted by Back. */
+    internal suspend fun forEditing(gameId: String, kind: MediaKind) = turn.withLock { find(gameId, kind) }
+
     /** The address of the file, without checking the disk. */
     fun fileOf(media: CachedMedia): File = folder.resolve(media.path)
 
@@ -130,9 +133,14 @@ class MediaCache(
     }
 
     /** Shows another part of a picture at once. It is kept with the next [flush]. */
-    suspend fun frame(gameId: String, kind: MediaKind, framing: Framing) = change {
+    suspend fun frame(gameId: String, kind: MediaKind, framing: Framing, expected: CachedMedia? = null) = change {
         val key = MediaKey(gameId, kind)
-        current.value[key]?.let { current.value += key to it.copy(framing = framing) }
+        current.value[key]?.let {
+            // The quality checker can update flags without changing the underlying file.
+            if (expected == null || (it.path == expected.path && it.addedAt == expected.addedAt && it.framing == expected.framing)) {
+                current.value += key to it.copy(framing = framing)
+            }
+        }
     }
 
     /** A picture that was looked for again and is as good as it gets, so nobody has to look a second time. */

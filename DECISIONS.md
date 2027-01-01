@@ -2,6 +2,9 @@
 
 One short entry per decision that would be expensive to change later.
 
+### Platform choices propagate, while game layouts stay independent
+Changing the platform marquee screen sets that screen for every shelf, including future ones. Players can override it afterwards. A missing logo gets one name on the chosen display. Start edits a page; Select edits one item. Recenter saves when leaving and checks image identity under the cache lock. Display names never rename files.
+
 ### A marquee belongs to a physical display
 Route the artwork and its shadow together, independently of the controls. Only one copy appears in combined mode. Preserve the old title setting for use with marquees off.
 

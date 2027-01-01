@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.util.lerp
 import dev.cordless.loft.ui.components.BARELY
+import dev.cordless.loft.ui.components.CursorLayer
 import dev.cordless.loft.ui.components.untilDrawn
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
@@ -50,7 +51,7 @@ internal fun ExpandingLayers(
         val spec = when {
             reduced -> Motion.fast<Float>()
             open -> Motion.enter()
-            else -> Motion.back()
+            else -> Motion.base()
         }
         // On Back the shelf has to be drawn and its cover measured again too. A reversal already has both.
         if ((open && progress.value == 0f) || (!open && progress.value == 1f)) untilDrawn()
@@ -62,7 +63,13 @@ internal fun ExpandingLayers(
 
     Box(modifier.fillMaxSize().onGloballyPositioned { origin.host = it }) {
         if (!open || baseShows) {
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - progress.value).coerceAtLeast(BARELY) }) { base() }
+            Box(Modifier.fillMaxSize().graphicsLayer {
+                // Keep the shelf behind the opening window until the new page can cover it.
+                val p = progress.value
+                alpha = (1f - if (reduced) p else p * p).coerceAtLeast(BARELY)
+            }) {
+                CursorLayer(visibility = { 1f - progress.value }, content = base)
+            }
         }
         if (open || topShows) {
             Box(
@@ -96,7 +103,11 @@ internal fun ExpandingLayers(
                             translationY = 0f
                         }
                     },
-                ) { top() }
+                ) {
+                    // The shared overlay is outside the clip. Bring it up with the expanding
+                    // page, not as a full-size outline over the departing cover.
+                    CursorLayer(visibility = { progress.value * progress.value }, content = top)
+                }
             }
         }
     }
@@ -109,7 +120,10 @@ private class CoverOrigin {
 
     fun find(cover: LayoutCoordinates?, size: Size): Rect {
         val host = host?.takeIf { it.isAttached }
-        if (host != null && cover != null) last = host.localBoundingBoxOf(cover, clipBounds = false)
+        if (host != null && cover != null && cover.isAttached) {
+            val box = host.localBoundingBoxOf(cover, clipBounds = false)
+            if (!box.isEmpty) last = box
+        }
         return last ?: Rect(size.width * 0.3f, size.height * 0.3f, size.width * 0.7f, size.height * 0.7f)
     }
 }

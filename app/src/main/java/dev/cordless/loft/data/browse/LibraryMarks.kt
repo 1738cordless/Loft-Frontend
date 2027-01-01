@@ -17,8 +17,17 @@ data class LibraryMarks(
     val collections: List<GameCollection> = emptyList(),
     /** Only goes up, so a removed collection's id is never used again. */
     val collectionsMade: Int = 0,
+    /** Display only. The scan, launch reference and scraper keep the file's own name. */
+    val displayNames: Map<String, String> = emptyMap(),
 ) {
     fun collection(id: String): GameCollection? = collections.firstOrNull { it.id == id }
+
+    /** A cleared name follows the scan again, including any later changes to the file. */
+    fun withDisplayName(gameId: String, name: String?): LibraryMarks {
+        val next = name?.trim()?.takeIf { it.isNotEmpty() }
+        if (displayNames[gameId] == next) return this
+        return copy(displayNames = if (next == null) displayNames - gameId else displayNames + (gameId to next))
+    }
 
     fun withFavourite(gameId: String, on: Boolean): LibraryMarks {
         val next = favourites.with(gameId, on)
@@ -76,12 +85,17 @@ data class LibraryMarks(
 
     /** Follows files that got another name or place, by [moves] from old id to new id. */
     fun withMoves(moves: Map<String, String>): LibraryMarks {
-        if (moves.keys.none { id -> id in favourites || id in hidden || collections.any { id in it.games } }) return this
+        if (moves.keys.none { id -> id in favourites || id in hidden || id in displayNames || collections.any { id in it.games } }) return this
         // A set of discs is only hidden when every disc of it was.
         val nowHidden = moves.entries.groupBy({ it.value }, { it.key }).filterValues(hidden::containsAll).keys
         return copy(
             favourites = favourites.mapTo(linkedSetOf()) { moves[it] ?: it },
             hidden = hidden - moves.keys + nowHidden,
+            displayNames = buildMap {
+                putAll(displayNames - moves.keys)
+                // A playlist can replace several discs. Never overwrite its own name.
+                moves.forEach { (from, to) -> displayNames[from]?.let { putIfAbsent(to, it) } }
+            },
             collections = collections.map { list -> list.copy(games = list.games.map { moves[it] ?: it }.distinct()) },
         )
     }

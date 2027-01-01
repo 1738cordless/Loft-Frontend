@@ -16,6 +16,7 @@ import dev.cordless.loft.core.settings.MarqueePlace
 import dev.cordless.loft.core.settings.keeping
 import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.data.browse.collectionOf
+import dev.cordless.loft.data.browse.RECENT_GROUP
 import dev.cordless.loft.data.browse.isGroup
 import dev.cordless.loft.data.catalog.Game
 import dev.cordless.loft.data.catalog.SystemDef
@@ -54,67 +55,24 @@ internal class LibraryMenus(
     /** Drawn on the stage, so it keeps its own places and never disturbs the real covers. */
     private val preview = LibraryActions(app, state, CoverPlaces(), this) { }
 
-    // Start: the platform or the game in focus on the card, with the art the player gave it.
+    /** Start describes the whole page. Select owns the focused item's actions. */
+    fun subject(): SheetFace? = if (state.loading == Loading.Ready) allFace() else null
 
-    private val focusedGame get() = if (state.selectionScope == SelectionScope.Game) state.game else null
-
-    fun subject(): SheetFace? {
-        if (state.loading != Loading.Ready) return null
-        val system = state.system?.system ?: return SheetFace(text(R.string.place_systems), text(R.string.app_name), SystemHues[0])
-        val all = state.collectionScope == CollectionScope.Platforms
-        val game = focusedGame
-        val dress = state.dressOf(system)
-        val games = state.system?.games.orEmpty().size
-        if (all) return allFace()
-        return SheetFace(
-            if (game != null) text(game.title) else text(if (system.name.length > LONG_NAME) system.shortName else system.name),
-            if (game != null) text(system.shortName) else text(app.context.resources.getQuantityString(R.plurals.systems_games, games, games)),
-            dress.hue,
-            art = { size ->
-                CardArt(size) {
-                    if (game != null) BoxArt(game.id, dress.mark.icon) else WithCoverPictures(pictures) { PlatformArt(system, dress) }
-                }
-            },
-            // The first tab is about what has focus. The others show what their boxes change.
-            poster = { row ->
-                if (game != null && app.session.menu?.list?.tab == 0) GameScene(game.id, game.title, system.name)
-                else WithCoverPictures(pictures) { PlatformPoster(row, state, preview) }
-            },
-            fillsStage = true,
-            banner = (game?.id ?: platformArtId(system.id)).let { id -> { CardGround(id) } },
-        )
-    }
-
-    /** Start on the row of platforms is about all of them. Select is about the one in front. */
     private fun allFace(): SheetFace {
         val platforms = state.platforms.size
         return SheetFace(
             text(R.string.place_systems), text(app.context.resources.getQuantityString(R.plurals.menu_platforms, platforms, platforms)), SystemHues[0],
             poster = { row ->
                 // What is set for the games of every platform shows on the one in front.
-                val shown = if (row?.startsWith(EVERY) == true) row.removePrefix(EVERY) else ALL + row
+                val shown = when {
+                    row?.startsWith(EVERY) == true -> row.removePrefix(EVERY)
+                    state.collectionScope == CollectionScope.Games -> row
+                    else -> ALL + row
+                }
                 WithCoverPictures(pictures) { PlatformPoster(shown, state, preview) }
             },
             fillsStage = true,
         )
-    }
-
-    /** What is wanted most of the platform or the game in focus. */
-    private fun focusRows(): List<RowItem> = buildList {
-        val customize = RowItem.Action("customize", text(R.string.hint_customize), text(R.string.start_customize_about), R.drawable.ic_rename, hue = BoxHues.Look) { app.session.openDetails() }
-        val game = focusedGame
-        if (game != null) {
-            add(playRow(game))
-            add(favouriteRow(game))
-            add(pinRow(game))
-            state.platformOf(state.openSystemId, game)?.let { add(launchRow(it, game.id)) }
-            add(customize)
-        }
-    }
-
-    private fun playRow(game: Game) = RowItem.Action("play", text(R.string.systems_play), icon = R.drawable.ic_play, isFeature = true, hue = BoxHues.Play) {
-        app.session.dismissPages()
-        app.session.playGame(game.id)
     }
 
     private fun favouriteRow(game: Game) = RowItem.Toggle(
@@ -171,9 +129,10 @@ internal class LibraryMenus(
                 add(RowItem.Header("tab launch", text(R.string.launch_tab), R.drawable.ic_rocket, isTab = true))
                 addAll(launchers)
             }
-        } else addAll(focusRows())
+        }
         if (id != null) {
             add(RowItem.Header("tab games", text(R.string.more_tab_games), R.drawable.ic_controller, isTab = true))
+            addAll(lookRows(Looks.One(id)))
             addAll(gameRows(id, state))
             add(app.extras.surpriseRow(SurpriseShelf(text(state.system?.system?.shortName.orEmpty()), R.drawable.ic_controller) { state.games(id).map { it.id } }))
         }
@@ -207,9 +166,6 @@ internal class LibraryMenus(
         add(app.extras.groupsRow())
         add(app.extras.playTimeRow())
         add(hiddenRow(null))
-        if (id == null) return@buildList
-        add(RowItem.Header("tab covers", text(R.string.menu_tab_covers), R.drawable.ic_carousel, isTab = true))
-        addAll(lookRows(Looks.One(id)))
     }
 
     /** Fetches art for one platform or, with null, for every game. */
@@ -304,7 +260,14 @@ internal class LibraryMenus(
             )
         }) {
             buildList {
-                add(playRow(game).copy(art = { BoxArt(game.id, dressed.mark.icon) }))
+                add(RowItem.Action(
+                    "art", text(R.string.systems_artwork), text(R.string.menu_art_about), R.drawable.ic_art,
+                    isFeature = true, hue = BoxHues.Art, art = { BoxArt(game.id, dressed.mark.icon) },
+                ) {
+                    val searchTitle = app.library.originalGame(game.id)?.title ?: game.title
+                    app.session.artwork.item(ArtworkTarget(system.id, searchTitle, game.id), ::back)
+                    PadResult.Opened
+                })
                 add(favouriteRow(game))
                 add(pinRow(game))
                 if (pages.hasLaunchOptions(system, game.id)) {
@@ -316,9 +279,8 @@ internal class LibraryMenus(
                         PadResult.Opened
                     })
                 }
-                add(open("art", R.string.systems_artwork, R.string.menu_art_about, R.drawable.ic_art, BoxHues.Art) {
-                    app.session.artwork.item(ArtworkTarget(system.id, game.title, game.id), ::back)
-                })
+                add(recenterRow(app, ArtworkTarget(system.id, game.title, game.id), state.openSystemId) { app.focus.heldDirection })
+                gameNameRow(app, game, ::back)?.let { add(it) }
                 add(open("facts", R.string.gp_details, R.string.menu_details_about, R.drawable.ic_info, BoxHues.Facts) {
                     pages.details(game.id, ::back)
                 })
@@ -388,13 +350,14 @@ internal class LibraryMenus(
                 "art", text(R.string.systems_artwork), text(R.string.menu_art_about), R.drawable.ic_art, isFeature = true, hue = BoxHues.Art,
                 art = { WithCoverPictures(pictures) { PlatformArt(system, dress) } },
             ) { deeper { back -> app.session.artwork.item(ArtworkTarget(id, system.name), back) } })
+            add(recenterRow(app, ArtworkTarget(id, system.name)) { app.focus.heldDirection })
             add(RowItem.Action("pin", text(R.string.pin_home), text(R.string.more_pin_shelf_about), R.drawable.ic_pin, hue = BoxHues.Screen) { app.extras.pinShelf(id) })
             if (pages.hasLaunchOptions(system, null)) add(launchRow(system, null))
             if (!isGroup(id)) add(RowItem.Action(
                 "batch", text(R.string.menu_get_art), text(R.string.find_system_help), R.drawable.ic_download, hue = BoxHues.Art,
             ) { deeper { back -> getArt(id, back) } })
             if (!isGroup(id)) add(hiddenRow(id))
-            if (!isGroup(id) && id !in state.prefs.hiddenPlatforms) add(RowItem.Action(
+            if ((!isGroup(id) || id == RECENT_GROUP) && id !in state.prefs.hiddenPlatforms) add(RowItem.Action(
                 "hide platform", text(R.string.platforms_hide_title), text(R.string.platforms_hide_about),
                 R.drawable.ic_eye_off, hue = BoxHues.Quiet,
             ) { leaving { state.hidePlatform(id) } })
@@ -472,7 +435,7 @@ internal class LibraryMenus(
         }
         val look = when (of) {
             Looks.Shelf -> state.prefs.shelf
-            Looks.Every -> state.prefs.games
+            Looks.Every -> state.prefs.gameDefaults
             is Looks.One -> state.prefs.of(of.systemId).look
         }
         val view = when (of) {
@@ -507,7 +470,10 @@ internal class LibraryMenus(
                 start + "marquee", text(R.string.stage_logo_label), text(R.string.row_logo_about), R.drawable.ic_monitor,
                 options = listOf(text(R.string.row_top), text(R.string.row_bottom), text(R.string.logo_both), text(R.string.value_off)),
                 selected = look.destination.ordinal, hue = BoxHues.Screen, span = BoxSpan.Wide,
-            ) { index -> change { it.copy(marqueeScreen = MarqueeScreen.entries[index]) } },
+            ) { index ->
+                val screen = MarqueeScreen.entries[index]
+                if (isShelf) state.edit { it.withMarqueeScreen(screen) } else change { it.copy(marqueeScreen = screen) }
+            },
             if (isShelf) sortRow() else RowItem.Choice(
                 start + "shape", text(R.string.shape_title), text(if (of == Looks.Every) R.string.shape_every_about else R.string.shape_about), R.drawable.ic_resize,
                 options = CoverShape.entries.map { text(it.label) },
@@ -576,7 +542,6 @@ internal class LibraryMenus(
         const val EVERY = "every "
 
         /** A longer name does not fit on the card on top of a page. */
-        const val LONG_NAME = 20
     }
 }
 

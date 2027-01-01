@@ -131,19 +131,35 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
 
     fun arrive() {
         isMaking = false
-        if (isSentToMaker) customise(inUse) else focusOn(0)
+        if (!isSentToMaker) return focusOn(0)
+        openMaker(inUse)
+        if (startOnOutline) {
+            tab = MakerTab.Shape
+            // Glass and transparent themes have extra rows. Never assume a fixed index.
+            line = rows.indexOfFirst { it.id == "cursor" }.coerceAtLeast(0)
+        }
     }
 
     /** True while the maker was asked for from somewhere else, where leaving it leads back to. */
     var isSentToMaker by mutableStateOf(false)
         private set
 
-    /** The next time the themes open they open in the maker, on the theme in use. */
-    fun sendToMaker() { isSentToMaker = true }
+    private var startOnOutline = false
+    private var returnAfterSave: (() -> Unit)? = null
+
+    /** A one-visit shortcut to the active theme, optionally straight to its outline controls. */
+    fun sendToMaker(outline: Boolean = false, onSave: (() -> Unit)? = null) {
+        isSentToMaker = true
+        startOnOutline = outline
+        returnAfterSave = onSave
+    }
 
     fun left() {
-        if (isMaking) finish()
+        // Keep the outgoing editor on screen for the transition, not a flash of the gallery.
+        if (isMaking && (!isSentToMaker || untouched != null)) finish()
         isSentToMaker = false
+        startOnOutline = false
+        returnAfterSave = null
     }
 
     fun focusOn(index: Int) {
@@ -376,6 +392,7 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
     /** Edits are live. Explicit Save also keeps an unmodified copy. */
     private fun save(): PadResult {
         untouched = null
+        returnAfterSave?.let { back -> back(); return PadResult.WentBack }
         return finish()
     }
 

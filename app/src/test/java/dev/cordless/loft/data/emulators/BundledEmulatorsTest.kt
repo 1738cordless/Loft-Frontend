@@ -78,7 +78,8 @@ class BundledEmulatorsTest {
         val stores = setOf("steam", "epic", "gog", "amazon", "pcgame")
         assertEquals(
             mapOf(
-                "vita3k" to setOf("psvita", "vpk", "zip", "pkg", "sfo"), "aps3e" to setOf("ps3"), "armsx3" to setOf("ps3"),
+                "vita3k" to setOf("psvita", "vpk", "zip", "pkg", "sfo"),
+                "vita3k-plus" to setOf("psvita", "vpk", "zip", "pkg", "sfo"), "aps3e" to setOf("ps3"), "armsx3" to setOf("ps3"),
                 "gamenative" to stores, "droiddeck" to stores, "gamehub-lite" to setOf("steam"),
                 "scummvm" to setOf("scummvm"),
             ),
@@ -90,6 +91,25 @@ class BundledEmulatorsTest {
         val option = set.option(ref)!!
         val game = GameToLaunch("g", option.systems.first(), name, URI, id = id)
         return (planLaunch(option, build(option.emulator.packages.first()), game, 0) as PlanResult.Ready).plan.attempts.first()
+    }
+
+    @Test
+    fun `Vita3K Plus uses its own package but the original Java namespace and an installed title ID`() {
+        val order = systems.first { it.id == "psvita" }.emulators
+        val plus = "org.vita3kplus.emulator"
+        fun choose(vararg packages: String) =
+            (chooseEmulator(set, EmulatorChoices(), "psvita", "g", "a.psvita", order, packages.associateWith(::build)) as ChoiceResult.Chosen).option.ref
+        assertTrue("vita3k-plus" in order)
+        assertEquals("vita3k", choose("org.vita3k.emulator", plus))
+        assertEquals("vita3k-plus", choose(plus))
+        val launch = byId("vita3k-plus", "a.psvita", "PCSF00007")
+        assertEquals(plus, launch.packageName)
+        assertEquals("org.vita3k.emulator.Emulator", launch.activity)
+        assertEquals(null, launch.action)
+        assertEquals(null, launch.data)
+        assertEquals(mapOf("title_id" to ExtraValue.Text("PCSF00007")), launch.extras)
+        assertEquals(setOf(LaunchFlag.NewTask, LaunchFlag.SingleTop), launch.flags)
+        assertTrue(launch.readableUris.isEmpty())
     }
 
     @Test

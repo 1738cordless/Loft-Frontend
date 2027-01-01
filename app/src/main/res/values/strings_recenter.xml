@@ -1,0 +1,8 @@
+<resources>
+    <string name="recenter_title">Recenter</string>
+    <string name="recenter_about">Adjust the cover or background.</string>
+    <string name="recenter_controls">L/R zoom. Move with the D-pad or stick. Back saves.</string>
+    <string name="recenter_missing">No artwork</string>
+    <string name="recenter_out">Zoom out</string>
+    <string name="recenter_in">Zoom in</string>
+</resources>

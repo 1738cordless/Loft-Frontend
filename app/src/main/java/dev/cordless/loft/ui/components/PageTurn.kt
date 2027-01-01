@@ -73,16 +73,21 @@ fun <T> PageTurn(
     Box(modifier, alignment) {
         for (leaf in leaves) key(leaf) {
             val isTarget = leaf.id == id
-            LaunchedEffect(isTarget) {
+            LaunchedEffect(isTarget, reduced) {
                 leaf.isStaying = isTarget
                 val from = if (reduced) Offset.Zero else way()
+                val fadeTime = if (reduced) Motion.FAST else Motion.EXIT
                 if (isTarget) {
-                    if (leaf.seen.value == 1f) return@LaunchedEffect
-                    leaf.way = from
-                    untilDrawn()
-                    val wait = if (over) 0 else Motion.LEAVE
-                    launch { leaf.come.animateTo(1f, tween(Motion.SLOW, wait, Motion.Decelerate)) }
-                    leaf.seen.animateTo(1f, tween(if (over) Motion.SLOW else Motion.BASE, wait, Motion.Standard))
+                    if (leaf.seen.value == 1f && leaf.come.value == 1f) return@LaunchedEffect
+                    // On reversal the page is already drawn: keep its direction and finish
+                    // the slide even if its shorter fade had already ended.
+                    if (leaf.seen.value == 0f) {
+                        leaf.way = from
+                        untilDrawn()
+                    }
+                    if (reduced) leaf.come.snapTo(1f)
+                    else launch { leaf.come.animateTo(1f, Motion.enter()) }
+                    leaf.seen.animateTo(1f, tween(if (over && !reduced) Motion.SLOW else fadeTime, easing = Motion.Standard))
                     return@LaunchedEffect
                 }
                 // Passed by before it was ever seen.
@@ -95,9 +100,9 @@ fun <T> PageTurn(
                     // It lies under the new one, and leaves once nothing of it can be seen.
                     snapshotFlow { leaves.lastOrNull()?.let { it === leaf || it.seen.value >= 1f } != false }.first { it }
                 } else {
-                    leaf.way = -from
-                    launch { leaf.come.animateTo(0f, tween(Motion.LEAVE, easing = Motion.Accelerate)) }
-                    leaf.seen.animateTo(0f, tween(if (over) Motion.BASE else Motion.LEAVE, easing = Motion.Standard))
+                    if (leaf.come.value == 1f) leaf.way = -from
+                    if (!reduced) launch { leaf.come.animateTo(0f, Motion.exit()) }
+                    leaf.seen.animateTo(0f, tween(if (over && !reduced) Motion.BASE else fadeTime, easing = Motion.Standard))
                 }
                 leaves.remove(leaf)
             }
@@ -106,7 +111,7 @@ fun <T> PageTurn(
                     // Never quite nothing: what is not drawn at all would still have to be drawn for the first time later.
                     alpha = leaf.seen.value.coerceAtLeast(BARELY)
                     compositingStrategy = if (flat(leaf.page)) CompositingStrategy.ModulateAlpha else CompositingStrategy.Auto
-                    val left = 1f - leaf.come.value
+                    val left = if (reduced) 0f else 1f - leaf.come.value
                     translationX = leaf.way.x * left
                     translationY = leaf.way.y * left
                     if (!reduced && grow != 1f) {
@@ -118,11 +123,13 @@ fun <T> PageTurn(
                 FocusArea(active = leaf.isStaying && isTarget) {
                     val behind = LocalSettled.current
                     val settled = remember(leaf, behind) { { behind() && leaf.isStaying && leaf.seen.value == 1f && leaf.come.value == 1f } }
-                    CompositionLocalProvider(LocalSettled provides settled) { if (!over) content(leaf.page) else {
-                        val around = LocalCovered.current
-                        val covered = remember(leaf, around) { { maxOf(around(), if (leaf.isStaying) 0f else leaves.maxOf { if (it === leaf) 0f else it.seen.value }) } }
-                        CompositionLocalProvider(LocalCovered provides covered) { content(leaf.page) }
-                    } }
+                    CursorLayer(visibility = { leaf.seen.value }) {
+                        CompositionLocalProvider(LocalSettled provides settled) { if (!over) content(leaf.page) else {
+                            val around = LocalCovered.current
+                            val covered = remember(leaf, around) { { maxOf(around(), if (leaf.isStaying) 0f else leaves.maxOf { if (it === leaf) 0f else it.seen.value }) } }
+                            CompositionLocalProvider(LocalCovered provides covered) { content(leaf.page) }
+                        } }
+                    }
                 }
             }
         }

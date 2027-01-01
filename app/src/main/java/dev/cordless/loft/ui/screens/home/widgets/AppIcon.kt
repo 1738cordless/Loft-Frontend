@@ -92,13 +92,24 @@ fun InstalledApps.hueOf(ref: AppRef): Color = tintOf(ref)?.asAccent() ?: SystemH
  */
 @Composable
 fun AppIcon(apps: InstalledApps, ref: AppRef, size: Dp, radius: Dp = blockRadius(size), shown: Dp = size) {
-    val px = with(LocalDensity.current) { size.roundToPx() }
-    key(ref.packageName, ref.activity, px) {
+    val icon = rememberAppIcon(apps, ref, size)
+    AppIconBlock(icon, apps.hueOf(ref), shown, radius)
+}
+
+@Composable
+internal fun rememberAppIcon(apps: InstalledApps, ref: AppRef, size: Dp): ImageBitmap? {
+    val px = with(LocalDensity.current) { size.roundToPx().coerceAtLeast(1) }
+    return key(ref.packageName, ref.activity, px) {
         val known = apps.cachedIcon(ref, px)
         val icon by produceState(known, apps.changes) { value = apps.icon(ref, px) ?: value }
-        val alpha by animateFloatAsState(if (icon == null) 0f else 1f, Motion.fast(), label = "icon")
-        icon?.let { Block(it, apps.hueOf(ref), shown, radius) { alpha } } ?: Skeleton(radius, Modifier.size(shown))
+        icon
     }
+}
+
+@Composable
+internal fun AppIconBlock(icon: ImageBitmap?, hue: Color, shown: Dp, radius: Dp) {
+    val alpha by animateFloatAsState(if (icon == null) 0f else 1f, Motion.fast(), label = "icon")
+    icon?.let { Block(it, hue, shown, radius) { alpha } } ?: Skeleton(radius, Modifier.size(shown))
 }
 
 @Composable

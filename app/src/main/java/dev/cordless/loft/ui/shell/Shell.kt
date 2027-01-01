@@ -57,7 +57,6 @@ import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
-import dev.cordless.loft.core.device.DeviceStatus
 import dev.cordless.loft.core.display.ScreenRoles
 import dev.cordless.loft.core.settings.DockKind
 import dev.cordless.loft.core.settings.GlyphStyle
@@ -331,7 +330,7 @@ private fun SinglePane(app: AppContainer) {
 @Composable
 private fun BoxScope.Bars(app: AppContainer, short: Boolean, onHands: Boolean = true, hints: Modifier = Modifier) {
     val session = app.session
-    StatusBar(app.status, Modifier.align(Alignment.TopEnd), short)
+    StatusStrip(app.status, Modifier.align(Alignment.TopEnd), short)
     val prefs by app.settings.state.collectAsState()
     val actions = when {
         prefs.uiHints -> session.hints
@@ -383,29 +382,6 @@ private fun Backdrop(tint: Color?, hingeBelow: Boolean) {
                 drawRect(Brush.radialGradient(listOf(glow, glow.copy(alpha = 0f)), hinge, size.width * 0.72f))
             },
         )
-    }
-}
-
-/** Anchor the clock against the outside edge, so the optional date never separates signal from power. */
-@Composable
-private fun StatusBar(status: DeviceStatus, modifier: Modifier, short: Boolean = false) {
-    val colors = Loft.colors
-    val recipe = Loft.recipe
-    val level = status.batteryPercent.coerceIn(0, 100)
-    Row(
-        modifier.edgeBar(ScreenEdge.TopEnd).height(Size.bar).padding(start = Space.x3, end = Space.x1),
-        Arrangement.spacedBy(Space.x2), Alignment.CenterVertically,
-    ) {
-        WifiIcon(status.wifiSignal, stringResource(if (status.wifiSignal > 0) R.string.wifi_on else R.string.wifi_none), height = Space.x4)
-        BatteryPill(
-            level, status.isCharging, showsNumber = recipe.showsPercent,
-            stringResource(if (status.isCharging) R.string.battery_charging else R.string.battery_level, level),
-        )
-        if (!short && recipe.showsDate) LoftText(status.date, Loft.type.label, color = colors.textSecondary)
-        Box(
-            Modifier.background(colors.textPrimary.copy(alpha = 0.08f), RoundedCornerShape(Radius.full))
-                .padding(horizontal = Space.x3, vertical = Space.x1), Alignment.Center,
-        ) { LoftText(status.time, Loft.type.headline) }
     }
 }
 

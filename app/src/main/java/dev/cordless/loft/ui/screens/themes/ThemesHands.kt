@@ -160,7 +160,7 @@ private fun Card(name: String, focused: Boolean, @DrawableRes mark: Int?, isChan
 @Composable
 private fun Maker(model: ThemesModel, finish: (PadResult) -> Unit, press: (PadAction) -> Unit, noteOn: (Control) -> UiText?) = Column(Modifier.fillMaxSize()) {
     MakerBar(model, press) { finish(model.show(it, keepCategories = false)) }
-    val list = rememberLazyListState()
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = model.row)
     val reduced = Loft.reduceMotion
     LaunchedEffect(model.tab, model.row, model.onCategories) {
         if (model.row == 0) list.scrollToItem(0) else list.reveal(model.row, reduced)

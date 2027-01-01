@@ -35,6 +35,7 @@ import dev.cordless.loft.ui.screens.home.widgets.PictureRoom
 import dev.cordless.loft.ui.screens.search.typePage
 import dev.cordless.loft.ui.shell.LoftScreen
 import dev.cordless.loft.ui.shell.Nameplate
+import dev.cordless.loft.ui.shell.Place
 import dev.cordless.loft.ui.theme.PictureColours
 import dev.cordless.loft.ui.theme.coloursOf
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +55,8 @@ class ThemesScreen(private val app: AppContainer) : LoftScreen {
 
     /** Call this right before going to [Place.Themes]: it then opens in the maker, on the theme in use, and Back leads back. */
     fun customize() = model.sendToMaker()
+
+    internal fun customizeOutline() = model.sendToMaker(outline = true) { app.session.go(Place.Settings) }
 
     /** Read from a small copy, which holds all the colours that matter. */
     private suspend fun coloursIn(name: String): PictureColours? = withContext(Dispatchers.IO) {

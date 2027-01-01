@@ -206,7 +206,8 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
     private fun launchCurrentGame() = state.game?.let { playGame(it.id) } ?: PadResult.Edge
     private fun openArtwork(): PadResult {
         val game = state.game ?: return PadResult.Edge
-        app.session.artwork.item(ArtworkTarget(game.systemId, game.title, game.id)) { app.session.dismissPages() }
+        val searchTitle = app.library.originalGame(game.id)?.title ?: game.title
+        app.session.artwork.item(ArtworkTarget(game.systemId, searchTitle, game.id)) { app.session.dismissPages() }
         return PadResult.Opened
     }
 

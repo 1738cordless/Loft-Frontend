@@ -1,6 +1,8 @@
 package dev.cordless.loft.ui.components
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.util.lerp
 import dev.cordless.loft.ui.theme.Motion
 import kotlin.math.abs
 
@@ -23,21 +25,19 @@ internal fun cursorFillAlpha(bounds: Rect, target: Rect, fromFilled: Boolean = t
  * and the cursor stays on it, without any lag.
  */
 class CursorMotion {
-    private var offset = Rect.Zero
+    private var offset = Offset.Zero
+    private var start = Rect.Zero
     private var corner = 0f
     private var elapsed = 0f
     private var remaining = 0f
-    private var leadX = 0f
-    private var leadY = 0f
 
     val isMoving get() = remaining > 0f
 
     /** Starts from where the cursor is drawn now. The very next picture still shows it there. */
     fun travel(from: Rect, fromRadius: Float, to: Rect, toRadius: Float) {
-        offset = Rect(from.left - to.left, from.top - to.top, from.right - to.right, from.bottom - to.bottom)
+        start = from
+        offset = from.center - to.center
         corner = fromRadius - toRadius
-        leadX = minOf(abs(offset.center.x), to.width) * MAX_STRETCH
-        leadY = minOf(abs(offset.center.y), to.height) * MAX_STRETCH
         elapsed = 0f
         remaining = if (from == to && corner == 0f) 0f else 1f
     }
@@ -56,12 +56,13 @@ class CursorMotion {
         if (!isMoving) return target
         val r = remaining
         // The previous stretch decays with r; even repeated interruptions cannot accumulate it.
-        val pulse = r * (1f - r) / 2f
-        val dx = leadX * pulse
-        val dy = leadY * pulse
-        val left = target.left + offset.left * r - dx
-        val top = target.top + offset.top * r - dy
-        return Rect(left, top, maxOf(left, target.right + offset.right * r + dx), maxOf(top, target.bottom + offset.bottom * r + dy))
+        val pulse = r * (1f - r) * MAX_STRETCH / 2f
+        // Follow scrolling by the centre. Interpolate actual sizes, not stale edge offsets:
+        // a row measured again while its parent scales can otherwise collapse to a line.
+        val center = target.center + offset * r
+        val halfWidth = lerp(target.width, start.width, r) / 2f + minOf(abs(offset.x), target.width) * pulse
+        val halfHeight = lerp(target.height, start.height, r) / 2f + minOf(abs(offset.y), target.height) * pulse
+        return Rect(center.x - halfWidth, center.y - halfHeight, center.x + halfWidth, center.y + halfHeight)
     }
 
     fun radiusFor(target: Float) = (target + corner * remaining).coerceAtLeast(0f)

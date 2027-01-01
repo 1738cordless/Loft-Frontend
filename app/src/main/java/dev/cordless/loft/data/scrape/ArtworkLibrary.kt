@@ -38,6 +38,10 @@ internal data class ArtVolume(
     val settings: MutableStateFlow<ScrapeSettings>,
 )
 
+/** Manual searches only preview the closest title; a match is not remembered until a picture is picked. */
+internal fun artworkMatches(query: GameQuery, candidates: List<Candidate>): List<Candidate> =
+    judge(query, candidates).ranked.map { it.candidate }.distinctBy { it.id }
+
 /** The cache lives on the selected volume. Account, matches, queue and ROM index stay private. */
 internal class ArtworkLibrary(
     private val app: AppContainer,
@@ -217,7 +221,9 @@ internal class ArtworkLibrary(
 
     suspend fun search(target: ArtworkTarget, title: String): Answer<List<Candidate>> = request {
         val name = cleanName(title.trim().take(150))
-        if (name.title.isBlank()) Answer.Failed(ScrapeProblem.NotFound) else grid.search(GameQuery(name, target.systemId))
+        if (name.title.isBlank()) return@request Answer.Found(emptyList())
+        val query = GameQuery(name, target.systemId)
+        grid.search(query).then { Answer.Found(artworkMatches(query, it)) }
     }
 
     suspend fun options(target: ArtworkTarget, candidate: Candidate, kinds: Set<MediaKind>): Answer<List<MediaOption>> = request {
@@ -231,10 +237,13 @@ internal class ArtworkLibrary(
         }
     }
 
-    suspend fun preview(option: MediaOption): Answer<File> = request {
-        grid.preview(option).then { content ->
+    /** Make the grid copy locally if the focused original is already here. */
+    suspend fun preview(option: MediaOption, original: ByteArray? = null): Answer<File> = request {
+        val pictureBytes = if (original != null) Answer.Found(original) else grid.preview(option)
+        pictureBytes.then { content ->
             val shape = shapeOf(content)?.takeIf { it.isPicture } ?: return@then Answer.Failed(ScrapeProblem.BadAnswer)
             val picture = converter.convert(content, shape, PREVIEW_SIDE) ?: return@then Answer.Failed(ScrapeProblem.BadAnswer)
+            currentCoroutineContext().ensureActive()
             previews.mkdirs()
             val file = previews.resolve("${UUID.randomUUID()}.webp")
             file.writeBytes(picture.webp)
@@ -242,7 +251,7 @@ internal class ArtworkLibrary(
         }
     }
 
-    /** One explicit selection, never the gallery's reduced preview. Retained only by the confirmation page. */
+    /** One focused original shared by both panels and the save operation. */
     suspend fun original(option: MediaOption): Answer<ByteArray> = request {
         grid.download(option).then { bytes ->
             if (shapeOf(bytes)?.isPicture == true) Answer.Found(bytes) else Answer.Failed(ScrapeProblem.BadAnswer)

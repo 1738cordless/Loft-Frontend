@@ -62,8 +62,15 @@ class SheetFace(
     val poster: (@Composable (rowId: String?) -> Unit)? = null,
     /** The poster reaches the edges of the screen, under the bars, and keeps clear of them by itself. */
     val fillsStage: Boolean = false,
+    /** The active tab names the page, rather than appearing above an item's title. */
+    val tabTitles: Boolean = false,
     /** A picture wide enough to lie behind the card on top of the Start page. */
     val banner: (@Composable () -> Unit)? = null,
+)
+
+/** Keep the stage in place when Start opens, but leave the item's heading and art to Select. */
+internal fun SheetFace?.startPage(title: UiText) = SheetFace(
+    title, hue = this?.hue, poster = this?.poster, fillsStage = this?.fillsStage == true, tabTitles = true,
 )
 
 /**
@@ -111,10 +118,16 @@ class MenuSpec(
         if (!list.onRail || !hasTabs) { gear = false; return null }
         if (gear) {
             if (event.action == PadAction.Open) return if (event.isRepeat) PadResult.Quiet else open()
-            if (event.action == PadAction.Down || event.action == PadAction.Left) return PadResult.Edge
+            if (event.action == PadAction.Left) return PadResult.Edge
             gear = false
-            if (event.action == PadAction.Up) return PadResult.Moved
-        } else if (event.action == PadAction.Down && list.tab == list.tabs.lastIndex) {
+            // The page behind the gear is whichever end we came from. Reversing still moves focus.
+            if (event.action == PadAction.Up || event.action == PadAction.Down) {
+                val target = if (event.action == PadAction.Up) list.tabs.lastIndex else 0
+                return if (list.tab == target) PadResult.Moved else list.openTab(target)
+            }
+        } else if ((event.action == PadAction.Down && list.tab == list.tabs.lastIndex) ||
+            (event.action == PadAction.Up && list.tab == 0)
+        ) {
             gear = true
             return PadResult.Moved
         }
@@ -204,7 +217,7 @@ fun Sheet(
                 if (gear) listOf(RailTab("gear", text(R.string.place_settings), R.drawable.ic_settings)) else emptyList()
             val caps = dev.cordless.loft.ui.theme.LocalGuidance.current && RailSize.high(tabs.size) <= tallest
             val least = if (rail == null) 0.dp else min(RailSize.high(tabs.size), tallest)
-            Box(Modifier.fillMaxWidth()) {
+            CursorFollows { CursorLayer(visibility = { rise.value }) { Box(Modifier.fillMaxWidth()) {
                 if (rail != null) SideRail(
                     tabs, if (gear && page.gearFocused) tabs.lastIndex else page.list.tab,
                     !closing && page.list.onRail, names = false,
@@ -213,7 +226,7 @@ fun Sheet(
                 ) { index ->
                     if (gear && index == tabs.lastIndex) onSettings?.invoke() else onResult(page.chooseRail(index))
                 }
-                CursorFollows { Column(Modifier.padding(start = if (rail == null) 0.dp else RailSize.room).fillMaxWidth().heightIn(least, tallest).tray(Radius.lg, open = !hasBars, page = true).clip(if (hasBars) RoundedCornerShape(Radius.lg) else TrayShape).onTap { }) {
+                Column(Modifier.padding(start = if (rail == null) 0.dp else RailSize.room).fillMaxWidth().heightIn(least, tallest).tray(Radius.lg, open = !hasBars, page = true).clip(if (hasBars) RoundedCornerShape(Radius.lg) else TrayShape).onTap { }) {
                     val face = page.faceNow()
                     // A page with a card on top has said what it is about already.
                     val titled = page.showsTitle && page.list.all.none { it is RowItem.Action && it.hero != null }
@@ -231,8 +244,8 @@ fun Sheet(
                             Modifier.padding(start = Space.x4, end = Space.x4, bottom = Space.x3), colors.textSecondary,
                         )
                     }
-                } }
-            }
+                }
+            } } }
         }
     }
 }
@@ -261,10 +274,10 @@ private fun SheetTitle(face: SheetFace, page: MenuSpec, onSettings: (() -> Unit)
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Space.x3), Alignment.CenterVertically) {
                 shown.art?.invoke(HeaderArt)
                 Column(Modifier.weight(1f)) {
-                    // With tabs, the line over the title says which one is open.
-                    val kicker = tabs.getOrNull(page.list.tab)?.label?.takeIf { page.hasTabs && it != shown.title } ?: shown.kicker
+                    val tab = tabs.getOrNull(page.list.tab)?.label?.takeIf { page.hasTabs }
+                    val kicker = if (shown.tabTitles) null else tab?.takeUnless { it == shown.title } ?: shown.kicker
                     kicker?.let { LoftText(it.get(), Loft.type.label, color = colors.textSecondary) }
-                    val title = shown.title.get()
+                    val title = (if (shown.tabTitles && tab != null) tab else shown.title).get()
                     val isLong = title.length > LONG_TITLE || page.hasTabs
                     LoftText(title, if (isLong) Loft.type.headline else Loft.type.title, maxLines = if (kicker == null) 2 else 1)
                 }

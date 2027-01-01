@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.data.play.GamePlay
-import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.data.scrape.platformArtId
 import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.shell.LocalSingleScreen
@@ -164,9 +163,9 @@ private fun CrossInfo(
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.x2)) {
             if (destination == MarqueeScreen.Off) title()
             else if (destination.shows(LocalUpperPanel.current, LocalSingleScreen.current, stage = false) &&
-                room >= Size.touch && hasArt(artId, MediaKind.Logo)
+                room > 0.dp
             ) {
-                PanelMarquee(artId, Modifier.fillMaxWidth().height(room))
+                PanelMarquee(artId, name, Modifier.fillMaxWidth().height(room))
             }
             if (play != null) {
                 CrossPlayStats(play)

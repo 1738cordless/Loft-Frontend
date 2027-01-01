@@ -150,6 +150,51 @@ class ThemesModelTest {
     }
 
     @Test
+    fun `outline shortcut selects the active theme's outline without changing the toggle`() {
+        for (surface in SurfaceKind.entries) {
+            val theme = ThemeRecipe("mine", "Mine", surface = surface)
+            host.saved = LoftSettings(theme = theme.id, themes = listOf(theme), dynamicOutline = false)
+            val before = host.saved
+            model.sendToMaker(outline = true)
+            model.arrive()
+            assertEquals(MakerTab.Shape, model.tab)
+            assertEquals("cursor", model.rows[model.row].id)
+            assertEquals(before, host.saved)
+            press(PadAction.Open)
+            assertTrue(now.cursor != theme.cursor)
+            press(PadAction.Down)
+            assertEquals("width", model.rows[model.row].id)
+            assertFalse(host.saved.dynamicOutline)
+            assertEquals(PadResult.Ignored, press(PadAction.Back))
+            model.left()
+            model.arrive()
+            assertFalse(model.isMaking)
+            startFrom(Slot.Customize)
+            assertEquals(MakerTab.Colour, model.tab)
+            press(PadAction.Back)
+        }
+    }
+
+    @Test
+    fun `saving the outline returns to settings once without showing the gallery on exit`() {
+        var returns = 0
+        model.sendToMaker(outline = true) {
+            returns++
+            model.left()
+        }
+        model.arrive()
+        assertEquals(PadResult.WentBack, press(PadAction.NextPage))
+        assertTrue(model.isMaking)
+        assertEquals(1, returns)
+        model.arrive()
+        assertFalse(model.isMaking)
+        startFrom(Slot.Customize)
+        press(PadAction.NextPage)
+        assertFalse(model.isMaking)
+        assertEquals(1, returns)
+    }
+
+    @Test
     fun `sent to the maker it opens on the theme in use, and back is not the gallery`() {
         host.saved = LoftSettings(theme = ThemeRecipe.KURO)
         model.sendToMaker()

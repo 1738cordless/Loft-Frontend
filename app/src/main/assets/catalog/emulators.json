@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "2026.12.5",
+  "catalogVersion": "2027.1.0",
   "emulators": [
     {
       "id": "eden",
@@ -1106,6 +1106,37 @@
         "checkedOn": "2026-12-30"
       },
       "notes": "Starts a game by its title ID, so the game has to be installed in Vita3K first. Loft reads the ID from the shortcut or from the game file. Not run on a device yet."
+    },
+    {
+      "id": "vita3k-plus",
+      "name": "Vita3K+",
+      "packages": ["org.vita3kplus.emulator"],
+      "officialSource": "https://github.com/nckstwrt/Vita3K-Plus",
+      "status": "sourceVerified",
+      "systems": ["psvita"],
+      "extensions": ["psvita", "vpk", "zip", "pkg", "sfo"],
+      "profiles": [
+        {
+          "id": "title",
+          "activity": "org.vita3k.emulator.Emulator",
+          "action": null,
+          "extras": {
+            "title_id": { "type": "string", "value": "{file.id}" }
+          },
+          "flags": ["NEW_TASK", "SINGLE_TOP"],
+          "handover": "gameId"
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/nckstwrt/Vita3K-Plus/blob/5581fb1151451fbedc64265d01742483908b87b4/android/app/build.gradle",
+          "https://github.com/nckstwrt/Vita3K-Plus/blob/5581fb1151451fbedc64265d01742483908b87b4/android/app/src/main/AndroidManifest.xml",
+          "https://github.com/nckstwrt/Vita3K-Plus/blob/5581fb1151451fbedc64265d01742483908b87b4/android/app/src/main/java/org/vita3k/emulator/Emulator.java"
+        ],
+        "revision": "5581fb1151451fbedc64265d01742483908b87b4",
+        "checkedOn": "2027-01-01"
+      },
+      "notes": "Uses the explicit activity and title_id from Vita3K+ v1.4-Corrected's createLaunchIntent. Install the game in Vita3K+ first. Not run on a device yet."
     },
     {
       "id": "aps3e",
