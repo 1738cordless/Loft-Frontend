@@ -10,7 +10,7 @@ import coil3.size.Precision
 import coil3.size.Scale
 import dev.cordless.loft.data.scrape.CachedMedia
 import dev.cordless.loft.data.scrape.MediaCache
-import dev.cordless.loft.data.scrape.isSolidWebp
+import dev.cordless.loft.data.scrape.isSolidPicture
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +31,7 @@ internal suspend fun readArt(context: Context, cache: MediaCache, media: CachedM
 }
 
 private fun isSolid(file: File): Boolean = try {
-    file.inputStream().use { input -> ByteArray(32).let { it.copyOf(maxOf(0, input.read(it))) } }.let(::isSolidWebp)
+    file.inputStream().use { input -> ByteArray(32).let { it.copyOf(maxOf(0, input.read(it))) } }.let(::isSolidPicture)
 } catch (_: IOException) {
     false
 }

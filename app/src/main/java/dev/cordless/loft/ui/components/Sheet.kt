@@ -252,6 +252,6 @@ private fun SettingsKey(onTap: () -> Unit) {
         Arrangement.spacedBy(Space.x2), Alignment.CenterVertically,
     ) {
         LoftIcon(R.drawable.ic_settings, size = Size.iconMd, tint = colors.textPrimary)
-        Glyph(PadButton.Y, color = colors.textSecondary)
+        Glyph(PadButton.X, color = colors.textSecondary)
     }
 }

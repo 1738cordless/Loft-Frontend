@@ -258,6 +258,52 @@ internal class ArtworkLibrary(
         }
     }
 
+    private val sharpened = MutableStateFlow<Pair<Int, Int>?>(null)
+
+    /** How many backgrounds have been looked at and how many there are, while [sharpen] is at work. */
+    val sharpening = sharpened.asStateFlow()
+
+    /** Backgrounds an earlier Loft made smaller, and that SteamGridDB can give again. */
+    fun toSharpen(): List<CachedMedia> = active.value?.cache?.state?.value?.values.orEmpty().filter {
+        it.kind == MediaKind.Hero && !it.isFine && memory.state.value.match(it.gameId, grid.source)?.candidateId != null
+    }
+
+    /** Fetches the very same backgrounds once more, as large as they come. One that can't be told for sure stays as it is. */
+    fun sharpen() {
+        val all = toSharpen()
+        if (all.isEmpty() || sharpened.value != null) return
+        sharpened.value = 0 to all.size
+        app.io.launch {
+            try {
+                all.forEachIndexed { done, media ->
+                    request { store -> fetchAgain(store, media) }
+                    sharpened.value = done + 1 to all.size
+                }
+            } finally {
+                sharpened.value = null
+                active.value?.cache?.flush()
+            }
+        }
+    }
+
+    private suspend fun fetchAgain(store: ArtVolume, media: CachedMedia): Answer<Unit> {
+        val id = memory.state.value.match(media.gameId, grid.source)?.candidateId ?: return Answer.Failed(ScrapeProblem.NotFound)
+        val mine = converter.sketch(store.cache.fileOf(media).readBytes()) ?: return Answer.Failed(ScrapeProblem.BadAnswer)
+        return grid.media(id, setOf(MediaKind.Hero)).then { options ->
+            for (option in options) {
+                currentCoroutineContext().ensureActive()
+                val seen = grid.download(option.thumbnail?.let { option.copy(address = it) } ?: option) as? Answer.Found ?: continue
+                if (apart(mine, converter.sketch(seen.value) ?: continue) > SAME_PICTURE) continue
+                return@then grid.download(option).then { content ->
+                    val put = store.cache.put(media.gameId, media.systemId, MediaKind.Hero, content, media.source)
+                    if (put is PutResult.Stored) store.cache.frame(media.gameId, MediaKind.Hero, media.framing)
+                    Answer.Found(Unit)
+                }
+            }
+            Answer.Failed(ScrapeProblem.NotFound)
+        }
+    }
+
     /** Read a single selected picture once. We never need write or persisted access to the original. */
     suspend fun local(target: ArtworkTarget, kind: MediaKind, uri: Uri): Answer<CachedMedia> = withContext(Dispatchers.IO) {
         val store = active.value ?: return@withContext Answer.Failed(ScrapeProblem.NoSpace)
@@ -304,5 +350,8 @@ internal class ArtworkLibrary(
     companion object {
         val runningStates = setOf(RunState.Running, RunState.WaitingForNetwork, RunState.WaitingForWifi)
         private const val PREVIEW_SIDE = 480
+
+        /** Two copies of one picture in other sizes stay well below this, and two pictures of one game well above. */
+        private const val SAME_PICTURE = 9f
     }
 }

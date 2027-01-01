@@ -81,7 +81,7 @@ internal fun LibraryPicture(
 
 /** Icons are square and boxes often are not, so the rest of the box takes the icon's colour. */
 @Composable
-private fun AppPicture(ref: AppRef, fallback: @Composable () -> Unit) {
+internal fun AppPicture(ref: AppRef, fallback: @Composable () -> Unit) {
     val apps = LocalContext.current.loft.installedApps
     var px by remember { mutableIntStateOf(0) }
     val onSize = Modifier.fillMaxSize().onSizeChanged { px = iconSizeFor(minOf(it.width, it.height)) }

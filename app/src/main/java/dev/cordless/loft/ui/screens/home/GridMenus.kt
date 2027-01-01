@@ -27,11 +27,14 @@ internal class GridMenus(
             art = { size -> widget.Art(tile, size) },
             poster = { row ->
                 val now = grid.focused?.takeIf { it.id == tile.id } ?: tile
-                TilePoster(widget, now, now.size, showsTile = row == "size")
+                trial.EndsAway(row)
+                TilePoster(widget, now, trial.sizeOf(now, now.size), showsTile = row == "size")
             },
             fillsStage = true,
         )
     }
+
+    private val trial = SizeTrial()
 
     private fun close() = app.session.closeMenu()
 
@@ -84,7 +87,11 @@ internal class GridMenus(
         } else {
             val widget = widgets.of(tile)
             openRow(tile)?.let(::add)
-            add(sizeCards(tile.size) { size -> grid.resize(size) })
+            val wanted = trial.sizeOf(tile, tile.size)
+            add(sizeCards(wanted, {
+                trial.end()
+                if (wanted == tile.size) PadResult.Quiet else if (grid.resize(wanted)) PadResult.Selected else PadResult.Edge
+            }) { size -> trial.look(tile, size) })
             // A photo picker covers Loft, so the page steps aside for it. Anything else stays on the page.
             if (widgets.isWidget(tile.widget)) {
                 addAll(widget.options(tile).map { row -> if (row is RowItem.Action) row.copy(onOpen = { close(); row.onOpen() }) else row })

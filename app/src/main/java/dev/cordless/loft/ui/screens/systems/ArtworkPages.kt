@@ -266,7 +266,7 @@ internal class ArtworkPages(private val app: AppContainer) {
             hints = { listOf(
                 Hint(PadButton.A, text(R.string.find_frame_save)) { app.focus.press(PadAction.Open) },
                 Hint(PadButton.B, text(R.string.art_cancel)) { app.focus.press(PadAction.Back) },
-                Hint(PadButton.Y, text(R.string.find_frame_center)) { app.focus.press(PadAction.Favourite) },
+                Hint(PadButton.X, text(R.string.find_frame_center)) { app.focus.press(PadAction.Favourite) },
                 Hint(PadButton.R1, text(R.string.find_frame_zoom)) { app.focus.press(PadAction.NextTab) },
             ) },
         ) { emptyList() })

@@ -101,12 +101,12 @@ internal class SearchPage(private val app: AppContainer) {
         return if (model.onGames) {
             listOf(
                 hint(PadButton.A, R.string.systems_play, PadAction.Open), hint(PadButton.B, R.string.hint_back, PadAction.Back),
-                hint(PadButton.X, R.string.hint_options, PadAction.Options),
+                hint(PadButton.Y, R.string.hint_options, PadAction.Options),
             )
         } else {
             listOf(
                 hint(PadButton.A, R.string.hint_type, PadAction.Open), hint(PadButton.B, R.string.hint_close, PadAction.Back),
-                hint(PadButton.X, R.string.key_delete, PadAction.Options),
+                hint(PadButton.Y, R.string.key_delete, PadAction.Options),
             )
         }
     }

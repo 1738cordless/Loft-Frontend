@@ -29,11 +29,13 @@ internal class ArtworkQueue(private val app: AppContainer) {
     private var failed by mutableStateOf(false)
     private var enabled by mutableStateOf(app.artAccount.canScrape)
     private var available by mutableStateOf(false)
+    private var sharpening by mutableStateOf<Pair<Int, Int>?>(null)
     private val underway get() = progress.state == RunState.Running || progress.state == RunState.WaitingForNetwork ||
         progress.state == RunState.WaitingForWifi
 
     init {
         app.main.launch { app.artAccount.state.collect { enabled = app.artAccount.canScrape } }
+        app.main.launch { art.sharpening.collect { sharpening = it } }
         app.main.launch {
             art.volume.collectLatest { store ->
                 available = store != null
@@ -64,6 +66,11 @@ internal class ArtworkQueue(private val app: AppContainer) {
                     "progress", text(R.string.find_progress), icon = R.drawable.ic_download,
                     value = text(R.string.find_count, progress.done, progress.total), hue = BoxHues.Screen, span = BoxSpan.Wide,
                 ) { status(::reopen); PadResult.Opened })
+                val soft = if (enabled && available) sharpening?.let { it.second - it.first } ?: art.toSharpen().size else 0
+                if (soft > 0) add(RowItem.Action(
+                    "sharpen", text(R.string.find_sharpen), text(R.string.find_sharpen_about), R.drawable.ic_image,
+                    value = text(R.string.find_sharpen_left, soft), hue = BoxHues.Play, span = BoxSpan.Wide, enabled = sharpening == null,
+                ) { art.sharpen(); PadResult.Selected })
                 for (kind in listOf(ArtKind.Cover, ArtKind.Icon, ArtKind.Logo, ArtKind.Background)) {
                     add(RowItem.Toggle(kind.name, text(kind.label), text(kind.about), kind.icon, isOn = kind in choice.kinds) { on ->
                         edit(choice.copy(kinds = if (on) choice.kinds + kind else choice.kinds - kind))

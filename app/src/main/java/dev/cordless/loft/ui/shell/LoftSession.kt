@@ -265,8 +265,8 @@ class LoftSession(private val app: AppContainer) {
 
     /** What the buttons do now, for whichever layer has them. */
     val hints: List<Hint> get() = menu?.takeIf { menuOpen }?.let(::sheetHints) ?: screen.hints.let { own ->
-        if (!app.roles.isDual || own.isEmpty() || own.any { it.button == PadButton.Y }) own
-        else own.take(3) + Hint(PadButton.Y, text(R.string.quick_swap)) { app.focus.press(PadAction.Swap) }
+        if (!app.roles.isDual || own.isEmpty() || own.any { it.button == PadButton.X }) own
+        else own.take(3) + Hint(PadButton.X, text(R.string.quick_swap)) { app.focus.press(PadAction.Swap) }
     }
 
     private fun sheetHints(spec: MenuSpec): List<Hint> = spec.hints?.invoke() ?: buildList {
@@ -280,7 +280,7 @@ class LoftSession(private val app: AppContainer) {
         // A page that is only read has nothing to press.
         if (list.focused != null || spec.actsOnOpen) add(Hint(PadButton.A, text(verb)) { app.focus.press(PadAction.Open) })
         add(Hint(PadButton.B, text(if (list.isBusy) R.string.hint_back else R.string.hint_close)) { app.focus.press(PadAction.Back) })
-        if (offersSettings && !list.isBusy) add(Hint(PadButton.Y, text(R.string.place_settings)) { app.focus.press(PadAction.Favourite) })
+        if (offersSettings && !list.isBusy) add(Hint(PadButton.X, text(R.string.place_settings)) { app.focus.press(PadAction.Favourite) })
         if (spec.step != null && !list.isBusy) {
             val next = if (spec.hasTabs) PadButton.R2 to PadAction.NextPage else PadButton.R1 to PadAction.NextTab
             add(Hint(next.first, text(R.string.hint_next)) { app.focus.press(next.second) })

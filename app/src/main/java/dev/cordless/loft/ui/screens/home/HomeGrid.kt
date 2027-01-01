@@ -28,7 +28,8 @@ import kotlin.math.roundToInt
 
 /**
  * Home as pages of four by three. Every pin is saved under the slot of its upper left cell, and each page
- * keeps its original twelve slot IDs. A tile never reaches over the edge of a page.
+ * keeps its original twelve slot IDs. Turning pages, a tile never reaches over the edge of one. Sliding along there are
+ * no pages, so it may stand anywhere.
  */
 internal class HomeGrid(
     private val sizesOf: (Tile) -> List<TileSize> = { TileSize.entries },
@@ -58,9 +59,12 @@ internal class HomeGrid(
 
     /** Where everything stands. While a tile is carried, as it would be if it were put down here. */
     val shown: Map<Int, Tile> by derivedStateOf {
-        held?.let { arranged(layout.pins - source!!, it, cursor, source) } ?: layout.pins
+        held?.let { arranged(layout.pins - source!!, it, cursor, source, isOneStrip) } ?: layout.pins
     }
     private val owners: Map<Int, Int> by derivedStateOf { ownersOf(shown) }
+
+    /** True while Home slides along, where nothing ends at the edge of a page. */
+    private var isOneStrip by mutableStateOf(false)
 
     val enabled get() = layout.enabled
     val isSeeded get() = layout.seeded
@@ -71,7 +75,7 @@ internal class HomeGrid(
     /** True while putting it down here makes something else move. */
     val swapping get() = held?.let { tile ->
         val taken = ownersOf(layout.pins - source!!)
-        cellsOf(cursor, tile.size).orEmpty().any { it in taken }
+        cellsOf(cursor, tile.size, true).orEmpty().any { it in taken }
     } == true
 
     /** The slot of the tile under the cursor, or the empty cell itself. */
@@ -104,15 +108,36 @@ internal class HomeGrid(
         var pins = emptyMap<Int, Tile>()
         for ((slot, tile) in valid) {
             val taken = ownersOf(pins)
-            fun fits(size: TileSize) = cellsOf(slot, size)?.none { it in taken } == true
+            // Whether pages matter is only known once the settings are there, see [flow].
+            fun fits(size: TileSize) = cellsOf(slot, size, true)?.none { it in taken } == true
             val size = tile.size.takeIf { it in sizesOf(tile) && fits(it) } ?: TileSize.Small
             val kept = tile.copy(size = size)
-            val at = slot.takeIf { fits(size) } ?: freeFor(size, slot, taken) ?: continue
+            val at = slot.takeIf { fits(size) } ?: freeFor(size, slot, taken, true) ?: continue
             pins = pins + (at to kept)
         }
         layout = saved.copy(pins = pins)
         letGo()
         cursor = 0
+    }
+
+    /** Home slides along from now on, or turns pages again. Then what stands across the edge of a page moves beside it. */
+    fun flow(isContinuous: Boolean) {
+        if (moving) cancel()
+        isOneStrip = isContinuous
+        if (isContinuous || layout.pins.isEmpty()) return
+        val (across, staying) = layout.pins.entries.sortedBy { it.key }.partition { (slot, tile) -> cellsOf(slot, tile.size) == null }
+        if (across.isEmpty()) return
+        val focusedId = focused?.id
+        var pins = staying.associate { it.key to it.value }
+        for ((slot, tile) in across) {
+            val taken = ownersOf(pins)
+            val beside = pulledIn(slot, tile.size).takeIf { at -> cellsOf(at, tile.size)?.none { it in taken } == true }
+            val at = beside ?: freeFor(tile.size, slot, taken)
+            if (at != null) pins = pins + (at to tile) else freeFor(TileSize.Small, slot, taken)?.let { pins = pins + (it to tile.copy(size = TileSize.Small)) }
+        }
+        if (pins.size < layout.pins.size) return
+        edit(pins)
+        pins.entries.firstOrNull { it.value.id == focusedId }?.let { cursor = it.key }
     }
 
     private fun letGo() {
@@ -132,7 +157,7 @@ internal class HomeGrid(
     }
 
     private fun canCarryTo(slot: Int): Boolean {
-        return arranged(layout.pins - (source ?: return false), held ?: return false, slot, source) != null
+        return arranged(layout.pins - (source ?: return false), held ?: return false, slot, source, isOneStrip) != null
     }
 
     fun goTo(page: Int): Boolean = focus(page * PER_PAGE + cursor % PER_PAGE)
@@ -163,22 +188,22 @@ internal class HomeGrid(
 
     /**
      * The last column there is a reason to go to: a free one after the last tile when Home slides along, and a free page
-     * when it turns pages.
+     * when it turns pages. A page is as wide as the screen it is on, which is [columns].
      */
-    fun lastColumn(isContinuous: Boolean): Int {
+    fun lastColumn(isContinuous: Boolean, columns: Int = SECTION): Int {
         val used = shown.maxOfOrNull { (slot, tile) -> columnOf(slot) + tile.size.cols } ?: 0
-        val last = if (isContinuous) used else (used + SECTION - 1) / SECTION * SECTION + SECTION - 1
+        val last = if (isContinuous) used else maxOf(1, (used + columns - 1) / columns) * columns + columns - 1
         return last.coerceAtMost(COLUMNS - 1)
     }
 
     /** How far a finger can push Home along. */
     fun lastFirst(columns: Int, isContinuous: Boolean) =
-        ((if (isContinuous) lastColumn(true) + 1 else COLUMNS) - columns).coerceIn(0, COLUMNS - columns)
+        (lastColumn(isContinuous, columns) + 1 - columns).coerceIn(0, COLUMNS - columns)
 
     /** False where there is only empty Home ahead. A tile being carried may go anywhere. */
-    fun leadsOn(action: PadAction, isContinuous: Boolean): Boolean = moving || when (action) {
-        PadAction.Right -> columnOf(place) + (focused?.size ?: TileSize.Small).cols <= lastColumn(isContinuous)
-        PadAction.NextPage -> (page + 1) * SECTION <= lastColumn(isContinuous)
+    fun leadsOn(action: PadAction, isContinuous: Boolean, columns: Int = SECTION): Boolean = moving || when (action) {
+        PadAction.Right -> columnOf(place) + (focused?.size ?: TileSize.Small).cols <= lastColumn(isContinuous, columns)
+        PadAction.NextPage -> firstVisible(columns) + columns <= lastColumn(isContinuous, columns)
         else -> true
     }
 
@@ -186,9 +211,10 @@ internal class HomeGrid(
     fun panTarget(first: Int, columns: Int): Int =
         (first / SECTION.toFloat()).roundToInt().coerceIn(0, PAGES - 1) * PER_PAGE + cursor % PER_PAGE
 
-    fun step(action: PadAction): Boolean = when (action) {
-        PadAction.PrevPage -> goTo(page - 1)
-        PadAction.NextPage -> goTo(page + 1)
+    fun step(action: PadAction, columns: Int = SECTION): Boolean = when (action) {
+        // What is turned is what fits on the screen: two pages at once where two stand side by side.
+        PadAction.PrevPage -> goTo(page - columns / SECTION)
+        PadAction.NextPage -> goTo(page + columns / SECTION)
         else -> if (moving) carry(action) else walk(action)
     }
 
@@ -273,7 +299,7 @@ internal class HomeGrid(
         val owners = owners
         val sizes = listOf(tile.size) + sizesOf(tile).filter { it.cells < tile.size.cells }.sortedByDescending { it.cells } + TileSize.Small
         for (size in sizes) {
-            val at = anchorsOver(cursor, size).firstOrNull { slot -> cellsOf(slot, size)?.none { it in owners } == true } ?: continue
+            val at = anchorsOver(cursor, size, isOneStrip).firstOrNull { slot -> cellsOf(slot, size, isOneStrip)?.none { it in owners } == true } ?: continue
             added = tile.id
             cursor = at
             edit(layout.pins + (at to tile.copy(size = size)))
@@ -297,7 +323,7 @@ internal class HomeGrid(
     private fun move(from: Int) {
         if (from == cursor) return
         val held = layout.pins[from] ?: return
-        edit(arranged(layout.pins - from, held, cursor, from) ?: return)
+        edit(arranged(layout.pins - from, held, cursor, from, isOneStrip) ?: return)
     }
 
     fun cancel() {
@@ -310,7 +336,7 @@ internal class HomeGrid(
         val from = place
         val tile = layout.pins[from]?.takeIf { !moving && size in sizesOf(it) } ?: return false
         val at = pulledIn(from, size)
-        val next = arranged(layout.pins - from, tile.copy(size = size), at, null) ?: return false
+        val next = arranged(layout.pins - from, tile.copy(size = size), at, null, isOneStrip) ?: return false
         cursor = at
         edit(next)
         return true
@@ -322,15 +348,18 @@ internal class HomeGrid(
         val sizes = sizesOf(tile)
         val size = sizes.getOrNull(sizes.indexOf(tile.size) + by) ?: return false
         val at = pulledIn(cursor, size)
-        arranged(layout.pins - source!!, tile.copy(size = size), at, source) ?: return false
+        arranged(layout.pins - source!!, tile.copy(size = size), at, source, isOneStrip) ?: return false
         cursor = at
         trying = size
         return true
     }
 
     /** The place nearest to [slot] from which a tile of this size stays on its page. */
-    private fun pulledIn(slot: Int, size: TileSize) = slot -
-        (slot % SECTION + size.cols - SECTION).coerceAtLeast(0) - (rowOf(slot) + size.rows - ROWS).coerceAtLeast(0) * SECTION
+    private fun pulledIn(slot: Int, size: TileSize): Int {
+        val column = columnOf(slot)
+        val end = if (isOneStrip) COLUMNS else (column / SECTION + 1) * SECTION
+        return slot(column.coerceAtMost(end - size.cols), rowOf(slot).coerceAtMost(ROWS - size.rows))
+    }
 
     fun setScreen(screen: LaunchPreference?) = change(focused?.id) { it.copy(opensOn = screen) }
 
@@ -385,7 +414,8 @@ internal class HomeGrid(
 
         /** On one wide screen the rows are low, so two pages stand side by side to fill it. */
         private const val WIDE_SECTION = 2 * SECTION
-        const val PAGES = 5
+        /** Always an even number, so the wide screen ends with a whole one of its own. */
+        const val PAGES = 8
         const val COLUMNS = PAGES * SECTION
         const val PER_PAGE = ROWS * SECTION
         private const val MOST_LEAPT = 2
@@ -396,28 +426,31 @@ internal class HomeGrid(
         fun rowOf(slot: Int) = slot % PER_PAGE / SECTION
         fun columns(width: Int, height: Int) = if (height > 0 && width * 2 >= height * 3) WIDE_SECTION else SECTION
 
-        /** The cells a tile of this size covers from [slot] on, or null when it would leave its page. */
-        fun cellsOf(slot: Int, size: TileSize): List<Int>? {
-            if (slot !in SLOTS || slot % SECTION + size.cols > SECTION || rowOf(slot) + size.rows > ROWS) return null
-            return (0 until size.rows).flatMap { down -> (0 until size.cols).map { across -> slot + down * SECTION + across } }
+        /** The cells a tile of this size covers from [slot] on, or null when it would leave its page, or Home as [oneStrip]. */
+        fun cellsOf(slot: Int, size: TileSize, oneStrip: Boolean = false): List<Int>? {
+            if (slot !in SLOTS || rowOf(slot) + size.rows > ROWS) return null
+            val column = columnOf(slot)
+            if (if (oneStrip) column + size.cols > COLUMNS else column % SECTION + size.cols > SECTION) return null
+            return (0 until size.rows).flatMap { down -> (0 until size.cols).map { across -> slot(column + across, rowOf(slot) + down) } }
         }
 
         private fun ownersOf(pins: Map<Int, Tile>): Map<Int, Int> = buildMap {
-            pins.forEach { (slot, tile) -> cellsOf(slot, tile.size)?.forEach { put(it, slot) } }
+            pins.forEach { (slot, tile) -> cellsOf(slot, tile.size, true)?.forEach { put(it, slot) } }
         }
 
         /** Every place from which a tile of this size covers [cell], beginning with the cell itself. */
-        private fun anchorsOver(cell: Int, size: TileSize): List<Int> = buildList {
+        private fun anchorsOver(cell: Int, size: TileSize, oneStrip: Boolean): List<Int> = buildList {
+            val first = if (oneStrip) 0 else columnOf(cell) / SECTION * SECTION
             for (up in 0 until size.rows) for (left in 0 until size.cols) {
-                if (cell % SECTION - left >= 0 && rowOf(cell) - up >= 0) add(cell - up * SECTION - left)
+                if (columnOf(cell) - left >= first && rowOf(cell) - up >= 0) add(slot(columnOf(cell) - left, rowOf(cell) - up))
             }
         }
 
         /** The free place nearest to [near], the same page first. */
-        private fun freeFor(size: TileSize, near: Int, taken: Map<Int, Int>): Int? = SLOTS
-            .filter { slot -> cellsOf(slot, size)?.none { it in taken } == true }
+        private fun freeFor(size: TileSize, near: Int, taken: Map<Int, Int>, oneStrip: Boolean = false): Int? = SLOTS
+            .filter { slot -> cellsOf(slot, size, oneStrip)?.none { it in taken } == true }
             .minByOrNull { slot ->
-                val pages = abs(slot / PER_PAGE - near / PER_PAGE)
+                val pages = if (oneStrip) 0 else abs(slot / PER_PAGE - near / PER_PAGE)
                 pages * PER_PAGE * SECTION + abs(columnOf(slot) - columnOf(near)) + abs(rowOf(slot) - rowOf(near)) * SECTION
             }
 
@@ -425,14 +458,14 @@ internal class HomeGrid(
          * Puts [held] down at [to]. What lies there makes room: it goes where [held] came [from] if it fits
          * there, else to the nearest free place. Null when something would be left without one.
          */
-        fun arranged(others: Map<Int, Tile>, held: Tile, to: Int, from: Int?): Map<Int, Tile>? {
-            val cells = cellsOf(to, held.size)?.toSet() ?: return null
-            val (inTheWay, staying) = others.entries.sortedBy { it.key }.partition { (slot, tile) -> cellsOf(slot, tile.size).orEmpty().any { it in cells } }
+        fun arranged(others: Map<Int, Tile>, held: Tile, to: Int, from: Int?, oneStrip: Boolean = false): Map<Int, Tile>? {
+            val cells = cellsOf(to, held.size, oneStrip)?.toSet() ?: return null
+            val (inTheWay, staying) = others.entries.sortedBy { it.key }.partition { (slot, tile) -> cellsOf(slot, tile.size, true).orEmpty().any { it in cells } }
             var pins = staying.associate { it.key to it.value } + (to to held)
             for ((slot, tile) in inTheWay.sortedByDescending { it.value.size.cells }) {
                 val taken = ownersOf(pins)
-                val back = from?.takeIf { place -> cellsOf(place, tile.size)?.none { it in taken } == true }
-                pins = pins + ((back ?: freeFor(tile.size, slot, taken) ?: return null) to tile)
+                val back = from?.takeIf { place -> cellsOf(place, tile.size, oneStrip)?.none { it in taken } == true }
+                pins = pins + ((back ?: freeFor(tile.size, slot, taken, oneStrip) ?: return null) to tile)
             }
             return pins
         }

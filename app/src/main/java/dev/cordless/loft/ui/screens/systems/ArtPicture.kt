@@ -40,8 +40,8 @@ import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 
 /** What a tile shows, in order. Platforms look best with their square icon, games with their box. */
-internal val PlatformArt = listOf(MediaKind.Icon, MediaKind.Cover)
-internal val GameArt = listOf(MediaKind.Cover, MediaKind.Icon, MediaKind.TitleScreen)
+internal val PlatformArt = listOf(MediaKind.Cover)
+internal val GameArt = listOf(MediaKind.Cover, MediaKind.TitleScreen)
 
 /** Width divided by height, or null when it was never measured. */
 internal val CachedMedia.aspect: Float? get() = if (width > 0 && height > 0) width.toFloat() / height else null

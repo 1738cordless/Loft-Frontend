@@ -209,7 +209,10 @@ private fun StandingTile(
         }
         if (reduced) stand.snapTo(place) else stand.animateTo(place, Motion.focus())
     }
-    val aside by animateFloatAsState(if (isAside) Motion.EDIT_SCALE else 1f, Motion.base(), label = "aside")
+    val aside by animateFloatAsState(
+        if (isAside) Motion.EDIT_SCALE else if (isHeld) 1f + (Motion.HELD_SCALE - 1f) / maxOf(slot.size.cols, slot.size.rows) else 1f, Motion.base(), label = "aside",
+    )
+    val raised by animateFloatAsState(if (isHeld) 1f else 0f, Motion.base(), label = "raised")
     val appear = remember { Animatable(if (order != null || isArriving) 1f else 0f) }
     val single = LocalSingleScreen.current
     val drop = remember { Animatable(if (isArriving) 1f else 0f) }
@@ -266,7 +269,7 @@ private fun StandingTile(
                 scaleY = aside
                 alpha = if (drop.value == 1f) 0f else appear.value
                 // From above the upper edge, as if it had just left the other screen.
-                translationY = -drop.value * (place.bottom.dp.toPx() + Size.touch.toPx())
+                translationY = -drop.value * (place.bottom.dp.toPx() + Size.touch.toPx()) - raised * Space.x2.toPx()
             }
             .drawBehind {
                 val p = pulse.value

@@ -49,7 +49,7 @@ enum class Place(@param:StringRes val label: Int, @param:DrawableRes val icon: I
     }
 }
 
-/** Y trades the two screens on every page. In a menu it opens Settings, and with one screen there is nothing to trade. */
+/** The left face button, Y on Nintendo and X on Xbox, trades the two screens on every page. In a menu it opens Settings, and with one screen there is nothing to trade. */
 internal fun routed(action: PadAction, inMenu: Boolean, isDual: Boolean) =
     if (action == PadAction.Favourite && isDual && !inMenu) PadAction.Swap else action
 

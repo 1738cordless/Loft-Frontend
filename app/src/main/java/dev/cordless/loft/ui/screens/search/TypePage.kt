@@ -86,7 +86,7 @@ internal fun typePage(
         hints = {
             listOf(
                 Hint(PadButton.A, text(R.string.hint_type)) { app.focus.press(PadAction.Open) },
-                Hint(PadButton.X, text(R.string.key_delete)) { app.focus.press(PadAction.Options) },
+                Hint(PadButton.Y, text(R.string.key_delete)) { app.focus.press(PadAction.Options) },
                 Hint(PadButton.Start, text(R.string.key_done)) { app.focus.press(PadAction.Menu) },
             )
         },

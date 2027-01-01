@@ -37,6 +37,8 @@ data class CachedMedia(
     val brightness: Float? = null,
     /** Which part of it shows where it is cut to fit. */
     val framing: Framing = Framing(),
+    /** Kept as it came, or as close to that as can be. False for backgrounds that an earlier Loft made smaller. */
+    val isFine: Boolean = false,
 ) {
     val isPlayers get() = source == ArtSource.Player
 }
@@ -59,11 +61,17 @@ sealed interface PutResult {
 }
 
 /** A picture made to fit. */
-class ConvertedPicture(val webp: ByteArray, val width: Int, val height: Int, val colour: Int? = null, val brightness: Float? = null)
+class ConvertedPicture(
+    val webp: ByteArray, val width: Int, val height: Int, val colour: Int? = null, val brightness: Float? = null,
+    val format: MediaFormat = MediaFormat.WebP,
+)
 
 interface PictureConverter {
     /** Null when it can't be decoded. Never makes a picture larger than it was. */
     fun convert(content: ByteArray, shape: MediaShape, longestSide: Int): ConvertedPicture?
+
+    /** The same for a picture that fills a whole screen: nothing is lost that does not have to be. */
+    fun keep(content: ByteArray, shape: MediaShape, longestSide: Int): ConvertedPicture? = convert(content, shape, longestSide)
 }
 
 /**
@@ -168,9 +176,12 @@ class MediaCache(
         val isSmall = kind.isPicture && minOf(shape.width, shape.height) < kind.leastSide
         if (isSmall && source in DOWNLOADS) return@change PutResult.TooSmall
 
-        val picture = if (kind.isPicture) converter.convert(content, shape, sideFor(kind, shape)) ?: return@change PutResult.NotMedia else null
+        val picture = if (!kind.isPicture) null else {
+            val side = sideFor(kind, shape)
+            (if (kind == MediaKind.Hero) converter.keep(content, shape, side) else converter.convert(content, shape, side)) ?: return@change PutResult.NotMedia
+        }
         val bytes = picture?.webp ?: content
-        val name = gameId + (if (source == ArtSource.Player) PLAYERS else "") + "." + (if (picture != null) "webp" else shape.format.ending)
+        val name = gameId + (if (source == ArtSource.Player) PLAYERS else "") + "." + (picture?.format ?: shape.format).ending
         val path = "$systemId/${kind.folder}/$name"
         try {
             replaceFile(folder.resolve(path)) { it.write(bytes) }
@@ -181,7 +192,7 @@ class MediaCache(
         val time = now()
         val media = CachedMedia(
             gameId, systemId, kind, path, bytes.size.toLong(), picture?.width ?: 0, picture?.height ?: 0, source, time, time,
-            isSmall, picture?.colour, picture?.brightness,
+            isSmall, picture?.colour, picture?.brightness, isFine = true,
         )
         used.remove(key)
         current.value += key to media

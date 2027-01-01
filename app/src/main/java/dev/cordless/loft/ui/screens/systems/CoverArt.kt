@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -33,6 +34,8 @@ import dev.cordless.loft.data.catalog.Game
 import dev.cordless.loft.data.catalog.SystemDef
 import dev.cordless.loft.data.catalog.SystemMark
 import dev.cordless.loft.data.scrape.platformArtId
+import dev.cordless.loft.loft
+import dev.cordless.loft.ui.components.AppPicture
 import dev.cordless.loft.ui.components.RaisedMark
 import dev.cordless.loft.ui.components.consoleOf
 import dev.cordless.loft.ui.components.get
@@ -56,10 +59,10 @@ internal fun hueAt(index: Int): Color = SystemHues[index % SystemHues.size]
 /** What an open system lays its games on: the theme's own paper with a breath of the system's colour. */
 internal fun paperFor(hue: Color, colors: LoftColors) = lerp(colors.skyNear, hue, 0.1f)
 
-/** Small covers get the small corner, so the rounding never eats the words. */
 /** The corner of a platform's card, always the same share of its side. */
-internal fun cardRadius(side: Dp): Dp = (side * 0.2f * Cut.corners).coerceAtMost(side * 0.46f)
+internal fun cardRadius(side: Dp): Dp = (side * 0.115f * Cut.corners).coerceAtMost(side * 0.3f)
 
+/** Small covers get the small corner, so the rounding never eats the words. */
 internal fun coverRadius(size: DpSize): Dp = if (minOf(size.width, size.height) < 80.dp) Radius.sm else Radius.md
 
 /** Everything about a cover that the player can change. */
@@ -108,9 +111,12 @@ internal fun GameCover(
     isWhole: Boolean = false,
 ) {
     val art = rememberArt(game.id, GameArt)
+    val app = LocalContext.current.loft.library.appOf(game.id)
     FilledTile(size, modifier) {
         ArtPicture(art, Loft.colors.plateOf(hue).second, Modifier.fillMaxSize(), card = if (isWhole) size.width / size.height else null) {
-            GameFace(game.title, shortName, hue, mark.icon, consoleOf(game.systemId), size)
+            // An app looks like itself until the player gives it a cover.
+            val face = @Composable { GameFace(game.title, shortName, hue, mark.icon, consoleOf(game.systemId), size) }
+            if (app == null) face() else AppPicture(app, face)
         }
     }
 }

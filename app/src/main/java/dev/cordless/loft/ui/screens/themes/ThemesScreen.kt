@@ -70,7 +70,7 @@ class ThemesScreen(private val app: AppContainer) : LoftScreen {
     override val hints: List<Hint>
         get() = if (model.isMaking) {
             listOfNotNull(
-                hint(PadButton.X, if (model.isOnPicture) R.string.theme_remove else R.string.theme_restore, PadAction.Options).takeIf { model.canReset },
+                hint(PadButton.Y, if (model.isOnPicture) R.string.theme_remove else R.string.theme_restore, PadAction.Options).takeIf { model.canReset },
                 hint(PadButton.L2, R.string.theme_undo, PadAction.PrevPage).takeIf { model.isChanged },
                 hint(PadButton.B, R.string.hint_done, PadAction.Back),
             )
@@ -79,7 +79,7 @@ class ThemesScreen(private val app: AppContainer) : LoftScreen {
             val isWorn = theme?.id == model.inUse.id
             listOfNotNull(
                 hint(PadButton.A, if (theme == null) R.string.start_use else if (isWorn) R.string.theme_customise else R.string.theme_use, PadAction.Open),
-                hint(PadButton.X, R.string.theme_customise, PadAction.Options).takeIf { theme != null && !isWorn },
+                hint(PadButton.Y, R.string.theme_customise, PadAction.Options).takeIf { theme != null && !isWorn },
                 hint(PadButton.B, R.string.hint_back, PadAction.Back),
             )
         }

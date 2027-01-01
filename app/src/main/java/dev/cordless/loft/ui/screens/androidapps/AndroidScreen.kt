@@ -86,7 +86,7 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
                 add(Hint(PadButton.A, text(R.string.hint_open)) { app.focus.press(PadAction.Open) })
             }
             if (selected != null) {
-                add(Hint(PadButton.X, text(R.string.android_options)) { app.focus.press(PadAction.Options) })
+                add(Hint(PadButton.Y, text(R.string.android_options)) { app.focus.press(PadAction.Options) })
             }
             add(Hint(PadButton.B, text(R.string.hint_back)) { app.focus.press(PadAction.Back) })
         }

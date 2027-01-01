@@ -22,6 +22,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -134,43 +135,52 @@ internal fun HomeGridView(
         val scroll = remember(columns, metrics.stride) { Animatable((start * metrics.stride).toFloat()) }
         val scope = rememberCoroutineScope()
         var dragging by remember(columns, metrics.stride) { mutableStateOf(false) }
+        // Where a finger holds Home. Kept apart from the slide, which a late movement of the finger would stop half way.
+        var pulled by remember(columns, metrics.stride) { mutableFloatStateOf(0f) }
+        val along = { if (dragging) pulled else scroll.value }
         LaunchedEffect(start, scroll, reduced, dragging) {
             if (dragging) return@LaunchedEffect
             val to = (start * metrics.stride).toFloat()
             if (reduced) scroll.snapTo(to) else scroll.animateTo(to, Motion.focus())
         }
         // Only what is near is composed. Reading it this way redraws when a column comes in, not on every frame.
-        val from by remember(scroll) { derivedStateOf { (scroll.value / metrics.stride).toInt() - 1 } }
+        val from by remember(scroll) { derivedStateOf { (along() / metrics.stride).toInt() - 1 } }
         val near = from.coerceAtLeast(0)..(from + columns + 2).coerceAtMost(HomeGrid.COLUMNS - 1)
         val high = with(density) { metrics.length(HomeGrid.ROWS).toDp() }
         Box(
             Modifier.fillMaxWidth().height(high).pointerInput(metrics.stride, columns, isContinuous) {
                 var began = 0f
+                fun letGo() {
+                    scope.launch {
+                        scroll.snapTo(pulled)
+                        dragging = false
+                    }
+                }
                 detectHorizontalDragGestures(
                     onDragStart = {
                         touch()
+                        began = along()
+                        pulled = began
                         dragging = true
-                        began = scroll.value
                     },
                     onHorizontalDrag = { change, amount ->
                         change.consume()
-                        scope.launch { scroll.snapTo((scroll.value - amount).coerceIn(0f, (grid.lastFirst(columns, isContinuous) * metrics.stride).toFloat())) }
+                        pulled = (pulled - amount).coerceIn(0f, (grid.lastFirst(columns, isContinuous) * metrics.stride).toFloat())
                     },
                     onDragEnd = {
                         if (isContinuous) {
-                            slid = (scroll.value / metrics.stride).roundToInt().coerceIn(0, grid.lastFirst(columns, true))
+                            slid = (pulled / metrics.stride).roundToInt().coerceIn(0, grid.lastFirst(columns, true))
                             onPan(slid)
-                            dragging = false
+                            letGo()
                             return@detectHorizontalDragGestures
                         }
                         val now = grid.firstVisible(columns)
-                        val went = (scroll.value - began) / metrics.stride
-                        // Back from the last pages goes one page, as they may share the view with the one before.
-                        val nearest = if (abs(went) < TURNS_AFTER) now else if (went > 0) now + columns else now - now.mod(columns).let { if (it == 0) columns else it }
+                        val went = (pulled - began) / metrics.stride
+                        val nearest = if (abs(went) < TURNS_AFTER) now else if (went > 0) now + columns else now - columns
                         if (nearest != now) onPan(nearest)
-                        dragging = false
+                        letGo()
                     },
-                    onDragCancel = { dragging = false },
+                    onDragCancel = { letGo() },
                 )
             },
         ) {
@@ -180,7 +190,7 @@ internal fun HomeGridView(
                     layout(placed.width, placed.height) {
                         val free = constraints.maxWidth - metrics.length(columns)
                         // A wide screen is filled from the left edge on, where the eye begins.
-                        placed.place((if (columns > HomeGrid.SECTION) minOf(Size.marginHands.roundToPx(), free / 2) else free / 2) - scroll.value.roundToInt(), 0)
+                        placed.place((if (columns > HomeGrid.SECTION) minOf(Size.marginHands.roundToPx(), free / 2) else free / 2) - along().roundToInt(), 0)
                     }
                 },
             ) {
@@ -271,12 +281,12 @@ private fun PinnedTile(
             .zIndex(if (held || drop.value > 0f) 2f else if (focused) 1f else 0f)
             .standsAt { stand.value }
             .graphicsLayer {
-                val aside = if (held) 1f else 1f - (1f - Motion.EDIT_SCALE) * carrying()
+                val aside = if (held) 1f + (Motion.HELD_SCALE - 1f) * carrying() / maxOf(tile.size.cols, tile.size.rows) else 1f - (1f - Motion.EDIT_SCALE) * carrying()
                 scaleX = grown.value * aside
                 scaleY = grown.value * aside
                 alpha = if (drop.value == 1f) 0f else ((grown.value - POP_FROM) / (1f - POP_FROM)).coerceIn(0f, 1f)
                 // From above the upper edge, as if it had just left the other screen.
-                translationY = -drop.value * (place.bottom + Size.touch.toPx())
+                translationY = -drop.value * (place.bottom + Size.touch.toPx()) - if (held) Space.x2.toPx() * carrying() else 0f
             }
             .drawBehind {
                 val p = pulse.value

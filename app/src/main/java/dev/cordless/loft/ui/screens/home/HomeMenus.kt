@@ -4,6 +4,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
@@ -49,6 +53,28 @@ fun sizeCards(chosen: TileSize, onOpen: (() -> PadResult)? = null, onSelect: (Ti
     onOpen = onOpen,
 )
 
+/** The size being looked at for one tile. It only becomes the tile's own with A. */
+internal class SizeTrial {
+    private var tileId by mutableStateOf<String?>(null)
+    private var size by mutableStateOf<TileSize?>(null)
+
+    fun sizeOf(tile: Tile, now: TileSize): TileSize = size?.takeIf { tileId == tile.id } ?: now
+
+    fun look(tile: Tile, at: TileSize) {
+        tileId = tile.id
+        size = at
+    }
+
+    fun end() {
+        tileId = null
+        size = null
+    }
+
+    /** Looking somewhere else in the menu is not choosing. */
+    @Composable
+    fun EndsAway(row: String?) = LaunchedEffect(row) { if (row != "size") end() }
+}
+
 /** The pages of Home. Rows are built from the layout as it is now, so every value is current. */
 class HomeMenus(
     private val app: AppContainer,
@@ -56,6 +82,8 @@ class HomeMenus(
     private val widgets: HomeWidgets,
     private val openPicker: () -> PadResult,
 ) {
+    private val trial = SizeTrial()
+
     // Start: what has focus
 
     fun subject(): SheetFace? {
@@ -115,7 +143,8 @@ class HomeMenus(
             art = { size -> widget.Art(tile, size) },
             poster = { row ->
                 val now = state.layout.tile(tile.id) ?: tile
-                TilePoster(widget, now, state.sizeOf(now), showsTile = row == "size")
+                trial.EndsAway(row)
+                TilePoster(widget, now, trial.sizeOf(now, state.sizeOf(now)), showsTile = row == "size")
             },
             fillsStage = true,
         )
@@ -131,10 +160,18 @@ class HomeMenus(
 
     private fun tileRows(tile: Tile): List<RowItem> = buildList {
         val widget = widgets.of(tile)
-        add(sizeCards(state.sizeOf(tile)) { size -> state.resize(tile.id, size) })
+        val now = state.sizeOf(tile)
+        val wanted = trial.sizeOf(tile, now)
+        add(sizeCards(wanted, { take(wanted != now) { state.resize(tile.id, wanted) } }) { size -> trial.look(tile, size) })
         // A photo picker covers Loft, so the page steps aside for it. Anything else stays on the page.
         addAll(widget.options(tile).map { row -> if (row is RowItem.Action) row.copy(onOpen = { closing(row.onOpen) }) else row })
         add(moveRow(tile))
+    }
+
+    private fun take(isNew: Boolean, change: () -> Unit): PadResult {
+        trial.end()
+        if (isNew) change()
+        return if (isNew) PadResult.Selected else PadResult.Quiet
     }
 
     private fun moveRow(tile: Tile) =

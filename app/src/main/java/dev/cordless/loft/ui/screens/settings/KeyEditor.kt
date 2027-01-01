@@ -91,7 +91,7 @@ internal fun KeyEditor(model: SettingsModel, onSave: (String) -> Unit) {
                 .puffyPanel(Radius.lg).padding(Space.x4).onPreviewKeyEvent { event ->
                     val key = event.nativeKeyEvent
                     val action = when (key.keyCode) {
-                        KeyEvent.KEYCODE_BUTTON_X -> paste
+                        KeyEvent.KEYCODE_BUTTON_Y -> paste
                         KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B,
                         KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_DPAD_CENTER ->
                             if (padActionFor(key.keyCode) == PadAction.Back) onCancel else save
@@ -124,7 +124,7 @@ internal fun KeyEditor(model: SettingsModel, onSave: (String) -> Unit) {
             )
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 KeyAction(PadButton.B, R.string.art_cancel, onCancel)
-                KeyAction(PadButton.X, R.string.art_paste, paste)
+                KeyAction(PadButton.Y, R.string.art_paste, paste)
                 KeyAction(PadButton.A, R.string.art_save, save, draft.text.isNotBlank())
             }
         }

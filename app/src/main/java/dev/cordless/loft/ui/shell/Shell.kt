@@ -120,6 +120,12 @@ internal fun paneFor(roles: ScreenRoles, displayId: Int): Pane = when {
     else -> Pane.Both
 }
 
+/** What a display draws, and whether the two have traded places. A page on its way out keeps both as they were. */
+internal data class PaneHere(val pane: Pane, val isSwapped: Boolean) {
+    /** True on the upper display, whichever half it shows now. Light and letters belong to the device, not to the half. */
+    val isUpper get() = pane == Pane.Both || (pane == Pane.Stage) != isSwapped
+}
+
 @Composable
 fun LoftRoot(app: AppContainer, displayId: Int) {
     val settings by app.settings.state.collectAsState()
@@ -140,21 +146,22 @@ fun LoftRoot(app: AppContainer, displayId: Int) {
         if (isHere) BundledArt.warm(context, games?.games.orEmpty().mapTo(LinkedHashSet()) { it.systemId } + OWN_SHELVES, paleCards)
     }
     val pane = paneFor(app.roles, displayId)
-    ThemeReveal(recipe, settings.reduceMotion, hingeBelow = pane != Pane.Hands) { theme ->
+    val here = PaneHere(pane, isSwapped = settings.screensSwapped && pane != Pane.Both)
+    ThemeReveal(recipe, settings.reduceMotion, hingeBelow = here.isUpper) { theme ->
         LoftTheme(settings.reduceMotion, theme) {
-            CompositionLocalProvider(LocalDrift provides app.attention.isActive) { Panes(app, settings.glyphs, pane, settings.screensSwapped) }
+            CompositionLocalProvider(LocalDrift provides app.attention.isActive) { Panes(app, settings.glyphs, here) }
             CompositionLocalProvider(LocalSingleScreen provides !app.roles.isDual) { RestCover(app, pane) }
         }
     }
     if (!app.intro.isOver) {
         LoftTheme(settings.reduceMotion, recipe) {
-            IntroCover(app.intro, hingeBelow = pane != Pane.Hands, isReady = app.feedback.sounds::isLoaded) { cue, pitch -> app.feedback.beat(cue, pitch) }
+            IntroCover(app.intro, hingeBelow = here.isUpper, isReady = app.feedback.sounds::isLoaded) { cue, pitch -> app.feedback.beat(cue, pitch) }
         }
     }
 }
 
 @Composable
-private fun Panes(app: AppContainer, glyphs: GlyphStyle, pane: Pane, isSwapped: Boolean) {
+private fun Panes(app: AppContainer, glyphs: GlyphStyle, here: PaneHere) {
     val session = app.session
     val roles = app.roles
     val cover = remember { Cover() }
@@ -169,14 +176,13 @@ private fun Panes(app: AppContainer, glyphs: GlyphStyle, pane: Pane, isSwapped: 
         ProvideTouch(app.focus::onTouch) {
             Box(Modifier.fillMaxSize().background(Loft.colors.bgBase)) {
                 // The ground stays while the two halves trade places over it, so nothing ever flashes.
-                PageTurn(pane == Pane.Hands, over = true) { onHands -> Uncovered(cover) { Backdrop(session.screen.tint, hingeBelow = !onHands) } }
+                PageTurn(here.isUpper, over = true) { isUpper -> Uncovered(cover) { Backdrop(session.screen.tint, hingeBelow = isUpper) } }
                 val reach = with(LocalDensity.current) { Motion.SwapRise.toPx() }
                 // Each half leaves through the hinge and the other one comes out of it.
-                val isAbove = roles.isDual && (pane == Pane.Stage) != isSwapped
-                PageTurn(pane, way = { Offset(0f, if (isAbove) reach else -reach) }) {
-                    when (it) {
-                        Pane.Stage -> StagePane(app, hasBars = !isSwapped)
-                        Pane.Hands -> HandsPane(app, hasBars = isSwapped)
+                PageTurn(here, way = { Offset(0f, if (here.isUpper) reach else -reach) }) {
+                    when (it.pane) {
+                        Pane.Stage -> StagePane(app, hasBars = !it.isSwapped)
+                        Pane.Hands -> HandsPane(app, hasBars = it.isSwapped)
                         Pane.Both -> SinglePane(app)
                     }
                 }

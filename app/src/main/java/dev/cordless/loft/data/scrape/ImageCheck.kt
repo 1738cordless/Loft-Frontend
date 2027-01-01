@@ -81,6 +81,17 @@ private fun webpShape(bytes: Bytes): MediaShape? {
     return MediaShape(MediaFormat.WebP, width, height)
 }
 
+/** The same for every kind of picture Loft keeps. */
+internal fun isSolidPicture(head: ByteArray): Boolean {
+    fun byte(at: Int) = if (at in head.indices) head[at].toInt() and 0xFF else -1
+    return when {
+        byte(0) == 0xFF && byte(1) == 0xD8 && byte(2) == 0xFF -> true
+        // Plain grey and plain colour are the only two kinds of PNG without a place for transparency.
+        byte(0) == 0x89 && byte(1) == 0x50 -> byte(25) == 0 || byte(25) == 2
+        else -> isSolidWebp(head)
+    }
+}
+
 /**
  * Whether nothing can be seen through a WebP, told from its first bytes. Android calls every picture in the memory of
  * the graphics chip see-through, so it can't be asked. Anything unclear counts as see-through.

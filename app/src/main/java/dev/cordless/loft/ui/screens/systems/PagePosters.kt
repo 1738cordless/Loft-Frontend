@@ -107,7 +107,7 @@ internal fun BoxMark(icon: Int) = Box(Modifier.fillMaxSize().padding(bottom = Sp
     RaisedMark(icon, Size.iconLg * 2)
 }
 
-private val SquareArt = listOf(MediaKind.Icon, MediaKind.Cover, MediaKind.Hero)
+private val SquareArt = listOf(MediaKind.Cover, MediaKind.Hero)
 
 /** A platform's art in a box: the player's own picture first, then what was fetched, then its mark. */
 @Composable

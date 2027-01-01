@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
@@ -255,7 +256,7 @@ private fun Wash(art: StageArt, state: LibraryState) {
     MarqueeScene { ConsoleScene(dress.hue, consoleOf(system.id), dress.mark.icon) }
 }
 
-/** One even shade over the background, only as strong as the marquee or the name in front of it needs. */
+/** A shade behind the marquee or the name, only as strong as it needs to be read. The rest of the picture keeps all its light. */
 @Composable
 private fun Scrim(art: StageArt, reach: Dp) {
     val colors = Loft.colors
@@ -266,7 +267,18 @@ private fun Scrim(art: StageArt, reach: Dp) {
     val tone = remember { arrayOf(colors.scrim) }
     if (need != 0f) tone[0] = if (need < 0f) Color.White else colors.scrim
     val ink = tone[0]
-    Box(Modifier.fillMaxSize().reachBelow(reach).drawBehind { if (shown.value > 0f) drawRect(ink, alpha = shown.value) })
+    val place = Loft.recipe.marquee.alignment
+    Box(Modifier.fillMaxSize().reachBelow(reach).drawBehind {
+        if (shown.value <= 0f) return@drawBehind
+        val seen = androidx.compose.ui.geometry.Size(size.width, size.height - reach.toPx())
+        val block = IntSize((seen.width * MARQUEE_WIDTH).toInt(), (seen.height * MARQUEE_HEIGHT).toInt())
+        val at = place.align(block, IntSize(seen.width.toInt(), seen.height.toInt()), layoutDirection)
+        val middle = Offset(at.x + block.width / 2f, at.y + block.height / 2f)
+        drawRect(
+            Brush.radialGradient(0f to ink, 0.45f to ink.copy(alpha = ink.alpha * 0.8f), 1f to ink.copy(alpha = 0f), center = middle, radius = seen.width * 0.52f),
+            alpha = shown.value,
+        )
+    })
 }
 
 /** How much to darken a background, or below zero how much to lighten it. Brightness runs from 0 to 1. */

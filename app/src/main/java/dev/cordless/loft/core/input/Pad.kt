@@ -40,8 +40,8 @@ fun padActionFor(keyCode: Int, profile: GlyphStyle = GlyphStyle.Xbox): PadAction
     KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER,
     KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE -> PadAction.Open
     KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_ESCAPE -> PadAction.Back
-    KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_X -> PadAction.Options
-    KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_Y -> PadAction.Favourite
+    KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_X -> PadAction.Options
+    KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_Y -> PadAction.Favourite
     KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_Q -> PadAction.PrevTab
     KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_E -> PadAction.NextTab
     KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_PAGE_UP -> PadAction.PrevPage

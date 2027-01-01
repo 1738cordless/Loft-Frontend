@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -204,6 +205,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
             app.io.launch { pictures.sweep(used) }
             launch { watchLaunches() }
             if (saved.shelves.isEmpty()) grid.start()
+            launch { app.settings.state.map { it.homeMoves }.distinctUntilChanged().collect { grid.flow(it == HomeMoves.Continuous) } }
             launch { fillFirstHome() }
             snapshotFlow { subjectNow() }.collectLatest {
                 if (isScrollingFast) delay(Motion.REST)
@@ -274,7 +276,11 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
     override val mayGoFast get() = picker.isOpen && picker.section != PickerSection.Widgets
 
     override val openHoldTarget: String?
-        get() = if (grid.enabled && !grid.moving && !picker.isOpen) grid.focused?.id else null
+        get() = when {
+            picker.isOpen -> null
+            grid.enabled -> if (grid.moving) null else grid.focused?.id
+            else -> if (state.heldId == null) state.focusedTile?.id else null
+        }
 
     override val hints: List<Hint>
         get() = when {
@@ -326,7 +332,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
             }
             add(Hint(PadButton.A, text(if (isAdded) R.string.home_show else R.string.home_add)) { press(PadAction.Open) })
             if (picker.focusedApp != null) {
-                add(Hint(PadButton.X, text(if (isAdded) R.string.home_remove else R.string.home_add_quickly)) { press(PadAction.Options) })
+                add(Hint(PadButton.Y, text(if (isAdded) R.string.home_remove else R.string.home_add_quickly)) { press(PadAction.Options) })
             }
         }
     }
@@ -357,7 +363,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
 
     private fun onGrid(event: PadEvent): PadResult = when (event.action) {
         PadAction.Up, PadAction.Down, PadAction.Left, PadAction.Right, PadAction.PrevPage, PadAction.NextPage -> {
-            if (grid.leadsOn(event.action, isContinuous) && grid.step(event.action)) {
+            if (grid.leadsOn(event.action, isContinuous, gridColumns) && grid.step(event.action, gridColumns)) {
                 moment.refused = null
                 PadResult.Moved
             } else if (grid.moving) edgeInside(event) else PadResult.Edge
@@ -400,10 +406,13 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
     private fun onShelves(event: PadEvent): PadResult = when (event.action) {
         PadAction.Up, PadAction.Down, PadAction.Left, PadAction.Right ->
             if (moveFocus { state.move(event.action) }) PadResult.Moved else PadResult.Edge
-        PadAction.Open -> activate()
+        PadAction.Open -> if (event.isHold) lift() else activate()
         PadAction.Options -> menus.open()
         else -> PadResult.Ignored
     }
+
+    /** Holding A takes a tile off its shelf, to be carried anywhere. */
+    private fun lift(): PadResult = if (state.focusedTile?.let { state.pickUp(it.id) } == true) PadResult.EditOn else PadResult.Edge
 
     private fun onMoving(event: PadEvent): PadResult = when (event.action) {
         PadAction.Up, PadAction.Down, PadAction.Left, PadAction.Right ->
@@ -693,7 +702,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         onLongPress = { shelfId, tileId ->
             if (state.heldId == null) {
                 moveFocus { state.focusOn(shelfId, tileId); true }
-                app.session.finish(menus.open())
+                app.session.finish(lift())
             }
         },
         onFocusPlaced = { focusedCoords = it },
@@ -769,13 +778,17 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
                 if (adding) {
                     BesideStage { PickerView(picker, apps, active = picker.isOpen, pickerActions, Modifier.fillMaxSize()) }
                 } else if (grid.enabled) {
-                    FullPage { HomeGridView(grid, GridLook(widgets, arriving?.id, live, playingAmong(grid.onPage())), gridColumns, isContinuous, ::touchGrid, ::panGrid) }
+                    FullPage { HomeGridView(grid, GridLook(widgets, arriving?.id, live, playingAmong(grid.onPage())), columnsHere(), isContinuous, ::touchGrid, ::panGrid) }
                 } else {
                     ShelvesView(state, shelfActions, live, arriving?.id, Modifier.fillMaxSize())
                 }
             }
         }
     }
+
+    /** As many as fit this very display. While the two trade places, the one that leaves keeps what it had. */
+    @Composable
+    private fun columnsHere(): Int = LocalWindowInfo.current.containerSize.let { HomeGrid.columns(it.width, it.height) }
 
     /** Under the clock and the hints the page keeps clear of them. */
     @Composable
