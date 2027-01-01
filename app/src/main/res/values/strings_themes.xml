@@ -166,9 +166,9 @@
     <string name="bars_panel">Panels</string>
     <string name="bars_bare">No panels</string>
     <string name="theme_marquee">Marquee place</string>
-    <string name="marquee_middle">Center</string>
-    <string name="marquee_corner">Lower left</string>
-    <string name="marquee_low">Lower center</string>
+    <string name="marquee_middle">Middle</string>
+    <string name="marquee_left">Bottom left</string>
+    <string name="marquee_right">Bottom right</string>
     <string name="theme_marquee_size">Marquee size</string>
     <string name="theme_shade">Background shade</string>
     <string name="theme_capitals">Names in capitals</string>

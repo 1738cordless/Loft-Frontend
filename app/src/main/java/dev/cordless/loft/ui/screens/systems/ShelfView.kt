@@ -14,11 +14,15 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -158,7 +162,7 @@ private fun SpotlightShelf(items: ShelfItems, look: ShelfLook, places: CoverPlac
                 LoftText(
                     items.titleOf(index), Loft.type.headline,
                     Modifier.offset(y = metrics.big + GridTitleTop).wrapContentSize(Alignment.TopCenter, unbounded = true)
-                        .graphicsLayer { alpha = shown }.width(width * 0.8f),
+                        .graphicsLayer { alpha = shown }.widthIn(max = width * 0.8f).titlePlate(),
                     align = TextAlign.Center,
                 )
             }
@@ -230,5 +234,20 @@ private fun BoxScope.ShelfTile(
 
 @Composable
 private fun Title(title: String, focused: Boolean, modifier: Modifier) =
-    LoftText(title, Loft.type.label, modifier, if (focused) Loft.colors.textPrimary else Loft.colors.textSecondary)
+    LoftText(title, Loft.type.label, modifier.titlePlate(), if (focused) Loft.colors.textPrimary else Loft.colors.textSecondary)
 
+/** True while a picture of the player's library is behind the shelf instead of the theme's own ground. */
+internal val LocalOnPicture = compositionLocalOf { false }
+
+/** On a picture a title lies on a plate of its own, so it can be read whatever is behind it. It takes no room for that. */
+@Composable
+private fun Modifier.titlePlate(): Modifier {
+    if (!LocalOnPicture.current) return this
+    val face = Loft.colors.bgRaised
+    return drawBehind {
+        val (side, high) = Space.x2.toPx() to Size.rim.toPx()
+        drawRoundRect(
+            face, Offset(-side, -high), androidx.compose.ui.geometry.Size(size.width + side * 2, size.height + high * 2), CornerRadius(size.height / 2 + high), alpha = 0.92f,
+        )
+    }
+}

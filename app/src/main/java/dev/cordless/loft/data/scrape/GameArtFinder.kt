@@ -31,7 +31,17 @@ class GameArtFinder(
         return Answer.Failed(problem ?: ScrapeProblem.NeedsAccount)
     }
 
-    fun missing(game: LibraryGame, kinds: Set<MediaKind>): Set<MediaKind> = kinds.filter { cache.find(game.id, it) == null }.toSet()
+    fun missing(game: LibraryGame, kinds: Set<MediaKind>): Set<MediaKind> = kinds.filter { cache.find(game.id, it).let { had -> had == null || isMisfit(game, had) } }.toSet()
+
+    /**
+     * True for a cover from an earlier search that is a poster on a platform with square cards. It counts as missing,
+     * so the next search puts a square one in its place. The player's own pictures and files always fit.
+     */
+    private fun isMisfit(game: LibraryGame, media: CachedMedia): Boolean {
+        if (media.kind != MediaKind.Cover || media.isPlayers || media.source == ArtSource.Folder || media.width <= 0 || media.height <= 0 || !isSquare(game.systemId)) return false
+        if (media.width >= media.height * LEAST_SQUARE) return false
+        return now() - (memory.state.value.noSquare[game.id] ?: return true) > LOOK_AGAIN_AFTER
+    }
 
     /**
      * [onlyMissing] leaves what is there alone. [isAsked] is for a single game the player asked about: it also
@@ -48,7 +58,7 @@ class GameArtFinder(
             is Answer.Found -> answer.value
             is Answer.Failed -> return GameOutcome.Failed(null, answer.problem)
         }
-        val wanted = kinds.filter { kind -> cache.find(game.id, kind).let { it == null || (!onlyMissing && !it.isPlayers) } }.toMutableSet()
+        val wanted = kinds.filter { kind -> cache.find(game.id, kind).let { it == null || (!onlyMissing && !it.isPlayers) || isMisfit(game, it) } }.toMutableSet()
         var stored = 0
         var failure: GameOutcome.Failed? = null
         for (provider in ready) {
@@ -107,7 +117,10 @@ class GameArtFinder(
     private suspend fun media(provider: ArtProvider, id: String, game: LibraryGame, kinds: Set<MediaKind>): Answer<List<MediaOption>> {
         if (MediaKind.Cover !in kinds || !isSquare(game.systemId)) return provider.media(id, kinds)
         return provider.media(id, kinds, square = true).then { found ->
-            if (found.any { it.kind == MediaKind.Cover }) Answer.Found(found)
+            if (found.any { it.kind == MediaKind.Cover }) return@then Answer.Found(found)
+            memory.rememberNoSquare(game.id, now())
+            // A poster that is there already is as good as another one.
+            if (cache.find(game.id, MediaKind.Cover) != null) Answer.Found(found)
             else provider.media(id, setOf(MediaKind.Cover)).then { Answer.Found(found + it) }
         }
     }
@@ -148,6 +161,8 @@ class GameArtFinder(
 
     private companion object {
         /** Asking again and again for games a provider does not know uses up a separate, small allowance. */
+        private const val LEAST_SQUARE = 0.85f
+
         const val LOOK_AGAIN_AFTER = 30L * 24 * 60 * 60 * 1000
     }
 }

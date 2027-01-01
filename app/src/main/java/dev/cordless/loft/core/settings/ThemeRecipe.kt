@@ -2,6 +2,7 @@ package dev.cordless.loft.core.settings
 
 import androidx.compose.ui.unit.coerceIn
 import dev.cordless.loft.ui.components.get
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 // Theme codes store these by their place in the list, so new ones only ever go to the end.
@@ -37,9 +38,13 @@ enum class SceneKind { Band, Disc, Wave, Plain }
 @Serializable
 enum class ShelfKind { Straight, Arc, Turn }
 
-/** Where a marquee stands on the background of its platform or game. */
+/** Where a marquee stands on the background of its platform or game. The names in files are those of older versions. */
 @Serializable
-enum class MarqueePlace { Middle, Corner, Low }
+enum class MarqueePlace {
+    Middle,
+    @SerialName("Corner") Left,
+    @SerialName("Low") Right,
+}
 
 @Serializable
 enum class MarqueeSize(val scale: Float) { Small(0.72f), Normal(1f), Large(1.28f) }

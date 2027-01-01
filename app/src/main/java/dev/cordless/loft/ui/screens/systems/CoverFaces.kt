@@ -20,6 +20,7 @@ import dev.cordless.loft.ui.components.Console
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.PlatformCard
 import dev.cordless.loft.ui.components.RaisedMark
+import dev.cordless.loft.ui.components.SmallConsole
 import dev.cordless.loft.ui.components.title
 import dev.cordless.loft.ui.screens.home.widgets.CoverBlock
 import dev.cordless.loft.ui.screens.home.widgets.GlazeBlock
@@ -77,7 +78,7 @@ internal fun GameFace(title: String, shortName: String, hue: Color, @DrawableRes
         val inset = if (size.width >= RoomyFace) Space.x3 else Space.x2 + Size.lip
         // The console stands on the lower edge, large enough to be the picture on the box.
         val stand = minOf(size.width * 0.92f, size.height * if (size.width > size.height * WIDE_BOX) 0.84f else 0.62f)
-        if (console != null) Bundled(console.tile, Modifier.align(Alignment.BottomEnd).offset(stand * 0.04f, stand * 0.07f).size(stand))
+        if (console != null) SmallConsole(console, Modifier.align(Alignment.BottomEnd).offset(stand * 0.04f, stand * 0.07f).size(stand))
         else RaisedMark(icon, stand * 0.56f, Modifier.align(Alignment.BottomEnd).padding(inset))
         val room = DpSize(size.width - inset * 2, (size.height - stand * 0.75f - inset).coerceAtLeast(Space.x6))
         // On a narrow cover every title has the same size: next to each other, several sizes look like a mistake.

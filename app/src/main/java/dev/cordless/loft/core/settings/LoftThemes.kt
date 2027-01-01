@@ -40,7 +40,7 @@ val MoreThemes = listOf(
     // Ink on paper, and nothing else.
     ThemeRecipe(
         "sumi", "Sumi", vivid = 0, pattern = GroundPattern.None, surface = SurfaceKind.Flat, corners = CornerKind.Square, frame = FrameKind.Slim,
-        cursor = CursorKind.Plain, cursorWidth = 1, dock = DockKind.Marks, bars = BarKind.Bare, capitals = true, scene = SceneKind.Band, marquee = MarqueePlace.Corner,
+        cursor = CursorKind.Plain, cursorWidth = 1, dock = DockKind.Marks, bars = BarKind.Bare, capitals = true, scene = SceneKind.Band, marquee = MarqueePlace.Left,
     ),
     // Gold on black, with light across it.
     ThemeRecipe(

@@ -389,8 +389,8 @@ private fun DrawScope.drawOption(option: Any, recipe: ThemeRecipe, colors: LoftC
             val bar = DrawSize(box.width * 0.6f * scale, box.height * 0.2f * scale)
             val edge = box.width * 0.14f
             val at = when (option) {
-                MarqueePlace.Corner -> Offset(box.left + edge, box.bottom - edge - bar.height)
-                MarqueePlace.Low -> Offset(box.center.x - bar.width / 2, box.bottom - edge - bar.height)
+                MarqueePlace.Left -> Offset(box.left + edge, box.bottom - edge - bar.height)
+                MarqueePlace.Right -> Offset(box.right - edge - bar.width, box.bottom - edge - bar.height)
                 else -> box.center - Offset(bar.width / 2, bar.height / 2)
             }
             drawRoundRect(Color.White, at, bar, CornerRadius(bar.height * 0.36f))

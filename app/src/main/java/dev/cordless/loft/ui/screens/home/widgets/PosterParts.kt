@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -45,6 +46,7 @@ import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.ui.components.ConsoleScene
 import dev.cordless.loft.ui.components.LibraryPicture
+import dev.cordless.loft.ui.components.LocalSceneTurned
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.asName
 import dev.cordless.loft.ui.components.calmWidth
@@ -121,21 +123,22 @@ private val RoomForLine = 128.dp
 
 /** What a poster says, on its quiet side: a name and at most one line. */
 @Composable
-internal fun PosterWords(title: String, line: String?, modifier: Modifier = Modifier) {
+internal fun PosterWords(title: String, line: String?, modifier: Modifier = Modifier, place: MarqueePlace = MarqueePlace.Middle) {
     StageArea {
-        BoxWithConstraints(Modifier.fillMaxSize(), Alignment.CenterStart) {
+        BoxWithConstraints(Modifier.fillMaxSize(), place.beside) {
+            val isRight = place == MarqueePlace.Right
             val single = LocalSingleScreen.current
             // The margins on both sides are already gone from this width.
             val room = maxWidth * (calmWidth + 0.04f)
             val hasRoom = !single || maxHeight >= RoomForLine
             val high = if (!single) Dp.Infinity else if (hasRoom && line != null) maxHeight - Space.x8 else maxHeight
-            Column(modifier) {
+            Column(modifier, horizontalAlignment = if (isRight) Alignment.End else Alignment.Start) {
                 StageName(
                     title, room, largest = if (single) 36 else 60, lines = if (single) 2 else 3,
-                    high = high, align = TextAlign.Start,
+                    high = high, align = if (isRight) TextAlign.End else TextAlign.Start,
                 )
                 // A low stage has room for a long name or for the line under a short one.
-                line?.takeIf { hasRoom }?.let { LoftText(it, if (single) Loft.type.body else Loft.type.headline, Modifier.padding(top = Space.x2).widthIn(max = room), Loft.colors.textSecondary, maxLines = 3) }
+                line?.takeIf { hasRoom }?.let { LoftText(it, if (single) Loft.type.body else Loft.type.headline, Modifier.padding(top = Space.x2).widthIn(max = room), Loft.colors.textSecondary, maxLines = 3, align = if (isRight) TextAlign.End else TextAlign.Start) }
             }
         }
     }
@@ -182,7 +185,7 @@ internal fun IconPoster(@DrawableRes icon: Int, title: String, line: String?, hu
 /** The ground of a game: its wide art over the whole screen, or the console it was made for. */
 @Composable
 internal fun GameGround(id: String, look: GameLook, launching: Boolean = false) {
-    if (artOf(id, HeroOnly) == null) return InLightOf(id) { ConsoleScene(look.hue, look.console, look.icon) }
+    if (artOf(id, HeroOnly) == null) return InLightOf(id) { MarqueeScene { ConsoleScene(look.hue, look.console, look.icon) } }
     val growth = launchGrowth(launching)
     val named = artOf(id, LogoOnly) == null
     val wash = Loft.colors.paper(look.hue)
@@ -211,9 +214,30 @@ private const val SHADE_LOGO = 0.16f
 internal val MarqueePlace.alignment: Alignment
     get() = when (this) {
         MarqueePlace.Middle -> Alignment.Center
-        MarqueePlace.Corner -> Alignment.BottomStart
-        MarqueePlace.Low -> Alignment.BottomCenter
+        MarqueePlace.Left -> Alignment.BottomStart
+        MarqueePlace.Right -> Alignment.BottomEnd
     }
+
+/** Where it stands beside a console, which makes way for it: on the left half, or on the right one. */
+internal val MarqueePlace.beside: Alignment
+    get() = when (this) {
+        MarqueePlace.Middle -> Alignment.CenterStart
+        MarqueePlace.Left -> Alignment.BottomStart
+        MarqueePlace.Right -> Alignment.BottomEnd
+    }
+
+/** How lines under each other are set there. */
+internal val MarqueePlace.words: TextAlign
+    get() = when (this) {
+        MarqueePlace.Middle -> TextAlign.Center
+        MarqueePlace.Left -> TextAlign.Start
+        MarqueePlace.Right -> TextAlign.End
+    }
+
+/** A scene whose console stands on the other side when the theme wants its marquees on the right. */
+@Composable
+internal fun MarqueeScene(content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalSceneTurned provides (Loft.recipe.marquee == MarqueePlace.Right), content = content)
 
 /** The marquee of a game, or its name set large. Nothing else. */
 @Composable
@@ -221,7 +245,7 @@ internal fun GamePoster(id: String, title: String, launching: Boolean = false, n
     val growth = launchGrowth(launching)
     // Beside the console while there is no picture behind it, and in the middle of one that there is.
     if (artOf(id, HeroOnly) == null && artOf(id, LogoOnly) == null) {
-        return PosterWords(title, note, Modifier.graphicsLayer { val s = 1f + 0.08f * growth(); scaleX = s; scaleY = s })
+        return PosterWords(title, note, Modifier.graphicsLayer { val s = 1f + 0.08f * growth(); scaleX = s; scaleY = s }, Loft.recipe.marquee)
     }
     val aside = artOf(id, HeroOnly) == null
     val place = Loft.recipe.marquee
@@ -229,14 +253,14 @@ internal fun GamePoster(id: String, title: String, launching: Boolean = false, n
     OverPicture(!aside) { StageArea {
         BoxWithConstraints(
             Modifier.fillMaxSize().graphicsLayer { val s = 1f + 0.14f * growth(); scaleX = s; scaleY = s },
-            contentAlignment = if (aside) Alignment.CenterStart else place.alignment,
+            contentAlignment = if (aside) place.beside else place.alignment,
         ) {
             val room = maxWidth
             val name = @Composable {
-                StageName(title, room * 0.86f, largest = if (LocalSingleScreen.current) 36 else 60, align = if (place == MarqueePlace.Corner) TextAlign.Start else TextAlign.Center)
+                StageName(title, room * 0.86f, largest = if (LocalSingleScreen.current) 36 else 60, align = place.words)
             }
             val size = DpSize(maxWidth * if (aside) 0.42f else 0.58f * scale, maxHeight * (0.62f * scale).coerceAtMost(0.9f))
-            Column(horizontalAlignment = if (place == MarqueePlace.Corner && !aside) Alignment.Start else Alignment.CenterHorizontally) {
+            Column(horizontalAlignment = when (place) { MarqueePlace.Middle -> Alignment.CenterHorizontally; MarqueePlace.Left -> Alignment.Start; MarqueePlace.Right -> Alignment.End }) {
                 if (artOf(id, LogoOnly) == null) name() else LibraryPicture(id, LogoOnly, Modifier.size(size))
                 note?.let { LoftText(it, Loft.type.body, Modifier.padding(top = Space.x2)) }
             }

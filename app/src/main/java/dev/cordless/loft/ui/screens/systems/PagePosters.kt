@@ -68,6 +68,7 @@ import dev.cordless.loft.ui.screens.home.widgets.InLightOf
 import dev.cordless.loft.ui.screens.home.widgets.PictureStore
 import dev.cordless.loft.ui.screens.home.widgets.PictureView
 import dev.cordless.loft.ui.screens.home.widgets.PosterWords
+import dev.cordless.loft.ui.screens.home.widgets.alignment
 import dev.cordless.loft.ui.screens.home.widgets.lookOf
 import dev.cordless.loft.ui.screens.home.widgets.rememberPicture
 import dev.cordless.loft.ui.shell.LocalStageInsets
@@ -163,7 +164,7 @@ internal fun ArtScene(
     if (!hasBackground && !hasMarquee) return PosterWords(title, line)
     BoxWithConstraints(
         Modifier.fillMaxSize().padding(LocalStageInsets.current).padding(horizontal = Size.marginStage),
-        if (hasBackground) Alignment.Center else Alignment.CenterStart,
+        if (hasBackground && hasMarquee) Loft.recipe.marquee.alignment else if (hasBackground) Alignment.Center else Alignment.CenterStart,
     ) {
         if (hasMarquee) {
             val room = Modifier.size(maxWidth * if (hasBackground) 0.6f else 0.42f, maxHeight * 0.62f)

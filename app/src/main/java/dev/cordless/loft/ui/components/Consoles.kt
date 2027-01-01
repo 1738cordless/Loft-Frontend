@@ -153,6 +153,13 @@ internal fun StageConsole(console: Console, hue: Color, modifier: Modifier = Mod
     Bundled(if (Loft.colors.paleCards) console.heroPale else console.hero, modifier, isLarge = true, filter = filter)
 }
 
+/** The console alone, white on a cover: its dark parts are those of the cards. */
+@Composable
+internal fun SmallConsole(console: Console, modifier: Modifier = Modifier) {
+    val ink = Loft.colors.cardInk
+    Bundled(console.tile, modifier, filter = remember(ink) { duotone(ink) })
+}
+
 /** The mark that stands on the stage in place of a console. */
 @Composable
 internal fun StageMark(@DrawableRes icon: Int, hue: Color, size: Dp, modifier: Modifier = Modifier) =
@@ -166,9 +173,16 @@ private fun cardInk(hue: Color): Color = when (Loft.colors.icons) {
     IconKind.Colour -> hue.asSolid()
 }
 
-/** The frame of a platform's card: white around a dark one, dark around a white one. Without a colour it is all white, so the dark outline stands alone. */
+/** The frame of a platform's card: white around a dark one, dark around a white one. Without a colour it is a shade of the card itself, so the outline around it stands alone. */
 @Composable
-internal fun rimOf(hue: Color): Color = if (Loft.colors.paleCards && !Loft.colors.isGrey) cardInk(hue) else Color.White
+internal fun rimOf(hue: Color): Color {
+    val colors = Loft.colors
+    return when {
+        colors.isGrey && colors.icons != IconKind.Colour -> if (colors.paleCards) Color.White else lerp(colors.cardInk, Color.White, 0.22f)
+        colors.paleCards -> cardInk(hue)
+        else -> Color.White
+    }
+}
 
 /** Black becomes [ink] and white stays white. */
 internal fun duotone(ink: Color): ColorFilter {
@@ -184,7 +198,7 @@ internal fun duotone(ink: Color): ColorFilter {
 @Composable
 fun RaisedMark(@DrawableRes icon: Int, size: Dp, modifier: Modifier = Modifier, face: Color = Loft.colors.faceInk) {
     val shade = Loft.colors.scrim
-    val side = if (face == Color.White) RAISED_SIDE else lerp(face, Color.White, 0.34f)
+    val side = if (face == Color.White) RAISED_SIDE else face
     Box(modifier, Alignment.Center) {
         LoftIcon(icon, Modifier.graphicsLayer { translationY = this.size.height * 0.1f; alpha = 0.2f }, size, shade)
         LoftIcon(icon, Modifier.graphicsLayer { translationY = this.size.height * 0.05f }, size, side)

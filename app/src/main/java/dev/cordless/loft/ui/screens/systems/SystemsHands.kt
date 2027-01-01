@@ -77,7 +77,12 @@ private fun Library(state: LibraryState, actions: LibraryActions, detail: Detail
     val active = LocalHandsActive.current
     val level = state.level
     val covered = Covered(bottom = pageFoot)
+    var onPicture by remember { mutableStateOf(false) }
+    val isWords = level == Level.Detail || state.isFilteredEmpty(state.openSystemId) && level == Level.Games ||
+        (if (level == Level.Systems || state.gamesInShelfCross) state.shelfView else state.gamesView(state.openSystemId)) == LibraryView.Cross
     Box(modifier) {
+        HandsGround(state, isWords) { onPicture = it }
+        CompositionLocalProvider(LocalOnPicture provides (onPicture && !isWords)) {
         ExpandingLayers(
             open = level == Level.Detail,
             cover = { state.game?.let { actions.places.find(GAMES + it.id) ?: actions.places.find(CROSS + it.id) } },
@@ -91,6 +96,7 @@ private fun Library(state: LibraryState, actions: LibraryActions, detail: Detail
                 }
             },
         )
+        }
         Box(Modifier.fillMaxSize().padding(covered.padding)) { PlaceBadge(state) }
     }
 }

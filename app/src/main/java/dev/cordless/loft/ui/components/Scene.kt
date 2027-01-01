@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -57,7 +59,11 @@ private const val SUBJECT_Y_SINGLE = 0.57f
 internal val subjectY: Float @Composable @ReadOnlyComposable get() = if (LocalSingleScreen.current) SUBJECT_Y_SINGLE else SUBJECT_Y
 
 /** Where the subject stands on this screen, as a share of the width. */
-internal val subjectX: Float @Composable @ReadOnlyComposable get() = if (LocalSingleScreen.current) SUBJECT_X_SINGLE else SUBJECT_X
+internal val subjectX: Float @Composable @ReadOnlyComposable get() =
+    if (LocalSceneTurned.current) 1f - SUBJECT_X else if (LocalSingleScreen.current) SUBJECT_X_SINGLE else SUBJECT_X
+
+/** True where a scene is seen in a mirror: the console on the left, and the quiet side for words on the right. */
+internal val LocalSceneTurned = staticCompositionLocalOf { false }
 
 /**
  * What everything on a screen stands on: the theme's ground with what lives on it and its print, or the player's own
@@ -118,7 +124,8 @@ fun Scene(hue: Color, modifier: Modifier = Modifier, band: Boolean = true, subje
     val colors = Loft.colors
     val kind = Loft.recipe.scene
     val isBare = Loft.recipe.bars == BarKind.Bare
-    val x = subjectX
+    val isTurned = LocalSceneTurned.current
+    val x = if (isTurned) 1f - subjectX else subjectX
     val y = subjectY
     Box(modifier.fillMaxSize().clipToBounds()) {
         Ground(isTop = true)
@@ -135,10 +142,10 @@ fun Scene(hue: Color, modifier: Modifier = Modifier, band: Boolean = true, subje
                 val glow = Brush.radialGradient(listOf(far.copy(alpha = if (colors.isLight) 0.3f else 0.5f), far.copy(alpha = 0f)), middle, size.height * 0.62f)
                 // Words without a bar need quiet ground, so there the face ends before the lines they stand on.
                 val quiet = if (isBare && band) QUIET.toPx() else 0f
-                onDrawBehind {
+                onDrawBehind { scale(if (isTurned) -1f else 1f, 1f) {
                     if (cut == null) {
                         if (band) drawRect(glow)
-                        return@onDrawBehind
+                        return@scale
                     }
                     clipRect(top = quiet, bottom = size.height - quiet) {
                         drawPath(cut.face, fill)
@@ -146,7 +153,7 @@ fun Scene(hue: Color, modifier: Modifier = Modifier, band: Boolean = true, subje
                         if (band) drawPath(cut.face, light)
                         for ((line, width) in cut.lines) drawPath(line, fill, style = Stroke(width))
                     }
-                }
+                } }
             },
         ) { subject?.invoke() }
     }
@@ -181,7 +188,7 @@ fun ConsoleScene(hue: Color, console: Console?, icon: Int, modifier: Modifier = 
         // On a low strip above the shelf it may run off the edge a little rather than turn into a toy.
         val side = minOf(maxHeight * 1.04f, maxWidth * 0.52f)
         // The clock hangs into such a strip, so the console stands beside it.
-        val clear = if (maxWidth > maxHeight * LOW_STRIP) at - 0.05f else at
+        val clear = if (maxWidth > maxHeight * LOW_STRIP && at > 0.5f) at - 0.05f else at
         Box(
             Modifier.offset(maxWidth * clear - side / 2, maxHeight * down - side / 2).requiredSize(side).graphicsLayer {
                 // It makes way for the next one before that can be seen, and goes on in the same direction.

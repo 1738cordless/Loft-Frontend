@@ -27,6 +27,7 @@ class ScrapeRunnerTest {
         val answers = mutableMapOf<String, Answer<List<Candidate>>>()
         val searches = mutableListOf<GameQuery>()
         var downloads = 0
+        var hasSquares = true
         var mediaAsked = mutableListOf<String>()
         var blocker: ScrapeProblem? = null
         var gate: CompletableDeferred<Unit>? = null
@@ -41,6 +42,7 @@ class ScrapeRunnerTest {
         }
         override suspend fun media(candidateId: String, kinds: Set<MediaKind>, square: Boolean): Answer<List<MediaOption>> {
             mediaAsked += candidateId
+            if (square && !hasSquares) return Answer.Found(emptyList())
             return Answer.Found(kinds.map { MediaOption(source, it, "https://x.invalid/$candidateId") })
         }
         override suspend fun download(option: MediaOption): Answer<ByteArray> = downloadAnswer().also { downloads++ }
@@ -54,13 +56,14 @@ class ScrapeRunnerTest {
     private var limit = Long.MAX_VALUE
     private var hasher: FileHasher? = null
     private var hasLibrary = true
+    private var wantsSquares = false
 
     /** Everything one process would hold. */
     private inner class Process(vararg providers: ArtProvider = arrayOf(provider)) {
         val job = Job()
         val cache = MediaCache(folder.root.resolve("media"), KeepingConverter, Dispatchers.IO, { limit })
         val memory = ScrapeMemory(folder.root.resolve("notes.json"), Dispatchers.IO)
-        val finder = GameArtFinder(providers.toList(), cache, memory, { settings.value }, hasher)
+        val finder = GameArtFinder(providers.toList(), cache, memory, { settings.value }, hasher, isSquare = { wantsSquares })
         val runner = ScrapeRunner(
             CoroutineScope(job + Dispatchers.IO), folder.root, Dispatchers.IO, finder, cache, memory,
             { if (hasLibrary) libraryOf(*games) else null }, connection, settings,
@@ -90,6 +93,32 @@ class ScrapeRunnerTest {
         process.runner.start(RunScope.Everything)
         assertEquals(0, process.until(RunState.Finished).total)
         assertEquals(29, provider.searches.size)
+    }
+
+    @Test fun `on a platform with square cards an old poster makes way for a square cover`() = runBlocking {
+        wantsSquares = true
+        for ((id, source) in listOf("g1" to ArtSource.SteamGridDb, "g2" to ArtSource.Player, "g3" to ArtSource.Folder)) process.cache.put(id, "snes", MediaKind.Cover, pngOf(), source)
+        process.cache.put("g4", "snes", MediaKind.Cover, pngOf(512, 512), ArtSource.SteamGridDb)
+        provider.downloadAnswer = { Answer.Found(pngOf(512, 512, mark = 7)) }
+        process.runner.start(RunScope.Everything)
+        // The player's own, the one from their folder and the one that is square already stay.
+        assertEquals(27, process.until(RunState.Finished).total)
+        assertEquals(512, process.cache.find("g1", MediaKind.Cover)!!.width)
+        assertEquals(600, process.cache.find("g2", MediaKind.Cover)!!.width)
+        assertEquals(600, process.cache.find("g3", MediaKind.Cover)!!.width)
+        process.runner.start(RunScope.Everything)
+        assertEquals(0, process.until(RunState.Finished).total)
+    }
+
+    @Test fun `where there is no square cover the poster stays and is not asked about again`() = runBlocking {
+        wantsSquares = true
+        provider.hasSquares = false
+        process.cache.put("g1", "snes", MediaKind.Cover, pngOf(mark = 5), ArtSource.SteamGridDb)
+        process.runner.start(RunScope.Everything)
+        assertEquals(30, process.until(RunState.Finished).total)
+        assertEquals("the poster that was there is not fetched twice", 29, provider.downloads)
+        process.runner.start(RunScope.Everything)
+        assertEquals(0, process.until(RunState.Finished).total)
     }
 
     @Test fun `one system or one game`() = runBlocking {

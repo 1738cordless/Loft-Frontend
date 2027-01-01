@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -56,13 +57,17 @@ import dev.cordless.loft.ui.components.asName
 import dev.cordless.loft.ui.components.calmWidth
 import dev.cordless.loft.ui.components.consoleOf
 import dev.cordless.loft.ui.components.title
+import dev.cordless.loft.ui.screens.home.widgets.MarqueeScene
 import dev.cordless.loft.ui.screens.home.widgets.alignment
+import dev.cordless.loft.ui.screens.home.widgets.beside
+import dev.cordless.loft.ui.screens.home.widgets.words
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.shell.LocalStageInsets
 import dev.cordless.loft.ui.theme.InLight
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Size
+import dev.cordless.loft.ui.theme.Space
 import dev.cordless.loft.ui.theme.lightFor
 import kotlin.math.abs
 import kotlinx.coroutines.async
@@ -189,12 +194,51 @@ private fun Ground(art: StageArt, state: LibraryState) {
     }
 }
 
+/**
+ * The background of the platform or game in front, on the screen with the cards. It takes the place of the theme's own
+ * ground, so both screens show the same place. [isCalm] is for a page of words, which needs quieter ground. On a shared
+ * screen the picture itself is on the upper part already, and its colours carry on below.
+ */
+@Composable
+internal fun HandsGround(state: LibraryState, isCalm: Boolean, onPicture: (Boolean) -> Unit) {
+    val now = subjectOf(state) ?: return
+    val subject = rested(now)
+    val isSingle = LocalSingleScreen.current
+    val look = state.lookOf(subject).copy(marquee = false)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val whole = with(LocalDensity.current) { IntSize(maxWidth.roundToPx(), maxHeight.roundToPx()) }
+        val size = if (isSingle) whole / SOFT else whole
+        val art = rememberStageArt(subject, look, size) { emptyList() }
+        val hero = art?.hero
+        // Told only once it is there, so titles never wait on a picture that is still being read.
+        LaunchedEffect(hero != null) { onPicture(hero != null) }
+        if (art == null) return@BoxWithConstraints
+        PageTurn(hero, over = hero != null, contentKey = { it?.let { one -> one.media.path to one.media.addedAt } }) { shown ->
+            if (shown == null) return@PageTurn
+            val context = LocalContext.current
+            Image(
+                remember(shown) { shown.image.asPainter(context) }, contentDescription = null,
+                Modifier.fillMaxSize().then(if (isSingle) Modifier.blur(Space.x6) else Modifier), contentScale = ContentScale.Crop,
+            )
+        }
+        val ground = Loft.colors.bgBase
+        val calm by animateFloatAsState(if (hero == null) 0f else if (isCalm) CALM else if (isSingle) CALM / 3 else 0f, Motion.base(), label = "calm")
+        Box(Modifier.fillMaxSize().drawBehind { if (calm > 0f) drawRect(ground, alpha = calm) })
+    }
+}
+
+/** How many times smaller a picture is read that is only there for its colours. */
+private const val SOFT = 12
+
+/** How much of a picture makes way for a page of words. */
+private const val CALM = 0.78f
+
 /** The console itself, standing in the light of its own colour. */
 @Composable
 private fun Wash(art: StageArt, state: LibraryState) {
     val system = state.entry(art.subject.systemId)?.system ?: return
     val dress = state.dressOf(system)
-    ConsoleScene(dress.hue, consoleOf(system.id), dress.mark.icon)
+    MarqueeScene { ConsoleScene(dress.hue, consoleOf(system.id), dress.mark.icon) }
 }
 
 /** One even shade over the background, only as strong as the marquee or the name in front of it needs. */
@@ -234,7 +278,7 @@ private fun Marquee(art: StageArt, state: LibraryState, screen: DpSize, travel: 
         // Beside the console while that is what stands behind it, and in the middle of a picture.
         val aside = shown.hero == null
         BoxWithConstraints(
-            Modifier.fillMaxSize().padding(horizontal = if (aside || place == MarqueePlace.Corner) Size.marginStage else 0.dp), if (aside) Alignment.CenterStart else place.alignment,
+            Modifier.fillMaxSize().padding(horizontal = if (aside || place != MarqueePlace.Middle) Size.marginStage else 0.dp), if (aside) place.beside else place.alignment,
         ) {
             // The lower part of a single screen starts right below, so there the marquee may use what is left.
             val tall = (if (isSingle) maxHeight * 0.84f else screen.height * MARQUEE_HEIGHT * if (aside) 1f else scale).coerceAtMost(maxHeight * 0.96f)
@@ -276,7 +320,7 @@ private fun BigName(art: StageArt, state: LibraryState, aside: Boolean, room: Dp
     val block = fittingBlock(name, room, styles, mostLines = if (aside) 3 else 2)
     LoftText(
         block.text, block.style, Modifier.widthIn(max = room.width), if (aside) Loft.colors.textPrimary else Color.White, maxLines = block.lines,
-        align = if (aside || Loft.recipe.marquee == MarqueePlace.Corner) TextAlign.Start else TextAlign.Center,
+        align = Loft.recipe.marquee.words.let { if (aside && it == TextAlign.Center) TextAlign.Start else it },
     )
 }
 

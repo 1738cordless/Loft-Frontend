@@ -29,6 +29,7 @@ import dev.cordless.loft.ui.components.Console
 import dev.cordless.loft.ui.components.LibraryPicture
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.RaisedMark
+import dev.cordless.loft.ui.components.SmallConsole
 import dev.cordless.loft.ui.components.consoleOf
 import dev.cordless.loft.ui.screens.home.label
 import dev.cordless.loft.ui.screens.systems.hueAt
@@ -91,7 +92,7 @@ internal fun GamePaper(title: String, look: GameLook, size: Dp, titled: Boolean 
         val align = if (hasWords) Alignment.BottomEnd else Alignment.Center
         // On a small one the name needs the room; on a large one the picture may fill what is left of it.
         val side = size * if (!hasWords) 0.86f else if (size < LargeFrom) 0.48f else 0.6f
-        if (look.console != null) Bundled(look.console.tile, Modifier.align(align).size(side))
+        if (look.console != null) SmallConsole(look.console, Modifier.align(align).size(side))
         else RaisedMark(look.icon, side * 0.6f, Modifier.align(align).size(side))
         if (hasWords) LoftText(
             title, if (size < LargeFrom) Loft.type.label else Loft.type.headline,

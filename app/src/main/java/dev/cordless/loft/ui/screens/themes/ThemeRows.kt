@@ -152,7 +152,7 @@ internal fun rowsOf(tab: MakerTab, r: ThemeRecipe, isChanged: Boolean = false): 
         pick("bars", R.string.theme_bars, BarKind.entries, listOf(R.string.bars_panel, R.string.bars_bare), r.bars, { a, b -> b.copy(bars = a.bars) }) { r.copy(bars = it) },
         pick(
             "marquee", R.string.theme_marquee, MarqueePlace.entries,
-            listOf(R.string.marquee_middle, R.string.marquee_corner, R.string.marquee_low), r.marquee, { a, b -> b.copy(marquee = a.marquee) },
+            listOf(R.string.marquee_middle, R.string.marquee_left, R.string.marquee_right), r.marquee, { a, b -> b.copy(marquee = a.marquee) },
         ) { r.copy(marquee = it) },
         pick(
             "marqueeSize", R.string.theme_marquee_size, MarqueeSize.entries,

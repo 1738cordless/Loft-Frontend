@@ -26,6 +26,8 @@ data class ScrapeNotes(
     val schemaVersion: Int = 1,
     val matches: Map<String, List<SavedMatch>> = emptyMap(),
     val facts: Map<String, GameFacts> = emptyMap(),
+    /** When a square cover was last asked for and there was none, by game. */
+    val noSquare: Map<String, Long> = emptyMap(),
 ) {
     fun match(gameId: String, source: ArtSource): SavedMatch? = matches[gameId]?.firstOrNull { it.source == source }
 
@@ -85,6 +87,9 @@ class ScrapeMemory(file: File, io: CoroutineContext) {
         notes.copy(matches = notes.matches + (gameId to known.filter { it.source != match.source } + match))
     }
 
+    /** There is no square cover of this game, so the one it has will do for a while. */
+    fun rememberNoSquare(gameId: String, at: Long) = change { it.copy(noSquare = it.noSquare + (gameId to at)) }
+
     suspend fun rememberPlayers(gameId: String, match: SavedMatch) {
         remember(gameId, match.copy(certainty = Certainty.Player))
         flush()
@@ -109,7 +114,7 @@ class ScrapeMemory(file: File, io: CoroutineContext) {
     suspend fun moved(moves: Map<String, String>) {
         if (moves.keys.none { it in current.value.matches || it in current.value.facts }) return
         fun <T> Map<String, T>.followed() = filterKeys(moves::containsKey).entries.associate { (id, value) -> moves.getValue(id) to value } + (this - moves.keys)
-        change { it.copy(matches = it.matches.followed(), facts = it.facts.followed()) }
+        change { it.copy(matches = it.matches.followed(), facts = it.facts.followed(), noSquare = it.noSquare.followed()) }
         flush()
     }
 
