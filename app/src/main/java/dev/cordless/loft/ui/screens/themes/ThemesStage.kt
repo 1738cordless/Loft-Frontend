@@ -33,6 +33,7 @@ import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.data.scrape.platformArtId
 import dev.cordless.loft.ui.components.BoxHues
 import dev.cordless.loft.ui.components.ConsoleScene
+import dev.cordless.loft.ui.components.Ground
 import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
@@ -79,6 +80,11 @@ private fun Making(model: ThemesModel, sample: MarqueeSample?, modifier: Modifie
         model.tab == MakerTab.Layout && row in MarqueeRows && sample != null -> Box(modifier) {
             GameGround(sample.id, sample.look)
             GamePoster(sample.id, sample.title)
+        }
+        // The ground is judged by itself, on both screens at once and at full size around them.
+        model.tab == MakerTab.Ground && !single -> Box(modifier) {
+            Ground(isTop = true)
+            StageArea { ThemePicture(model.inUse, Modifier.fillMaxSize(), isWide = true) }
         }
         // On one screen the lower half shows these itself.
         model.tab == MakerTab.Layout && row != "scene" && !single -> OnScene(Loft.colors.accent, modifier) {

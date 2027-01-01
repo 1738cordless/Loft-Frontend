@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -14,12 +15,14 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -56,19 +59,26 @@ import dev.cordless.loft.core.settings.FrameKind
 import dev.cordless.loft.core.settings.GroundFill
 import dev.cordless.loft.core.settings.GroundPattern
 import dev.cordless.loft.core.settings.IconKind
+import dev.cordless.loft.core.settings.LivingKind
+import dev.cordless.loft.core.settings.LivingPlace
 import dev.cordless.loft.core.settings.MarqueePlace
 import dev.cordless.loft.core.settings.MarqueeSize
 import dev.cordless.loft.core.settings.PatternSize
+import dev.cordless.loft.core.settings.PictureFit
 import dev.cordless.loft.core.settings.SceneKind
 import dev.cordless.loft.core.settings.ShelfKind
 import dev.cordless.loft.core.settings.SurfaceKind
 import dev.cordless.loft.core.settings.ThemeRecipe
+import dev.cordless.loft.ui.components.Ground
+import dev.cordless.loft.ui.components.LocalDrift
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.OwnGround
 import dev.cordless.loft.ui.components.Print
 import dev.cordless.loft.ui.components.cursorShape
+import dev.cordless.loft.ui.components.innerRadius
 import dev.cordless.loft.ui.components.onTap
 import dev.cordless.loft.ui.components.sceneCut
+import dev.cordless.loft.ui.theme.InTheme
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.LoftColors
 import dev.cordless.loft.ui.theme.Motion
@@ -91,7 +101,7 @@ internal fun ControlView(control: Control, recipe: ThemeRecipe, onSet: (ThemeRec
         Alignment.Center,
     ) {
         val line = Loft.colors.gridOutline
-        if (control.name != null) OwnGround(control.name) else {
+        if (control.name != null) OwnGround(control.name, recipe.pictureFit, recipe.blur) else {
             Canvas(Modifier.matchParentSize()) {
                 val wide = Size.rim.toPx()
                 drawRoundRect(line, Offset(wide / 2, wide / 2), DrawSize(size.width - wide, size.height - wide), CornerRadius(Radius.sm.toPx() - wide / 2), Stroke(wide))
@@ -101,6 +111,7 @@ internal fun ControlView(control: Control, recipe: ThemeRecipe, onSet: (ThemeRec
     }
     is Control.Name -> LoftIcon(R.drawable.ic_rename, size = Size.iconMd, tint = Loft.colors.textSecondary)
     is Control.Code -> LoftIcon(R.drawable.ic_external, size = Size.iconMd, tint = Loft.colors.textSecondary)
+    is Control.Do -> LoftIcon(if (control.deed == Deed.Reset) R.drawable.ic_reset else R.drawable.ic_plus, size = Size.iconMd, tint = Loft.colors.textSecondary)
     Control.FromPicture -> LoftIcon(R.drawable.ic_palette, size = Size.iconMd, tint = Loft.colors.textSecondary)
 }
 
@@ -119,7 +130,7 @@ internal fun Strip(control: Control.Pick, recipe: ThemeRecipe, onSet: (ThemeReci
     LazyRow(modifier.softEnds(), list, horizontalArrangement = Arrangement.spacedBy(Space.x2)) {
         itemsIndexed(control.options) { i, option ->
             val name = stringResource(control.names[i])
-            Option(
+            if (option is LivingKind) LivingOption(option, recipe, i == control.selected, name) { onSet(control.set(i)) } else Option(
                 option, recipe, i == control.selected,
                 Modifier.semantics { contentDescription = name; selected = i == control.selected }.onTap { onSet(control.set(i)) }.size(SWATCH),
             )
@@ -128,6 +139,30 @@ internal fun Strip(control: Control.Pick, recipe: ThemeRecipe, onSet: (ThemeReci
 }
 
 private val SWATCH = 58.dp
+
+/** A living background in a window of its own, moving while it is the chosen one. */
+@Composable
+private fun LivingOption(kind: LivingKind, recipe: ThemeRecipe, chosen: Boolean, name: String, onTap: () -> Unit) {
+    val colors = Loft.colors
+    val shown by animateFloatAsState(if (chosen) 1f else 0f, Motion.fast(), label = "chosen")
+    val corner = Radius.sm
+    Box(
+        Modifier.semantics { contentDescription = name; selected = chosen }.onTap(onTap = onTap).size(WINDOW, SWATCH).drawBehind {
+            val line = Size.rim.toPx()
+            if (shown > 0f) drawRoundRect(colors.focusRing, Offset(line / 2, line / 2), DrawSize(size.width - line, size.height - line), CornerRadius(corner.toPx()), Stroke(line), shown)
+        }.padding(Size.rim * 1.8f).clip(RoundedCornerShape(innerRadius(corner, Size.rim * 1.8f))),
+        Alignment.Center,
+    ) {
+        CompositionLocalProvider(LocalDrift provides (LocalDrift.current && chosen)) {
+            // At full strength, because a window this small has to say what it is.
+            val sample = recipe.copy(living = kind, livingPlace = LivingPlace.Both, presence = ThemeRecipe.STEPS, pattern = GroundPattern.None, topPicture = null, bottomPicture = null)
+            InTheme(sample) { Ground(isTop = true) }
+        }
+        if (kind == LivingKind.None) LoftIcon(R.drawable.ic_close, size = Size.iconSm, tint = colors.textSecondary)
+    }
+}
+
+private val WINDOW = 92.dp
 
 /** What runs on past the ends of a row fades away there. */
 private fun Modifier.softEnds() = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
@@ -302,6 +337,25 @@ private fun DrawScope.drawOption(option: Any, recipe: ThemeRecipe, colors: LoftC
                 }
             }
             drawRoundRect(colors.textMuted, box.topLeft, box.size, corner, Stroke(Size.hairline.toPx()), 0.6f)
+        }
+        is LivingPlace -> {
+            // Two small screens, and the ones it lives on are filled.
+            val wide = box.width * 0.84f
+            val high = box.height * 0.4f
+            val left = box.center.x - wide / 2
+            val round = CornerRadius(high * 0.24f)
+            for (isTop in listOf(true, false)) {
+                val at = Offset(left, if (isTop) box.top + box.height * 0.04f else box.bottom - box.height * 0.04f - high)
+                val isOn = option == LivingPlace.Both || (option == LivingPlace.Top) == isTop
+                if (isOn) drawRoundRect(solid, at, DrawSize(wide, high), round) else drawRoundRect(ink, at, DrawSize(wide, high), round, alpha = 0.22f)
+            }
+        }
+        is PictureFit -> {
+            // A wide picture on a square screen.
+            val screen = square(0.86f)
+            drawRoundRect(ink, screen.topLeft, screen.size, CornerRadius(round * 0.7f), alpha = 0.22f)
+            val high = if (option == PictureFit.Fill) screen.height else screen.height * 0.5f
+            drawRoundRect(solid, Offset(screen.left, screen.center.y - high / 2), DrawSize(screen.width, high), CornerRadius(if (option == PictureFit.Fill) round * 0.7f else 0f))
         }
         is ShelfKind -> {
             val big = box.width * 0.42f

@@ -2,6 +2,7 @@ package dev.cordless.loft.ui.screens.themes
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,12 +23,15 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.coerceAtLeast
@@ -42,10 +46,13 @@ import dev.cordless.loft.ui.components.BoxHues
 import dev.cordless.loft.ui.components.CursorFollows
 import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.IconPlate
+import dev.cordless.loft.ui.components.LocalDrift
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.ThemePicture
+import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.focusTarget
+import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.onTap
 import dev.cordless.loft.ui.components.piece
 import dev.cordless.loft.ui.components.takeTurns
@@ -53,6 +60,7 @@ import dev.cordless.loft.ui.components.titleNow
 import dev.cordless.loft.ui.screens.home.EdgeTab
 import dev.cordless.loft.ui.screens.home.EdgeTabs
 import dev.cordless.loft.ui.screens.home.label
+import dev.cordless.loft.ui.screens.home.widgets.isFilm
 import dev.cordless.loft.ui.shell.LocalHandsActive
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Radius
@@ -60,9 +68,9 @@ import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 
 @Composable
-internal fun ThemesHands(model: ThemesModel, finish: (PadResult) -> Unit, modifier: Modifier) =
+internal fun ThemesHands(model: ThemesModel, finish: (PadResult) -> Unit, noteOn: (isTop: Boolean) -> UiText?, modifier: Modifier) =
     FocusArea(modifier, LocalHandsActive.current) {
-        AnimatedContent(model.isMaking, transitionSpec = { takeTurns() }, label = "theme page") { CursorFollows { if (it) Maker(model, finish) else Gallery(model, finish) } }
+        AnimatedContent(model.isMaking, transitionSpec = { takeTurns() }, label = "theme page") { CursorFollows { if (it) Maker(model, finish, noteOn) else Gallery(model, finish) } }
     }
 
 @Composable
@@ -75,9 +83,11 @@ private fun Gallery(model: ThemesModel, finish: (PadResult) -> Unit) {
             model.waiting -> R.drawable.ic_clock
             else -> null
         }
-        Card(slot.title(), index == model.focus, mark, { model.focusOn(index); finish(model.open()) }) {
+        val isChanged = slot is Slot.Wear && model.isChanged(slot.theme)
+        Card(slot.title(), index == model.focus, mark, isChanged, { model.focusOn(index); finish(model.open()) }) {
             when (slot) {
-                is Slot.Wear -> ThemePicture(slot.theme, Modifier.fillMaxSize())
+                // Only the one in focus moves, so a page of themes costs no more than one of them.
+                is Slot.Wear -> CompositionLocalProvider(LocalDrift provides (LocalDrift.current && index == model.focus)) { ThemePicture(slot.theme, Modifier.fillMaxSize()) }
                 Slot.New -> IconPlate(R.drawable.ic_plus, BoxHues.Play, Size.iconLg)
                 Slot.Picture -> IconPlate(R.drawable.ic_image, BoxHues.Art, Size.iconLg)
                 Slot.Code -> IconPlate(R.drawable.ic_external, BoxHues.Look, Size.iconLg)
@@ -125,7 +135,7 @@ private const val CARD_SHAPE = 1.12f
 
 /** A picture on a piece with its name under it. [mark] stands in front of the name of a theme that is in use. */
 @Composable
-private fun Card(name: String, focused: Boolean, @DrawableRes mark: Int?, onTap: () -> Unit, picture: @Composable () -> Unit) = Column(
+private fun Card(name: String, focused: Boolean, @DrawableRes mark: Int?, isChanged: Boolean, onTap: () -> Unit, picture: @Composable () -> Unit) = Column(
     Modifier.fillMaxWidth().focusTarget(focused, Radius.md, scale = 1f).piece(Radius.md).onTap(onTap = onTap).semantics { selected = mark != null }
         .padding(Space.x2),
     Arrangement.spacedBy(Space.x1), Alignment.CenterHorizontally,
@@ -134,11 +144,12 @@ private fun Card(name: String, focused: Boolean, @DrawableRes mark: Int?, onTap:
     Row(Modifier.height(Space.x6), Arrangement.spacedBy(Space.x1), Alignment.CenterVertically) {
         if (mark != null) LoftIcon(mark, size = Size.iconXs, tint = Loft.colors.focusRing)
         LoftText(name, Loft.type.label)
+        if (isChanged) LoftIcon(R.drawable.ic_rename, size = Size.iconXs, tint = Loft.colors.textSecondary, description = stringResource(R.string.theme_changed))
     }
 }
 
 @Composable
-private fun Maker(model: ThemesModel, finish: (PadResult) -> Unit) = Column(Modifier.fillMaxSize()) {
+private fun Maker(model: ThemesModel, finish: (PadResult) -> Unit, noteOn: (isTop: Boolean) -> UiText?) = Column(Modifier.fillMaxSize()) {
     EdgeTabs(
         MakerTab.entries.map { EdgeTab(it.name, stringResource(it.label), null, BoxHues.Look) }, model.tab.ordinal, focused = false,
     ) { finish(model.show(it)) }
@@ -152,10 +163,19 @@ private fun Maker(model: ThemesModel, finish: (PadResult) -> Unit) = Column(Modi
         verticalArrangement = Arrangement.spacedBy(Space.x2),
     ) {
         itemsIndexed(rows, key = { _, row -> model.tab.name + row.id }) { index, row ->
-            Line(row, model.inUse, index == model.row) { next -> finish(model.set(index, next)) }
+            Column {
+                row.group?.takeIf { rows.getOrNull(index - 1)?.group != it }?.let { Heading(stringResource(it), isFirst = index == 0) }
+                val note = (row.control as? Control.Picture)?.let { noteOn(it.isTop) }?.get()
+                Line(row, model.inUse, index == model.row, model.isChanged(row), note) { next -> finish(model.set(index, next)) }
+            }
         }
     }
 }
+
+/** What the rows below have in common. */
+@Composable
+private fun Heading(words: String, isFirst: Boolean) =
+    LoftText(words, Loft.type.label, Modifier.padding(start = Space.x1, top = if (isFirst) 0.dp else Space.x3, bottom = Space.x2), Loft.colors.textSecondary)
 
 /** Scrolls just far enough that the row and a bit of its neighbour can be seen. */
 private suspend fun LazyListState.reveal(row: Int, reduced: Boolean) {
@@ -169,21 +189,21 @@ private suspend fun LazyListState.reveal(row: Int, reduced: Boolean) {
 
 /** What is changed on the left, with its value in words, and the thing to change it with on the right, or under it. */
 @Composable
-private fun Line(row: MakerRow, recipe: ThemeRecipe, focused: Boolean, onSet: (ThemeRecipe?) -> Unit) {
+private fun Line(row: MakerRow, recipe: ThemeRecipe, focused: Boolean, isChanged: Boolean, note: String?, onSet: (ThemeRecipe?) -> Unit) {
     val control = row.control
     val isLong = control is Control.Pick && control.isLong
-    val value = valueOf(control)
+    val value = note ?: valueOf(control)
     Column(
         Modifier.fillMaxWidth().focusTarget(focused, Radius.md, scale = 1f).piece(Radius.md).onTap { onSet(control.pressed()) }
             .padding(start = Space.x4, end = Space.x3),
     ) {
         Row(Modifier.fillMaxWidth().height(if (isLong) SHORT_ROW else ROW), Arrangement.spacedBy(Space.x3), Alignment.CenterVertically) {
             if (isLong) {
-                LoftText(stringResource(row.label), Loft.type.body, Modifier.weight(1f))
+                RowName(row, isChanged, Modifier.weight(1f))
                 if (value != null) LoftText(value, Loft.type.label, Modifier.padding(end = Space.x1), Loft.colors.textSecondary)
             } else {
                 Column(Modifier.weight(1f)) {
-                    LoftText(stringResource(row.label), Loft.type.body)
+                    RowName(row, isChanged)
                     if (value != null) LoftText(value, Loft.type.label, color = Loft.colors.textSecondary)
                 }
                 Box(Modifier.fillMaxHeight(), Alignment.CenterEnd) { ControlView(control, recipe, onSet) }
@@ -193,6 +213,14 @@ private fun Line(row: MakerRow, recipe: ThemeRecipe, focused: Boolean, onSet: (T
     }
 }
 
+/** The name of a row, with a dot in the accent behind it while it is not how the theme came. */
+@Composable
+private fun RowName(row: MakerRow, isChanged: Boolean, modifier: Modifier = Modifier) = Row(modifier, Arrangement.spacedBy(Space.x2), Alignment.CenterVertically) {
+    LoftText(stringResource(row.label), Loft.type.body)
+    val changed = stringResource(R.string.theme_changed)
+    if (isChanged) Box(Modifier.size(Size.dot).semantics { contentDescription = changed }.background(Loft.colors.focusRing, CircleShape))
+}
+
 private val ROW = 58.dp
 private val SHORT_ROW = 44.dp
 
@@ -200,7 +228,8 @@ private val SHORT_ROW = 44.dp
 private fun valueOf(control: Control): String? = when (control) {
     is Control.Pick -> stringResource(control.names.getOrNull(control.selected) ?: R.string.theme_accent_own)
     is Control.Steps -> stringResource(R.string.theme_of_steps, control.value, control.most)
-    is Control.Picture -> stringResource(if (control.name == null) R.string.theme_picture_none else R.string.theme_picture_own)
+    is Control.Picture -> stringResource(if (control.name == null) R.string.theme_picture_none else if (isFilm(control.name)) R.string.theme_film_own else R.string.theme_picture_own)
+    is Control.Do -> stringResource(control.about)
     is Control.Name -> control.name
     is Control.Code -> control.code
     is Control.Wheel, is Control.Switch, Control.FromPicture -> null

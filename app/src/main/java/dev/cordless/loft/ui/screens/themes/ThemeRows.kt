@@ -13,9 +13,12 @@ import dev.cordless.loft.core.settings.FrameKind
 import dev.cordless.loft.core.settings.GroundFill
 import dev.cordless.loft.core.settings.GroundPattern
 import dev.cordless.loft.core.settings.IconKind
+import dev.cordless.loft.core.settings.LivingKind
+import dev.cordless.loft.core.settings.LivingPlace
 import dev.cordless.loft.core.settings.MarqueePlace
 import dev.cordless.loft.core.settings.MarqueeSize
 import dev.cordless.loft.core.settings.PatternSize
+import dev.cordless.loft.core.settings.PictureFit
 import dev.cordless.loft.core.settings.SceneKind
 import dev.cordless.loft.core.settings.ShelfKind
 import dev.cordless.loft.core.settings.SurfaceKind
@@ -71,98 +74,154 @@ sealed interface Control {
     /** Takes the accent out of the player's own picture. */
     data object FromPicture : Control
     data class Code(val code: String) : Control
+
+    data class Do(val deed: Deed, @param:StringRes val about: Int) : Control
 }
 
 private const val MOST_BESIDE = 4
 
-class MakerRow(val id: String, @param:StringRes val label: Int, val control: Control)
+/**
+ * One thing to change. [group] is the heading it stands under, if its page has any. [take] copies what the row changes,
+ * and nothing else, from one theme to another: that is how a single row goes back to how it came.
+ */
+class MakerRow(
+    val id: String, @param:StringRes val label: Int, val control: Control, @param:StringRes val group: Int? = null,
+    val take: (from: ThemeRecipe, to: ThemeRecipe) -> ThemeRecipe = { _, to -> to },
+) {
+    fun isChanged(original: ThemeRecipe, now: ThemeRecipe) = take(original, now) != now
+}
 
-/** Everything that can be changed on one page of the maker, for the theme as it is now. */
-internal fun rowsOf(tab: MakerTab, r: ThemeRecipe): List<MakerRow> = when (tab) {
+/** What a row does when it is pressed, for the few that change no value. */
+enum class Deed { SaveAsNew, Reset }
+
+/** Everything that can be changed on one page of the maker, for the theme as it is now. [isChanged] is about one of Loft's. */
+internal fun rowsOf(tab: MakerTab, r: ThemeRecipe, isChanged: Boolean = false): List<MakerRow> = when (tab) {
     MakerTab.Colour -> listOf(
-        pick("dark", R.string.theme_light_dark, listOf(false, true), listOf(R.string.theme_light, R.string.theme_dark), r.dark) { r.copy(dark = it) },
+        pick("dark", R.string.theme_light_dark, listOf(false, true), listOf(R.string.theme_light, R.string.theme_dark), r.dark, { a, b -> b.copy(dark = a.dark) }) { r.copy(dark = it) },
         MakerRow(
             "pair", R.string.theme_accent,
             Control.Pick(
                 AccentPairs, AccentPairs.map { it.label },
                 AccentPairs.indexOfFirst { it.near == r.near && it.far == r.far && it.vivid == r.vivid },
             ) { i -> AccentPairs[i].let { r.copy(near = it.near, far = it.far, vivid = it.vivid) } },
-        ),
-        MakerRow("near", R.string.theme_near, Control.Wheel(r.near) { r.copy(near = it) }),
-        MakerRow("far", R.string.theme_far, Control.Wheel(r.far) { r.copy(far = it) }),
-        steps("vivid", R.string.theme_vivid, r.vivid) { r.copy(vivid = it) },
+        ) { a, b -> b.copy(near = a.near, far = a.far, vivid = a.vivid) },
+        MakerRow("near", R.string.theme_near, Control.Wheel(r.near) { r.copy(near = it) }) { a, b -> b.copy(near = a.near) },
+        MakerRow("far", R.string.theme_far, Control.Wheel(r.far) { r.copy(far = it) }) { a, b -> b.copy(far = a.far) },
+        steps("vivid", R.string.theme_vivid, r.vivid, take = { a, b -> b.copy(vivid = a.vivid) }) { r.copy(vivid = it) },
+        steps("tint", R.string.theme_tint, r.tint, take = { a, b -> b.copy(tint = a.tint) }) { r.copy(tint = it) },
+        MakerRow("tintHue", R.string.theme_tint_hue, Control.Wheel(r.tintHue) { r.copy(tintHue = it) }) { a, b -> b.copy(tintHue = a.tintHue) },
         pick(
             "icons", R.string.theme_icons, IconKind.entries,
-            listOf(R.string.icons_mono, R.string.icons_accent, R.string.icons_colour), r.icons,
+            listOf(R.string.icons_mono, R.string.icons_accent, R.string.icons_colour), r.icons, { a, b -> b.copy(icons = a.icons) },
         ) { r.copy(icons = it) },
-    )
-    MakerTab.Ground -> listOfNotNull(
-        pick("fill", R.string.theme_fill, GroundFill.entries, listOf(R.string.fill_calm, R.string.fill_fade, R.string.fill_deep), r.fill) { r.copy(fill = it) },
-        pick("pattern", R.string.theme_pattern, Patterns.map { it.first }, Patterns.map { it.second }, r.pattern) { r.copy(pattern = it) },
-        pick(
-            "patternSize", R.string.theme_pattern_size, PatternSize.entries,
-            listOf(R.string.size_small, R.string.size_normal, R.string.size_large), r.patternSize,
-        ) { r.copy(patternSize = it) }.takeIf { r.pattern != GroundPattern.None },
-        MakerRow("drifts", R.string.theme_drifts, Control.Switch(r.drifts) { r.copy(drifts = it) }).takeIf { r.pattern != GroundPattern.None },
-        steps("tint", R.string.theme_tint, r.tint) { r.copy(tint = it) },
-        MakerRow("tintHue", R.string.theme_tint_hue, Control.Wheel(r.tintHue) { r.copy(tintHue = it) }).takeIf { r.tint > 0 },
-        MakerRow("top", R.string.theme_top_picture, Control.Picture(true, r.topPicture)),
-        MakerRow("bottom", R.string.theme_bottom_picture, Control.Picture(false, r.bottomPicture)),
-        MakerRow("colours", R.string.theme_from_picture, Control.FromPicture).takeIf { r.pictures.isNotEmpty() },
-        steps("dim", R.string.theme_dim, r.dim) { r.copy(dim = it) }.takeIf { r.pictures.isNotEmpty() },
-    )
+    ).filter { it.id != "tintHue" || r.tint > 0 }
+    MakerTab.Ground -> livingRows(r) + pictureRows(r) + groundRows(r)
     MakerTab.Shape -> listOf(
         pick(
             "surface", R.string.theme_surface, SurfaceKind.entries,
-            listOf(R.string.surface_solid, R.string.surface_flat, R.string.surface_glass), r.surface,
+            listOf(R.string.surface_solid, R.string.surface_flat, R.string.surface_glass), r.surface, { a, b -> b.copy(surface = a.surface) },
         ) { r.copy(surface = it) },
         pick(
             "corners", R.string.theme_corners, CornerKind.entries,
-            listOf(R.string.corners_square, R.string.corners_soft, R.string.corners_round), r.corners,
+            listOf(R.string.corners_square, R.string.corners_soft, R.string.corners_round), r.corners, { a, b -> b.copy(corners = a.corners) },
         ) { r.copy(corners = it) },
         pick(
             "frame", R.string.theme_frame, FrameKind.entries,
-            listOf(R.string.frame_slim, R.string.frame_normal, R.string.frame_wide), r.frame,
+            listOf(R.string.frame_slim, R.string.frame_normal, R.string.frame_wide), r.frame, { a, b -> b.copy(frame = a.frame) },
         ) { r.copy(frame = it) },
         pick(
             "cursor", R.string.theme_cursor, CursorKind.entries,
-            listOf(R.string.cursor_ring, R.string.cursor_plain, R.string.cursor_corners, R.string.cursor_glow), r.cursor,
+            listOf(R.string.cursor_ring, R.string.cursor_plain, R.string.cursor_corners, R.string.cursor_glow), r.cursor, { a, b -> b.copy(cursor = a.cursor) },
         ) { r.copy(cursor = it) },
-        steps("width", R.string.theme_cursor_width, r.cursorWidth, ThemeRecipe.WIDEST) { r.copy(cursorWidth = it) },
+        steps("width", R.string.theme_cursor_width, r.cursorWidth, ThemeRecipe.WIDEST, take = { a, b -> b.copy(cursorWidth = a.cursorWidth) }) { r.copy(cursorWidth = it) },
     )
     MakerTab.Layout -> listOf(
         pick(
             "shelf", R.string.theme_shelf, ShelfKind.entries,
-            listOf(R.string.shelf_straight, R.string.shelf_arc, R.string.shelf_turn), r.shelf,
+            listOf(R.string.shelf_straight, R.string.shelf_arc, R.string.shelf_turn), r.shelf, { a, b -> b.copy(shelf = a.shelf) },
         ) { r.copy(shelf = it) },
         pick(
             "cards", R.string.theme_cards, CardKind.entries,
-            listOf(R.string.cards_match, R.string.cards_white, R.string.cards_black), r.cards,
+            listOf(R.string.cards_match, R.string.cards_white, R.string.cards_black), r.cards, { a, b -> b.copy(cards = a.cards) },
         ) { r.copy(cards = it) },
         pick(
             "scene", R.string.theme_scene, SceneKind.entries,
-            listOf(R.string.scene_band, R.string.scene_disc, R.string.scene_wave, R.string.scene_plain), r.scene,
+            listOf(R.string.scene_band, R.string.scene_disc, R.string.scene_wave, R.string.scene_plain), r.scene, { a, b -> b.copy(scene = a.scene) },
         ) { r.copy(scene = it) },
-        pick("dock", R.string.theme_dock, DockKind.entries, listOf(R.string.dock_models, R.string.dock_marks), r.dock) { r.copy(dock = it) },
-        pick("bars", R.string.theme_bars, BarKind.entries, listOf(R.string.bars_panel, R.string.bars_bare), r.bars) { r.copy(bars = it) },
+        pick("dock", R.string.theme_dock, DockKind.entries, listOf(R.string.dock_models, R.string.dock_marks), r.dock, { a, b -> b.copy(dock = a.dock) }) { r.copy(dock = it) },
+        pick("bars", R.string.theme_bars, BarKind.entries, listOf(R.string.bars_panel, R.string.bars_bare), r.bars, { a, b -> b.copy(bars = a.bars) }) { r.copy(bars = it) },
         pick(
             "marquee", R.string.theme_marquee, MarqueePlace.entries,
-            listOf(R.string.marquee_middle, R.string.marquee_corner, R.string.marquee_low), r.marquee,
+            listOf(R.string.marquee_middle, R.string.marquee_corner, R.string.marquee_low), r.marquee, { a, b -> b.copy(marquee = a.marquee) },
         ) { r.copy(marquee = it) },
         pick(
             "marqueeSize", R.string.theme_marquee_size, MarqueeSize.entries,
-            listOf(R.string.size_small, R.string.size_normal, R.string.size_large), r.marqueeSize,
+            listOf(R.string.size_small, R.string.size_normal, R.string.size_large), r.marqueeSize, { a, b -> b.copy(marqueeSize = a.marqueeSize) },
         ) { r.copy(marqueeSize = it) },
-        steps("shade", R.string.theme_shade, r.shade) { r.copy(shade = it) },
+        steps("shade", R.string.theme_shade, r.shade, take = { a, b -> b.copy(shade = a.shade) }) { r.copy(shade = it) },
     )
-    MakerTab.Details -> listOf(
-        MakerRow("name", R.string.theme_name, Control.Name(r.name)),
+    MakerTab.Details -> listOfNotNull(
+        MakerRow("name", R.string.theme_name, Control.Name(r.name)).takeIf { r.isOwn },
+        MakerRow("reset", R.string.theme_reset, Control.Do(Deed.Reset, R.string.theme_reset_about)).takeIf { isChanged },
+        MakerRow("new", R.string.theme_save_new, Control.Do(Deed.SaveAsNew, R.string.theme_save_new_about)),
+        switch("capitals", R.string.theme_capitals, r.capitals, { a, b -> b.copy(capitals = a.capitals) }) { r.copy(capitals = it) },
+        switch("date", R.string.theme_date, r.showsDate, { a, b -> b.copy(showsDate = a.showsDate) }) { r.copy(showsDate = it) },
+        switch("percent", R.string.theme_percent, r.showsPercent, { a, b -> b.copy(showsPercent = a.showsPercent) }) { r.copy(showsPercent = it) },
         MakerRow("code", R.string.theme_code, Control.Code(ThemeCode.of(r))),
-        MakerRow("capitals", R.string.theme_capitals, Control.Switch(r.capitals) { r.copy(capitals = it) }),
-        MakerRow("date", R.string.theme_date, Control.Switch(r.showsDate) { r.copy(showsDate = it) }),
-        MakerRow("percent", R.string.theme_percent, Control.Switch(r.showsPercent) { r.copy(showsPercent = it) }),
     )
 }
+
+private fun livingRows(r: ThemeRecipe): List<MakerRow> {
+    val moves = r.living != LivingKind.None
+    return listOfNotNull(
+        pick("living", R.string.theme_living, LivingKind.entries, LivingNames, r.living, { a, b -> b.copy(living = a.living) }, R.string.group_living) { r.copy(living = it) },
+        pick(
+            "livingPlace", R.string.theme_living_place, LivingPlace.entries,
+            listOf(R.string.place_both, R.string.place_top, R.string.place_bottom), r.livingPlace, { a, b -> b.copy(livingPlace = a.livingPlace) }, R.string.group_living,
+        ) { r.copy(livingPlace = it) }.takeIf { moves },
+        steps("pace", R.string.theme_pace, r.pace, group = R.string.group_living, take = { a, b -> b.copy(pace = a.pace) }) { r.copy(pace = it) }.takeIf { moves },
+        steps("presence", R.string.theme_presence, r.presence, group = R.string.group_living, take = { a, b -> b.copy(presence = a.presence) }) { r.copy(presence = it) }
+            .takeIf { moves },
+    )
+}
+
+private fun pictureRows(r: ThemeRecipe): List<MakerRow> {
+    val group = R.string.group_own
+    return listOfNotNull(
+        MakerRow("top", R.string.theme_top_picture, Control.Picture(true, r.topPicture), group) { a, b -> b.copy(topPicture = a.topPicture) },
+        MakerRow("bottom", R.string.theme_bottom_picture, Control.Picture(false, r.bottomPicture), group) { a, b -> b.copy(bottomPicture = a.bottomPicture) },
+    ) + if (r.pictures.isEmpty()) emptyList() else listOf(
+        pick("fit", R.string.theme_fit, PictureFit.entries, listOf(R.string.fit_fill, R.string.fit_whole), r.pictureFit, { a, b -> b.copy(pictureFit = a.pictureFit) }, group) {
+            r.copy(pictureFit = it)
+        },
+        steps("dim", R.string.theme_dim, r.dim, group = group, take = { a, b -> b.copy(dim = a.dim) }) { r.copy(dim = it) },
+        steps("blur", R.string.theme_blur, r.blur, group = group, take = { a, b -> b.copy(blur = a.blur) }) { r.copy(blur = it) },
+        MakerRow("colours", R.string.theme_from_picture, Control.FromPicture, group),
+    )
+}
+
+private fun groundRows(r: ThemeRecipe): List<MakerRow> {
+    val group = R.string.group_ground
+    val hasPrint = r.pattern != GroundPattern.None
+    return listOfNotNull(
+        pick(
+            "fill", R.string.theme_fill, GroundFill.entries, listOf(R.string.fill_calm, R.string.fill_fade, R.string.fill_deep), r.fill, { a, b -> b.copy(fill = a.fill) }, group,
+        ) { r.copy(fill = it) },
+        pick("pattern", R.string.theme_pattern, Patterns.map { it.first }, Patterns.map { it.second }, r.pattern, { a, b -> b.copy(pattern = a.pattern) }, group) {
+            r.copy(pattern = it)
+        },
+        pick(
+            "patternSize", R.string.theme_pattern_size, PatternSize.entries,
+            listOf(R.string.size_small, R.string.size_normal, R.string.size_large), r.patternSize, { a, b -> b.copy(patternSize = a.patternSize) }, group,
+        ) { r.copy(patternSize = it) }.takeIf { hasPrint },
+        switch("drifts", R.string.theme_drifts, r.drifts, { a, b -> b.copy(drifts = a.drifts) }, group) { r.copy(drifts = it) }.takeIf { hasPrint },
+    )
+}
+
+internal val LivingNames = listOf(
+    R.string.living_none, R.string.living_glow, R.string.living_waves, R.string.living_bubbles, R.string.living_confetti,
+    R.string.living_stars, R.string.living_beams, R.string.living_blocks, R.string.living_rain,
+)
 
 /** Every pattern in the order it is offered, with the plain ground last. */
 private val Patterns = listOf(
@@ -172,11 +231,16 @@ private val Patterns = listOf(
     GroundPattern.Pads to R.string.pattern_pads, GroundPattern.None to R.string.pattern_none,
 )
 
-private fun steps(id: String, label: Int, value: Int, most: Int = ThemeRecipe.STEPS, set: (Int) -> ThemeRecipe) =
-    MakerRow(id, label, Control.Steps(value, most, set))
+private typealias Take = (ThemeRecipe, ThemeRecipe) -> ThemeRecipe
 
-private fun <T : Any> pick(id: String, label: Int, options: List<T>, names: List<Int>, now: T, set: (T) -> ThemeRecipe) =
-    MakerRow(id, label, Control.Pick(options, names, options.indexOf(now)) { set(options[it]) })
+private fun steps(id: String, label: Int, value: Int, most: Int = ThemeRecipe.STEPS, group: Int? = null, take: Take, set: (Int) -> ThemeRecipe) =
+    MakerRow(id, label, Control.Steps(value, most, set), group, take)
+
+private fun switch(id: String, label: Int, isOn: Boolean, take: Take, group: Int? = null, set: (Boolean) -> ThemeRecipe) =
+    MakerRow(id, label, Control.Switch(isOn, set), group, take)
+
+private fun <T : Any> pick(id: String, label: Int, options: List<T>, names: List<Int>, now: T, take: Take, group: Int? = null, set: (T) -> ThemeRecipe) =
+    MakerRow(id, label, Control.Pick(options, names, options.indexOf(now)) { set(options[it]) }, group, take)
 
 /** What Left and Right make of a control. Null when there is nothing further that way. The colour wheel has no end. */
 internal fun Control.turned(by: Int, isFast: Boolean): ThemeRecipe? = when (this) {
@@ -184,7 +248,7 @@ internal fun Control.turned(by: Int, isFast: Boolean): ThemeRecipe? = when (this
     is Control.Steps -> (value + by).takeIf { it in 0..most }?.let(set)
     is Control.Pick -> if (selected < 0) set(if (by > 0) 0 else options.lastIndex) else (selected + by).takeIf { it in options.indices }?.let(set)
     is Control.Switch -> if (isOn == by > 0) null else set(by > 0)
-    is Control.Picture, is Control.Name, is Control.Code, Control.FromPicture -> null
+    is Control.Picture, is Control.Name, is Control.Code, is Control.Do, Control.FromPicture -> null
 }
 
 /** What a press makes of it: the next option, from the last one back to the first. */

@@ -9,6 +9,9 @@ import dev.cordless.loft.core.settings.GroundPattern
 import dev.cordless.loft.core.settings.LoftSettings
 import dev.cordless.loft.core.settings.MoreThemes
 import dev.cordless.loft.core.settings.ThemeRecipe
+import dev.cordless.loft.core.settings.allThemes
+import dev.cordless.loft.core.settings.isChanged
+import dev.cordless.loft.core.settings.keeping
 import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.ui.components.arrive
 import dev.cordless.loft.ui.components.get
@@ -77,23 +80,80 @@ class ThemesModelTest {
     }
 
     @Test
-    fun `changing one of Loft's own themes works on a copy`() {
+    fun `one of Loft's own themes is changed in place and keeps its name`() {
         press(PadAction.Open)
-        assertEquals("own-1", now.id)
-        assertEquals("Theme 1", now.name)
+        assertEquals(ThemeRecipe.SHIRO, now.id)
         press(PadAction.Right)
         assertTrue(now.dark)
-        assertEquals("the original is still there", 3 + MoreThemes.size, model.themes.size)
-        assertFalse(model.themes.first().dark)
+        assertEquals("no copy was made", 2 + MoreThemes.size, model.themes.size)
+        assertEquals(LoftSettings().allThemes.first().name, model.themes.first().name)
+        assertTrue(model.isChanged(model.themes.first()))
+        press(PadAction.Left)
+        assertFalse("changed back by hand is not changed", model.isChanged(model.themes.first()))
+        assertEquals(emptyList<ThemeRecipe>(), host.saved.themes)
     }
 
     @Test
-    fun `a copy nobody changed is not kept`() {
+    fun `a single row goes back to how it came and leaves the rest`() {
         press(PadAction.Open)
+        press(PadAction.Right)
+        goTo(MakerTab.Shape, "corners")
+        assertEquals("nothing to take back yet", PadResult.Edge, press(PadAction.Options))
+        press(PadAction.Right)
+        assertTrue(model.canReset)
+        assertEquals(PadResult.WentBack, press(PadAction.Options))
+        assertEquals(CornerKind.Soft, now.corners)
+        assertTrue("the other change stays", now.dark)
+    }
+
+    @Test
+    fun `reset takes everything back, and undo brings it again`() {
+        press(PadAction.Open)
+        press(PadAction.Right)
+        goTo(MakerTab.Details, "reset")
+        assertEquals(PadResult.WentBack, press(PadAction.Open))
+        assertFalse(now.dark)
+        assertEquals(emptyList<ThemeRecipe>(), host.saved.themes)
+        assertTrue("the row is gone with the changes", model.rows.none { it.id == "reset" })
+        press(PadAction.Favourite)
+        assertTrue(now.dark)
+    }
+
+    @Test
+    fun `saved under a new name, Loft's own goes back to how it came`() {
+        press(PadAction.Open)
+        press(PadAction.Right)
+        goTo(MakerTab.Details, "new")
+        press(PadAction.Open)
+        assertEquals("own-1" to "Harbour", now.id to now.name)
+        assertTrue(now.dark)
+        assertFalse(model.themes.first().dark)
+        assertTrue(model.isMaking)
+        press(PadAction.Back)
+        assertEquals("own-1", model.focused?.id)
+    }
+
+    @Test
+    fun `sent to the maker it opens on the theme in use, and back is not the gallery`() {
+        host.saved = LoftSettings(theme = ThemeRecipe.KURO)
+        model.sendToMaker()
+        model.arrive()
+        assertTrue(model.isMaking)
+        assertEquals(ThemeRecipe.KURO, now.id)
+        assertEquals(PadResult.Ignored, press(PadAction.Back))
+        model.left()
+        model.arrive()
+        assertFalse("only that one time", model.isMaking)
+    }
+
+    @Test
+    fun `a new theme nobody changed is not kept`() {
+        startFrom(Slot.New)
+        assertEquals("own-1", now.id)
         assertEquals(PadResult.WentBack, press(PadAction.Back))
         assertEquals(emptyList<ThemeRecipe>(), host.saved.themes)
         assertEquals(ThemeRecipe.SHIRO, host.saved.theme)
-        press(PadAction.Open)
+        startFrom(Slot.New)
         press(PadAction.Right)
         press(PadAction.Back)
         assertEquals(1, host.saved.themes.size)
@@ -130,7 +190,7 @@ class ThemesModelTest {
     fun `the colour wheel goes round, and faster while the button is held`() {
         press(PadAction.Open)
         goTo(MakerTab.Colour, "near")
-        host.change { it.copy(themes = it.themes.map { own -> own.copy(near = 2) }) }
+        host.change { it.keeping(now.copy(near = 2)) }
         press(PadAction.Left)
         assertEquals(356, now.near)
         press(PadAction.Right, isRepeat = true)
@@ -156,19 +216,19 @@ class ThemesModelTest {
         assertNull(model.rows.firstOrNull { it.id == "dim" })
         assertEquals(PadResult.Edge, press(PadAction.Options))
         press(PadAction.Open)
-        assertEquals("own-1" to true, host.asked)
-        model.setPicture("own-1", isTop = true, "a.webp")
+        assertEquals(ThemeRecipe.SHIRO to true, host.asked)
+        model.setPicture(ThemeRecipe.SHIRO, isTop = true, "a.webp")
         assertEquals("a.webp", now.topPicture)
-        assertTrue(model.canRemove)
+        assertTrue(model.canReset)
         assertTrue(model.rows.any { it.id == "dim" })
-        assertEquals(PadResult.ToggledOff, press(PadAction.Options))
+        assertEquals(PadResult.WentBack, press(PadAction.Options))
         assertNull(now.topPicture)
     }
 
     @Test
     fun `names are kept to what fits and undo leaves them alone`() {
         host.typed = "  A very long name for one small theme  "
-        press(PadAction.Open)
+        startFrom(Slot.New)
         goTo(MakerTab.Details, "name")
         press(PadAction.Open)
         assertTrue(now.name.length <= ThemeRecipe.LONGEST_NAME)
@@ -208,19 +268,19 @@ class ThemesModelTest {
     }
 
     @Test
-    fun `more themes by Loft are worn with one press and customized as a copy`() {
+    fun `more themes by Loft are worn with one press and customized with the next`() {
         val sora = MoreThemes.first()
         startFrom(Slot.Wear(sora))
         assertEquals(sora, now)
         assertFalse(model.isMaking)
         press(PadAction.Open)
         assertTrue(model.isMaking)
-        assertEquals("own-1", now.id)
-        assertEquals(sora.name + " 1", now.name)
         press(PadAction.Right)
         press(PadAction.Back)
-        assertEquals(sora, model.themes.first { it.id == sora.id })
-        assertEquals("own-1", model.focused?.id)
+        assertEquals(sora.id, model.focused?.id)
+        assertTrue(model.isChanged(model.focused!!))
+        model.reset(model.focused!!)
+        assertEquals(sora, now)
     }
 
     @Test

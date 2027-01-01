@@ -6,7 +6,7 @@
     <string name="theme_new">New theme</string>
     <string name="start_current_about">A copy of the theme you use now.</string>
     <string name="start_picture">From a picture</string>
-    <string name="start_picture_about">Your picture as the background, with colors to match.</string>
+    <string name="start_picture_about">Your picture, GIF or video as the background, with colors to match.</string>
     <string name="start_code">From a code</string>
     <string name="start_code_about">Type the code of a theme someone shared with you.</string>
     <string name="start_code_type">Type it</string>
@@ -39,6 +39,12 @@
     <string name="theme_use">Use</string>
     <string name="theme_customise">Customize</string>
     <string name="theme_copy">Make a copy</string>
+    <string name="theme_changed">Changed</string>
+    <string name="theme_restore">Back to original</string>
+    <string name="theme_reset">Reset to original</string>
+    <string name="theme_reset_about">Undoes everything you changed about it.</string>
+    <string name="theme_save_new">Save as a new theme</string>
+    <string name="theme_save_new_about">Keeps this look under a name of your own.</string>
     <string name="theme_rename">Rename</string>
     <string name="theme_delete">Delete</string>
     <string name="theme_delete_ask">Delete this theme?</string>
@@ -46,7 +52,7 @@
     <string name="theme_undo">Undo</string>
     <string name="theme_remove">Remove</string>
 
-    <string name="maker_colour">Color</string>
+    <string name="maker_colour">Colors</string>
     <string name="maker_ground">Background</string>
     <string name="maker_shape">Shape</string>
     <string name="maker_layout">Layout</string>
@@ -74,9 +80,32 @@
     <string name="size_small">Small</string>
     <string name="size_normal">Normal</string>
     <string name="size_large">Large</string>
-    <string name="theme_top_picture">Top picture</string>
-    <string name="theme_bottom_picture">Bottom picture</string>
-    <string name="theme_dim">Picture fade</string>
+    <string name="group_living">Animated background</string>
+    <string name="group_own">Your own background</string>
+    <string name="group_ground">Color and pattern</string>
+    <string name="theme_living">Animation</string>
+    <string name="theme_living_place">Shown on</string>
+    <string name="theme_pace">Speed</string>
+    <string name="theme_presence">Strength</string>
+    <string name="place_both">Both screens</string>
+    <string name="place_top">Top screen</string>
+    <string name="place_bottom">Bottom screen</string>
+    <string name="living_none">Off</string>
+    <string name="living_glow">Glow</string>
+    <string name="living_waves">Waves</string>
+    <string name="living_bubbles">Bubbles</string>
+    <string name="living_confetti">Confetti</string>
+    <string name="living_stars">Stars</string>
+    <string name="living_beams">Light beams</string>
+    <string name="living_blocks">Blocks</string>
+    <string name="living_rain">Rain</string>
+    <string name="theme_top_picture">Top screen</string>
+    <string name="theme_bottom_picture">Bottom screen</string>
+    <string name="theme_fit">Fit</string>
+    <string name="fit_fill">Fill the screen</string>
+    <string name="fit_whole">Show all of it</string>
+    <string name="theme_dim">Dim</string>
+    <string name="theme_blur">Blur</string>
     <string name="theme_surface">Surface</string>
     <string name="theme_corners">Corners</string>
     <string name="theme_frame">Frames</string>
@@ -85,7 +114,9 @@
     <string name="theme_name">Name</string>
     <string name="theme_date">Date in the status bar</string>
     <string name="theme_percent">Battery percentage</string>
-    <string name="theme_picture_none">None</string>
+    <string name="theme_picture_none">Add a picture, GIF or video</string>
+    <string name="theme_film_own">Your video</string>
+    <string name="theme_picture_too_big">Too large. Pictures go up to 24 MB, videos up to 50 MB.</string>
     <string name="theme_picture_own">Your picture</string>
     <string name="theme_of_steps">%1$d of %2$d</string>
 
