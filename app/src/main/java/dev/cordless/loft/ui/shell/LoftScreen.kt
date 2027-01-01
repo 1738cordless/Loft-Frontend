@@ -41,8 +41,8 @@ enum class Place(@param:StringRes val label: Int, @param:DrawableRes val icon: I
     Update(R.string.update_title, R.drawable.ic_update, false),
     ;
 
-    /** Y trades panels on Home, without stealing the library's favourite action. */
-    internal fun route(action: PadAction) = if (this == Home && action == PadAction.Favourite) PadAction.Swap else action
+    /** Y trades panels on Home, without stealing the library's favourite action. Over Home, in a menu, it opens Settings like everywhere. */
+    internal fun route(action: PadAction, inMenu: Boolean = false) = if (this == Home && !inMenu && action == PadAction.Favourite) PadAction.Swap else action
 
     /** The place L or R leads to. Null at both ends of the bar, and outside it. */
     internal fun beside(by: Int): Place? = dock.indexOf(this).takeIf { it >= 0 }?.let { dock.getOrNull(it + by) }

@@ -134,7 +134,7 @@ class LoftSession(private val app: AppContainer) {
     }
 
     private fun handle(event: PadEvent): PadResult {
-        if (place.route(event.action) == PadAction.Swap) return if (event.isRepeat) PadResult.Quiet else swap()
+        if (place.route(event.action, menuOpen) == PadAction.Swap) return if (event.isRepeat) PadResult.Quiet else swap()
         menu?.takeIf { menuOpen }?.let { return handleMenu(it, event) }
         if (!keepsDock(event.action)) hideDock()
 

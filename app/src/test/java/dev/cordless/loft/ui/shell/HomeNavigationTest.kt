@@ -63,6 +63,7 @@ class HomeNavigationTest {
             assertEquals(PadAction.Back, padActionFor(KeyEvent.KEYCODE_ESCAPE, style))
             val y = padActionFor(100, style)!!
             assertEquals(PadAction.Swap, Place.Home.route(y))
+            assertEquals(PadAction.Favourite, Place.Home.route(y, inMenu = true))
             assertEquals(PadAction.Favourite, Place.Systems.route(y))
         }
     }
