@@ -9,8 +9,8 @@ use Home with Android apps alone. See the [testing and feature checklist](BACKLO
 
 ## What works today
 
-- **Two screens, one app.** Loft fills both displays and keeps them in step. Swap them at any time with L3 + R3 or from
-  the menu. On a single screen, both halves share it.
+- **Two screens, one app.** Loft fills both displays and keeps them in step. Swap them from any page with the top
+  face button, L3 + R3 or the menu. On a single screen, both halves share it.
 - **Home.** A grid of tiles in four sizes: apps, games, platforms, collections and widgets. Choose a blank space to add
   one. Hold Open or touch and hold to move it, and its neighbors make room. Settings → Look switches to shelves.
 - **Search, order and collections.** Find any game by name from Start. Sort and filter every shelf. Favourites, recent games and your own collections
@@ -22,13 +22,14 @@ use Home with Android apps alone. See the [testing and feature checklist](BACKLO
 - **Android.** Browse launchable apps, games and emulators from the third dock tab.
 - **Artwork.** Choose local pictures or connect your own SteamGridDB key under Settings → Artwork.
   Online art is optional and requires an unmetered connection. Pick covers, icons, logos or backgrounds.
-- **Twelve themes**, from white Shiro and black Kuro to Sora, Yuhi and Kin, each with one bright outline to follow.
+- **Twelve themes**, from white and gray Shiro and black Kuro to Sora, Yuhi and Kin, each with one bright outline to follow.
 - **Themes of your own.** Change colors, background, shapes, outline, platform cards and the layout of the pages, with
   the result on both screens while you turn it. Start from a theme, a picture or a code, share yours as a code, and use
   another theme at night. Start → Themes.
 - **An idle screen** with the clock over your own art, and a short intro. Both can be turned off.
 - **Your play time** by day, game and platform, kept on the device, and **Surprise me** for a game you forgot about.
-- **A card for every platform**, white or black. The model on it stands large on the top screen until there is a marquee.
+- **A card for every platform**, in the colors of your theme. The same model stands large on the top screen until there is a
+  background, and a background you add fills both screens. The marquee goes in the middle, bottom left or bottom right.
 - **Sounds** for moving, choosing, launching and more, with a volume of their own.
 - **Controller first.** D-pad and both sticks everywhere, a steady scroll speed, and an outline that always shows where you are.
 - **Updates inside the app.** Loft checks each new version before Android installs it.
@@ -52,7 +53,7 @@ that on under Settings → Screens and choose it in Android.
 | Bottom face button (Xbox A / Nintendo B) | Open, add or place. Hold to move a Home pin. |
 | Right face button (Xbox B / Nintendo A) | Back or cancel a pending move |
 | Left face button (Xbox X / Nintendo Y) | Options |
-| Top face button (Xbox Y / Nintendo X) | Swap displays on Home; favourite a game in Platforms |
+| Top face button (Xbox Y / Nintendo X) | Swap the screens, on every page. With one screen, mark a game as a favorite. |
 | L1 / R1 | Previous / next tab, or platform on its page |
 | L2 / R2 | Previous / next system or Home section |
 | Start | The item in focus with what you can do with it, and Search, Settings, Themes and more |

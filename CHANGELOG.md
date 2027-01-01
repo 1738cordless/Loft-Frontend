@@ -2,6 +2,36 @@
 
 What changed for players, newest first.
 
+## 0.8.0 — Loft Dev
+
+### White, gray and black
+
+- **Loft's own look has no color of its own anymore.** Shiro is white and gray with graphite, Kuro is black with silver, on
+  every page, in every menu and in the intro. The blue and violet from before is still there under Themes, as the color
+  pair Iris.
+- **The console on the top screen matches its card** in every theme: the same colors, above and below.
+- Sumi is printed on warm paper now.
+
+### Your backgrounds, on both screens
+
+- **The background of a platform or game fills both screens**, behind the cards too, and goes along when you swap. Without
+  one, the theme's own background shows.
+- **With one screen it is a single picture** from edge to edge, behind the marquee and the cards.
+- **The marquee goes where you want it**: in the middle, bottom left or bottom right. Press Start on Platforms and choose Marquee place.
+- **Square covers for platforms with square boxes**, like DS and 3DS. Getting covers again replaces tall ones from
+  SteamGridDB when there is a square one. Covers you picked yourself are kept.
+
+### Getting around
+
+- **Lists run to the edge of the screen.** Nothing is cut off where the bar was, and the bar only comes up with L or R.
+- **The top face button swaps the screens on every page**, not only on Home. Favorites are in the menu of a game.
+
+### Emulators
+
+- **melonDS and its copies are found by themselves**, also WatermelonDS and other versions with a name of their own. The
+  same goes for copies of Eden, Azahar, PPSSPP and Dolphin.
+- WatermelonDS only opens games it knows: add your DS folder in WatermelonDS once, then start games from Loft.
+
 ## 0.7.0 — Loft Dev
 
 ### Themes are yours to change

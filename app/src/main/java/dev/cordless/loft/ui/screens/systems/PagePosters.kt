@@ -234,14 +234,16 @@ internal fun shapeMark(aspect: Float) = OptionMark.Drawn { tone, _ ->
     drawRoundRect(tone, Offset((size.width - wide) / 2, (size.height - high) / 2), DrawSize(wide, high), CornerRadius(side * 0.12f))
 }
 
-private enum class Shows { Scene, Games, Shelf }
+private enum class Shows { Stage, Scene, Games, Shelf }
 
 /** What the focused box of the platform page changes: the platform's art, its games, or the row of all platforms. */
 @Composable
 internal fun PlatformPoster(rowId: String?, state: LibraryState, actions: LibraryActions) {
     val isAll = rowId?.startsWith(LibraryMenus.ALL) == true
     val row = rowId?.removePrefix(LibraryMenus.ALL)?.removePrefix(LibraryMenus.ALL)
-    val shows = if (row !in LookRows) Shows.Scene else if (isAll) Shows.Shelf else Shows.Games
+    // What these boxes change is the top screen itself, so that is what shows.
+    val isStage = row in StageRows && (isAll || state.level != Level.Systems)
+    val shows = if (isStage) Shows.Stage else if (row !in LookRows) Shows.Scene else if (isAll) Shows.Shelf else Shows.Games
     val entry = state.system
     if (entry == null || (isAll && shows == Shows.Scene)) return LibraryScene(state)
     // A new colour or mark shows here at once, on the same paper the platform has outside its page.
@@ -250,7 +252,9 @@ internal fun PlatformPoster(rowId: String?, state: LibraryState, actions: Librar
         PlatformPaper(GameLook(dress.hue, dress.mark.icon, consoleOf(entry.system.id)))
     }
     TakeTurns(shows to entry.system.id, Modifier.fillMaxSize(), Alignment.Center, grow = 0.97f) { (what, id) ->
-        if (what == Shows.Scene) {
+        if (what == Shows.Stage) {
+            SystemsStage(state, Modifier.fillMaxSize())
+        } else if (what == Shows.Scene) {
             val system = state.entry(id)?.system ?: return@TakeTurns
             val games = state.entry(id)?.games.orEmpty().size
             Box(Modifier.fillMaxSize()) { ArtScene(platformArtId(id), system.name, pluralStringResource(R.plurals.systems_games, games, games)) }
@@ -295,6 +299,8 @@ private fun Modifier.fadeSides(): Modifier = clipToBounds()
         val mask = Brush.horizontalGradient(0f to Color.Transparent, share to Color.Black, 1 - share to Color.Black, 1f to Color.Transparent)
         drawRect(mask, blendMode = BlendMode.DstIn)
     }
+
+private val StageRows = setOf("marquee", "place", "background")
 
 private val LookRows = setOf("view", "size", "gap", "titles", "sort", "show", "marquee", "background", "shape")
 

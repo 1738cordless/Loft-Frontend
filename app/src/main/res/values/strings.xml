@@ -19,7 +19,7 @@
     <string name="quick_settings_about">Appearance, controls, game art and updates.</string>
     <string name="quick_debug_about">Screens, controllers and timing, for testing Loft on your device.</string>
     <string name="quick_swap">Swap screens</string>
-    <string name="quick_swap_about">Trade what the top and bottom screens show. L3 and R3 together do the same.</string>
+    <string name="quick_swap_about">Trade what the top and bottom screens show. The top button, or L3 and R3 together, does the same.</string>
     <string name="quick_sounds">Sounds</string>
     <string name="quick_sounds_about">Turn every interface sound on or off.</string>
 

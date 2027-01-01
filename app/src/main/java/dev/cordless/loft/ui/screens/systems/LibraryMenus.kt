@@ -1,13 +1,19 @@
 package dev.cordless.loft.ui.screens.systems
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.coerceIn
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.settings.IconKind
+import dev.cordless.loft.core.settings.MarqueePlace
+import dev.cordless.loft.core.settings.keeping
 import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.data.browse.collectionOf
 import dev.cordless.loft.data.browse.isGroup
@@ -463,6 +469,7 @@ internal class LibraryMenus(
                 start + "marquee", text(R.string.menu_marquee), text(R.string.control_logo_help), R.drawable.ic_monitor,
                 isOn = look.marquee, hue = BoxHues.Screen,
             ) { on -> change { it.copy(marquee = on) } },
+            if (of is Looks.One) null else placeRow(start, look.marquee),
             RowItem.Toggle(
                 start + "background", text(R.string.menu_background), text(R.string.control_background_help), R.drawable.ic_image,
                 isOn = look.background, hue = BoxHues.Screen,
@@ -473,6 +480,14 @@ internal class LibraryMenus(
             ) { on -> state.edit { it.copy(groups = on) } },
         )
     }
+
+    /** Where the marquee stands belongs to the theme in use, so the maker of themes and this box always agree. */
+    private fun placeRow(start: String, isShown: Boolean) = RowItem.Choice(
+        start + "place", text(R.string.menu_marquee_place), text(R.string.menu_marquee_place_about), R.drawable.ic_monitor,
+        options = listOf(text(R.string.marquee_middle), text(R.string.marquee_left), text(R.string.marquee_right)),
+        marks = MarqueePlace.entries.map { place -> OptionMark.Drawn { tone, quiet -> marqueeMark(place, tone, quiet) } },
+        selected = app.settings.value.recipe.marquee.ordinal, enabled = isShown, hue = BoxHues.Screen,
+    ) { index -> app.settings.update { it.keeping(it.recipe.copy(marquee = MarqueePlace.entries[index])) } }
 
     private fun closing(action: () -> Unit): PadResult {
         app.session.closeMenu()
@@ -490,6 +505,21 @@ internal class LibraryMenus(
         /** A longer name does not fit on the card on top of a page. */
         const val LONG_NAME = 20
     }
+}
+
+/** A screen with the marquee as a bar on it. */
+private fun DrawScope.marqueeMark(place: MarqueePlace, tone: Color, quiet: Color) {
+    val high = size.height * 0.72f
+    val top = (size.height - high) / 2
+    drawRoundRect(quiet, Offset(0f, top), Size(size.width, high), CornerRadius(high * 0.2f))
+    val bar = Size(size.width * 0.46f, high * 0.24f)
+    val edge = high * 0.17f
+    val at = when (place) {
+        MarqueePlace.Middle -> Offset((size.width - bar.width) / 2, (size.height - bar.height) / 2)
+        MarqueePlace.Left -> Offset(edge, top + high - edge - bar.height)
+        MarqueePlace.Right -> Offset(size.width - edge - bar.width, top + high - edge - bar.height)
+    }
+    drawRoundRect(tone, at, bar, CornerRadius(bar.height * 0.36f))
 }
 
 /** In the order of [SystemHues]. */

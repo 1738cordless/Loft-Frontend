@@ -2,6 +2,19 @@
 
 One short entry per decision that would be expensive to change later.
 
+### Loft itself has no color
+Shiro and Kuro are white, gray and black, so the art of the games is the only color on screen. A recipe with no
+vividness is worked out as true gray, and the outline gets its strength from contrast instead. Saved copies of the older
+violet look are turned gray once; a color a player picked is never touched. The old pair stays in the list as Iris.
+
+### Emulators with another package name are found by what they can do
+Some emulators are renamed often. An entry that says `findsForks` also accepts an installed app that has the same exported
+activity, which only the real emulator or a copy of it has. Nothing is guessed from an app's name.
+
+### A cover of the wrong shape is no cover
+On a platform with square boxes a tall cover counts as missing, so a square one is looked for. If there is none the old
+one stays, and that answer is remembered for a month. Art a player picked or keeps in a folder is never replaced.
+
 ### A theme is a recipe, not a list of colours
 A theme stores about twenty choices (`ThemeRecipe`): light or dark, two places on the colour wheel, amounts, shapes. Every
 colour on screen is worked out from them, and tests check the contrast of nearly two hundred recipes. A player can
