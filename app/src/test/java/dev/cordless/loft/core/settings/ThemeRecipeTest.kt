@@ -43,11 +43,62 @@ class ThemeRecipeTest {
     }
 
     @Test
-    fun `own themes survive being saved, and nobody can replace Loft's`() {
-        val own = ThemeRecipe("own-1", "Harbour", dark = true, pattern = GroundPattern.Crates, cursor = CursorKind.Glow, cards = CardKind.White, topPicture = "a.webp")
-        val saved = LoftSettings(theme = own.id, themes = listOf(own, ThemeRecipe("Shiro", "Fake", dark = true)))
-        val back = read(LoftJson.encodeToString(LoftSettings.serializer(), saved))
+    fun `own themes survive being saved`() {
+        val own = ThemeRecipe(
+            "own-1", "Harbour", dark = true, pattern = GroundPattern.Crates, cursor = CursorKind.Glow, cards = CardKind.White, topPicture = "a.webp",
+            living = LivingKind.Waves, livingPlace = LivingPlace.Bottom, pace = 9, blur = 3, from = "umi",
+        )
+        val back = read(LoftJson.encodeToString(LoftSettings.serializer(), LoftSettings(theme = own.id, themes = listOf(own))))
         assertEquals(own, back.recipe)
         assertEquals(listOf(ShiroRecipe, KuroRecipe, own) + MoreThemes, back.allThemes)
+    }
+
+    @Test
+    fun `a theme saved before anything could move stands still`() {
+        val old = """{"theme":"own-1","themes":[{"id":"own-1","name":"Harbour","dark":true,"near":12,"pattern":"Waves","drifts":true,"topPicture":"a.webp","dim":7}]}"""
+        val r = read(old).recipe
+        assertEquals("Harbour" to 12, r.name to r.near)
+        assertEquals(LivingKind.None, r.livingOn(isTop = false))
+        assertEquals(7, r.dim)
+        assertEquals(0, r.blur)
+        assertEquals(PictureFit.Fill, r.pictureFit)
+    }
+
+    @Test
+    fun `a choice from a newer Loft falls back instead of losing every setting`() {
+        val r = read("""{"theme":"own-1","themes":[{"id":"own-1","name":"Later","living":"Fireworks","pace":3}],"restAfter":2}""")
+        assertEquals("Later", r.recipe.name)
+        assertEquals(LivingKind.None, r.recipe.living)
+        assertEquals(2, r.restAfter)
+    }
+
+    @Test
+    fun `a changed theme by Loft takes the place of the original and keeps its name`() {
+        val changed = LoftSettings(theme = "sora").keeping(MoreThemes.first().copy(name = "Fake", near = 10))
+        assertEquals(10, changed.recipe.near)
+        assertEquals("Sora", changed.recipe.name)
+        assertFalse(changed.recipe.isOwn)
+        assertTrue(changed.isChanged("sora"))
+        assertFalse(changed.isChanged("umi"))
+        assertEquals("there is still one of each", BuiltInThemes.size + MoreThemes.size, changed.allThemes.size)
+        val back = read(LoftJson.encodeToString(LoftSettings.serializer(), changed))
+        assertEquals(10, back.recipe.near)
+        assertEquals(MoreThemes.first(), back.asItCame("sora").recipe)
+    }
+
+    @Test
+    fun `turning everything back by hand leaves nothing to keep`() {
+        val changed = LoftSettings().keeping(ShiroRecipe.copy(tint = 4))
+        assertEquals(1, changed.themes.size)
+        assertEquals(emptyList<ThemeRecipe>(), changed.keeping(changed.recipe.copy(tint = 0)).themes)
+        assertEquals("a theme of the player's own is not touched", "own-1", LoftSettings(themes = listOf(ThemeRecipe("own-1"))).asItCame("own-1").themes.single().id)
+    }
+
+    @Test
+    fun `a picture takes the place of what lives on its screen`() {
+        val r = ThemeRecipe("x", living = LivingKind.Rain, topPicture = "a")
+        assertEquals(LivingKind.None, r.livingOn(isTop = true))
+        assertEquals(LivingKind.Rain, r.livingOn(isTop = false))
+        assertEquals(LivingKind.None, r.copy(livingPlace = LivingPlace.Top).livingOn(isTop = false))
     }
 }

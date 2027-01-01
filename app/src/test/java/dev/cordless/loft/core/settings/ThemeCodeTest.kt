@@ -1,10 +1,10 @@
 package dev.cordless.loft.core.settings
 
+import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.random.Random
 
 class ThemeCodeTest {
     private val random = Random(4)
@@ -16,11 +16,12 @@ class ThemeCodeTest {
         any(SurfaceKind.entries), any(CornerKind.entries), any(FrameKind.entries), any(CursorKind.entries), random.nextInt(5), any(IconKind.entries),
         any(CardKind.entries), any(SceneKind.entries), any(ShelfKind.entries), any(MarqueePlace.entries), any(MarqueeSize.entries), random.nextInt(11),
         random.nextBoolean(), any(BarKind.entries), any(DockKind.entries), random.nextBoolean(), random.nextBoolean(),
+        any(LivingKind.entries), any(LivingPlace.entries), random.nextInt(11), random.nextInt(11), any(PictureFit.entries), random.nextInt(11), "sora",
     )
 
     @Test fun `every theme comes back from its code without its name and pictures`() = repeat(500) {
         val theme = anything()
-        assertEquals(theme.copy(id = "", name = "", topPicture = null), ThemeCode.read(ThemeCode.of(theme)))
+        assertEquals(theme.copy(id = "", name = "", topPicture = null, from = null), ThemeCode.read(ThemeCode.of(theme)))
     }
 
     @Test fun `a code is short enough to type`() {
@@ -56,7 +57,18 @@ class ThemeCodeTest {
         assertEquals(theme, ThemeCode.read(PINNED))
     }
 
+    @Test fun `a code with a living background keeps its meaning`() {
+        val theme = ThemeRecipe("", near = 190, living = LivingKind.Bubbles, livingPlace = LivingPlace.Top, pace = 7, presence = 3, blur = 2)
+        assertEquals(PINNED_LIVING, ThemeCode.of(theme))
+        assertEquals(theme, ThemeCode.read(PINNED_LIVING))
+    }
+
+    @Test fun `only what moves needs the newer kind of code`() {
+        assertTrue(ThemeCode.of(KuroRecipe).length < ThemeCode.of(KuroRecipe.copy(living = LivingKind.Rain)).length)
+    }
+
     private companion object {
+        const val PINNED_LIVING = "6DX7C-N8222-L2B32-224N5-5DM32-PW"
         const val PINNED = "52TCK-V657A-L6BF2-3A4N9-UV"
     }
 }

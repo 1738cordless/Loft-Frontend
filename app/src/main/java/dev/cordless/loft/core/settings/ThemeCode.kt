@@ -11,13 +11,18 @@ object ThemeCode {
     /** Without the letters and figures that look alike. */
     private const val ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
     private const val BITS_EACH = 5
-    private const val VERSION = 1
+
+    /** The first version knows nothing that moves. Codes that need no more than it are still written in it. */
+    private const val FIRST = 1
+    private const val VERSION = 2
     private const val GROUP = 5
 
     fun of(theme: ThemeRecipe): String {
         val bits = Writer()
-        bits.put(VERSION, 4)
-        Fields(bits::through).run(theme.clean())
+        val whole = theme.clean()
+        val version = if (Fields(FIRST) { value, _ -> value }.run(whole) == whole.copy(name = "", topPicture = null, bottomPicture = null, from = null)) FIRST else VERSION
+        bits.put(version, 4)
+        Fields(version, bits::through).run(whole)
         val body = bits.values
         return (body + checkOf(body)).map { ALPHABET[it] }.joinToString("").chunked(GROUP).joinToString("-")
     }
@@ -29,9 +34,10 @@ object ThemeCode {
         val body = values.dropLast(CHECKS)
         if (values.takeLast(CHECKS) != checkOf(body)) return null
         val bits = Reader(body)
-        if (bits.take(4) != VERSION) return null
+        val version = bits.take(4)
+        if (version !in FIRST..VERSION) return null
         val theme = try {
-            Fields { _, width -> bits.take(width) }.run(ThemeRecipe(""))
+            Fields(version) { _, width -> bits.take(width) }.run(ThemeRecipe(""))
         } catch (_: NewerCode) {
             return null
         }
@@ -49,9 +55,10 @@ object ThemeCode {
 
     /**
      * Every choice of a theme in a fixed order. [through] gets each value with its room in bits and gives back the
-     * one to use: the same one while writing, and the one that was read while reading.
+     * one to use: the same one while writing, and the one that was read while reading. What a newer [version] added
+     * comes last and is left as it is by default in an older one.
      */
-    private class Fields(private val through: (value: Int, width: Int) -> Int) {
+    private class Fields(private val version: Int, private val through: (value: Int, width: Int) -> Int) {
         fun run(t: ThemeRecipe) = ThemeRecipe(
             id = t.id,
             dark = flag(t.dark), near = through(t.near, 9), far = through(t.far, 9), vivid = through(t.vivid, 4),
@@ -65,6 +72,12 @@ object ThemeCode {
             marquee = one(t.marquee, MarqueePlace.entries), marqueeSize = one(t.marqueeSize, MarqueeSize.entries), shade = through(t.shade, 4),
             capitals = flag(t.capitals), bars = one(t.bars, BarKind.entries, 2), dock = one(t.dock, DockKind.entries, 2),
             showsDate = flag(t.showsDate), showsPercent = flag(t.showsPercent),
+        ).let { if (version == FIRST) it else it.moving(t) }
+
+        private fun ThemeRecipe.moving(t: ThemeRecipe) = copy(
+            living = one(t.living, LivingKind.entries, 5), livingPlace = one(t.livingPlace, LivingPlace.entries, 2),
+            pace = through(t.pace, 4), presence = through(t.presence, 4),
+            pictureFit = one(t.pictureFit, PictureFit.entries, 2), blur = through(t.blur, 4),
         )
 
         private fun flag(value: Boolean) = through(if (value) 1 else 0, 1) == 1
