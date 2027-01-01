@@ -307,7 +307,7 @@ private fun Modifier.fadeSides(): Modifier = clipToBounds()
 
 private val StageRows = setOf("marquee", "place", "background")
 
-private val LookRows = setOf("view", "size", "gap", "titles", "sort", "show", "marquee", "background", "shape")
+private val LookRows = setOf("view", "position", "rowLogo", "size", "gap", "titles", "sort", "show", "marquee", "background", "shape")
 
 /** A cover as one of Loft's cards, for the top of a page. */
 @Composable

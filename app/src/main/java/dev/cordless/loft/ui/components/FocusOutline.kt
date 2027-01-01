@@ -23,6 +23,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
@@ -56,6 +57,10 @@ private val LocalCursor = staticCompositionLocalOf<Cursor?> { null }
 internal typealias CursorFill = DrawScope.(Rect, Float, Float) -> Unit
 internal val LocalCursorFill = staticCompositionLocalOf<CursorFill?> { null }
 
+/** A shelf that moves under a fixed selection supplies the resting centre in shelf coordinates. */
+internal class CursorAnchor(val centre: Offset, val field: () -> LayoutCoordinates?)
+internal val LocalCursorAnchor = compositionLocalOf<CursorAnchor?> { null }
+
 /** True when the outline wears the colours of what it holds and keeps moving. */
 val LocalDynamicOutline = staticCompositionLocalOf { false }
 
@@ -85,6 +90,7 @@ private class Cursor {
     private val motion = CursorMotion()
     private var owner: Any? = null
     private var coords: LayoutCoordinates? = null
+    private var anchor: CursorAnchor? = null
     private var target = Rect.Zero
     private var radius = 0f
     private var scale = 1f
@@ -122,8 +128,9 @@ private class Cursor {
     /** Where the cursor was when it changed hands, until its new place has been measured for good. */
     private var leaving: Pair<Rect, Float>? = null
 
-    fun hold(by: Any, at: LayoutCoordinates, radiusPx: Float, itemScale: Float, insetPx: Float, colors: Pair<Color, Color>, content: CursorFill?) {
-        val place = placeOf(at, itemScale, insetPx) ?: return
+    fun hold(by: Any, at: LayoutCoordinates, radiusPx: Float, itemScale: Float, insetPx: Float, colors: Pair<Color, Color>, content: CursorFill?, anchor: CursorAnchor?) {
+        val place = placeOf(at, itemScale, insetPx, anchor) ?: return
+        this.anchor = anchor
         val isNew = owner !== by
         if (isNew) {
             fromFilled = lastFilled
@@ -154,14 +161,20 @@ private class Cursor {
         if (owner !== by) return
         owner = null
         coords = null
+        anchor = null
         fill = null
         isAwake = true
     }
 
-    private fun placeOf(at: LayoutCoordinates, grow: Float, inset: Float): Rect? {
+    private fun placeOf(at: LayoutCoordinates, grow: Float, inset: Float, anchor: CursorAnchor?): Rect? {
         val host = host?.takeIf { it.isAttached } ?: return null
         if (!at.isAttached) return null
-        val box = host.localBoundingBoxOf(at, clipBounds = false)
+        val field = anchor?.field?.invoke()
+        val box = if (anchor != null && field != null && field.isAttached) {
+            // Use the fitted artwork's natural size, not a neighbour's temporary scale.
+            val half = Offset(at.size.width / 2f, at.size.height / 2f)
+            Rect(host.localPositionOf(field, anchor.centre - half), host.localPositionOf(field, anchor.centre + half))
+        } else host.localBoundingBoxOf(at, clipBounds = false)
         val dx = box.width * (grow - 1) / 2 - inset
         val dy = box.height * (grow - 1) / 2 - inset
         return Rect(box.left - dx, box.top - dy, box.right + dx, box.bottom + dy)
@@ -170,7 +183,7 @@ private class Cursor {
     fun step(seconds: Float) {
         leaving = null
         // A page that is still growing or sliding moves its items without telling them.
-        coords?.let { at -> placeOf(at, scale, inset)?.let { target = it } }
+        coords?.let { at -> placeOf(at, scale, inset, anchor)?.let { target = it } }
         motion.step(seconds)
         val shows = wanted && owner != null
         val fade = if (shows) FADE_IN else FADE_OUT
@@ -322,17 +335,18 @@ fun Modifier.focusTarget(focused: Boolean, radius: Dp, scale: Float = Motion.FOC
     val grow = if (Loft.reduceMotion) 1f else scale
     val holds = focused && LocalMayHold.current
     val fill = LocalCursorFill.current
+    val anchor = LocalCursorAnchor.current
     val key = remember { Any() }
     val coords = remember { arrayOfNulls<LayoutCoordinates>(1) }
 
     DisposableEffect(cursor, holds) { onDispose { if (holds) cursor.letGo(key) } }
     // A static first tile can be positioned before the overlay. Claim it once the host exists.
-    DisposableEffect(cursor, holds, radiusPx, grow, insetPx, color, fill, cursor.host != null) {
-        if (holds) coords[0]?.let { cursor.hold(key, it, radiusPx, grow, insetPx, color, fill) }
+    DisposableEffect(cursor, holds, radiusPx, grow, insetPx, color, fill, anchor, cursor.host != null) {
+        if (holds) coords[0]?.let { cursor.hold(key, it, radiusPx, grow, insetPx, color, fill, anchor) }
         onDispose { }
     }
     return onGloballyPositioned {
         coords[0] = it
-        if (holds) cursor.hold(key, it, radiusPx, grow, insetPx, color, fill)
+        if (holds) cursor.hold(key, it, radiusPx, grow, insetPx, color, fill, anchor)
     }
 }

@@ -158,8 +158,11 @@ internal class LibraryMenus(
     fun subjectRows(): List<RowItem> = buildList {
         if (state.loading != Loading.Ready) return@buildList
         val id = if (state.collectionScope == CollectionScope.Platforms) null else state.system?.system?.id
-        if (id == null && state.system != null) {
+        if (id == null && (state.system != null || state.hiddenPlatforms.isNotEmpty())) {
             add(RowItem.Header("tab platforms", text(R.string.place_systems), R.drawable.ic_systems, isTab = true))
+            if (state.hiddenPlatforms.isNotEmpty()) add(hiddenPlatformsRow())
+        }
+        if (id == null && state.system != null) {
             addAll(lookRows(Looks.Shelf))
             add(RowItem.Header("tab every", text(R.string.more_tab_games), R.drawable.ic_shelf, isTab = true))
             addAll(lookRows(Looks.Every))
@@ -214,6 +217,23 @@ internal class LibraryMenus(
         val queue = app.session.artwork.queue
         val system = state.entry(id ?: return queue.library(back))?.system ?: return
         queue.system(id, system.name, state.prefs.of(id).artwork, back) { choice -> state.editSystem(id) { it.copy(artwork = choice) } }
+    }
+
+    private fun hiddenPlatformsRow() = RowItem.Action(
+        "hidden platforms", text(R.string.platforms_hidden_title), text(R.string.platforms_hidden_about),
+        R.drawable.ic_eye_off, value = text(state.hiddenPlatforms.size.toString()), hue = BoxHues.Quiet,
+    ) {
+        deeper { back ->
+            app.session.openMenu(MenuSpec(text(R.string.platforms_hidden_title), onClosed = back) {
+                state.hiddenPlatforms.map { entry ->
+                    val system = entry.system
+                    RowItem.Action(
+                        system.id, text(system.name), text(R.string.platforms_restore_about),
+                        state.dressOf(system).mark.icon, hue = state.hueOf(system.id), span = BoxSpan.Wide,
+                    ) { leaving { state.restorePlatform(system.id) } }
+                }
+            })
+        }
     }
 
     private fun hiddenRow(systemId: String?) = RowItem.Action(
@@ -374,6 +394,10 @@ internal class LibraryMenus(
                 "batch", text(R.string.menu_get_art), text(R.string.find_system_help), R.drawable.ic_download, hue = BoxHues.Art,
             ) { deeper { back -> getArt(id, back) } })
             if (!isGroup(id)) add(hiddenRow(id))
+            if (!isGroup(id) && id !in state.prefs.hiddenPlatforms) add(RowItem.Action(
+                "hide platform", text(R.string.platforms_hide_title), text(R.string.platforms_hide_about),
+                R.drawable.ic_eye_off, hue = BoxHues.Quiet,
+            ) { leaving { state.hidePlatform(id) } })
             // With everything in black and white, or in the accent, a colour of its own would change nothing.
             if (app.settings.state.value.recipe.icons == IconKind.Colour) add(
                 RowItem.Choice(
@@ -474,6 +498,15 @@ internal class LibraryMenus(
                 marks = LibraryView.entries.map { layoutMark(it, look.sizeFraction, look.gap) },
                 selected = view.ordinal, hue = BoxHues.Look, span = BoxSpan.Big,
             ) { index -> choose(LibraryView.entries[index]) },
+            if (view != LibraryView.Carousel) null else RowItem.Choice(
+                start + "position", text(R.string.row_position), text(R.string.row_position_about), R.drawable.ic_move,
+                options = listOf(text(R.string.row_top), text(R.string.marquee_middle), text(R.string.row_bottom)),
+                selected = look.position.ordinal, hue = BoxHues.Look, span = BoxSpan.Wide,
+            ) { index -> change { it.copy(position = RowPosition.entries[index]) } },
+            if (view != LibraryView.Carousel || look.position == RowPosition.Middle) null else RowItem.Toggle(
+                start + "rowLogo", text(if (look.position == RowPosition.Bottom) R.string.row_above else R.string.row_below),
+                text(R.string.row_logo_about), R.drawable.ic_image, isOn = look.rowLogo, hue = BoxHues.Art,
+            ) { on -> change { it.copy(rowLogo = on) } },
             if (isShelf) sortRow() else RowItem.Choice(
                 start + "shape", text(R.string.shape_title), text(if (of == Looks.Every) R.string.shape_every_about else R.string.shape_about), R.drawable.ic_resize,
                 options = CoverShape.entries.map { text(it.label) },
@@ -509,7 +542,7 @@ internal class LibraryMenus(
                 isOn = look.showPlaytime, hue = BoxHues.Look,
             ) { on -> change { it.copy(showPlaytime = on) } },
             RowItem.Toggle(
-                start + "marquee", text(R.string.menu_marquee), text(R.string.control_logo_help), R.drawable.ic_monitor,
+                start + "marquee", text(R.string.stage_logo_label), text(R.string.control_logo_help), R.drawable.ic_monitor,
                 isOn = look.marquee, hue = BoxHues.Screen,
             ) { on -> change { it.copy(marquee = on) } },
             if (of is Looks.One) null else placeRow(start, look.marquee),

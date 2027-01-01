@@ -106,6 +106,8 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
     var tab by mutableStateOf(MakerTab.Colour)
         private set
     private var line by mutableIntStateOf(0)
+    // The category strip sits one step above the first setting. Keep its preview while browsing.
+    val onCategories: Boolean get() = line < 0
     val rows: List<MakerRow> by derivedStateOf { rowsOf(tab, inUse, isChangedNow) }
     val row: Int get() = line.coerceIn(0, rows.lastIndex)
 
@@ -118,7 +120,7 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
     private var opened by mutableStateOf<ThemeRecipe?>(null)
 
     fun isChanged(row: MakerRow) = row.isChanged(original, inUse)
-    val canReset: Boolean get() = isMaking && isChanged(rows[row])
+    val canReset: Boolean get() = isMaking && !onCategories && isChanged(rows[row])
 
     /** The theme as it was when the maker opened, or as it was before Undo. */
     private var other by mutableStateOf<ThemeRecipe?>(null)
@@ -288,13 +290,14 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
     }
 
     private fun make(event: PadEvent): PadResult = when (event.action) {
-        PadAction.Up -> moveTo(row - 1)
-        PadAction.Down -> moveTo(row + 1)
-        PadAction.Left -> turn(-1, event.isRepeat)
-        PadAction.Right -> turn(1, event.isRepeat)
-        PadAction.Open -> press()
-        PadAction.Options -> restoreRow()
+        PadAction.Up -> if (onCategories) PadResult.Edge else moveTo(row - 1)
+        PadAction.Down -> moveTo(if (onCategories) 0 else row + 1)
+        PadAction.Left -> if (onCategories) show(tab.ordinal - 1) else turn(-1, event.isRepeat)
+        PadAction.Right -> if (onCategories) show(tab.ordinal + 1) else turn(1, event.isRepeat)
+        PadAction.Open -> if (onCategories) moveTo(0) else press()
+        PadAction.Options -> if (onCategories) PadResult.Edge else restoreRow()
         PadAction.PrevPage -> undo()
+        PadAction.NextPage -> if (event.isRepeat) PadResult.Quiet else save()
         PadAction.PrevTab -> show(tab.ordinal - 1)
         PadAction.NextTab -> show(tab.ordinal + 1)
         // Sent here from somewhere else, the way back leads there and not to the gallery.
@@ -303,14 +306,14 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
     }
 
     private fun moveTo(next: Int): PadResult {
-        if (next !in rows.indices) return PadResult.Edge
+        if (next !in -1..rows.lastIndex) return PadResult.Edge
         line = next
         return PadResult.Moved
     }
 
-    fun show(next: Int): PadResult {
+    fun show(next: Int, keepCategories: Boolean = onCategories): PadResult {
         tab = MakerTab.entries.getOrNull(next) ?: return PadResult.Edge
-        line = 0
+        line = if (keepCategories) -1 else 0
         return PadResult.TabChanged
     }
 
@@ -327,11 +330,7 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
         is Control.Do -> when (control.deed) {
             Deed.Reset -> reset(inUse)
             Deed.SaveAsNew -> saveAsNew()
-            Deed.Save -> {
-                // Edits are live. Explicit Save also keeps an unmodified copy.
-                untouched = null
-                finish()
-            }
+            Deed.Save -> save()
             Deed.Picture -> host.pickStart(inUse.id)
         }
         is Control.FromPicture -> {
@@ -373,6 +372,12 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
     }
 
     private fun put(next: ThemeRecipe) = edit(inUse.id) { next }
+
+    /** Edits are live. Explicit Save also keeps an unmodified copy. */
+    private fun save(): PadResult {
+        untouched = null
+        return finish()
+    }
 
     /** Leaves the maker. A copy nobody changed anything about is not kept. */
     fun finish(): PadResult {

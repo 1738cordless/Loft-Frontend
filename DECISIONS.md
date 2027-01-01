@@ -2,6 +2,9 @@
 
 One short entry per decision that would be expensive to change later.
 
+### Keep carousel geometry independent of media loading
+Reserve the opposite band for a scraped logo even when it is missing. The cursor and covers must not jump when art arrives. Store placement with each shelf, not in the global stage theme.
+
 ### Hints are presentation, not remapping
 Hiding prompts never disables controller actions. A separate preference keeps only face-button actions. On tabbed menus the gear is an explicit action, not a tab that opens Settings while passing over it.
 

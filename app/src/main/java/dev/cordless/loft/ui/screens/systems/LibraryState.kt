@@ -79,7 +79,7 @@ internal class LibraryState(
     private var pressedAt = 0L
 
     /** The platforms alone, sorted. */
-    val platforms: List<SystemEntry> by derivedStateOf {
+    private val orderedPlatforms: List<SystemEntry> by derivedStateOf {
         when (prefs.sort) {
             SystemSort.Maker -> entries
             SystemSort.Name -> entries.sortedWith(compareBy(NaturalOrder) { it.system.name })
@@ -91,7 +91,19 @@ internal class LibraryState(
             }
         }
     }
-    val systems: List<SystemEntry> by derivedStateOf { if (prefs.groups) groups + platforms else platforms }
+    val platforms: List<SystemEntry> by derivedStateOf {
+        orderedPlatforms.filterNot { it.system.id in prefs.hiddenPlatforms }
+    }
+    val hiddenPlatforms: List<SystemEntry> by derivedStateOf {
+        orderedPlatforms.filter { it.system.id in prefs.hiddenPlatforms }
+    }
+    val systems: List<SystemEntry> by derivedStateOf {
+        // A Home shortcut can still open a hidden shelf. Include it only for that visit.
+        val shown = if (level != Level.Systems && openSystemId in prefs.hiddenPlatforms) {
+            orderedPlatforms.filter { it.system.id == openSystemId || it.system.id !in prefs.hiddenPlatforms }
+        } else platforms
+        if (prefs.groups) groups + shown else shown
+    }
     val systemIndex: Int by derivedStateOf {
         systems.indexOfFirst { it.system.id == focusedSystemId }.coerceAtLeast(0)
     }
@@ -243,11 +255,11 @@ internal class LibraryState(
         carry = null
         this.entries = entries.filter { it.games.isNotEmpty() }
         prefs = saved
-        val kept = entry(oldSystem) != null
+        val kept = systems.any { it.system.id == oldSystem }
         focusedSystemId = when {
             kept -> oldSystem
             // The first time, the outline starts on a platform. What stands in front of it is one step away.
-            oldSystem.isEmpty() -> platforms.firstOrNull()?.system?.id.orEmpty()
+            oldSystem.isEmpty() -> (platforms.firstOrNull() ?: systems.firstOrNull())?.system?.id.orEmpty()
             else -> systems.getOrNull(minOf(oldIndex, systems.lastIndex))?.system?.id.orEmpty()
         }
         openSystemId = focusedSystemId
@@ -277,6 +289,9 @@ internal class LibraryState(
         val oldGame = shelf?.let { game(it)?.id }
         val oldPosition = if (oldGame == null) 0 else gameIndex(shelf)
         groups = next
+        if (loading == Loading.Ready && focusedSystemId.isEmpty() && systems.isNotEmpty()) {
+            focusSystem(systems.first().system.id)
+        }
         carry?.let { now -> if (!now.isHeld || entry(now.shelfId)?.games.orEmpty().none { it.id == now.gameId }) carry = null }
         if (shelf == null) return
         val left = games(shelf)
@@ -306,8 +321,30 @@ internal class LibraryState(
 
     fun editSystem(systemId: String, change: (SystemPrefs) -> SystemPrefs) = edit { it.with(systemId, change) }
 
+    fun hidePlatform(id: String) {
+        if (platforms.none { it.system.id == id }) return
+        val index = systemIndex
+        val focused = system?.system?.id == id
+        edit { it.copy(hiddenPlatforms = it.hiddenPlatforms + id) }
+        if (focused) focusNeighbour(index)
+    }
+
+    fun restorePlatform(id: String) {
+        if (hiddenPlatforms.none { it.system.id == id }) return
+        edit { it.copy(hiddenPlatforms = it.hiddenPlatforms - id) }
+        if (level == Level.Systems) focusSystem(id)
+    }
+
+    private fun focusNeighbour(index: Int) {
+        level = Level.Systems
+        stayInCross = false
+        hideBadge()
+        focusSystem(systems.getOrNull(minOf(index, systems.lastIndex))?.system?.id.orEmpty())
+        openSystemId = focusedSystemId
+    }
+
     fun choosePlatformSort(sort: SystemSort?) {
-        val initial = if (sort == null && prefs.platformOrder.isEmpty()) platforms.map { it.system.id } else null
+        val initial = if (sort == null && prefs.platformOrder.isEmpty()) orderedPlatforms.map { it.system.id } else null
         column = null
         edit { it.copy(sort = sort, platformOrder = initial ?: it.platformOrder) }
     }
@@ -318,7 +355,7 @@ internal class LibraryState(
         val from = visible.indexOf(id)
         if (from < 0 || position !in visible.indices || position == from) return
         // Only refill visible slots, leaving temporarily unavailable platforms in place.
-        val slots = (prefs.platformOrder + visible).distinct()
+        val slots = (prefs.platformOrder + orderedPlatforms.map { it.system.id }).distinct()
         val present = visible.toSet()
         visible.removeAt(from)
         visible.add(position, id)
@@ -467,7 +504,8 @@ internal class LibraryState(
         if (isGroup(systemId) && !prefs.groups) edit { it.copy(groups = true) }
         level = Level.Systems
         focusSystem(systemId)
-        openSystem()
+        stayInCross = false
+        if (entry(systemId) != null) enter()
     }
 
     private fun enter() {
@@ -484,6 +522,10 @@ internal class LibraryState(
     }
 
     fun back(): PadResult {
+        if (level == Level.Games && openSystemId in prefs.hiddenPlatforms) {
+            focusNeighbour(systemIndex)
+            return PadResult.WentBack
+        }
         level = when (level) {
             Level.Systems -> return PadResult.Ignored
             Level.Games -> Level.Systems

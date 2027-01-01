@@ -1,8 +1,8 @@
 package dev.cordless.loft.ui.components
 
 import androidx.compose.ui.geometry.Rect
+import dev.cordless.loft.ui.theme.Motion
 import kotlin.math.abs
-import kotlin.math.sqrt
 
 /** Carry the fill a cell and its gutter. On longer jumps only the outline crosses the intervening UI. */
 internal fun cursorFillAlpha(bounds: Rect, target: Rect, fromFilled: Boolean = true): Float {
@@ -16,75 +16,57 @@ internal fun cursorFillAlpha(bounds: Rect, target: Rect, fromFilled: Boolean = t
 }
 
 /**
- * How the cursor travels. Its four edges are springs of their own: the ones in front go ahead and the
- * ones behind catch up, so it stretches towards where you are going and then closes around it.
+ * All edges share one clock. Each move starts from the last drawn bounds, without carrying
+ * velocity from the previous direction. A small lead is limited by tile size, not jump length.
  *
  * Only the distance to the target is animated. When a list scrolls under the cursor the target moves
  * and the cursor stays on it, without any lag.
  */
 class CursorMotion {
-    private val away = FloatArray(EDGES)
-    private val speed = FloatArray(EDGES)
-    private val stiffness = FloatArray(EDGES) { FRONT }
+    private var offset = Rect.Zero
+    private var corner = 0f
+    private var elapsed = 0f
+    private var remaining = 0f
+    private var leadX = 0f
+    private var leadY = 0f
 
-    val isMoving get() = away.indices.any { abs(away[it]) > CLOSE || abs(speed[it]) > SLOW }
+    val isMoving get() = remaining > 0f
 
     /** Starts from where the cursor is drawn now. The very next picture still shows it there. */
     fun travel(from: Rect, fromRadius: Float, to: Rect, toRadius: Float) {
-        away[LEFT] = from.left - to.left
-        away[TOP] = from.top - to.top
-        away[RIGHT] = from.right - to.right
-        away[BOTTOM] = from.bottom - to.bottom
-        away[CORNER] = fromRadius - toRadius
-        val across = to.center.x - from.center.x
-        val down = to.center.y - from.center.y
-        stiffness[LEFT] = if (across > 1f) BEHIND else FRONT
-        stiffness[RIGHT] = if (across < -1f) BEHIND else FRONT
-        stiffness[TOP] = if (down > 1f) BEHIND else FRONT
-        stiffness[BOTTOM] = if (down < -1f) BEHIND else FRONT
+        offset = Rect(from.left - to.left, from.top - to.top, from.right - to.right, from.bottom - to.bottom)
+        corner = fromRadius - toRadius
+        leadX = minOf(abs(offset.center.x), to.width) * MAX_STRETCH
+        leadY = minOf(abs(offset.center.y), to.height) * MAX_STRETCH
+        elapsed = 0f
+        remaining = if (from == to && corner == 0f) 0f else 1f
     }
 
     fun stop() {
-        away.fill(0f)
-        speed.fill(0f)
+        remaining = 0f
     }
 
-    /** Small fixed steps, so a slow frame can never make the springs overshoot wildly. */
     fun step(seconds: Float) {
-        var left = seconds.coerceIn(0f, LONGEST_FRAME)
-        while (left > 0f) {
-            val dt = minOf(left, STEP)
-            for (i in 0 until EDGES) {
-                val pull = -stiffness[i] * away[i] - 2 * DAMPING * sqrt(stiffness[i]) * speed[i]
-                speed[i] += pull * dt
-                away[i] += speed[i] * dt
-            }
-            left -= dt
-        }
-        if (!isMoving) stop()
+        if (!isMoving) return
+        elapsed += seconds.coerceAtLeast(0f)
+        remaining = 1f - Motion.Standard.transform((elapsed * 1000f / Motion.FAST).coerceAtMost(1f))
     }
 
     fun rectFor(target: Rect): Rect {
-        val left = target.left + away[LEFT]
-        val top = target.top + away[TOP]
-        return Rect(left, top, maxOf(left, target.right + away[RIGHT]), maxOf(top, target.bottom + away[BOTTOM]))
+        if (!isMoving) return target
+        val r = remaining
+        // The previous stretch decays with r; even repeated interruptions cannot accumulate it.
+        val pulse = r * (1f - r) / 2f
+        val dx = leadX * pulse
+        val dy = leadY * pulse
+        val left = target.left + offset.left * r - dx
+        val top = target.top + offset.top * r - dy
+        return Rect(left, top, maxOf(left, target.right + offset.right * r + dx), maxOf(top, target.bottom + offset.bottom * r + dy))
     }
 
-    fun radiusFor(target: Float) = (target + away[CORNER]).coerceAtLeast(0f)
+    fun radiusFor(target: Float) = (target + corner * remaining).coerceAtLeast(0f)
 
     private companion object {
-        const val LEFT = 0
-        const val TOP = 1
-        const val RIGHT = 2
-        const val BOTTOM = 3
-        const val CORNER = 4
-        const val EDGES = 5
-        const val FRONT = 1100f
-        const val BEHIND = 420f
-        const val DAMPING = 0.88f
-        const val STEP = 0.004f
-        const val LONGEST_FRAME = 0.05f
-        const val CLOSE = 0.3f
-        const val SLOW = 4f
+        const val MAX_STRETCH = 0.1f
     }
 }

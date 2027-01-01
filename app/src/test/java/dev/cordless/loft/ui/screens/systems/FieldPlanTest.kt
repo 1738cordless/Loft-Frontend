@@ -16,6 +16,20 @@ class FieldPlanTest {
     )
 
     @Test
+    fun `carousel and cross aim at the resting centre regardless of the moving neighbour`() {
+        val cross = CrossPlan(10, 200f, 100f, 10f, 400f, neighbourScale = 0.58f)
+        for (i in listOf(0, 1, 2, 1, 0, 9)) {
+            val horizontal = requireNotNull(mixed.cursorAnchor(i))
+            assertEquals(160f, horizontal.x, tolerance)
+            assertEquals(55f, horizontal.y, tolerance)
+            val vertical = requireNotNull(cross.cursorAnchor(i))
+            assertEquals(100f, vertical.x, tolerance)
+            assertEquals(200f, vertical.y, tolerance)
+        }
+        assertTrue(grid(10).cursorAnchor(1) == null)
+    }
+
+    @Test
     fun `whatever its shape, the focused cover rests with its centre on the anchor`() {
         for (i in 0 until mixed.count) {
             val at = mixed.rest(i, from = 0f)

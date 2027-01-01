@@ -4,7 +4,14 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
-/** A vertical strip with the selected game on the same baseline, even at the ends. */
+internal const val CROSS_SCALE = 0.58f
+
+/** At default size the outer two neighbours straddle the edges: one full card, three
+ * neighbour heights (two whole and two halves), and the four gaps between them. */
+internal fun crossHeight(viewport: Float, gap: Float, size: Float): Float =
+    (viewport - 4 * gap) / (1f + 3 * CROSS_SCALE) * (0.8f + 0.3f * size)
+
+/** Keep the selected platform or game on the same baseline, even at the ends. */
 internal class CrossPlan(
     override val count: Int,
     private val rowWidth: Float,

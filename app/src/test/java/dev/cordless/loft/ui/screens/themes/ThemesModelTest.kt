@@ -336,6 +336,32 @@ class ThemesModelTest {
     }
 
     @Test
+    fun `save shortcut keeps an untouched copy from any category`() {
+        for (tab in MakerTab.entries) {
+            startFrom(Slot.New)
+            val id = now.id
+            repeat(tab.ordinal) { press(PadAction.NextTab) }
+            assertEquals(PadResult.WentBack, press(PadAction.NextPage))
+            assertFalse(model.isMaking)
+            assertEquals(id, model.focused?.id)
+        }
+    }
+
+    @Test
+    fun `category focus changes pages without editing and down enters the first row`() {
+        startFrom(Slot.Customize)
+        val before = now
+        assertEquals(PadResult.Moved, press(PadAction.Up))
+        assertEquals(PadResult.TabChanged, press(PadAction.Right))
+        assertEquals(MakerTab.Ground, model.tab)
+        assertEquals(before, now)
+        assertEquals(PadResult.Moved, press(PadAction.Down))
+        assertEquals(0, model.row)
+        assertEquals(PadResult.Moved, press(PadAction.Down))
+        assertEquals(1, model.row)
+    }
+
+    @Test
     fun `save keeps even an unchanged copy`() {
         startFrom(Slot.New)
         goTo(MakerTab.Details, "save")
@@ -382,7 +408,9 @@ class ThemesModelTest {
         startFrom(Slot.Customize)
         for (tab in MakerTab.entries) {
             assertEquals(tab, model.tab)
+            assertEquals(PadResult.Moved, press(PadAction.Up))
             assertEquals(PadResult.Edge, press(PadAction.Up))
+            assertEquals(PadResult.Moved, press(PadAction.Open))
             repeat(model.rows.lastIndex) { assertEquals(PadResult.Moved, press(PadAction.Down)) }
             assertEquals(PadResult.Edge, press(PadAction.Down))
             press(PadAction.NextTab)

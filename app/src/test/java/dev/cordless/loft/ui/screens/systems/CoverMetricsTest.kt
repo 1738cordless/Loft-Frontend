@@ -13,6 +13,31 @@ import org.junit.Test
 
 /** Nothing may clip or touch an edge on any screen Loft is made for, at any size and cover shape. */
 class CoverMetricsTest {
+    @Test fun `carousel bands mirror each other and keep chrome clear`() {
+        val safe = Covered(48.dp, 36.dp)
+        for (height in listOf(130.dp, 240.dp, 412.dp, 720.dp)) {
+            val bottom = carouselBands(height, safe, ShelfLook())
+            val top = carouselBands(height, safe, ShelfLook(position = RowPosition.Top))
+            assertEquals(bottom.logoHeight, top.logoHeight)
+            assertEquals((bottom.covers.top - safe.top).value, (top.covers.bottom - safe.bottom).value, 0.001f)
+            assertTrue(bottom.logoHeight == 0.dp || bottom.logoTop + bottom.logoHeight <= bottom.covers.top)
+            assertTrue(top.logoHeight == 0.dp || top.logoTop >= height - top.covers.bottom)
+            assertEquals(safe, carouselBands(height, safe, ShelfLook(position = RowPosition.Middle)).covers)
+        }
+    }
+
+    @Test fun `row positions persist separately for platforms games and overrides`() {
+        val prefs = LibraryPrefs(games = ShelfLook(position = RowPosition.Top)).with("psx") {
+            it.copy(look = it.look.copy(position = RowPosition.Middle))
+        }
+        val restored = dev.cordless.loft.core.settings.LoftJson.run {
+            decodeFromString(LibraryPrefs.serializer(), encodeToString(LibraryPrefs.serializer(), prefs))
+        }
+        assertEquals(RowPosition.Bottom, restored.shelf.position)
+        assertEquals(RowPosition.Top, restored.of("gc").look.position)
+        assertEquals(RowPosition.Middle, restored.of("psx").look.position)
+    }
+
     @Test
     fun `wide heroes keep enough real pixels to crop to both panels without enlarging the source`() {
         val banner = IntSize(3840, 1240)

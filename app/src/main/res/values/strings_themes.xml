@@ -38,6 +38,7 @@
     <string name="theme_use">Use</string>
     <string name="theme_customize_about">Edit %1$s</string>
     <string name="theme_save">Save theme</string>
+    <string name="maker_save">Save</string>
     <string name="theme_save_about">Keep this theme and return to Themes.</string>
     <string name="theme_customise">Customize</string>
     <string name="theme_copy">Make a copy</string>
@@ -56,7 +57,7 @@
 
     <string name="maker_colour">Colors</string>
     <string name="maker_ground">Background</string>
-    <string name="maker_shape">Shape</string>
+    <string name="maker_shape">Style</string>
     <string name="maker_layout">Layout</string>
     <string name="maker_details">Details</string>
 
@@ -82,8 +83,8 @@
     <string name="size_small">Small</string>
     <string name="size_normal">Normal</string>
     <string name="size_large">Large</string>
-    <string name="group_living">Animated background</string>
-    <string name="group_own">Your own background</string>
+    <string name="group_living">Motion</string>
+    <string name="group_own">Pictures and videos</string>
     <string name="group_ground">Color and pattern</string>
     <string name="theme_living">Animation</string>
     <string name="theme_living_place">Shown on</string>

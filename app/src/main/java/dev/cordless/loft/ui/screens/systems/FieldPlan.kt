@@ -144,7 +144,7 @@ internal class SpotlightPlan(
 
     override fun window(at: Float): IntRange {
         if (count == 0) return IntRange.EMPTY
-        val reach = 1f + ((viewport / 2 + small - first) / rest).coerceAtLeast(0f) + 1f
+        val reach = 1f + ((maxOf(anchor, viewport - anchor) + small - first) / rest).coerceAtLeast(0f) + 1f
         return floor(at - reach).toInt().coerceIn(0, count - 1)..ceil(at + reach).toInt().coerceIn(0, count - 1)
     }
 

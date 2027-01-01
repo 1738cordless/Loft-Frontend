@@ -8,7 +8,6 @@
     <string name="menu_tab_library">Library</string>
     <string name="menu_tab_covers">Covers</string>
     <string name="menu_layout">Layout</string>
-    <string name="menu_marquee">Marquee</string>
     <string name="menu_marquee_place">Marquee place</string>
     <string name="menu_marquee_place_about">Where the marquee or the name stands on the top screen. Kept with the theme you use.</string>
     <string name="menu_background">Background</string>

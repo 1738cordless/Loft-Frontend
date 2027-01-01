@@ -44,6 +44,20 @@ internal val CoverGap.dp: Dp
         CoverGap.Wide -> Space.x6
     }
 
+internal data class CarouselBands(val covers: Covered, val logoTop: Dp, val logoHeight: Dp)
+
+// The same bounds are used with and without artwork: a cache miss must never move the cursor.
+internal fun carouselBands(height: Dp, safe: Covered, look: ShelfLook): CarouselBands {
+    val room = (height - safe.top - safe.bottom).coerceAtLeast(0.dp)
+    val band = min(room * 0.42f, (room - SmallestCover - EdgeRoom * 2).coerceAtLeast(0.dp))
+    val logo = (band - Space.x4).coerceAtLeast(0.dp)
+    return when (look.position) {
+        RowPosition.Top -> CarouselBands(safe.copy(bottom = safe.bottom + band), height - safe.bottom - band + Space.x2, logo)
+        RowPosition.Middle -> CarouselBands(safe, safe.top, 0.dp)
+        RowPosition.Bottom -> CarouselBands(safe.copy(top = safe.top + band), safe.top + Space.x2, logo)
+    }
+}
+
 internal data class CarouselMetrics(val coverHeight: Dp, val top: Dp, val anchor: Dp, val titleTop: Dp)
 
 /**
@@ -62,14 +76,14 @@ internal fun carouselMetrics(
     val titleRoom = if (look.titles) titleLine + Space.x1 else 0.dp
     val byHeight = ((height - titleRoom - EdgeRoom * 2) / FOCUS_GAIN).coerceAtLeast(1.dp)
     val largest = min(byHeight, width * 0.36f / widest)
-    val smallest = (largest * 0.56f).coerceAtLeast(SmallestCover).coerceAtMost(largest)
+    val smallest = (largest * 0.46f).coerceAtLeast(SmallestCover).coerceAtMost(largest)
     val cover = lerp(smallest, largest, fraction)
     val extra = cover * (FOCUS_GAIN - 1f) / 2
     val y = (height - titleRoom - cover) / 2
     return CarouselMetrics(
         coverHeight = cover,
         top = y,
-        anchor = width / 2,
+        anchor = rowAnchor(width, cover * widest, look.position),
         titleTop = cover + extra + OutlineRoom + Space.x1,
     )
 }
@@ -86,7 +100,7 @@ internal fun spotlightMetrics(
 ): SpotlightMetrics {
     val titles = if (look.titles) (titleLine + GridTitleTop) * 2 else 0.dp
     val largest = min(height - titles - EdgeRoom * 2 - Space.x4, width * 0.54f).coerceAtLeast(1.dp)
-    val big = lerp(largest * 0.62f, largest, fraction)
+    val big = lerp(largest * 0.51f, largest, fraction)
     return SpotlightMetrics(big, big * if (kind == ShelfKind.Turn) DOOR else NEIGHBOUR, look.gap.dp + Space.x2)
 }
 
@@ -96,6 +110,10 @@ private const val DOOR = 0.7f
 
 private fun anchorFor(width: Dp, widestCover: Dp): Dp =
     max(width / 3, Size.marginHands + OutlineRoom + widestCover * Motion.FOCUS_SCALE / 2)
+
+internal fun rowAnchor(width: Dp, widestCover: Dp, position: RowPosition): Dp =
+    if (position != RowPosition.Top) width / 2 else
+        min(width / 2, max(width * 0.21f, Size.marginHands + OutlineRoom + widestCover * FOCUS_GAIN / 2))
 
 internal val GridTitleTop = OutlineRoom + Space.x2
 

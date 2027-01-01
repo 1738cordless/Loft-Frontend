@@ -53,8 +53,6 @@ import dev.cordless.loft.ui.components.HidesGround
 import dev.cordless.loft.ui.components.LocalIsLowest
 import dev.cordless.loft.ui.components.LocalSceneFoot
 import dev.cordless.loft.ui.components.LocalTravel
-import dev.cordless.loft.ui.components.ScreenEdge
-import dev.cordless.loft.ui.components.edgeBar
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.PageTurn
 import dev.cordless.loft.ui.components.TakeTurns
@@ -95,7 +93,7 @@ internal data class Subject(val systemId: String, val gameId: String?) {
 @Composable
 internal fun SystemsStage(state: LibraryState, modifier: Modifier) {
     if (state.loading != Loading.Ready) return Box(modifier)
-    val now = subjectOf(state) ?: return EmptyStage(modifier)
+    val now = subjectOf(state) ?: return EmptyStage(modifier, state.hiddenPlatforms.isNotEmpty())
     val subject = rested(now)
     BoxWithConstraints(modifier) {
         val reach = LocalStageReach.current
@@ -127,8 +125,7 @@ internal fun SystemsStage(state: LibraryState, modifier: Modifier) {
             }
             if (stats && id != null) {
                 CrossPlayStats(
-                    state.playOf(id), Modifier.align(Alignment.BottomCenter).padding(LocalStageInsets.current)
-                        .edgeBar(ScreenEdge.BottomStart).padding(horizontal = Space.x3, vertical = Space.x2),
+                    state.playOf(id), Modifier.align(Alignment.BottomCenter).padding(LocalStageInsets.current).padding(bottom = Space.x2),
                 )
             }
         }
@@ -380,8 +377,8 @@ private fun nameOf(subject: Subject, state: LibraryState): String {
 }
 
 @Composable
-private fun EmptyStage(modifier: Modifier) = Box(modifier.padding(LocalStageInsets.current), Alignment.Center) {
-    LoftText(stringResource(R.string.platforms_none), Loft.type.display)
+private fun EmptyStage(modifier: Modifier, hidden: Boolean) = Box(modifier.padding(LocalStageInsets.current), Alignment.Center) {
+    LoftText(stringResource(if (hidden) R.string.platforms_hidden_title else R.string.platforms_none), Loft.type.display)
 }
 
 /**

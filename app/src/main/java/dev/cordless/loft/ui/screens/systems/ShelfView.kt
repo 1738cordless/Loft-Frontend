@@ -33,6 +33,9 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.core.settings.recipe
+import dev.cordless.loft.data.scrape.MediaKind
+import dev.cordless.loft.data.scrape.platformArtId
+import dev.cordless.loft.ui.components.LibraryPicture
 import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.LocalDynamicOutline
 import dev.cordless.loft.ui.components.LoftText
@@ -92,10 +95,20 @@ internal fun ShelfView(
     BoxWithConstraints(Modifier.fillMaxSize().then(if (isGrid && covered.bottom > 0.dp) Modifier.softFoot() else Modifier)) {
         if (isGrid) {
             GridShelf(items, if (items.spotlight) look.copy(titles = false) else look, places, active, maxWidth, maxHeight, covered)
-        } else if (items.spotlight) {
-            SpotlightShelf(items, look.copy(titles = false), places, active, maxWidth, maxHeight, covered)
         } else {
-            CarouselShelf(items, look, places, active, maxWidth, maxHeight, covered)
+            val bands = carouselBands(maxHeight, covered, look)
+            if (look.rowLogo && bands.logoHeight > 0.dp && items.focus in 0 until items.count) {
+                val id = items.idOf(items.focus)
+                LibraryPicture(
+                    if (items.spotlight) platformArtId(id) else id, listOf(MediaKind.Logo),
+                    Modifier.align(Alignment.TopCenter).offset(y = bands.logoTop).size(maxWidth * 0.68f, bands.logoHeight),
+                )
+            }
+            if (items.spotlight) {
+                SpotlightShelf(items, look.copy(titles = false), places, active, maxWidth, maxHeight, bands.covers)
+            } else {
+                CarouselShelf(items, look, places, active, maxWidth, maxHeight, bands.covers)
+            }
         }
     }
 }
@@ -146,11 +159,11 @@ private fun SpotlightShelf(items: ShelfItems, look: ShelfLook, places: CoverPlac
     val room = height - covered.top - covered.bottom
     val kind = Loft.recipe.shelf
     val metrics = spotlightMetrics(width, room, look, labelLine(), fraction, kind)
-    val plan = remember(items.count, metrics, covered, room, width, density, kind) {
+    val plan = remember(items.count, metrics, covered, room, width, density, kind, look.position) {
         with(density) {
             SpotlightPlan(
                 items.count, metrics.big.toPx(), metrics.small.toPx(), metrics.gap.toPx(),
-                width.toPx() / 2, (covered.top + room / 2).toPx(), width.toPx(), kind,
+                rowAnchor(width, metrics.big, look.position).toPx(), (covered.top + room / 2).toPx(), width.toPx(), kind,
             )
         }
     }

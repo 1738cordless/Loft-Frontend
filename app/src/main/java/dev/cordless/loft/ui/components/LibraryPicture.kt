@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -22,6 +23,8 @@ import androidx.compose.ui.platform.LocalContext
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import dev.cordless.loft.core.launch.AppRef
+import dev.cordless.loft.data.scrape.CachedMedia
+import dev.cordless.loft.data.scrape.MediaCache
 import dev.cordless.loft.data.scrape.MediaKey
 import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.loft
@@ -46,36 +49,66 @@ internal fun LibraryPicture(
     val volume by context.loft.library.artwork.volume.collectAsState()
     val cache = volume?.cache
     Box(modifier, contentAlignment = Alignment.Center) {
-        if (cache == null) {
-            plain()
-            return@Box
-        }
-        val keys = remember(id, kinds) { kinds.map { MediaKey(id, it) } }
-        val choices = remember(cache, keys) { cache.state.map { all -> keys.mapNotNull { all[it] } }.distinctUntilChanged() }
         // Restart state, not just the collector, so the previous game can never flash over the next one.
-        androidx.compose.runtime.key(cache, keys) {
-            val initial = remember { keys.mapNotNull { cache.state.value[it] } }
-            val images by choices.collectAsState(initial = initial)
-            val versions = remember(images) { images.map { it.path to it.addedAt } }
-            var position by remember(versions) { mutableIntStateOf(0) }
-            val image = images.getOrNull(position)
-            if (image == null) {
-                plain()
-            } else androidx.compose.runtime.key(image.path, image.addedAt) {
-                val request = remember(context) {
-                    val file = cache.fileOf(image)
-                    ImageRequest.Builder(context).data(file).memoryCacheKey("${file.path}:${image.addedAt}").build()
+        key(cache, id, kinds) {
+            val images = if (cache == null) emptyList() else {
+                val keys = remember { kinds.map { MediaKey(id, it) } }
+                val choices = remember {
+                    cache.state.map { all -> keys.mapNotNull { all[it] } }.distinctUntilChanged()
                 }
-                var ready by remember { mutableStateOf(false) }
-                if (!ready) plain()
+                val initial = remember { keys.mapNotNull { cache.state.value[it] } }
+                choices.collectAsState(initial = initial).value
+            }
+            PictureContent(cache, images, face = plain) { image, request, failed ->
                 AsyncImage(
                     request, contentDescription = null, modifier = Modifier.fillMaxSize(),
                     contentScale = if (scale == ContentScale.Crop) image.framing.fill else scale,
                     alignment = if (scale == ContentScale.Crop) image.framing.alignment else Alignment.Center,
-                    onSuccess = { ready = true },
-                    onError = { position++ },
+                    onError = { failed() },
                 )
-                LaunchedEffect(Unit) { cache.markUsed(id, image.kind) }
+            }
+        }
+    }
+}
+
+internal sealed interface PictureChoice {
+    data object Waiting : PictureChoice
+    data object Face : PictureChoice
+    data class Image(val media: CachedMedia) : PictureChoice
+}
+
+/** Null means the volume is still mounting. An indexed file owns its slot from the first frame. */
+internal fun pictureChoice(images: List<CachedMedia>?, failed: Int, unavailable: Boolean = false): PictureChoice {
+    if (images == null && !unavailable) return PictureChoice.Waiting
+    val media = images?.getOrNull(failed) ?: return PictureChoice.Face
+    return PictureChoice.Image(media)
+}
+
+@Composable
+internal fun PictureContent(
+    cache: MediaCache?, images: List<CachedMedia>, waiting: @Composable () -> Unit = {},
+    face: @Composable () -> Unit,
+    content: @Composable (CachedMedia, ImageRequest, () -> Unit) -> Unit,
+) {
+    val context = LocalContext.current
+    val offline = cache == null && context.loft.library.artwork.unavailable.collectAsState().value
+    val versions = remember(images) { images.map { it.path to it.addedAt } }
+    var position by remember(cache, versions) { mutableIntStateOf(0) }
+    val attempt = position
+    when (val choice = pictureChoice(if (cache == null) null else images, attempt, offline)) {
+        PictureChoice.Waiting -> waiting()
+        PictureChoice.Face -> face()
+        is PictureChoice.Image -> {
+            val store = checkNotNull(cache)
+            val media = choice.media
+            key(store, media.path, media.addedAt) {
+                val request = remember(context) {
+                    val file = store.fileOf(media)
+                    ImageRequest.Builder(context).data(file).memoryCacheKey("${file.path}:${media.addedAt}").build()
+                }
+                LaunchedEffect(Unit) { store.markUsed(media.gameId, media.kind) }
+                waiting()
+                content(media, request) { position = attempt + 1 }
             }
         }
     }

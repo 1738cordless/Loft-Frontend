@@ -3,6 +3,8 @@ package dev.cordless.loft.ui.screens.themes
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,16 +41,19 @@ import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
+import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.settings.ThemeRecipe
 import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.ui.components.BoxHues
 import dev.cordless.loft.ui.components.CursorFollows
 import dev.cordless.loft.ui.components.FocusArea
+import dev.cordless.loft.ui.components.Glyph
 import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.LocalDrift
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.ThemePicture
 import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.focusTarget
@@ -69,9 +74,11 @@ import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 
 @Composable
-internal fun ThemesHands(model: ThemesModel, finish: (PadResult) -> Unit, noteOn: (Control) -> UiText?, modifier: Modifier) =
+internal fun ThemesHands(model: ThemesModel, finish: (PadResult) -> Unit, press: (PadAction) -> Unit, noteOn: (Control) -> UiText?, modifier: Modifier) =
     FocusArea(modifier, LocalHandsActive.current) {
-        AnimatedContent(model.isMaking, transitionSpec = { takeTurns() }, label = "theme page") { CursorFollows { if (it) Maker(model, finish, noteOn) else Gallery(model, finish) } }
+        AnimatedContent(model.isMaking, transitionSpec = { takeTurns() }, label = "theme page") {
+            CursorFollows { if (it) Maker(model, finish, press, noteOn) else Gallery(model, finish) }
+        }
     }
 
 @Composable
@@ -151,14 +158,13 @@ private fun Card(name: String, focused: Boolean, @DrawableRes mark: Int?, isChan
 }
 
 @Composable
-private fun Maker(model: ThemesModel, finish: (PadResult) -> Unit, noteOn: (Control) -> UiText?) = Column(Modifier.fillMaxSize()) {
-    EdgeTabs(
-        MakerTab.entries.map { EdgeTab(it.name, stringResource(it.label), null, BoxHues.Look) }, model.tab.ordinal, focused = false,
-    ) { finish(model.show(it)) }
+private fun Maker(model: ThemesModel, finish: (PadResult) -> Unit, press: (PadAction) -> Unit, noteOn: (Control) -> UiText?) = Column(Modifier.fillMaxSize()) {
+    MakerBar(model, press) { finish(model.show(it, keepCategories = false)) }
     val list = rememberLazyListState()
     val reduced = Loft.reduceMotion
-    LaunchedEffect(model.tab) { list.scrollToItem(0) }
-    LaunchedEffect(model.row) { list.reveal(model.row, reduced) }
+    LaunchedEffect(model.tab, model.row, model.onCategories) {
+        if (model.row == 0) list.scrollToItem(0) else list.reveal(model.row, reduced)
+    }
     val rows = model.rows
     LazyColumn(
         Modifier.fillMaxSize(), list, PaddingValues(Size.marginHands, Space.x2, Size.marginHands, maxOf(Space.x6, Space.x3 + pageFoot)),
@@ -168,8 +174,55 @@ private fun Maker(model: ThemesModel, finish: (PadResult) -> Unit, noteOn: (Cont
             Column {
                 row.group?.takeIf { rows.getOrNull(index - 1)?.group != it }?.let { Heading(stringResource(it), isFirst = index == 0) }
                 val note = noteOn(row.control)?.get()
-                Line(row, model.inUse, index == model.row, model.isChanged(row), note) { next -> finish(model.set(index, next)) }
+                Line(row, model.inUse, !model.onCategories && index == model.row, model.isChanged(row), note) { next -> finish(model.set(index, next)) }
             }
+        }
+    }
+}
+
+/** Keep both exits outside the scrolling list, even when shell hints are off. */
+@Composable
+private fun MakerBar(model: ThemesModel, press: (PadAction) -> Unit, select: (Int) -> Unit) =
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = Size.marginHands)) {
+        val wide = maxWidth >= Size.sheetWidth + Size.touch * 6
+        val stacked = maxWidth < Size.sheetWidth
+        val index = model.tab.ordinal
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            MakerAction(PadButton.B, stringResource(R.string.hint_back), stacked) { press(PadAction.Back) }
+            if (wide) {
+                EdgeTabs(
+                    MakerTab.entries.map { EdgeTab(it.name, stringResource(it.label), null, BoxHues.Look) },
+                    index, model.onCategories, Modifier.weight(1f), onTab = select,
+                )
+            } else {
+                Row(
+                    Modifier.weight(1f).padding(Space.x2)
+                        .focusTarget(model.onCategories, Radius.bar, scale = 1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(Size.touch).onTap { select(index - 1) }, Alignment.Center) { Glyph(PadButton.L1) }
+                    Box(Modifier.weight(1f).height(Size.touch).onTap { select(index) }, Alignment.Center) {
+                        LoftText(stringResource(model.tab.label), Loft.type.label)
+                    }
+                    Box(Modifier.size(Size.touch).onTap { select(index + 1) }, Alignment.Center) { Glyph(PadButton.R1) }
+                }
+            }
+            MakerAction(PadButton.R2, stringResource(R.string.maker_save), stacked) { press(PadAction.NextPage) }
+        }
+    }
+
+@Composable
+private fun MakerAction(button: PadButton, label: String, stacked: Boolean, activate: () -> Unit) {
+    val action = Modifier.height(Size.touch).piece(if (stacked) Radius.md else Radius.bar).onTap(onTap = activate)
+    if (stacked) {
+        Column(action.padding(horizontal = Space.x2), Arrangement.Center, Alignment.CenterHorizontally) {
+            Glyph(button)
+            LoftText(label, Loft.type.label)
+        }
+    } else {
+        Row(action.padding(horizontal = Space.x3), Arrangement.spacedBy(Space.x2), Alignment.CenterVertically) {
+            Glyph(button)
+            LoftText(label, Loft.type.label)
         }
     }
 }
@@ -179,14 +232,21 @@ private fun Maker(model: ThemesModel, finish: (PadResult) -> Unit, noteOn: (Cont
 private fun Heading(words: String, isFirst: Boolean) =
     LoftText(words, Loft.type.label, Modifier.padding(start = Space.x1, top = if (isFirst) 0.dp else Space.x3, bottom = Space.x2), Loft.colors.textSecondary)
 
-/** Scrolls just far enough that the row and a bit of its neighbour can be seen. */
+/** Use measured heights: a strip with a heading can be twice the height of an ordinary row. */
 private suspend fun LazyListState.reveal(row: Int, reduced: Boolean) {
     val info = layoutInfo
     val at = info.visibleItemsInfo.firstOrNull { it.index == row }
+    if (at == null) {
+        if (reduced) scrollToItem(row) else animateScrollToItem(row)
+        return
+    }
     val room = info.viewportEndOffset - info.afterContentPadding
-    if (at != null && at.offset >= 0 && at.offset + at.size <= room) return
-    val to = (if (at != null && at.offset < 0) row - 1 else row - 2).coerceAtLeast(0)
-    if (reduced) scrollToItem(to) else animateScrollToItem(to)
+    val delta = when {
+        at.offset < 0 -> at.offset
+        at.offset + at.size > room -> minOf(at.offset, at.offset + at.size - room)
+        else -> return
+    }.toFloat()
+    if (reduced) scrollBy(delta) else animateScrollBy(delta)
 }
 
 /** What is changed on the left, with its value in words, and the thing to change it with on the right, or under it. */

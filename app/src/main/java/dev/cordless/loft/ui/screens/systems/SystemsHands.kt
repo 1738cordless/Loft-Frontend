@@ -57,7 +57,13 @@ internal fun SystemsHands(state: LibraryState, actions: LibraryActions, detail: 
         Loading.Waiting -> LibrarySkeleton(modifier.padding(LocalPageEnds.current))
         Loading.Failed -> Failed(modifier.padding(LocalPageEnds.current))
         Loading.Ready -> if (state.system == null) {
-            NoGames(modifier.padding(LocalPageEnds.current)) { actions.press(PadAction.Open) }
+            if (state.hiddenPlatforms.isNotEmpty()) {
+                OneThingToDo(
+                    R.drawable.ic_eye_off, stringResource(R.string.platforms_hidden_title),
+                    stringResource(R.string.platforms_hidden_about), stringResource(R.string.hint_menu),
+                    modifier.padding(LocalPageEnds.current), { actions.press(PadAction.Menu) }, R.drawable.ic_list,
+                )
+            } else NoGames(modifier.padding(LocalPageEnds.current)) { actions.press(PadAction.Open) }
         } else {
             Library(state, actions, detail, modifier)
         }
@@ -107,10 +113,8 @@ private fun Levels(state: LibraryState, actions: LibraryActions, active: Boolean
     val places = actions.places
     val openId = state.openSystemId
     val onShelf = state.level == Level.Systems
-    // With a screen of its own, the page has the name of the game in a bar along its upper edge.
     // The large cards of the shelf stay clear of the clock where it lies over them.
     val shelfCovered = if (LocalBarsHere.current && !LocalSingleScreen.current) covered.copy(top = Size.titleRoom) else covered
-    val underTitle = if (LocalSingleScreen.current) Modifier else Modifier.padding(top = Size.titleRoom)
     ExpandingLayers(
         open = !onShelf && !state.gamesInShelfCross,
         cover = { places.find(SHELF + openId) ?: places.find(CROSS + openId) },
@@ -119,9 +123,7 @@ private fun Levels(state: LibraryState, actions: LibraryActions, active: Boolean
             val view = state.shelfView
             TakeTurns(view, Modifier.fillMaxSize()) {
                 if (it == LibraryView.Cross) {
-                    Box(Modifier.padding(covered.padding)) {
-                        CrossView(state, actions, active && (onShelf || state.level == Level.Games && state.gamesInShelfCross))
-                    }
+                    CrossView(state, actions, active && (onShelf || state.level == Level.Games && state.gamesInShelfCross))
                 } else {
                     ShelfView(systemItems(state, actions), it == LibraryView.Grid, state.prefs.shelf, places, active && onShelf, shelfCovered)
                 }
@@ -131,7 +133,7 @@ private fun Levels(state: LibraryState, actions: LibraryActions, active: Boolean
             val gamesView = state.gamesView(openId)
             // The cross moves between systems by itself; the other views fade from one system to the next.
             val showing = if (gamesView == LibraryView.Cross) null else openId
-            TakeTurns(showing to gamesView, Modifier.fillMaxSize().then(underTitle)) { (shownId, view) ->
+            TakeTurns(showing to gamesView, Modifier.fillMaxSize()) { (shownId, view) ->
                 val id = shownId ?: openId
                 val look = state.prefs.of(id).look
                 val here = active && state.level == Level.Games && id == openId
@@ -140,10 +142,10 @@ private fun Levels(state: LibraryState, actions: LibraryActions, active: Boolean
                         NoneToShow(state.prefs.of(id).show, Modifier.fillMaxSize().padding(covered.padding)) { actions.press(PadAction.Open) }
                     }
                 } else if (view == LibraryView.Cross) {
-                    Box(Modifier.padding(covered.padding)) { CrossView(state, actions, here) }
+                    CrossView(state, actions, here)
                 } else {
                     val aspect = rememberCoverAspect(state, id)
-                    ShelfView(gameItems(id, state, actions, aspect), view == LibraryView.Grid, look, places, here, covered)
+                    ShelfView(gameItems(id, state, actions, aspect), view == LibraryView.Grid, look, places, here, shelfCovered)
                 }
             }
         },

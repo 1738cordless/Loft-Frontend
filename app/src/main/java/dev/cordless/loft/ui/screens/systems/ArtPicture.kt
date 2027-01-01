@@ -13,7 +13,6 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -26,7 +25,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import coil3.compose.AsyncImage
 import coil3.decode.DataSource
-import coil3.request.ImageRequest
 import coil3.size.Precision
 import dev.cordless.loft.data.catalog.Game
 import dev.cordless.loft.data.scrape.CachedMedia
@@ -34,6 +32,7 @@ import dev.cordless.loft.data.scrape.MediaCache
 import dev.cordless.loft.data.scrape.MediaKey
 import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.loft
+import dev.cordless.loft.ui.components.PictureContent
 import dev.cordless.loft.ui.components.alignment
 import dev.cordless.loft.ui.components.fill
 import dev.cordless.loft.ui.theme.Loft
@@ -98,25 +97,18 @@ internal fun ArtPicture(
     face: @Composable () -> Unit,
 ) {
     val cache = rememberMediaCache()
-    var broken by remember(art.map { it.path to it.addedAt }) { mutableIntStateOf(0) }
-    val media = art.getOrNull(broken)
     Box(modifier) {
-        if (cache == null || media == null) face() else key(media.path, media.addedAt) {
-            val context = LocalContext.current
-            val request = remember {
-                val file = cache.fileOf(media)
-                ImageRequest.Builder(context).data(file).memoryCacheKey("${file.path}:${media.addedAt}").build()
-            }
+        PictureContent(
+            cache, art, waiting = { Box(Modifier.fillMaxSize().background(waiting)) }, face = face,
+        ) { media, request, failed ->
             val shown = remember { Animatable(0f) }
             var source by remember { mutableStateOf<DataSource?>(null) }
             LaunchedEffect(source) { if (source != null) shown.animateTo(1f, Motion.fast()) }
-            LaunchedEffect(Unit) { cache.markUsed(media.gameId, media.kind) }
-            Box(Modifier.fillMaxSize().background(waiting))
             val isWhole = card != null && media.framing.isPlain && media.aspect?.let { !fills(it, card) } == true
             val fade = Modifier.fillMaxSize().graphicsLayer { alpha = if (source == DataSource.MEMORY_CACHE) 1f else shown.value }
             if (isWhole) {
                 // Read at a handful of pixels and stretched over the card: as soft as a blur, and it costs nothing.
-                val soft = remember { request.newBuilder().memoryCacheKey("${media.path}:${media.addedAt}:soft").size(SOFT_SIDE).precision(Precision.EXACT).build() }
+                val soft = remember(request) { request.newBuilder().memoryCacheKey("${request.memoryCacheKey}:soft").size(SOFT_SIDE).precision(Precision.EXACT).build() }
                 val shade = Loft.colors.scrim
                 AsyncImage(
                     soft, contentDescription = null, contentScale = ContentScale.Crop, filterQuality = FilterQuality.High,
@@ -132,7 +124,7 @@ internal fun ArtPicture(
                 // What is still in memory is simply there; only something new makes an entrance.
                 modifier = fade,
                 onSuccess = { source = it.result.dataSource },
-                onError = { broken++ },
+                onError = { failed() },
             )
         }
     }

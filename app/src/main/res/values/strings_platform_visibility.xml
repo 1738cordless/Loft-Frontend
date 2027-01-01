@@ -1,0 +1,7 @@
+<resources>
+    <string name="platforms_hide_title">Hide platform</string>
+    <string name="platforms_hide_about">Keep the games and remove this platform from view. Restore it with Start under Hidden platforms.</string>
+    <string name="platforms_hidden_title">Hidden platforms</string>
+    <string name="platforms_hidden_about">Choose a platform to show again.</string>
+    <string name="platforms_restore_about">Show this platform in its original position.</string>
+</resources>

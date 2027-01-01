@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -27,6 +28,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -37,6 +39,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.zIndex
+import dev.cordless.loft.ui.components.CursorAnchor
+import dev.cordless.loft.ui.components.LocalCursorAnchor
 import dev.cordless.loft.ui.components.LocalOnTouch
 import dev.cordless.loft.ui.components.LocalPadInUse
 import dev.cordless.loft.ui.components.Well
@@ -102,6 +106,13 @@ private const val FLING_LIMIT = 10f
 /** From how far a cover that is turned away is looked at. Closer bends it more. */
 private const val FAR_EYE = 9f
 
+/** Only these fields centre the fitted artwork in a fixed slot on every step. */
+internal fun FieldPlan.cursorAnchor(index: Int): Offset? {
+    if (this !is CarouselPlan && this !is CrossPlan || index !in 0 until count) return null
+    val at = rest(index, 0f)
+    return Offset(left(index, at) + width(index) / 2f, top(index, at) + height(index) / 2f)
+}
+
 /**
  * Draws any [FieldPlan]. Only covers in sight, plus a margin, are composed. The scroll position is
  * read while placing, never while composing, so scrolling moves covers without rebuilding them.
@@ -124,6 +135,9 @@ internal fun CoverField(
     val scope = rememberCoroutineScope()
     val decay = rememberSplineBasedDecay<Float>()
     val position = remember(name) { Animatable(plan.rest(focus, places.scrolls[name] ?: 0f)) }
+    val field = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val centre = plan.cursorAnchor(focus)
+    val anchor = remember(centre) { centre?.let { CursorAnchor(it) { field[0] } } }
     val currentPlan by rememberUpdatedState(plan)
     val currentFocus by rememberUpdatedState(focus)
     var held by remember { mutableStateOf(false) }
@@ -139,16 +153,18 @@ internal fun CoverField(
     LaunchedEffect(position, reduced) {
         snapshotFlow { Triple(currentPlan, currentFocus, held) }.collect { (plan, focus, held) ->
             if (held) return@collect
+            val padStep = landing[0] == null && plan.cursorAnchor(focus) != null
             val target = plan.rest(focus, landing[0] ?: position.targetValue)
             landing[0] = null
-            // A fresh coroutine each time: the running glide hands its speed over to the next one.
+            // Retarget from the visible position. A reversed pad step must not inherit fling velocity.
             launch {
                 if (reduced) {
                     position.snapTo(target)
                 } else {
                     val way = target - position.value
                     if (abs(way) > FAR) position.snapTo(target - sign(way) * FAR / 2)
-                    position.animateTo(target, Motion.focus())
+                    if (padStep) position.animateTo(target, Motion.fast(), initialVelocity = 0f)
+                    else position.animateTo(target, Motion.focus())
                 }
             }
         }
@@ -164,7 +180,7 @@ internal fun CoverField(
     val window by remember(plan, position) { derivedStateOf { plan.window(position.value) } }
     val density = LocalDensity.current
     Box(
-        modifier.fillMaxSize().draggable(
+        modifier.fillMaxSize().onGloballyPositioned { field[0] = it }.draggable(
             drag, if (plan.vertical) Orientation.Vertical else Orientation.Horizontal,
             onDragStarted = {
                 touch()
@@ -203,7 +219,9 @@ internal fun CoverField(
                             cameraDistance = FAR_EYE
                         }
                         .domino(if (isEntering) abs(index - focus) * 2 else null),
-                ) { cover(index) }
+                ) {
+                    CompositionLocalProvider(LocalCursorAnchor provides anchor) { cover(index) }
+                }
             }
         }
     }
@@ -259,7 +277,7 @@ internal fun CoverTile(
             raised -> Motion.FOCUS_SCALE
             else -> resting.scale
         },
-        Motion.focus(reduced), label = "cover scale",
+        if (resting == Resting.Carousel) Motion.fast() else Motion.focus(reduced), label = "cover scale",
     )
     val alpha by animateFloatAsState(if (current) 1f else resting.alpha, Motion.fast(), label = "cover alpha")
     val press = pressScale(focused)

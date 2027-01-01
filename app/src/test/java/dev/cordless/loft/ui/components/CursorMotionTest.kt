@@ -55,6 +55,37 @@ class CursorMotionTest {
     }
 
     @Test
+    fun `held steps keep the outline compact and reverse on the next frame`() {
+        var drawn = left
+        for (index in (1..12) + (11 downTo 0)) {
+            val target = left.translate(index * 115f, 0f)
+            motion.travel(drawn, 10f, target, 10f)
+            assertClose(drawn, motion.rectFor(target))
+            repeat(3) {
+                val before = abs(drawn.center.x - target.center.x)
+                motion.step(1 / 60f)
+                drawn = motion.rectFor(target)
+                assertTrue(abs(drawn.center.x - target.center.x) < before)
+                assertTrue("$drawn", drawn.width in 99.9f..110.1f)
+            }
+            assertTrue(abs(drawn.center.x - target.center.x) < 55f)
+        }
+    }
+
+    @Test
+    fun `a vertical jump never stretches across intervening rows`() {
+        val target = left.translate(0f, 900f)
+        motion.travel(left, 10f, target, 10f)
+        repeat(10) {
+            motion.step(1 / 60f)
+            val rect = motion.rectFor(target)
+            assertTrue(rect.height in 99.9f..110.1f)
+            assertEquals(left.width, rect.width, 0.01f)
+        }
+        assertClose(target, motion.rectFor(target))
+    }
+
+    @Test
     fun `it arrives within half a second and then rests`() {
         motion.travel(left, 10f, right, 10f)
         repeat(30) { motion.step(1 / 60f) }

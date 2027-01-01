@@ -2,6 +2,12 @@
 
 What changed for players, newest first.
 
+## 0.8.7 — Loft Dev
+
+- Choose Top, Middle or Bottom separately for platform and game carousels. Bottom puts scraped logos above the covers; Top puts them below. The stage marquee stays independent.
+- Cross keeps the vertical list on the left without a second platform strip. Game browsing no longer needs a separate title banner.
+- Hide and restore platforms without removing games. Refined theme controls, cover loading and focus motion.
+
 ## 0.8.6 — Loft Dev
 
 - Cross browses platforms vertically. Right opens the game list under the system strip; Left returns. Choose a SteamGridDB backdrop to check the original rather than the small gallery preview before saving.

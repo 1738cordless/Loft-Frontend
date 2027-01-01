@@ -67,6 +67,9 @@ internal fun ArtworkChoice.media(): Set<MediaKind> = kinds.mapNotNullTo(mutableS
     }
 }
 
+@Serializable
+enum class RowPosition { Top, Middle, Bottom }
+
 /** How one shelf of covers is drawn. The row of systems has one, and so does each system. */
 @Serializable
 data class ShelfLook(
@@ -81,6 +84,8 @@ data class ShelfLook(
     val shape: CoverShape = CoverShape.Box,
     val showPlaytime: Boolean = false,
     val logoCards: Boolean = true,
+    val position: RowPosition = RowPosition.Bottom,
+    val rowLogo: Boolean = true,
 ) {
     /** 0 to 1, whatever the file says. */
     val sizeFraction: Float get() = size.coerceIn(0, SIZE_STEPS) / SIZE_STEPS.toFloat()
@@ -130,6 +135,8 @@ data class LibraryPrefs(
     val gameScreens: Map<String, PlatformScreen> = emptyMap(),
     /** Platform IDs, retained even while using an automatic sort or a different ROM folder. */
     val platformOrder: List<String> = emptyList(),
+    /** Shelf visibility only. Hidden platforms keep their games, settings and order slots. */
+    val hiddenPlatforms: Set<String> = emptySet(),
 ) {
     /** Platforms are one large square after the other until the player picks another view. */
     val shelfView: LibraryView get() = shelf.view ?: LibraryView.Carousel

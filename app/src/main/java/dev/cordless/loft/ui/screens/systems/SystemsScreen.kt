@@ -82,7 +82,7 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
         get() = when {
             state.loading != Loading.Ready -> emptyList()
             state.system == null -> listOf(
-                hint(PadButton.A, R.string.setup_folder, PadAction.Open),
+                hint(PadButton.A, if (state.hiddenPlatforms.isEmpty()) R.string.setup_folder else R.string.hint_menu, PadAction.Open),
                 hint(PadButton.Start, R.string.hint_menu, PadAction.Menu),
             )
             state.level == Level.Systems -> listOf(
@@ -128,10 +128,8 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
             return Nameplate(text(game.title), place) { actions.press(PadAction.Back) }
         }
 
-    /** A platform says its name on its card and on the other screen. Its games do not, so those get the bar. */
-    override val handsPlate: Nameplate? get() = if (state.level == Level.Systems ||
-        state.level == Level.Games && state.gamesView(state.openSystemId) == LibraryView.Cross
-    ) null else nameplate
+    // Browsing uses the artwork itself. Only details need the additional title bar.
+    override val handsPlate: Nameplate? get() = if (state.level == Level.Detail) nameplate else null
     override val keepsTitleRoom: Boolean get() = true
 
     override val tint: Color? get() = state.system?.let { state.hueOf(it.system.id) }
@@ -187,7 +185,11 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
 
     private fun open(event: PadEvent): PadResult = when (state.level) {
         Level.Systems -> {
-            if (state.system == null) app.library.setup.open(false) else state.openSystem()
+            when {
+                state.system != null -> state.openSystem()
+                state.hiddenPlatforms.isNotEmpty() -> actions.press(PadAction.Menu)
+                else -> app.library.setup.open(false)
+            }
             PadResult.Opened
         }
         Level.Games -> if (state.isFilteredEmpty(state.openSystemId)) showAll() else launchCurrentGame()

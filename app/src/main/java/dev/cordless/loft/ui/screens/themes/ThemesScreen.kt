@@ -71,9 +71,9 @@ class ThemesScreen(private val app: AppContainer) : LoftScreen {
     override val hints: List<Hint>
         get() = if (model.isMaking) {
             listOfNotNull(
+                hint(PadButton.A, R.string.hint_select, PadAction.Open),
                 hint(PadButton.Y, if (model.isOnPicture) R.string.theme_remove else R.string.theme_restore, PadAction.Options).takeIf { model.canReset },
                 hint(PadButton.L2, R.string.theme_undo, PadAction.PrevPage).takeIf { model.isChanged },
-                hint(PadButton.B, R.string.hint_done, PadAction.Back),
             )
         } else {
             val theme = model.focused
@@ -188,7 +188,7 @@ class ThemesScreen(private val app: AppContainer) : LoftScreen {
     @Composable
     override fun Hands(modifier: Modifier) {
         photos.Register()
-        ThemesHands(model, app.session::finish, ::noteOn, modifier)
+        ThemesHands(model, app.session::finish, app.focus::press, ::noteOn, modifier)
     }
 
     private inner class Host : ThemesHost {
