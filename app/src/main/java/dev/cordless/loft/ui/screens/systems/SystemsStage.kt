@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +48,7 @@ import dev.cordless.loft.data.scrape.MediaKey
 import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.data.scrape.platformArtId
 import dev.cordless.loft.ui.components.ConsoleScene
+import dev.cordless.loft.ui.components.LocalTravel
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.PageTurn
 import dev.cordless.loft.ui.components.TakeTurns
@@ -84,10 +86,18 @@ internal fun SystemsStage(state: LibraryState, modifier: Modifier) {
     BoxWithConstraints(modifier) {
         val size = with(LocalDensity.current) { IntSize(maxWidth.roundToPx(), maxHeight.roundToPx()) }
         val art = rememberStageArt(subject, state.lookOf(subject), size) { neighboursOf(state) }
+        // Everything travels the way the player does: to the right, and the next one comes in from the right.
+        val places = remember { intArrayOf(0, 0) }
+        val travel = remember { { if (places[1] < places[0]) -1 else 1 } }
         if (art != null) {
-            Ground(art, state)
+            val at = state.placeOf(art.subject)
+            if (at != places[1]) {
+                places[0] = places[1]
+                places[1] = at
+            }
+            CompositionLocalProvider(LocalTravel provides travel) { Ground(art, state) }
             Scrim(art)
-            Marquee(art, state, DpSize(maxWidth, maxHeight))
+            Marquee(art, state, DpSize(maxWidth, maxHeight), travel)
         }
     }
 }
@@ -212,21 +222,14 @@ internal fun scrimFor(hero: Float?, hasLogo: Boolean, logo: Float?): Float {
 }
 
 @Composable
-private fun Marquee(art: StageArt, state: LibraryState, screen: DpSize) {
+private fun Marquee(art: StageArt, state: LibraryState, screen: DpSize, travel: () -> Int) {
     val isSingle = LocalSingleScreen.current
     val place = Loft.recipe.marquee
     val scale = Loft.recipe.marqueeSize.scale
     val drift = with(LocalDensity.current) { Motion.MarqueeSlide.toPx() }
-    // It travels the way the player does: to the right, and the next name comes in from the right.
-    val places = remember { intArrayOf(0, 0) }
-    val at = state.placeOf(art.subject)
-    if (at != places[1]) {
-        places[0] = places[1]
-        places[1] = at
-    }
     TakeTurns(
         art, Modifier.fillMaxSize().padding(LocalStageInsets.current), Alignment.Center, grow = 0.96f,
-        way = { Offset(drift * (places[1] - places[0]).coerceIn(-1, 1), 0f) }, contentKey = { it.subject to it.logo?.media },
+        way = { Offset(drift * travel(), 0f) }, contentKey = { it.subject to it.logo?.media },
     ) { shown ->
         // Beside the console while that is what stands behind it, and in the middle of a picture.
         val aside = shown.hero == null

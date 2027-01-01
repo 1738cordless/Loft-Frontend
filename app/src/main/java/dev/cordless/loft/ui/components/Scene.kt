@@ -1,8 +1,5 @@
 package dev.cordless.loft.ui.components
 
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.graphics.drawscope.clipRect
-import dev.cordless.loft.core.settings.BarKind
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Box
@@ -25,10 +22,13 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import dev.cordless.loft.core.settings.BarKind
 import dev.cordless.loft.core.settings.GroundFill
 import dev.cordless.loft.core.settings.GroundPattern
 import dev.cordless.loft.core.settings.IconKind
@@ -39,6 +39,7 @@ import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Space
 import dev.cordless.loft.ui.theme.asPlate
 import dev.cordless.loft.ui.theme.glaze
+import kotlin.math.abs
 
 /** Everything drawn large in Loft leans the same way. */
 const val SCENE_LEAN = -14f
@@ -166,6 +167,10 @@ fun ConsoleScene(hue: Color, console: Console?, icon: Int, modifier: Modifier = 
     val down = subjectY
     val reduced = Loft.reduceMotion
     val come = remember { Animatable(if (reduced) 1f else 0f) }
+    val covered = LocalCovered.current
+    val travel = LocalTravel.current
+    // It may turn round before the next one comes, so each way in is remembered on its own.
+    val from = remember { travel() }
     LaunchedEffect(Unit) { come.animateTo(1f, Motion.settle(reduced)) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // On a low strip above the shelf it may run off the edge a little rather than turn into a toy.
@@ -174,12 +179,14 @@ fun ConsoleScene(hue: Color, console: Console?, icon: Int, modifier: Modifier = 
         val clear = if (maxWidth > maxHeight * LOW_STRIP) at - 0.05f else at
         Box(
             Modifier.offset(maxWidth * clear - side / 2, maxHeight * down - side / 2).requiredSize(side).graphicsLayer {
-                val away = 1f - come.value
+                // It makes way for the next one before that can be seen, and goes on in the same direction.
+                val gone = (covered() * 4f).coerceIn(0f, 1f)
+                val away = (1f - come.value) * from - if (reduced) 0f else gone * travel()
                 translationX = away * Space.x12.toPx() * 1.6f
                 rotationZ = away * 9f
-                scaleX = 1f - away * 0.12f
+                scaleX = 1f - abs(away) * 0.12f
                 scaleY = scaleX
-                alpha = (come.value * 2.2f).coerceIn(0f, 1f)
+                alpha = (come.value * 2.2f).coerceIn(0f, 1f) * (1f - gone)
             },
             Alignment.Center,
         ) {

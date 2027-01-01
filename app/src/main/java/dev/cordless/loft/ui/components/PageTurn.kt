@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -13,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -108,10 +110,27 @@ fun <T> PageTurn(
                         scaleY = scaleX
                     }
                 },
-            ) { FocusArea(active = leaf.isStaying && isTarget) { content(leaf.page) } }
+            ) {
+                FocusArea(active = leaf.isStaying && isTarget) {
+                    if (!over) content(leaf.page) else {
+                        val around = LocalCovered.current
+                        val covered = remember(leaf, around) { { maxOf(around(), if (leaf.isStaying) 0f else leaves.maxOf { if (it === leaf) 0f else it.seen.value }) } }
+                        CompositionLocalProvider(LocalCovered provides covered) { content(leaf.page) }
+                    }
+                }
+            }
         }
     }
 }
+
+/**
+ * How far something else has come over this page, from 0 to 1. What stands out on a page leaves by it, so that
+ * it is never seen through what comes next. To be read while drawing.
+ */
+internal val LocalCovered = staticCompositionLocalOf { { 0f } }
+
+/** Which way the player is going: 1 to the right, -1 to the left. What comes, comes from there. */
+internal val LocalTravel = staticCompositionLocalOf { { 1 } }
 
 /** Too faint to see, and still drawn: a page at this strength is ready before it shows. */
 internal const val BARELY = 1 / 250f
