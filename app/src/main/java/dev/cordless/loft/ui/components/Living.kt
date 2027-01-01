@@ -1,12 +1,11 @@
 package dev.cordless.loft.ui.components
 
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color as Argb
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RadialGradient
-import android.graphics.Shader
+import android.graphics.RectF
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -23,6 +22,8 @@ import dev.cordless.loft.core.settings.ThemeRecipe
 import dev.cordless.loft.ui.theme.Loft
 import java.util.Random
 import kotlin.math.PI
+import kotlin.math.hypot
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
@@ -91,33 +92,43 @@ private class Chance(seed: Long) {
     fun list(count: Int, from: Float, to: Float) = FloatArray(count) { between(from, to) }
 }
 
+/**
+ * A light that fades out towards its edge, painted once into a small picture. Drawing that larger costs the graphics
+ * chip one copy, where a gradient would be worked out again for every dot of the screen and every step.
+ */
+private fun lamp(wide: Int, high: Int, alphaAt: (x: Float, y: Float) -> Float, color: Int): Bitmap {
+    val dots = IntArray(wide * high) { faded(color, (255 * alphaAt((it % wide + 0.5f) / wide * 2 - 1, (it / wide + 0.5f) / high * 2 - 1)).roundToInt().coerceIn(0, 255)) }
+    return Bitmap.createBitmap(dots, wide, high, Bitmap.Config.ARGB_8888)
+}
+
+/** From 0 to 1 and as soft at both ends. */
+internal fun soft(way: Float): Float = way.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
+
+private fun copying() = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
+
 /** Large soft lights that wander past each other. */
 private class Glow(private val look: LivingLook) : LivingPainter {
-    private fun light(color: Int) = fresh().apply {
-        val full = look.alpha(0.95f)
-        shader = RadialGradient(
-            0f, 0f, 1f, intArrayOf(faded(color, full), faded(color, (full * 0.62f).toInt()), faded(color, (full * 0.2f).toInt()), faded(color, 0)),
-            floatArrayOf(0f, 0.35f, 0.7f, 1f), Shader.TileMode.CLAMP,
-        )
-    }
+    private fun light(color: Int) = (look.alpha(0.95f) / 255f).let { full -> lamp(LAMP, LAMP, { x, y -> full * soft(1f - hypot(x, y)) }, color) }
 
     private val lights = arrayOf(light(look.near), light(look.far))
     private val reach = maxOf(look.wide, look.high)
+    private val paint = copying()
+    private val to = RectF()
 
     override fun draw(canvas: Canvas, seconds: Double) {
         for (i in 0 until COUNT) {
             val x = look.wide * (0.5f + 0.5f * swing(seconds, 53f + 11f * i, i * 0.37f))
             val y = look.high * (0.5f + 0.52f * swing(seconds, 67f - 7f * i, i * 0.61f + 0.2f))
             val r = reach * (0.34f + 0.05f * (i % 3) + 0.03f * swing(seconds, 31f, i * 0.23f))
-            val saved = canvas.save()
-            canvas.translate(x, y)
-            canvas.scale(r, r)
-            canvas.drawCircle(0f, 0f, 1f, lights[i % 2])
-            canvas.restoreToCount(saved)
+            to.set(x - r, y - r, x + r, y + r)
+            canvas.drawBitmap(lights[i % 2], null, to, paint)
         }
     }
 
-    private companion object { const val COUNT = 4 }
+    private companion object {
+        const val COUNT = 4
+        const val LAMP = 128
+    }
 }
 
 /** Hills of water, one behind the other. The front ones are faster, as they are from a boat. */
@@ -172,18 +183,21 @@ private class Bubbles(private val look: LivingLook) : LivingPainter {
     private val radius = FloatArray(COUNT) { look.unit * if (it % 5 == 0) chance.between(13f, 19f) else if (it % 2 == 0) chance.between(5f, 9f) else chance.between(1.8f, 4f) }
 
     /** The middle is nearly clear and the rim holds the colour, like a real one. */
-    private fun skin(color: Int) = fresh().apply {
-        shader = RadialGradient(
-            0f, 0f, 1f, intArrayOf(faded(color, look.alpha(0.2f)), faded(color, look.alpha(0.36f)), faded(color, look.alpha(0.9f)), faded(color, look.alpha(0.9f)), faded(color, 0)),
-            floatArrayOf(0f, 0.72f, 0.95f, 0.985f, 1f), Shader.TileMode.CLAMP,
-        )
+    private fun skin(color: Int): Bitmap {
+        val middle = look.alpha(0.2f) / 255f
+        val rim = look.alpha(0.9f) / 255f
+        return lamp(SKIN, SKIN, { x, y ->
+            val far = hypot(x, y)
+            (middle + (rim - middle) * soft((far - 0.6f) / 0.34f)) * (1f - soft((far - 0.965f) / 0.03f))
+        }, color)
     }
 
     private val skins = arrayOf(skin(look.near), skin(look.far))
+    private val paint = copying()
+    private val to = RectF()
     private val glint = fresh().apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
-        strokeWidth = 0.07f
         color = look.near
         alpha = look.alpha(0.9f)
     }
@@ -194,16 +208,18 @@ private class Bubbles(private val look: LivingLook) : LivingPainter {
             val round = 60f - 1.2f * r / look.unit
             val y = look.high + r - along(seconds, round, start[i]) * (look.high + r * 2)
             val x = look.wide * left[i] + look.unit * 3.5f * swing(seconds, 13f + i % 5, start[i])
-            val saved = canvas.save()
-            canvas.translate(x, y)
-            canvas.scale(r, r)
-            canvas.drawCircle(0f, 0f, 1f, skins[i % 2])
-            if (i % 2 == 0) canvas.drawArc(-0.7f, -0.7f, 0.7f, 0.7f, 198f, 48f, false, glint)
-            canvas.restoreToCount(saved)
+            to.set(x - r, y - r, x + r, y + r)
+            canvas.drawBitmap(skins[i % 2], null, to, paint)
+            if (i % 2 != 0) continue
+            glint.strokeWidth = r * 0.07f
+            canvas.drawArc(x - r * 0.7f, y - r * 0.7f, x + r * 0.7f, y + r * 0.7f, 198f, 48f, false, glint)
         }
     }
 
-    private companion object { const val COUNT = 20 }
+    private companion object {
+        const val COUNT = 20
+        const val SKIN = 256
+    }
 }
 
 /** What is on a controller, falling like paper: a cross, a round button, a long one and a box. */
@@ -300,29 +316,30 @@ private val LivingLook.spread get() = (wide / high).coerceIn(0.8f, 2.2f)
 
 /** Wide beams of light that lean like everything in Loft and sway across each other. */
 private class Beams(private val look: LivingLook) : LivingPainter {
-    private fun beam(color: Int) = fresh().apply {
-        shader = LinearGradient(
-            -0.5f, 0f, 0.5f, 0f, intArrayOf(faded(color, 0), faded(color, look.alpha(0.7f)), faded(color, look.alpha(0.82f)), faded(color, 0)),
-            floatArrayOf(0f, 0.2f, 0.82f, 1f), Shader.TileMode.CLAMP,
-        )
+    private fun beam(color: Int) = (look.alpha(0.8f) / 255f).let { full ->
+        lamp(ACROSS, 2, { x, _ -> full * soft((x + 1f) / 0.5f) * soft((1f - x) / 0.45f) }, color)
     }
 
     private val beams = arrayOf(beam(look.near), beam(look.far))
+    private val paint = copying()
+    private val to = RectF()
 
     override fun draw(canvas: Canvas, seconds: Double) {
         for (i in 0 until COUNT) {
             val x = look.wide * ((i + 0.5f) / COUNT + 0.13f * swing(seconds, 37f + 6f * i, i * 0.41f))
+            val half = look.wide * (0.065f + 0.0225f * (i % 3))
             val saved = canvas.save()
             canvas.translate(x, look.high / 2)
             canvas.skew(LEANING + 0.05f * swing(seconds, 43f + 5f * i, i * 0.29f), 0f)
-            canvas.scale(look.wide * (0.13f + 0.045f * (i % 3)), look.high)
-            canvas.drawRect(-0.5f, -0.5f, 0.5f, 0.5f, beams[i % 2])
+            to.set(-half, -look.high / 2, half, look.high / 2)
+            canvas.drawBitmap(beams[i % 2], null, to, paint)
             canvas.restoreToCount(saved)
         }
     }
 
     private companion object {
         const val COUNT = 6
+        const val ACROSS = 128
         const val LEANING = -0.36f
     }
 }

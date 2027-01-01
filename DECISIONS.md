@@ -181,3 +181,18 @@ screen is nearly square and a strip of names above the boxes cost a whole row.
 ### Several folders are one library
 Each folder is scanned and saved on its own and joined for reading. A folder that cannot be read keeps its last good
 part, so pulling out a memory card never empties the library.
+
+### A changed theme of Loft's is stored under its own id
+The player's version of Shiro is a theme with the id of Shiro in the list of own themes. The original stays in the code,
+so a reset is only leaving the version out, one row can go back by itself, and a version equal to the original is dropped.
+An older Loft ignores the entry. Theme codes grew a second version for the new choices and the first one is still read.
+
+### Living backgrounds are small pictures moved about, not gradients
+Each one is a function of time alone, so two grounds on top of each other are always the same. Soft lights are painted
+once into a small bitmap and drawn larger. Gradients stretched over the whole screen at every step crashed the software
+graphics of the test device, and they cost a graphics chip more. They step about thirty times a second and rest when Loft
+is not in front. Text is checked against the strongest color a background can have, so it can be read at every moment.
+
+### Films play through the platform, without a player library
+One short, silent, looping film needs a decoder and a surface, which Android has. A player library would have added
+megabytes for that. Each frame becomes a picture, so films fade, blur and cross over like any other background.

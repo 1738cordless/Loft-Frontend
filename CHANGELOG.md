@@ -2,6 +2,24 @@
 
 What changed for players, newest first.
 
+## Next — Loft Dev
+
+### Themes are yours to change
+
+- **Customize any theme**, also Shiro, Kuro and the rest of Loft's. What you change stays with that theme, and a small
+  mark shows it is changed. One button puts a single setting back to how it came, and "Reset to original" puts back all.
+- **Save as a new theme** keeps a look under a name of your own.
+- **Backgrounds that move.** Glow, Waves, Bubbles, Confetti, Stars, Light beams, Blocks and Rain, in the colors of your
+  theme, on both screens or one, with a speed and a strength. They rest with Reduce motion.
+- **Your own moving background**: a picture, a GIF or a short video without sound, for each screen. Fill the screen or
+  show all of it, dim it and blur it.
+- Most of Loft's themes have a background that fits them now: Umi has its sea, Budo its stars, Ramune its bubbles.
+
+### Pictures on Home
+
+- **Several pictures in one tile** that take turns, as fast as you like, GIFs too.
+- Choose which part stays in sight, add a photo border or a caption, and show it on the whole top screen.
+
 ## 0.6.1 — Loft Dev
 
 - The Updates page shows both versions in full. They were cut off when an update was waiting.
