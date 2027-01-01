@@ -108,7 +108,7 @@ class GamePlayer(
         val chosen = when (picked) {
             is ChoiceResult.Chosen -> picked
             is ChoiceResult.AskFirst -> return PlayResult.AskFirst(picked.options)
-            is ChoiceResult.None -> return failed(game, picked.problem, picked.option, null, null, displayId, picked.others)
+            is ChoiceResult.None -> return failed(game, picked.problem, picked.option, null, null, displayId, picked.others, picked.missing)
         }
         val option = chosen.option
         val others = othersThan(option, game, emulators, preferred, installed)
@@ -182,9 +182,10 @@ class GamePlayer(
         profileId: String?,
         displayId: Int?,
         others: List<EmulatorOption>,
+        missing: List<EmulatorOption> = emptyList(),
     ): PlayResult {
         record(game, problem, option, build, profileId, displayId)
-        return PlayResult.Failed(diagnose(problem, option, others.isNotEmpty()), others)
+        return PlayResult.Failed(diagnose(problem, option, others.isNotEmpty(), missing), others)
     }
 
     private fun record(
