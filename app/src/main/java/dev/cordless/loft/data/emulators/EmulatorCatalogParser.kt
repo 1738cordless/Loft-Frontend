@@ -28,6 +28,15 @@ object EmulatorCatalogParser {
     private val actionShape = Regex("""(\{package\}|[A-Za-z]\w*)(\.\w+)+""")
     private val mimeShape = Regex("""[a-z0-9][a-z0-9.+-]*/[a-z0-9][a-z0-9.+-]*""")
 
+    // An address an emulator made up for its own games, such as scummvm:{file.id}.
+    private val ownAddress = Regex("""([a-z][a-z0-9+.-]*):\{file\.id\}""")
+
+    // These mean something to Android or a browser, so they can never be an emulator's own.
+    private val systemSchemes = setOf(
+        "content", "file", "http", "https", "ftp", "intent", "android-app", "android.resource", "package", "market", "javascript", "data",
+        "tel", "sms", "smsto", "mms", "mmsto", "mailto", "geo",
+    )
+
     private val ofTheFile = setOf(Placeholder.FileUri, Placeholder.FilePath, Placeholder.FileName, Placeholder.FileBasename)
 
     // Newer files may carry fields this version does not know. Wrong values are still refused.
@@ -123,8 +132,8 @@ object EmulatorCatalogParser {
             if (key.isBlank() || '{' in key || '}' in key) add("$who has an extra without a plain name.")
             if (!fitsType(extra)) add("$who has the extra \"$key\", whose value does not fit its type.")
         }
-        if (profile.data != null && profile.data != Placeholder.FileUri.text) {
-            add("$who may only have ${Placeholder.FileUri.text} as its data.")
+        if (profile.data != null && profile.data != Placeholder.FileUri.text && !isOwnAddress(profile.data)) {
+            add("$who may only have ${Placeholder.FileUri.text} or an id in an address of its own as its data.")
         }
 
         repeated(profile.extensions).forEach { add("$who lists \"$it\" more than once.") }
@@ -184,6 +193,8 @@ object EmulatorCatalogParser {
         ExtraType.BigWhole -> extra.value.toLongOrNull() != null || extra.value == Placeholder.FileId.text
         ExtraType.Address -> extra.value == Placeholder.FileUri.text
     }
+
+    private fun isOwnAddress(data: String): Boolean = ownAddress.matchEntire(data)?.let { it.groupValues[1] !in systemSchemes } == true
 
     private fun isSecureLink(link: String): Boolean = try {
         val uri = URI(link)

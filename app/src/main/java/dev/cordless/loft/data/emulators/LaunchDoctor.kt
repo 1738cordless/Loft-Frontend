@@ -43,23 +43,39 @@ enum class LaunchFix(val id: String) {
     OpenLaunchLog("open_launch_log"),
 }
 
+/** An emulator that would open the game once it is installed. [officialSource] is only ever an official page. */
+data class MissingEmulator(val id: String, val name: String, val officialSource: String)
+
 /** What to tell the player. The file name is left to the caller, who has the game. */
 data class LaunchDiagnosis(
     val problem: LaunchProblem,
     val fixes: List<LaunchFix>,
+    /** The emulator this is about. When none is installed it is the one to get first. */
     val emulatorName: String? = null,
     /** Only an official page. */
     val officialSource: String? = null,
     /** The endings the emulator does open, for "Show file types". */
     val supportedExtensions: List<String> = emptyList(),
+    /** What could be installed for this game, the best one first. */
+    val missing: List<MissingEmulator> = emptyList(),
 )
 
-fun diagnose(problem: LaunchProblem, option: EmulatorOption? = null, hasOthers: Boolean = false): LaunchDiagnosis {
+/** [option] is the emulator that was tried or picked. Without one, the first of [missing] is named. */
+fun diagnose(
+    problem: LaunchProblem,
+    option: EmulatorOption? = null,
+    hasOthers: Boolean = false,
+    missing: List<EmulatorOption> = emptyList(),
+): LaunchDiagnosis {
     val pick = if (hasOthers) listOf(LaunchFix.PickEmulator) else emptyList()
     val fixes = when (problem) {
         LaunchProblem.NotInstalled -> listOf(LaunchFix.GetEmulator) + pick
         LaunchProblem.ActivityMissing -> listOf(LaunchFix.CheckForUpdates) + pick
-        LaunchProblem.FileTypeUnsupported -> listOf(LaunchFix.ShowFileTypes) + pick
+        LaunchProblem.FileTypeUnsupported -> when {
+            option != null -> listOf(LaunchFix.ShowFileTypes) + pick
+            missing.isNotEmpty() -> listOf(LaunchFix.GetEmulator)
+            else -> emptyList()
+        }
         LaunchProblem.NeedsFilePath, LaunchProblem.NoGameId -> pick
         LaunchProblem.NoAccess -> listOf(LaunchFix.PickFolderAgain)
         LaunchProblem.FileMissing -> listOf(LaunchFix.ScanAgain, LaunchFix.PickFolderAgain)
@@ -67,7 +83,9 @@ fun diagnose(problem: LaunchProblem, option: EmulatorOption? = null, hasOthers: 
         LaunchProblem.Refused -> listOf(LaunchFix.TryOtherScreen) + pick + LaunchFix.OpenLaunchLog
         LaunchProblem.ClosedAtOnce -> listOf(LaunchFix.OpenLaunchLog) + pick
     }
+    val about = option?.emulator ?: missing.firstOrNull()?.emulator?.takeIf { problem == LaunchProblem.NotInstalled }
     return LaunchDiagnosis(
-        problem, fixes, option?.emulator?.name, option?.emulator?.officialSource, option?.extensions.orEmpty().filter(String::isNotEmpty),
+        problem, fixes, about?.name, about?.officialSource, option?.extensions.orEmpty().filter(String::isNotEmpty),
+        missing.map { MissingEmulator(it.emulator.id, it.emulator.name, it.emulator.officialSource) }.distinctBy { it.id },
     )
 }

@@ -36,6 +36,9 @@ object Motion {
     /** The stage waits this long after the last move before it changes its art. */
     const val REST = 150L
 
+    /** The bar with the places stays this long after L or R. */
+    const val DOCK_STAYS = 1_600L
+
     /** Screens at rest: how long one picture stays, and how slowly it gives way to the next. */
     const val REST_EACH = 14_000L
     const val REST_IN = 900
@@ -54,7 +57,13 @@ object Motion {
     const val DISABLED_ALPHA = 0.4f
     const val EDIT_SCALE = 0.96f
 
-    val TabSlide = 24.dp
+    val TabSlide = 32.dp
+
+    /** How far a marquee travels when the next platform or game takes its place. */
+    val MarqueeSlide = 40.dp
+
+    /** How far the two halves of Loft travel while they trade screens. */
+    val SwapRise = 72.dp
     val SheetRise = 16.dp
     val DominoRise = 18.dp
 

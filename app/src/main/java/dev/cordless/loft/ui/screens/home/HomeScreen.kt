@@ -93,7 +93,6 @@ import dev.cordless.loft.ui.screens.home.widgets.screenRow
 import dev.cordless.loft.ui.screens.systems.step
 import dev.cordless.loft.ui.screens.systems.versionWords
 import dev.cordless.loft.ui.shell.LoftScreen
-import dev.cordless.loft.ui.shell.Nameplate
 import dev.cordless.loft.ui.shell.Place
 import dev.cordless.loft.ui.shell.startRows
 import dev.cordless.loft.ui.theme.Loft
@@ -240,15 +239,6 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
     // Reserve room for three touchable rows even when the poster shares this panel.
     override val singleStageShare get() = if (grid.enabled) 0.36f else super.singleStageShare
 
-    override val nameplate: Nameplate?
-        get() = when (val now = subject) {
-            is Subject.OnShelf -> Nameplate(widgets.of(now.tile).name(now.tile))
-            is Subject.NewApp -> Nameplate(text(now.app.ref.label))
-            is Subject.NewGame -> Nameplate(text(now.game.title))
-            is Subject.NewWidget -> Nameplate(text(now.widget.title))
-            else -> null
-        }
-
     override val tint: Color?
         get() = when (val now = subject) {
             is Subject.OnShelf -> widgets.of(now.tile).tint(now.tile)
@@ -369,7 +359,6 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
 
     private fun touchGrid(slot: Int, hold: Boolean) {
         if (!gridActive() || (hold && grid.moving)) return
-        app.session.focusContent()
         if (grid.focus(slot)) moment.refused = null
         app.session.finish(onPad(PadEvent(PadAction.Open, isHold = hold)))
     }
@@ -381,7 +370,6 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
 
     private inline fun browseGrid(move: () -> Boolean) {
         if (!gridActive()) return
-        app.session.focusContent()
         if (move()) {
             moment.refused = null
             app.session.finish(PadResult.Moved)

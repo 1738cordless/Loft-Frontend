@@ -53,7 +53,6 @@ internal class PinChooser(
         }
         session.dismissPages()
         session.go(Place.Home)
-        session.focusContent()
         return PadResult.Selected
     }
 }

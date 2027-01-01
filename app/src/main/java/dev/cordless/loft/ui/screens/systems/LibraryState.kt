@@ -316,7 +316,7 @@ internal class LibraryState(
             hideBadge()
         }
         val result = when (level) {
-            Level.Systems -> moveInSystems(action)
+            Level.Systems -> moveInSystems(action, isRepeat)
             Level.Games -> moveInGames(action, isRepeat)
             Level.Detail -> PadResult.Edge
         }
@@ -351,7 +351,12 @@ internal class LibraryState(
     /** What a jump passes over where letters say nothing: as many rows as are in sight, or ten in a line. */
     private fun pageOf(systemId: String) = if (gamesView(systemId) == LibraryView.Grid) gameColumns * ROWS_IN_SIGHT else IN_A_LINE
 
-    private fun moveInSystems(action: PadAction): PadResult = when {
+    private fun moveInSystems(action: PadAction, isRepeat: Boolean): PadResult = when {
+        // Up steps into the platform in front, just as Down leads into the games of the cross.
+        shelfView == LibraryView.Carousel && action == PadAction.Up && !isRepeat && system != null -> {
+            openSystem()
+            PadResult.Opened
+        }
         shelfView != LibraryView.Cross -> moveTo(step(shelfView, Cursor(systemIndex, column), systems.size, systemColumns, action))
         action == PadAction.Left -> moveTo(stepLine(Cursor(systemIndex), systems.size, -1))
         action == PadAction.Right -> moveTo(stepLine(Cursor(systemIndex), systems.size, 1))
@@ -376,6 +381,7 @@ internal class LibraryState(
             column = next.column
             return PadResult.Moved
         }
+        if (view == LibraryView.Carousel && action == PadAction.Down && !isRepeat) return back()
         // Up from the first hanging game climbs back onto the line of systems. A held direction
         // stops first, so nobody overshoots out of the list.
         if (view == LibraryView.Cross && action == PadAction.Up && gamesInShelfCross && !isRepeat) {

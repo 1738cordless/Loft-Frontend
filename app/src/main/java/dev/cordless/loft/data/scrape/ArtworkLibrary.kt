@@ -130,7 +130,7 @@ internal class ArtworkLibrary(
             cache.load()
             index.value?.moves?.takeIf { it.isNotEmpty() }?.let { cache.moved(it) }
             val policy = MutableStateFlow(ScrapeSettings(isOn = false))
-            val finder = GameArtFinder(listOf(grid), cache, memory, { policy.value })
+            val finder = GameArtFinder(listOf(grid), cache, memory, { policy.value }, isSquare = app.library::prefersSquareArt)
             val runner = ScrapeRunner(
                 app.io, root.resolve("queue-$id"), Dispatchers.IO, finder, cache, memory,
                 library = {
@@ -221,7 +221,14 @@ internal class ArtworkLibrary(
     }
 
     suspend fun options(target: ArtworkTarget, candidate: Candidate, kinds: Set<MediaKind>): Answer<List<MediaOption>> = request {
-        grid.media(candidate.id, requestedArt(kinds), square = target.platform)
+        val wanted = requestedArt(kinds)
+        if (target.platform) return@request grid.media(candidate.id, wanted, square = true)
+        val isSquare = app.library.prefersSquareArt(target.systemId)
+        grid.media(candidate.id, wanted, isSquare).then { first ->
+            // The player may want the other shape all the same, so it follows after the one that fits.
+            if (MediaKind.Cover !in wanted) Answer.Found(first)
+            else grid.media(candidate.id, setOf(MediaKind.Cover), !isSquare).then { Answer.Found(first + it) }
+        }
     }
 
     suspend fun preview(option: MediaOption): Answer<File> = request {

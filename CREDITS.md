@@ -18,8 +18,10 @@ Every bundled asset, where it comes from and its licence.
 | Asset | Source | Licence |
 | --- | --- | --- |
 | Platform cards (`res/drawable-nodpi/card_*.webp`), the models on them (`console_*.webp`, `hero_*.webp`) and dock icons (`nav_*.webp`) | Modelled and rendered for Loft in Blender, with scripts | Part of Loft |
+| Android games card (`card_androidgames*.webp`, `console_androidgames.webp`, `hero_androidgames.webp`) | Modelled for Loft in Blender. The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the Creative Commons 3.0 Attribution License. | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| Epic Games card (`card_epic*.webp`, `console_epic.webp`, `hero_epic.webp`) | Modelled for Loft in Blender, lettering drawn for Loft | Epic Games and its logo are trademarks of Epic Games, Inc. Loft is not affiliated with or endorsed by Epic Games. |
 
-The models are simplified shapes without logos. Console names belong to their owners, and Loft is not connected to them.
+Apart from those two, the models are simplified shapes without logos. Console names belong to their owners, and Loft is not connected to them.
 
 ## Sounds
 | Asset | Source | Licence |

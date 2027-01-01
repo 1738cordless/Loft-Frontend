@@ -66,6 +66,15 @@
         <package android:name="com.droiddeck.launcher" />
         <package android:name="gamehub.lite" />
         <package android:name="com.winlator.cmod" />
+        <package android:name="com.winlator.banner" />
+        <package android:name="me.magnum.melondualds" />
+        <package android:name="me.magnum.melondualds.playstore" />
+        <package android:name="me.magnum.melondualds.nightly" />
+        <package android:name="com.seleuco.mame4d2024" />
+        <package android:name="org.scummvm.scummvm" />
+        <package android:name="com.blitterstudio.amiberry" />
+        <package android:name="com.explusalpha.C64Emu" />
+        <package android:name="com.explusalpha.MsxEmu" />
     </queries>
 
     <application

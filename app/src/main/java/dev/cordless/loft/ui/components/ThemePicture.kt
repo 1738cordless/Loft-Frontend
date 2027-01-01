@@ -108,13 +108,13 @@ private fun SmallStage(wide: Dp) = Box(Modifier.fillMaxSize()) {
 @Composable
 private fun SmallHands(recipe: ThemeRecipe, wide: Dp) = Box(Modifier.fillMaxSize()) {
     val colors = Loft.colors
-    val big = wide * 0.31f
-    val middle = wide * HANDS * 0.48f
+    val big = wide * 0.29f
+    val middle = wide * HANDS * 0.47f - BEZEL
     Canvas(Modifier.fillMaxSize()) {
-        val bar = DrawSize(size.width * 0.3f, size.height * 0.13f)
+        val bar = DrawSize(size.width * 0.28f, size.height * 0.115f)
         val round = CornerRadius(if (recipe.corners.scale < 0.5f) bar.height * 0.24f else bar.height / 2)
         // The bar sits at the bottom, where it comes up on Home, and the name of the platform above the cards.
-        val at = Offset((size.width - bar.width) / 2, size.height * 0.81f)
+        val at = Offset((size.width - bar.width) / 2, size.height * 0.83f)
         if (recipe.bars == BarKind.Panel) drawRoundRect(colors.pieceTop, at, bar, round)
         drawRoundRect(Brush.linearGradient(listOf(colors.solidNear, colors.solidFar)), at, DrawSize(bar.width * 0.4f, bar.height), round)
         for (i in 0..2) {

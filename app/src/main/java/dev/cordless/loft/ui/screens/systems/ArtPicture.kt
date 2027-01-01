@@ -18,19 +18,23 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import coil3.compose.AsyncImage
 import coil3.decode.DataSource
 import coil3.request.ImageRequest
+import coil3.size.Precision
 import dev.cordless.loft.data.catalog.Game
 import dev.cordless.loft.data.scrape.CachedMedia
 import dev.cordless.loft.data.scrape.MediaCache
 import dev.cordless.loft.data.scrape.MediaKey
 import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.loft
+import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 
 /** What a tile shows, in order. Platforms look best with their square icon, games with their box. */
@@ -85,7 +89,12 @@ internal fun rememberArt(id: String, kinds: List<MediaKind>): List<CachedMedia> 
  * [face], so a tile does not change its mind in front of the player.
  */
 @Composable
-internal fun ArtPicture(art: List<CachedMedia>, waiting: Color, modifier: Modifier = Modifier, face: @Composable () -> Unit) {
+internal fun ArtPicture(
+    art: List<CachedMedia>, waiting: Color, modifier: Modifier = Modifier,
+    /** The shape of the card. Art of another shape is shown whole on it, never cut, and its own colours fill the rest. */
+    card: Float? = null,
+    face: @Composable () -> Unit,
+) {
     val cache = rememberMediaCache()
     var broken by remember(art) { mutableIntStateOf(0) }
     val media = art.getOrNull(broken)
@@ -101,15 +110,41 @@ internal fun ArtPicture(art: List<CachedMedia>, waiting: Color, modifier: Modifi
             LaunchedEffect(source) { if (source != null) shown.animateTo(1f, Motion.fast()) }
             LaunchedEffect(Unit) { cache.markUsed(media.gameId, media.kind) }
             Box(Modifier.fillMaxSize().background(waiting))
+            val isWhole = card != null && media.aspect?.let { !fills(it, card) } == true
+            val fade = Modifier.fillMaxSize().graphicsLayer { alpha = if (source == DataSource.MEMORY_CACHE) 1f else shown.value }
+            if (isWhole) {
+                // Read at a handful of pixels and stretched over the card: as soft as a blur, and it costs nothing.
+                val soft = remember { request.newBuilder().memoryCacheKey("${media.path}:${media.addedAt}:soft").size(SOFT_SIDE).precision(Precision.EXACT).build() }
+                val shade = Loft.colors.scrim
+                AsyncImage(
+                    soft, contentDescription = null, contentScale = ContentScale.Crop, filterQuality = FilterQuality.High,
+                    modifier = fade.drawWithContent {
+                        drawContent()
+                        drawRect(shade, alpha = SOFT_SHADE)
+                    },
+                )
+            }
             AsyncImage(
-                request, contentDescription = null, contentScale = ContentScale.Crop,
+                request, contentDescription = null, contentScale = if (isWhole) ContentScale.Fit else ContentScale.Crop,
                 // What is still in memory is simply there; only something new makes an entrance.
-                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (source == DataSource.MEMORY_CACHE) 1f else shown.value },
+                modifier = fade,
                 onSuccess = { source = it.result.dataSource },
                 onError = { broken++ },
             )
         }
     }
+}
+
+/** The pixels a backing is made of, and how far it steps back behind the cover. */
+private const val SOFT_SIDE = 12
+private const val SOFT_SHADE = 0.25f
+
+/** The shape of the cards on shelf [systemId]: the one the player picked, or else that of the box and its art. */
+@Composable
+internal fun rememberCoverAspect(state: LibraryState, systemId: String): Float {
+    val box = state.entry(systemId)?.system?.coverAspect ?: 1f
+    val shape = state.prefs.of(systemId).look.shape
+    return if (shape != CoverShape.Box) shape.aspectFor(box) else rememberShelfAspect(box, state.games(systemId))
 }
 
 /** The shape to lay a shelf of [games] out for, see [shelfAspect]. */

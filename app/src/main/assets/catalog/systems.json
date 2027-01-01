@@ -179,9 +179,10 @@
         "zip",
         "7z"
       ],
-      "coverAspect": 0.9,
+      "coverAspect": 1,
       "playOn": "emulator",
       "emulators": [
+        "watermelonds",
         "melonds",
         "retroarch:melondsds",
         "retroarch:desmume"
@@ -207,11 +208,12 @@
         "zcxi",
         "z3dsx"
       ],
-      "coverAspect": 0.9,
+      "coverAspect": 1,
       "playOn": "emulator",
       "emulators": [
         "azahar-rf",
-        "azahar"
+        "azahar",
+        "retroarch:citra"
       ]
     },
     {
@@ -296,7 +298,8 @@
       "playOn": "top",
       "emulators": [
         "armsx2",
-        "play"
+        "play",
+        "retroarch:armsx2"
       ]
     },
     {
@@ -317,7 +320,8 @@
       "playOn": "top",
       "emulators": [
         "armsx3",
-        "aps3e"
+        "aps3e",
+        "retroarch:rpcs3"
       ]
     },
     {
@@ -363,7 +367,8 @@
       "coverAspect": 0.78,
       "playOn": "top",
       "emulators": [
-        "vita3k"
+        "vita3k",
+        "retroarch:vita3k"
       ]
     },
     {
@@ -461,7 +466,8 @@
       "coverAspect": 0.71,
       "playOn": "top",
       "emulators": [
-        "cemu"
+        "cemu",
+        "retroarch:cemu"
       ]
     },
     {
@@ -553,7 +559,8 @@
       "emulators": [
         "md-emu",
         "retroarch:genesis_plus_gx",
-        "retroarch:picodrive"
+        "retroarch:picodrive",
+        "retroarch:gearsystem"
       ],
       "biosFiles": [
         "biosu",
@@ -579,7 +586,8 @@
       "playOn": "top",
       "emulators": [
         "retroarch:genesis_plus_gx",
-        "retroarch:picodrive"
+        "retroarch:picodrive",
+        "retroarch:gearsystem"
       ]
     },
     {
@@ -701,7 +709,8 @@
       "playOn": "top",
       "emulators": [
         "ax360e",
-        "xendroid"
+        "xendroid",
+        "retroarch:xenia_edge"
       ],
       "folderGame": "default.xex"
     },
@@ -731,7 +740,8 @@
       "playOn": "top",
       "emulators": [
         "pce-emu",
-        "retroarch:mednafen_pce_fast"
+        "retroarch:mednafen_pce_fast",
+        "retroarch:mednafen_pce"
       ],
       "biosFiles": [
         "gexpress"
@@ -888,7 +898,8 @@
       "playOn": "top",
       "emulators": [
         "lynx-emu",
-        "retroarch:handy"
+        "retroarch:handy",
+        "retroarch:mednafen_lynx"
       ]
     },
     {
@@ -910,7 +921,8 @@
         "gamenative",
         "droiddeck",
         "gamehub-lite",
-        "winlator-cmod"
+        "winlator-cmod",
+        "bannerlator"
       ]
     },
     {
@@ -938,7 +950,8 @@
       "emulators": [
         "gamenative",
         "droiddeck",
-        "winlator-cmod"
+        "winlator-cmod",
+        "bannerlator"
       ]
     },
     {
@@ -959,7 +972,8 @@
       "emulators": [
         "gamenative",
         "droiddeck",
-        "winlator-cmod"
+        "winlator-cmod",
+        "bannerlator"
       ]
     },
     {
@@ -983,6 +997,7 @@
       "playOn": "top",
       "emulators": [
         "winlator-cmod",
+        "bannerlator",
         "gamenative",
         "droiddeck"
       ]
@@ -1013,7 +1028,8 @@
       "coverAspect": 0.8,
       "playOn": "top",
       "emulators": [
-        "retroarch:dosbox_pure"
+        "retroarch:dosbox_pure",
+        "retroarch:dosbox_core"
       ],
       "biosFiles": [
         "setup",
@@ -1104,6 +1120,7 @@
       "coverAspect": 0.75,
       "playOn": "top",
       "emulators": [
+        "mame4droid",
         "retroarch:fbneo",
         "retroarch:mamearcade",
         "retroarch:mame2003_plus"
@@ -1206,6 +1223,7 @@
       "coverAspect": 0.72,
       "playOn": "top",
       "emulators": [
+        "mame4droid",
         "retroarch:fbneo",
         "retroarch:geolith"
       ],
@@ -1231,7 +1249,8 @@
       "coverAspect": 0.98,
       "playOn": "top",
       "emulators": [
-        "retroarch:neocd"
+        "retroarch:neocd",
+        "retroarch:geolith"
       ]
     },
     {
@@ -1269,7 +1288,8 @@
       "coverAspect": 0.72,
       "playOn": "top",
       "emulators": [
-        "retroarch:genesis_plus_gx"
+        "retroarch:genesis_plus_gx",
+        "retroarch:gearsystem"
       ]
     },
     {
@@ -1289,7 +1309,8 @@
       "coverAspect": 0.9,
       "playOn": "top",
       "emulators": [
-        "retroarch:mednafen_supergrafx"
+        "retroarch:mednafen_supergrafx",
+        "retroarch:mednafen_pce"
       ]
     },
     {
@@ -1396,7 +1417,8 @@
       "playOn": "top",
       "emulators": [
         "retroarch:gearcoleco",
-        "retroarch:bluemsx"
+        "retroarch:bluemsx",
+        "retroarch:jollycv"
       ],
       "biosFiles": [
         "colecovision",
@@ -1472,6 +1494,7 @@
       "coverAspect": 0.72,
       "playOn": "top",
       "emulators": [
+        "msx-emu",
         "retroarch:bluemsx",
         "retroarch:fmsx"
       ],
@@ -1513,7 +1536,9 @@
       "coverAspect": 0.8,
       "playOn": "top",
       "emulators": [
-        "retroarch:vice_x64"
+        "c64-emu",
+        "retroarch:vice_x64",
+        "retroarch:vice_x64sc"
       ]
     },
     {
@@ -1544,7 +1569,9 @@
       "coverAspect": 0.8,
       "playOn": "top",
       "emulators": [
-        "retroarch:puae"
+        "retroarch:puae",
+        "retroarch:puae2021",
+        "amiberry"
       ]
     },
     {
@@ -1593,7 +1620,8 @@
       "coverAspect": 0.8,
       "playOn": "top",
       "emulators": [
-        "retroarch:cap32"
+        "retroarch:cap32",
+        "retroarch:crocods"
       ]
     },
     {
@@ -1609,6 +1637,7 @@
       "coverAspect": 0.8,
       "playOn": "top",
       "emulators": [
+        "scummvm",
         "retroarch:scummvm"
       ]
     }

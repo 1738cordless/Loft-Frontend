@@ -269,8 +269,8 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
 
     private fun lookRows() = listOfNotNull(
         RowItem.Action(
-            Rows.THEME, text(R.string.place_themes), text(R.string.settings_theme_about), R.drawable.ic_palette,
-            value = host.saved.recipe.title, span = BoxSpan.Big, goesDeeper = true,
+            Rows.THEME, host.saved.recipe.title, text(R.string.settings_theme_about), R.drawable.ic_palette,
+            span = BoxSpan.Big, goesDeeper = true,
             art = { ThemeInBox(host.saved.recipe) },
         ) { visit(Place.Themes) },
         RowItem.Choice(

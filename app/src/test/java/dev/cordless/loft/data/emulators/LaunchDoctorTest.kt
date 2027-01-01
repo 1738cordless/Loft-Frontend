@@ -33,6 +33,20 @@ class LaunchDoctorTest {
     }
 
     @Test
+    fun `without a pick the best missing emulator is named, each one once`() {
+        val cores = listOf(CoreDef("c1", "Core 1", listOf("alpha")), CoreDef("c2", "Core 2", listOf("alpha")))
+        val home = EmulatorSet(listOf(emulator("home", cores = cores))).options
+        val diagnosis = diagnose(LaunchProblem.NotInstalled, missing = listOf(EmulatorOption(emulator("one"))) + home)
+        assertEquals("Name of one" to "https://example.org/one", diagnosis.emulatorName to diagnosis.officialSource)
+        assertEquals(listOf("one", "home"), diagnosis.missing.map { it.id })
+        val type = diagnose(LaunchProblem.FileTypeUnsupported, missing = home)
+        assertEquals("nothing installed is to blame by name", null, type.emulatorName)
+        assertEquals(listOf(LaunchFix.GetEmulator), type.fixes)
+        val picked = diagnose(LaunchProblem.NotInstalled, EmulatorOption(emulator("two")), missing = home)
+        assertEquals("the pick is what is missing", "Name of two", picked.emulatorName)
+    }
+
+    @Test
     fun `a file without an ending is not a file type to show`() {
         val option = EmulatorOption(emulator("one", extensions = listOf("", "iso")))
         assertEquals(listOf("iso"), diagnose(LaunchProblem.FileTypeUnsupported, option).supportedExtensions)

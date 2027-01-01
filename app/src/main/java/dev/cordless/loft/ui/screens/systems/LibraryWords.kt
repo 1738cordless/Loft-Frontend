@@ -142,3 +142,13 @@ internal val ArtKind.icon: Int
         ArtKind.Icon -> R.drawable.ic_app
         ArtKind.Screenshot -> R.drawable.ic_monitor
     }
+
+internal val CoverShape.label: Int
+    @StringRes get() = when (this) {
+        CoverShape.Box -> R.string.shape_box
+        CoverShape.Square -> R.string.shape_square
+        CoverShape.Poster -> R.string.shape_poster
+        CoverShape.Portrait -> R.string.shape_portrait
+        CoverShape.Landscape -> R.string.shape_landscape
+        CoverShape.Wide -> R.string.shape_wide
+    }

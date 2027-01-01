@@ -44,6 +44,9 @@ enum class Place(@param:StringRes val label: Int, @param:DrawableRes val icon: I
     /** Y trades panels on Home, without stealing the library's favourite action. */
     internal fun route(action: PadAction) = if (this == Home && action == PadAction.Favourite) PadAction.Swap else action
 
+    /** The place L or R leads to. Null at both ends of the bar, and outside it. */
+    internal fun beside(by: Int): Place? = dock.indexOf(this).takeIf { it >= 0 }?.let { dock.getOrNull(it + by) }
+
     companion object {
         val dock = entries.filter { it.inDock }
     }
@@ -70,14 +73,14 @@ interface LoftScreen : PadHandler {
     /** Up to three, shown on the stage. */
     val hints: List<Hint>
 
-    /** What has focus, in words, for the bar beside the dock. Null for nothing to say. */
+    /** What has focus, in words, for the top of the hands. Null for nothing to say. */
     val nameplate: Nameplate? get() = null
 
-    /** False while what is on the hands lies straight on the ground instead of in the tray. */
-    val hasTray: Boolean get() = true
+    /** The same over the hands, where a screen whose page speaks for itself can leave it away. */
+    val handsPlate: Nameplate? get() = nameplate
 
-    /** True while L and R turn pages on this screen, so the dock does not claim them too. */
-    val turnsPages: Boolean get() = false
+    /** True for a screen that keeps clear of the name by itself, so that nothing jumps when the name comes or goes. */
+    val keepsTitleRoom: Boolean get() = false
 
     /** The mood of the focused thing, washed faintly over both backdrops. Null for none. */
     val tint: Color? get() = null
@@ -110,5 +113,5 @@ interface LoftScreen : PadHandler {
 /** True when the stage and the hands share one display, so there is less height for both. */
 val LocalSingleScreen = staticCompositionLocalOf { false }
 
-/** True when dock, menu or another layer has focus, so the hands should not draw an outline. */
+/** False while a menu or another layer has focus, so the hands should not draw an outline. */
 val LocalHandsActive = androidx.compose.runtime.compositionLocalOf { true }

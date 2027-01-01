@@ -24,6 +24,9 @@ private val label = Regex("""^\[[A-Za-z_]{1,24}]\s*""")
 private val storeNumber = Regex("[1-9][0-9]{0,19}")
 private val vitaTitle = Regex("[A-Z0-9]{9}")
 private val ps3Title = Regex("[A-Z]{4}[0-9]{5}")
+
+// A ScummVM target, maybe with its engine in front. It ends up on a command line, so it can't start with a dash.
+private val scummTarget = Regex("(?:[A-Za-z0-9_]{1,32}:)?[A-Za-z0-9_][A-Za-z0-9_-]{0,63}")
 private val vitaInName = Regex("(?<![A-Za-z0-9])PCS[A-Z][0-9]{5}(?![A-Za-z0-9])")
 private val ps3InName = Regex("(?<![A-Za-z0-9])[BNM][A-Z]{3}[0-9]{5}(?![A-Za-z0-9])")
 private val contentId = Regex("[A-Z]{2}[0-9]{4}-([A-Z0-9]{9})_[0-9]{2}-[A-Za-z0-9_-]{16}")
@@ -31,7 +34,7 @@ private val sfoInside = Regex("(?:.*/)?sce_sys/param\\.sfo", RegexOption.IGNORE_
 
 /**
  * What an emulator calls the game in this file, or null when the file does not say. It only ever returns a plain
- * number or a title ID, never text as it was found. [open] gives the content; it is read from the start, up to a
+ * number, a title ID or a ScummVM target, never any other text. [open] gives the content; it is read from the start, up to a
  * limit, and closed again.
  */
 fun readGameId(fileName: String, open: () -> InputStream?): String? {
@@ -40,6 +43,7 @@ fun readGameId(fileName: String, open: () -> InputStream?): String? {
         open()?.use { content ->
             when (ending) {
                 in storeShortcuts -> idInText(content, storeNumber)
+                "scummvm" -> firstLine(content).takeIf(scummTarget::matches)
                 "ps3" -> idInText(content, ps3Title)
                 "psvita" -> idInText(content, vitaTitle)
                 "sfo" -> idInSfo(content.upTo(SFO_AT_MOST + 1))
@@ -62,11 +66,11 @@ fun readGameId(fileName: String, open: () -> InputStream?): String? {
     }
 }
 
-private fun idInText(content: InputStream, shape: Regex): String? {
-    val text = content.upTo(LINE_AT_MOST).decodeToString().removePrefix("\uFEFF")
-    val line = text.lineSequence().first().trim().replaceFirst(label, "").uppercase()
-    return line.takeIf(shape::matches)
-}
+private fun firstLine(content: InputStream): String =
+    content.upTo(LINE_AT_MOST).decodeToString().removePrefix("\uFEFF").lineSequence().first().trim()
+
+private fun idInText(content: InputStream, shape: Regex): String? =
+    firstLine(content).replaceFirst(label, "").uppercase().takeIf(shape::matches)
 
 private fun idInSfo(content: ByteArray): String? =
     if (content.size > SFO_AT_MOST) null else sfoTexts(content)?.get("TITLE_ID")?.takeIf(vitaTitle::matches)

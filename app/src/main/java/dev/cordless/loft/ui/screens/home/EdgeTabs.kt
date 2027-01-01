@@ -54,11 +54,14 @@ class EdgeTab(val key: String, val label: String, @param:DrawableRes val icon: I
 
 /**
  * Tabs in a channel along the top of the tray. The one you are in is a raised piece in its own colour,
- * like the place you are in on the dock. L and R stand at both ends, because they are what switches.
+ * like the place you are in on the bar below. The two buttons that switch stand at both ends.
  * It can also have focus itself, reached by going up from the things below.
  */
 @Composable
-fun EdgeTabs(tabs: List<EdgeTab>, selected: Int, focused: Boolean, modifier: Modifier = Modifier, onTab: (Int) -> Unit) {
+fun EdgeTabs(
+    tabs: List<EdgeTab>, selected: Int, focused: Boolean, modifier: Modifier = Modifier,
+    before: PadButton = PadButton.L1, after: PadButton = PadButton.R1, onTab: (Int) -> Unit,
+) {
     val list = rememberLazyListState(initialFirstVisibleItemIndex = (selected - 1).coerceAtLeast(0))
     val reduced = Loft.reduceMotion
     LaunchedEffect(selected, tabs.size) {
@@ -74,14 +77,14 @@ fun EdgeTabs(tabs: List<EdgeTab>, selected: Int, focused: Boolean, modifier: Mod
             Modifier.padding(top = Space.x3, bottom = Space.x1).channel(Radius.full).height(Size.tabs).padding(horizontal = Space.x2),
             Arrangement.spacedBy(Space.x1), Alignment.CenterVertically,
         ) {
-            if (tabs.size > 1) Glyph(PadButton.L1, color = Loft.colors.textSecondary)
+            if (tabs.size > 1) Glyph(before, color = Loft.colors.textSecondary)
             LazyRow(
                 Modifier.weight(1f, fill = false).fadeEnds(list), list, PaddingValues(vertical = Size.dot),
                 horizontalArrangement = Arrangement.spacedBy(0.dp),
             ) {
                 itemsIndexed(tabs, key = { _, tab -> tab.key }) { index, tab -> Tab(tab, index == selected, focused && index == selected) { onTab(index) } }
             }
-            if (tabs.size > 1) Glyph(PadButton.R1, color = Loft.colors.textSecondary)
+            if (tabs.size > 1) Glyph(after, color = Loft.colors.textSecondary)
         }
     }
 }

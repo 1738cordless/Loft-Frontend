@@ -120,7 +120,9 @@ class GamePlayerTest {
         fileProblem = null
         assertEquals(LaunchProblem.NeedsFilePath, problem(play("beta")))
         packages = emptyMap()
-        assertEquals(LaunchProblem.NotInstalled, problem(play()))
+        val missing = (play() as PlayResult.Failed).diagnosis
+        assertEquals(LaunchProblem.NotInstalled, missing.problem)
+        assertEquals("Name of one" to "https://example.org/one", missing.emulatorName to missing.officialSource)
         assertEquals(emptyList<Any>(), started)
         assertEquals(3, log.state.value.entries.size)
     }

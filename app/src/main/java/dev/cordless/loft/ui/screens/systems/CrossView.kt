@@ -121,7 +121,8 @@ private fun HangingGames(
     if (games.isEmpty()) return
     val focus = state.gameIndex(systemId)
     val gap = state.prefs.of(systemId).look.gap
-    val aspect = rememberShelfAspect(entry.system.coverAspect, games)
+    val aspect = rememberCoverAspect(state, systemId)
+    val isOne = state.prefs.of(systemId).look.shape != CoverShape.Box
     val density = LocalDensity.current
     val rowWidth = width - metrics.listStart - Size.marginHands
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -151,8 +152,8 @@ private fun HangingGames(
             val game = games[index]
             val platform = state.platformOf(systemId, game) ?: entry.system
             HangingGame(
-                systemId, game, fitted(DpSize(metrics.rowCover * aspect, metrics.rowCover), rememberArt(game.id, GameArt).firstOrNull()?.aspect),
-                state.hueOf(platform.id), state.dressOf(platform).mark, focused = onGames && index == focus, favourite = state.isFavourite(game), moving = state.carried == game.id, actions,
+                systemId, game, fitted(DpSize(metrics.rowCover * aspect, metrics.rowCover), if (isOne) null else rememberArt(game.id, GameArt).firstOrNull()?.aspect),
+                state.hueOf(platform.id), state.dressOf(platform).mark, focused = onGames && index == focus, favourite = state.isFavourite(game), moving = state.carried == game.id, isOne, actions,
             )
         }
     }
@@ -168,6 +169,7 @@ private fun HangingGame(
     focused: Boolean,
     favourite: Boolean,
     moving: Boolean,
+    isOne: Boolean,
     actions: LibraryActions,
 ) {
     val colors = Loft.colors
@@ -185,7 +187,7 @@ private fun HangingGame(
         Arrangement.spacedBy(Space.x3),
         Alignment.CenterVertically,
     ) {
-        GameCover(game, "", hue, cover, mark = mark, modifier = Modifier.filedIn(actions.places, CROSS + game.id))
+        GameCover(game, "", hue, cover, mark = mark, isWhole = isOne, modifier = Modifier.filedIn(actions.places, CROSS + game.id))
         LoftText(
             game.title, Loft.type.body, Modifier.weight(1f),
             if (focused) colors.textPrimary else colors.textSecondary,

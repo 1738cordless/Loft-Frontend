@@ -46,6 +46,9 @@ class EmulatorChoiceTest {
             ChoiceResult.None(LaunchProblem.FileTypeUnsupported, null, emptyList()),
             choose(file = "Game.xyz", packages = arrayOf("test.one")),
         )
+        assertEquals("nothing would help", ChoiceResult.None(LaunchProblem.FileTypeUnsupported, null, emptyList()), choose(file = "Game.xyz"))
+        val fixable = choose(file = "Game.card", packages = arrayOf("test.one")) as ChoiceResult.None
+        assertEquals(LaunchProblem.FileTypeUnsupported to listOf("cards"), fixable.problem to fixable.missing.map { it.ref })
     }
 
     @Test
@@ -82,8 +85,13 @@ class EmulatorChoiceTest {
 
     @Test
     fun `nothing installed is said as such`() {
-        assertEquals(ChoiceResult.None(LaunchProblem.NotInstalled, null, emptyList()), choose())
-        assertEquals(ChoiceResult.None(LaunchProblem.NotInstalled, null, emptyList()), choose(packages = arrayOf("test.elsewhere")))
+        listOf(choose(), choose(packages = arrayOf("test.elsewhere"))).forEach { result ->
+            val none = result as ChoiceResult.None
+            assertEquals(LaunchProblem.NotInstalled to null, none.problem to none.option)
+            assertEquals(emptyList<EmulatorOption>(), none.others)
+            assertEquals("a guess is named last", listOf("one", "two", "guess"), none.missing.map { it.ref })
+        }
+        assertEquals("two", (choose(preferred = listOf("two")) as ChoiceResult.None).missing.first().ref)
     }
 
     @Test

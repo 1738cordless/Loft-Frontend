@@ -42,13 +42,10 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
     private val photoPicker = PhotoPicker(app) { systemId, uri ->
         pictures.bring(uri, systemId) { name -> state.editSystem(systemId) { it.copy(cover = name) } }
     }
-    private val pages = GamePages(app)
+    private val pages = GamePages(app) { system, gameId -> menus.screenRow(system, gameId) }
     private val handoff = GameHandoff(app, state) { system, id, back -> pages.launchWith(system, id, back) }
-    private val menus = LibraryMenus(app, state, pictures, photoPicker::open, pages)
-    private val actions = LibraryActions(app, state, places, menus) { action ->
-        app.session.focusContent()
-        app.focus.press(action)
-    }
+    private val menus: LibraryMenus = LibraryMenus(app, state, pictures, photoPicker::open, pages)
+    private val actions = LibraryActions(app, state, places, menus) { action -> app.focus.press(action) }
 
     /** What can be done on a game's own page. */
     private val detail = DetailActions(
@@ -131,8 +128,10 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
             return Nameplate(text(game.title), place) { actions.press(PadAction.Back) }
         }
 
-    /** The large squares stand free. Everything else lies in the tray. */
-    override val hasTray get() = state.loading != Loading.Ready || state.system == null || state.level != Level.Systems || state.prefs.shelfView != LibraryView.Carousel
+    /** A platform says its name on its card and on the other screen. Its games do not, so those get the bar. */
+    override val handsPlate: Nameplate? get() = nameplate.takeIf { state.level != Level.Systems }
+    override val keepsTitleRoom: Boolean get() = true
+
     override val tint: Color? get() = state.system?.let { state.hueOf(it.system.id) }
     override val mayGoFast: Boolean get() = state.hasLongList
 

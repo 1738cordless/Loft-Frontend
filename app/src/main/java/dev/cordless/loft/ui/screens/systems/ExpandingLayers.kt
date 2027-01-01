@@ -24,6 +24,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.util.lerp
+import dev.cordless.loft.ui.components.BARELY
+import dev.cordless.loft.ui.components.untilDrawn
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Radius
@@ -51,6 +53,8 @@ internal fun ExpandingLayers(
             open -> Motion.enter()
             else -> Motion.back()
         }
+        // What opens is put together first and moves after that, or the first frames of the motion are lost.
+        if (open && progress.value == 0f) untilDrawn()
         progress.animateTo(if (open) 1f else 0f, spec)
     }
     // Both also ask `open`, so on the very first frame of a change neither side is missing.
@@ -83,7 +87,7 @@ internal fun ExpandingLayers(
                 Box(
                     Modifier.fillMaxSize().graphicsLayer {
                         val p = progress.value
-                        alpha = p
+                        alpha = p.coerceAtLeast(BARELY)
                         if (p < 1f && !reduced) {
                             val from = origin.find(cover(), size)
                             val start = maxOf(from.width / size.width, from.height / size.height).coerceIn(0.1f, 1f)

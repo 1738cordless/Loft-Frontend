@@ -148,16 +148,25 @@ class BoxPageTest {
     fun `Start shows what has focus on a card, once`() {
         val hero = HeroFace(text("A game")) { }
         val play = RowItem.Action("play", text("Play"), isFeature = true) { PadResult.Opened }
-        val all = startRows(listOf<RowItem>(play) + boxes("pin"), boxes("settings"), hero)
+        val all = startRows(listOf<RowItem>(play) + boxes("pin"), boxes("settings"), boxes("sounds"), hero)
         assertEquals(listOf("play"), all.filterIsInstance<RowItem.Action>().filter { it.hero != null }.map { it.id })
         assertEquals(BoxKind.Hero, all.first().boxSpan(4).kind)
-        assertTrue(startRows(boxes("pin"), boxes("settings"), hero).none { (it as RowItem.Action).hero != null })
+        assertTrue(startRows(boxes("pin"), boxes("settings"), emptyList(), hero).none { (it as RowItem.Action).hero != null })
     }
 
     @Test
     fun `Start puts Loft on the first tab only when the screen brings one of its own`() {
-        assertEquals(listOf("tile", "settings"), startRows(boxes("tile"), boxes("settings")).map { it.id })
-        val withTab = startRows(boxes("folder") + RowItem.Header("covers", text("Covers"), isTab = true) + box("view"), boxes("settings"))
-        assertEquals(listOf("tab loft", "folder", "settings", "covers", "view"), withTab.map { it.id })
+        assertEquals(listOf("tile", "settings", "sounds"), startRows(boxes("tile"), boxes("settings"), boxes("sounds")).map { it.id })
+        val withTab = startRows(boxes("folder") + RowItem.Header("covers", text("Covers"), isTab = true) + box("view"), boxes("settings"), boxes("sounds"))
+        assertEquals(listOf("tab loft", "folder", "settings", "sounds", "covers", "view"), withTab.map { it.id })
+    }
+
+    @Test
+    fun `a page that starts with a tab keeps it, leads to Settings first, and Loft comes last`() {
+        val own = listOf(RowItem.Header("platforms", text("Platforms"), isTab = true)) + boxes("view") + RowItem.Header("library", text("Library"), isTab = true) + boxes("scan")
+        assertEquals(
+            listOf("platforms", "settings", "view", "library", "scan", "tab loft", "sounds"),
+            startRows(own, boxes("settings"), boxes("sounds")).map { it.id },
+        )
     }
 }

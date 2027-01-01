@@ -17,6 +17,8 @@ class GameArtFinder(
     private val settings: () -> ScrapeSettings,
     private val hasher: FileHasher? = null,
     private val now: () -> Long = System::currentTimeMillis,
+    /** True for a platform whose cards are nearer to a square than to a poster. */
+    private val isSquare: (systemId: String) -> Boolean = { false },
 ) {
     /** The providers that could work now, or why none can. */
     suspend fun ready(): Answer<List<ArtProvider>> {
@@ -86,7 +88,7 @@ class GameArtFinder(
         val isStale = known?.certainty == Certainty.Unmatched && (isAsked || now() - known.at > LOOK_AGAIN_AFTER)
         if (known != null && !isStale) {
             val id = known.candidateId?.takeIf { known.certainty != Certainty.Unmatched } ?: return Answer.Found(emptyMap())
-            return provider.media(id, kinds).then { Answer.Found(bestMedia(it, kinds, regions)) }
+            return media(provider, id, game, kinds).then { Answer.Found(bestMedia(it, kinds, regions)) }
         }
         val verdict = when (val answer = judged(provider, game)) {
             is Answer.Found -> answer.value
@@ -97,8 +99,17 @@ class GameArtFinder(
         if (chosen == null) return Answer.Found(emptyMap())
         // What an uncertain match says about a game would be presented as fact, so it waits for the player.
         if (verdict.certainty == Certainty.Sure) memory.addFacts(game.id, chosen.facts)
-        val media = chosen.media?.let { Answer.Found(it) } ?: provider.media(chosen.id, kinds)
+        val media = chosen.media?.let { Answer.Found(it) } ?: media(provider, chosen.id, game, kinds)
         return media.then { Answer.Found(bestMedia(it, kinds, regions)) }
+    }
+
+    /** Covers in the shape of the platform's cards. Where there are none a poster is better than nothing. */
+    private suspend fun media(provider: ArtProvider, id: String, game: LibraryGame, kinds: Set<MediaKind>): Answer<List<MediaOption>> {
+        if (MediaKind.Cover !in kinds || !isSquare(game.systemId)) return provider.media(id, kinds)
+        return provider.media(id, kinds, square = true).then { found ->
+            if (found.any { it.kind == MediaKind.Cover }) Answer.Found(found)
+            else provider.media(id, setOf(MediaKind.Cover)).then { Answer.Found(found + it) }
+        }
     }
 
     private suspend fun judged(provider: ArtProvider, game: LibraryGame): Answer<Verdict> {

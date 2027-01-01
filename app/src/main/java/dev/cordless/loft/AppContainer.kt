@@ -108,7 +108,7 @@ class AppContainer(val context: Context) {
         FocusController(
             main,
             mayGoFast = { session.screen.mayGoFast && !session.menuOpen },
-            holdTarget = { if (session.menuOpen || session.dockFocused) null else session.screen.openHoldTarget },
+            holdTarget = { if (session.menuOpen) null else session.screen.openHoldTarget },
             profile = { settings.value.glyphs },
             onEvent = session::onPad,
         )

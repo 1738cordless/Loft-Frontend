@@ -6,8 +6,6 @@ import android.view.KeyEvent
 import dev.cordless.loft.core.display.ScreenInfo
 import dev.cordless.loft.core.display.ScreenRoles
 import dev.cordless.loft.core.input.PadAction
-import dev.cordless.loft.core.input.PadAction.Up
-import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.input.padActionFor
 import dev.cordless.loft.core.settings.GlyphStyle
 import dev.cordless.loft.ui.components.PadButton
@@ -25,24 +23,18 @@ class HomeNavigationTest {
         assertEquals(false, Place.Settings.inDock)
     }
 
-    @Test fun `Open from Settings leaves the dock for the highlighted tab exactly once`() {
-        for (target in Place.dock) {
-            var focused = true
-            val shown = mutableListOf<Place>()
-            val result = leaveDock(PadAction.Open, Place.Settings, target, { focused = false }, shown::add)
-            assertEquals(false, focused)
-            assertEquals(listOf(target), shown)
-            assertEquals(PadResult.TabChanged, result)
-        }
+    @Test fun `L and R go to the next place and stop at both ends`() {
+        assertEquals(Place.Systems, Place.Home.beside(1))
+        assertEquals(Place.Android, Place.Systems.beside(1))
+        assertEquals(null, Place.Android.beside(1))
+        assertEquals(Place.Home, Place.Systems.beside(-1))
+        assertEquals(null, Place.Home.beside(-1))
+        assertEquals(null, Place.Settings.beside(1))
     }
 
-    @Test fun `Up and Back from Settings and Open on the current tab only return focus`() {
-        for (action in listOf(PadAction.Up, PadAction.Back, PadAction.Open)) {
-            val current = if (action == PadAction.Open) Place.Systems else Place.Settings
-            var focused = true
-            val result = leaveDock(action, current, Place.Systems, { focused = false }) { error("Unexpected tab change") }
-            assertEquals(false, focused)
-            assertEquals(PadResult.Moved, result)
+    @Test fun `any other button puts the bar away`() {
+        for (action in PadAction.entries) {
+            assertEquals(action == PadAction.PrevTab || action == PadAction.NextTab, keepsDock(action))
         }
     }
 

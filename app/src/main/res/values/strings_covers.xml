@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shape_title">Cover shape</string>
+    <string name="shape_about">The cards of its games. Real box is the shape the box had in the shop, and no cover is ever cut off.</string>
+    <string name="shape_every_about">The cards of the games on every platform. A platform keeps a shape of its own if you pick one for it afterwards.</string>
+    <string name="shape_box">Real box</string>
+    <string name="shape_square">Square</string>
+    <string name="shape_poster">Poster</string>
+    <string name="shape_portrait">Portrait</string>
+    <string name="shape_landscape">Landscape</string>
+    <string name="shape_wide">Wide</string>
+    <string name="launch_tab">Launch options</string>
+    <string name="launch_emulator">Opens with</string>
+    <string name="launch_screen_game_about">Only this game. Other games keep the screen of their platform.</string>
+    <string name="launch_named_missing">%1$s isn’t installed</string>
+</resources>

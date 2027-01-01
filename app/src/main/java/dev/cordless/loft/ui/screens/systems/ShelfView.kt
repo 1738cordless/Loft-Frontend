@@ -170,7 +170,10 @@ private fun SpotlightShelf(items: ShelfItems, look: ShelfLook, places: CoverPlac
 private fun GridShelf(items: ShelfItems, look: ShelfLook, places: CoverPlaces, active: Boolean, width: Dp, height: Dp, covered: Covered) {
     val density = LocalDensity.current
     val line = labelLine()
-    val metrics = gridMetrics(width, height - covered.top - covered.bottom, items.aspect, look, line)
+    val seen = height - covered.top - covered.bottom
+    val metrics = gridMetrics(width, seen, items.aspect, look, line).forFew(items.count, width, seen, items.aspect, look)
+    val isFew = items.count == metrics.columns
+    val used = metrics.coverWidth * metrics.columns + look.gap.dp * (metrics.columns - 1)
     SideEffect { items.onColumns(metrics.columns) }
     val plan = remember(items.count, metrics, covered, look.gap, height, density) {
         with(density) {
@@ -182,8 +185,8 @@ private fun GridShelf(items: ShelfItems, look: ShelfLook, places: CoverPlaces, a
                 under = metrics.under.toPx(),
                 gapAcross = look.gap.dp.toPx(),
                 gapDown = look.gap.dp.toPx(),
-                startX = Size.marginHands.toPx(),
-                padTop = (covered.top + Space.x4).toPx(),
+                startX = ((width - used) / 2).toPx(),
+                padTop = (covered.top + if (isFew) maxOf(Space.x4, (seen - metrics.coverHeight - metrics.under) / 2) else Space.x4).toPx(),
                 padBottom = (covered.bottom + Space.x3).toPx(),
                 viewport = height.toPx(),
             )

@@ -47,6 +47,39 @@ class LibraryPrefsTest {
     }
 
     @Test
+    fun `what is set for every platform reaches all of them, and each can still differ`() {
+        val own = LibraryPrefs().with("nds") { it.copy(look = it.look.copy(shape = CoverShape.Square, size = 1)) }
+        val all = own.withEvery { it.copy(titles = true) }
+        assertEquals("one never touched before follows too", true, all.of("snes").look.titles)
+        assertEquals(ShelfLook(shape = CoverShape.Square, size = 1, titles = true), all.of("nds").look)
+        val after = all.with("snes") { it.copy(sort = GameSort.NameReversed) }
+        assertEquals("a platform touched later keeps what was set for all", true, after.of("snes").look.titles)
+        val posters = after.withEvery { it.copy(shape = CoverShape.Poster) }
+        for (id in listOf("nds", "snes", "psx")) assertEquals(CoverShape.Poster, posters.of(id).look.shape)
+    }
+
+    @Test
+    fun `a game opens on its own screen, then on that of its platform`() {
+        val prefs = LibraryPrefs().with("nds") { it.copy(playOn = PlatformScreen.Emulator) }.withScreen("nds/1", PlatformScreen.Top)
+        assertEquals(PlatformScreen.Top, prefs.screenOf("nds", "nds/1"))
+        assertEquals(PlatformScreen.Emulator, prefs.screenOf("nds", "nds/2"))
+        assertEquals(PlatformScreen.Emulator, prefs.withScreen("nds/1", null).screenOf("nds", "nds/1"))
+    }
+
+    @Test
+    fun `a cover takes the shape of the real box until the player picks one`() {
+        assertEquals(1.38f, CoverShape.Box.aspectFor(1.38f), 0f)
+        assertEquals(1f, CoverShape.Square.aspectFor(1.38f), 0f)
+        assertEquals(2 / 3f, CoverShape.Poster.aspectFor(1f), 0f)
+        assertEquals(CoverShape.Box, ShelfLook().shape)
+    }
+
+    @Test
+    fun `square art is asked for where a square is nearer than a poster`() {
+        assertEquals(listOf(true, true, true, false, false), listOf(1f, 1.38f, 0.9f, 0.71f, 2 / 3f).map(::prefersSquare))
+    }
+
+    @Test
     fun `changing one system leaves the others alone`() {
         val prefs = LibraryPrefs().with("psx") { it.copy(sort = GameSort.NameReversed) }
         assertEquals(GameSort.NameReversed, prefs.of("psx").sort)

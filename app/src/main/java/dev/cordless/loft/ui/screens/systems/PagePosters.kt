@@ -224,6 +224,14 @@ internal fun layoutMark(view: LibraryView, size: Float, gap: CoverGap) = OptionM
     }
 }
 
+/** A card of this shape, width divided by height. */
+internal fun shapeMark(aspect: Float) = OptionMark.Drawn { tone, _ ->
+    val side = size.minDimension * 0.84f
+    val wide = if (aspect >= 1f) side else side * aspect
+    val high = wide / aspect
+    drawRoundRect(tone, Offset((size.width - wide) / 2, (size.height - high) / 2), DrawSize(wide, high), CornerRadius(side * 0.12f))
+}
+
 private enum class Shows { Scene, Games, Shelf }
 
 /** What the focused box of the platform page changes: the platform's art, its games, or the row of all platforms. */
@@ -251,7 +259,7 @@ internal fun PlatformPoster(rowId: String?, state: LibraryState, actions: Librar
                 if (view == LibraryView.Cross) {
                     CrossView(state, actions, active = false)
                 } else {
-                    val items = if (what == Shows.Shelf) systemItems(state, actions) { } else gameItems(id, state, actions) { }
+                    val items = if (what == Shows.Shelf) systemItems(state, actions) { } else gameItems(id, state, actions, rememberCoverAspect(state, id)) { }
                     val look = if (what == Shows.Shelf) state.prefs.shelf else state.prefs.of(id).look
                     ShelfView(items, view == LibraryView.Grid, look, actions.places, active = false)
                 }
@@ -286,7 +294,7 @@ private fun Modifier.fadeSides(): Modifier = clipToBounds()
         drawRect(mask, blendMode = BlendMode.DstIn)
     }
 
-private val LookRows = setOf("view", "size", "gap", "titles", "sort", "show", "marquee", "background")
+private val LookRows = setOf("view", "size", "gap", "titles", "sort", "show", "marquee", "background", "shape")
 
 /** A cover as one of Loft's cards, for the top of a page. */
 @Composable

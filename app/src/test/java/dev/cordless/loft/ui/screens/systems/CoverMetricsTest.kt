@@ -15,8 +15,8 @@ import org.junit.Test
 class CoverMetricsTest {
     /** The inside of the tray: the two dual-screen shapes, then a Retroid Pocket 5. */
     private val areas = listOf(
-        472.dp - Size.barMargin * 2 to 411.dp - Size.dockRoom,
-        620.dp - Size.barMargin * 2 to 350.dp - Size.dockRoom,
+        472.dp to 411.dp - Size.titleRoom,
+        620.dp to 350.dp - Size.titleRoom,
         731.dp - Size.barMargin * 2 to 208.dp - 36.dp,
     )
     private val aspects = listOf(0.58f, 0.71f, SYSTEM_ASPECT, 0.98f, 1f, 1.38f)
@@ -66,6 +66,23 @@ class CoverMetricsTest {
         val reach = m.coverHeight * (Motion.FOCUS_SCALE - 1) / 2 + OutlineRoom
         atLeast(reach, Space.x4, "outline room above $width x $height at $aspect, $look")
         atLeast(reach - Space.x1, GridTitleTop, "title clear of the outline")
+    }
+
+    @Test
+    fun `a few games stand large in one line that fits, and more than a line stay a grid`() = everywhere { width, height, aspect, look ->
+        val m = gridMetrics(width, height, aspect, look, line)
+        for (count in 1..m.columns + 1) {
+            val few = m.forFew(count, width, height, aspect, look)
+            val where = "$count on $width x $height at $aspect, $look"
+            if (count >= m.columns) {
+                assertEquals(m, few)
+                continue
+            }
+            assertEquals(where, count, few.columns)
+            atLeast(m.coverHeight, few.coverHeight + 0.01.dp, where)
+            atLeast(few.coverWidth * count + look.gap.dp * (count - 1), width - Size.marginHands * 2 + 0.01.dp, where)
+            atLeast(Space.x4 * 2 + few.coverHeight + few.under, height + 0.01.dp, where)
+        }
     }
 
     @Test
@@ -127,6 +144,14 @@ class CoverMetricsTest {
         assertEquals(1f, shelfAspect(1f, listOf(0.67f), 10), 0f)
         assertEquals(0.67f, shelfAspect(1f, listOf(0.67f, 0.67f, 1f, 0.67f), 10), 0f)
         assertEquals(1.8f, shelfAspect(1f, listOf(9f), 1), 0f)
+    }
+
+    @Test
+    fun `art of nearly the shape of its card fills it, and any other is shown whole`() {
+        assertEquals(true, fills(0.667f, 0.71f))
+        assertEquals(true, fills(1f, 1f))
+        assertEquals(false, fills(0.667f, 1f))
+        assertEquals(false, fills(1f, 0.667f))
     }
 
     @Test

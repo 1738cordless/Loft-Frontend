@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.core.launch.InstalledApp
 import dev.cordless.loft.core.launch.InstalledApps
+import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.ConsoleScene
 import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.LoftText
@@ -104,7 +105,7 @@ internal fun AndroidHands(
         FocusArea(Modifier.fillMaxWidth(), hands) {
             EdgeTabs(
                 AppGroup.entries.map { EdgeTab(it.name, stringResource(it.label), it.icon, it.hue, groups?.let { all -> all[it].orEmpty().size }) },
-                group.ordinal, focused = onTabs && hands,
+                group.ordinal, focused = onTabs && hands, before = PadButton.L2, after = PadButton.R2,
             ) { onGroup(AppGroup.entries[it]) }
         }
         TakeTurns(group, Modifier.weight(1f).fillMaxWidth()) { shown ->

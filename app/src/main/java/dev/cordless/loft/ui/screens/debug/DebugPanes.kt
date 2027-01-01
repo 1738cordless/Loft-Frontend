@@ -51,7 +51,7 @@ fun DebugStage(app: AppContainer, model: DebugModel, tools: DebugTools, modifier
         val session = app.session
         DebugDetail(
             app, model, tools,
-            hasFocus = model.entered && !session.dockFocused && !session.menuOpen,
+            hasFocus = model.entered && !session.menuOpen,
             modifier = modifier.padding(LocalStageInsets.current).padding(horizontal = Size.marginStage - Space.x2),
         )
     }
