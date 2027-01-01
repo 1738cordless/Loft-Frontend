@@ -97,6 +97,9 @@ import dev.cordless.loft.ui.theme.Space
 /** What the stage must keep clear of: the status row and, on two screens, the hint row. */
 val LocalStageInsets = compositionLocalOf { PaddingValues() }
 
+/** How much further down the display goes on below the stage, when the hands share it. Nothing with a screen each. */
+val LocalStageReach = compositionLocalOf { 0.dp }
+
 private val RoomForThree = 520.dp
 
 internal enum class Pane { Stage, Hands, Both }
@@ -226,7 +229,7 @@ private fun HandsTray(modifier: Modifier, content: @Composable () -> Unit) =
     Box(modifier.fillMaxWidth().padding(horizontal = Size.barMargin).tray(Radius.lg, open = true).clip(TrayTop)) { content() }
 
 /** Draws [more] below its own place, behind what comes after it there. */
-private fun Modifier.reachBelow(more: Dp) = layout { measurable, constraints ->
+internal fun Modifier.reachBelow(more: Dp) = layout { measurable, constraints ->
     val extra = more.roundToPx()
     val placed = measurable.measure(constraints.copy(minHeight = constraints.minHeight + extra, maxHeight = constraints.maxHeight + extra))
     layout(placed.width, placed.height - extra) { placed.place(0, 0) }
@@ -244,14 +247,17 @@ private fun SinglePane(app: AppContainer) {
             val stageShare = screen.singleStageShare
             if (stageShare == 0f) {
                 CompositionLocalProvider(LocalHandsActive provides !session.menuOpen, LocalPageEnds provides PaddingValues(bottom = Size.hintRow)) { screen.Hands(Modifier.fillMaxSize()) }
-            } else Column(Modifier.fillMaxSize()) {
-                CompositionLocalProvider(LocalStageInsets provides PaddingValues(top = Size.statusRow, bottom = Radius.lg)) {
-                    Box(Modifier.weight(stageShare).reachBelow(Radius.lg)) { screen.Stage(Modifier.fillMaxSize()) }
-                }
-                CompositionLocalProvider(LocalHandsActive provides !session.menuOpen, LocalPageEnds provides PaddingValues(bottom = Size.hintRow)) {
-                    val hands = Modifier.weight(1f - stageShare)
-                    if (place.inDock) screen.Hands(hands.fillMaxWidth())
-                    else HandsTray(hands) { screen.Hands(Modifier.fillMaxSize()) }
+            } else BoxWithConstraints(Modifier.fillMaxSize()) {
+                val reach = (maxHeight * (1f - stageShare) - Radius.lg).coerceAtLeast(0.dp)
+                Column(Modifier.fillMaxSize()) {
+                    CompositionLocalProvider(LocalStageInsets provides PaddingValues(top = Size.statusRow, bottom = Radius.lg), LocalStageReach provides reach) {
+                        Box(Modifier.weight(stageShare).reachBelow(Radius.lg)) { screen.Stage(Modifier.fillMaxSize()) }
+                    }
+                    CompositionLocalProvider(LocalHandsActive provides !session.menuOpen, LocalPageEnds provides PaddingValues(bottom = Size.hintRow)) {
+                        val hands = Modifier.weight(1f - stageShare)
+                        if (place.inDock) screen.Hands(hands.fillMaxWidth())
+                        else HandsTray(hands) { screen.Hands(Modifier.fillMaxSize()) }
+                    }
                 }
             }
         }

@@ -22,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -49,6 +48,7 @@ import dev.cordless.loft.data.scrape.MediaKey
 import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.data.scrape.platformArtId
 import dev.cordless.loft.ui.components.ConsoleScene
+import dev.cordless.loft.ui.components.LocalSceneFoot
 import dev.cordless.loft.ui.components.LocalTravel
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.PageTurn
@@ -63,6 +63,8 @@ import dev.cordless.loft.ui.screens.home.widgets.beside
 import dev.cordless.loft.ui.screens.home.widgets.words
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.shell.LocalStageInsets
+import dev.cordless.loft.ui.shell.LocalStageReach
+import dev.cordless.loft.ui.shell.reachBelow
 import dev.cordless.loft.ui.theme.InLight
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
@@ -89,7 +91,8 @@ internal fun SystemsStage(state: LibraryState, modifier: Modifier) {
     val now = subjectOf(state) ?: return EmptyStage(modifier)
     val subject = rested(now)
     BoxWithConstraints(modifier) {
-        val size = with(LocalDensity.current) { IntSize(maxWidth.roundToPx(), maxHeight.roundToPx()) }
+        val reach = LocalStageReach.current
+        val size = with(LocalDensity.current) { IntSize(maxWidth.roundToPx(), (maxHeight + reach).roundToPx()) }
         val art = rememberStageArt(subject, state.lookOf(subject), size) { neighboursOf(state) }
         // Everything travels the way the player does: to the right, and the next one comes in from the right.
         val places = remember { intArrayOf(0, 0) }
@@ -100,8 +103,8 @@ internal fun SystemsStage(state: LibraryState, modifier: Modifier) {
                 places[0] = places[1]
                 places[1] = at
             }
-            CompositionLocalProvider(LocalTravel provides travel) { Ground(art, state) }
-            Scrim(art)
+            CompositionLocalProvider(LocalTravel provides travel) { Ground(art, state, reach) }
+            Scrim(art, reach)
             Marquee(art, state, DpSize(maxWidth, maxHeight), travel)
         }
     }
@@ -178,10 +181,13 @@ private suspend fun readBoth(context: Context, cache: MediaCache, wish: StageWis
     }
 }
 
-/** The new background comes in over the old one, so the light never dips between two pictures. */
+/**
+ * The new background comes in over the old one, so the light never dips between two pictures. On a shared screen a
+ * picture goes on for [reach] behind the cards, so it is one picture from edge to edge.
+ */
 @Composable
-private fun Ground(art: StageArt, state: LibraryState) {
-    PageTurn(art, over = true, grow = SETTLES_FROM, contentKey = { it.ground }) { shown ->
+private fun Ground(art: StageArt, state: LibraryState, reach: Dp) {
+    PageTurn(art, Modifier.fillMaxSize().reachBelow(reach), over = true, grow = SETTLES_FROM, contentKey = { it.ground }) { shown ->
         if (shown.hero != null) {
             val context = LocalContext.current
             Image(
@@ -189,7 +195,7 @@ private fun Ground(art: StageArt, state: LibraryState) {
                 Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
             )
         } else {
-            InLight(shown.light) { Wash(shown, state) }
+            CompositionLocalProvider(LocalSceneFoot provides reach) { InLight(shown.light) { Wash(shown, state) } }
         }
     }
 }
@@ -197,17 +203,20 @@ private fun Ground(art: StageArt, state: LibraryState) {
 /**
  * The background of the platform or game in front, on the screen with the cards. It takes the place of the theme's own
  * ground, so both screens show the same place. [isCalm] is for a page of words, which needs quieter ground. On a shared
- * screen the picture itself is on the upper part already, and its colours carry on below.
+ * screen the stage has already drawn the picture behind the cards too.
  */
 @Composable
 internal fun HandsGround(state: LibraryState, isCalm: Boolean, onPicture: (Boolean) -> Unit) {
     val now = subjectOf(state) ?: return
     val subject = rested(now)
-    val isSingle = LocalSingleScreen.current
     val look = state.lookOf(subject).copy(marquee = false)
+    if (LocalSingleScreen.current) {
+        val has = rememberFromArt(subject, look.background, nothing = false) { wish(subject, look, it).hero != null }
+        LaunchedEffect(has) { onPicture(has) }
+        return Calm(has && isCalm)
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val whole = with(LocalDensity.current) { IntSize(maxWidth.roundToPx(), maxHeight.roundToPx()) }
-        val size = if (isSingle) whole / SOFT else whole
+        val size = with(LocalDensity.current) { IntSize(maxWidth.roundToPx(), maxHeight.roundToPx()) }
         val art = rememberStageArt(subject, look, size) { emptyList() }
         val hero = art?.hero
         // Told only once it is there, so titles never wait on a picture that is still being read.
@@ -216,19 +225,18 @@ internal fun HandsGround(state: LibraryState, isCalm: Boolean, onPicture: (Boole
         PageTurn(hero, over = hero != null, contentKey = { it?.let { one -> one.media.path to one.media.addedAt } }) { shown ->
             if (shown == null) return@PageTurn
             val context = LocalContext.current
-            Image(
-                remember(shown) { shown.image.asPainter(context) }, contentDescription = null,
-                Modifier.fillMaxSize().then(if (isSingle) Modifier.blur(Space.x6) else Modifier), contentScale = ContentScale.Crop,
-            )
+            Image(remember(shown) { shown.image.asPainter(context) }, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
-        val ground = Loft.colors.bgBase
-        val calm by animateFloatAsState(if (hero == null) 0f else if (isCalm) CALM else if (isSingle) CALM / 3 else 0f, Motion.base(), label = "calm")
-        Box(Modifier.fillMaxSize().drawBehind { if (calm > 0f) drawRect(ground, alpha = calm) })
+        Calm(hero != null && isCalm)
     }
 }
 
-/** How many times smaller a picture is read that is only there for its colours. */
-private const val SOFT = 12
+@Composable
+private fun Calm(isOn: Boolean) {
+    val ground = Loft.colors.bgBase
+    val calm by animateFloatAsState(if (isOn) CALM else 0f, Motion.base(), label = "calm")
+    Box(Modifier.fillMaxSize().drawBehind { if (calm > 0f) drawRect(ground, alpha = calm) })
+}
 
 /** How much of a picture makes way for a page of words. */
 private const val CALM = 0.78f
@@ -243,7 +251,7 @@ private fun Wash(art: StageArt, state: LibraryState) {
 
 /** One even shade over the background, only as strong as the marquee or the name in front of it needs. */
 @Composable
-private fun Scrim(art: StageArt) {
+private fun Scrim(art: StageArt, reach: Dp) {
     val colors = Loft.colors
     val depth = Loft.recipe.shadeScale
     val need = if (art.hero == null) 0f else (scrimFor(art.hero.media.brightness, art.logo != null, art.logo?.media?.brightness) * depth).coerceIn(-DEEPEST, DEEPEST)
@@ -252,7 +260,7 @@ private fun Scrim(art: StageArt) {
     val tone = remember { arrayOf(colors.scrim) }
     if (need != 0f) tone[0] = if (need < 0f) Color.White else colors.scrim
     val ink = tone[0]
-    Box(Modifier.fillMaxSize().drawBehind { if (shown.value > 0f) drawRect(ink, alpha = shown.value) })
+    Box(Modifier.fillMaxSize().reachBelow(reach).drawBehind { if (shown.value > 0f) drawRect(ink, alpha = shown.value) })
 }
 
 /** How much to darken a background, or below zero how much to lighten it. Brightness runs from 0 to 1. */

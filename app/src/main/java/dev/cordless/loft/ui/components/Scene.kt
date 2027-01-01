@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,6 +65,9 @@ internal val subjectX: Float @Composable @ReadOnlyComposable get() =
 
 /** True where a scene is seen in a mirror: the console on the left, and the quiet side for words on the right. */
 internal val LocalSceneTurned = staticCompositionLocalOf { false }
+
+/** How much of a scene runs on behind the cards of a shared screen. Its subject stands above that. */
+internal val LocalSceneFoot = staticCompositionLocalOf { 0.dp }
 
 /**
  * What everything on a screen stands on: the theme's ground with what lives on it and its print, or the player's own
@@ -126,20 +130,23 @@ fun Scene(hue: Color, modifier: Modifier = Modifier, band: Boolean = true, subje
     val isBare = Loft.recipe.bars == BarKind.Bare
     val isTurned = LocalSceneTurned.current
     val x = if (isTurned) 1f - subjectX else subjectX
-    val y = subjectY
+    val subjectShare = subjectY
+    val foot = LocalSceneFoot.current
     Box(modifier.fillMaxSize().clipToBounds()) {
         Ground(isTop = true)
         Box(
             Modifier.fillMaxSize().drawWithCache {
                 val (near, far) = colors.sceneOf(hue)
+                val tall = size.height - foot.toPx()
+                val y = subjectShare * tall / size.height
                 val cut = sceneCut(kind, size, x, y, band, LINE.toPx())
                 val middle = Offset(size.width * x, size.height * y)
                 val face = cut?.face?.getBounds()?.intersect(Rect(Offset.Zero, size))
                 val fill = Brush.linearGradient(listOf(near, far), face?.bottomLeft ?: Offset.Zero, face?.topRight ?: Offset(size.width, 0f))
                 val print = with(Print) { printOf(GroundPattern.Stripes, Color.White.copy(alpha = 0.09f)) }
-                val light = Brush.radialGradient(listOf(Color.White.copy(alpha = 0.26f), Color.Transparent), middle, size.height * 0.7f)
+                val light = Brush.radialGradient(listOf(Color.White.copy(alpha = 0.26f), Color.Transparent), middle, tall * 0.7f)
                 // Without a face of its own the subject still stands in the light of its colour.
-                val glow = Brush.radialGradient(listOf(far.copy(alpha = if (colors.isLight) 0.3f else 0.5f), far.copy(alpha = 0f)), middle, size.height * 0.62f)
+                val glow = Brush.radialGradient(listOf(far.copy(alpha = if (colors.isLight) 0.3f else 0.5f), far.copy(alpha = 0f)), middle, tall * 0.62f)
                 // Words without a bar need quiet ground, so there the face ends before the lines they stand on.
                 val quiet = if (isBare && band) QUIET.toPx() else 0f
                 onDrawBehind { scale(if (isTurned) -1f else 1f, 1f) {
@@ -155,7 +162,7 @@ fun Scene(hue: Color, modifier: Modifier = Modifier, band: Boolean = true, subje
                     }
                 } }
             },
-        ) { subject?.invoke() }
+        ) { Box(Modifier.fillMaxSize().padding(bottom = foot)) { subject?.invoke() } }
     }
 }
 
