@@ -6,6 +6,7 @@ import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.launch.LaunchPreference
 import dev.cordless.loft.core.settings.GlyphStyle
+import dev.cordless.loft.core.settings.HomeMoves
 import dev.cordless.loft.core.settings.HapticLevel
 import dev.cordless.loft.core.settings.LoftSettings
 import dev.cordless.loft.core.settings.SecondScreen
@@ -174,14 +175,22 @@ class SettingsModelTest {
     }
 
     @Test
-    fun `Home is switched only when the other one is chosen`() {
+    fun `Home turns pages, slides along or shows shelves, and is only switched when it has to be`() {
         assertFalse("not offered while it is not known", Rows.HOME in ids(Section.Look))
         host.homeIsGrid = true
         enter(Section.Look, Rows.HOME)
         choose(0)
         assertEquals(true, host.homeIsGrid)
+        assertEquals(HomeMoves.Pages, host.saved.homeMoves)
+        choose(1)
+        assertEquals("sliding along is still the grid", true, host.homeIsGrid)
+        assertEquals(HomeMoves.Continuous, host.saved.homeMoves)
         choose(1)
         assertEquals(false, host.homeIsGrid)
+        choose(-1)
+        assertEquals(true, host.homeIsGrid)
+        choose(-1)
+        assertEquals(HomeMoves.Pages, host.saved.homeMoves)
     }
 
     @Test
