@@ -1,6 +1,7 @@
 package dev.cordless.loft.ui.screens.androidapps
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -27,6 +28,7 @@ import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.Scene
 import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.get
+import dev.cordless.loft.ui.components.softBottom
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.home.LaunchChooser
 import dev.cordless.loft.ui.screens.home.LaunchScreenPoster
@@ -34,8 +36,11 @@ import dev.cordless.loft.ui.screens.home.PictureInBox
 import dev.cordless.loft.ui.screens.home.widgets.AppIcon
 import dev.cordless.loft.ui.screens.home.widgets.StageArea
 import dev.cordless.loft.ui.screens.home.widgets.screenRow
+import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.shell.LoftScreen
+import dev.cordless.loft.ui.shell.Nameplate
 import dev.cordless.loft.ui.theme.Motion
+import dev.cordless.loft.ui.theme.Size
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -71,6 +76,11 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
     override val openHoldTarget get() = selected?.let { "android:${it.key}" }
     override val mayGoFast get() = !atTabs
     override val tint get() = selected?.let { apps.tintOf(it.ref) } ?: group.hue
+
+    /** The apps themselves are the page, with one display too. What has focus is named in the corner there. */
+    override val singleStageShare get() = 0f
+    override val handsPlate: Nameplate? get() = null
+    override val nameplate get() = Nameplate(selected?.let { text(it.ref.label) } ?: text(R.string.place_android), failure?.let { text(it) })
     override val hints: List<Hint>
         get() = buildList {
             if (selected != null || items.isNotEmpty()) {
@@ -282,7 +292,8 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
 
     @Composable
     override fun Hands(modifier: Modifier) = AndroidHands(
-        apps, group, groups, if (atTabs) -1 else index, atTabs, modifier,
+        apps, group, groups, if (atTabs) -1 else index, atTabs,
+        if (LocalSingleScreen.current) modifier.padding(top = Size.statusRow, bottom = Size.hintRow).softBottom() else modifier,
         onGroup = { target ->
             onTabs = false
             if (show(target)) app.session.finish(PadResult.TabChanged)

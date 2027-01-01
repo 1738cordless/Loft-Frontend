@@ -8,6 +8,7 @@ What changed for players, newest first.
 
 - **Every place fills the lower screen.** Home, Platforms and Apps are whole pages now, not a panel in front of something,
   and the top screen keeps to the picture and the name.
+- **With one screen, Home and Apps are whole pages too**, with tiles a third larger. Two pages of Home stand side by side.
 - **The bar with Home, Platforms and Apps is at the bottom** and only shows when you press L or R. A small grip marks
   where it is, and a finger can bring it up too.
 - **Up goes into a platform.** Down, in a line of games, comes back out.

@@ -126,7 +126,7 @@ fun LoftRoot(app: AppContainer, displayId: Int) {
     val pane = paneFor(app.roles, displayId)
     ThemeReveal(recipe, settings.reduceMotion, hingeBelow = pane != Pane.Hands) { theme ->
         LoftTheme(settings.reduceMotion, theme) {
-            CompositionLocalProvider(LocalDrift provides app.attention.isActive) { Panes(app, settings.glyphs, pane) }
+            CompositionLocalProvider(LocalDrift provides app.attention.isActive) { Panes(app, settings.glyphs, pane, settings.screensSwapped) }
             CompositionLocalProvider(LocalSingleScreen provides !app.roles.isDual) { RestCover(app, pane) }
         }
     }
@@ -138,7 +138,7 @@ fun LoftRoot(app: AppContainer, displayId: Int) {
 }
 
 @Composable
-private fun Panes(app: AppContainer, glyphs: GlyphStyle, pane: Pane) {
+private fun Panes(app: AppContainer, glyphs: GlyphStyle, pane: Pane, isSwapped: Boolean) {
     val session = app.session
     val roles = app.roles
     CompositionLocalProvider(
@@ -153,7 +153,7 @@ private fun Panes(app: AppContainer, glyphs: GlyphStyle, pane: Pane) {
                 PageTurn(pane == Pane.Hands, over = true) { onHands -> Backdrop(session.screen.tint, hingeBelow = !onHands) }
                 val reach = with(LocalDensity.current) { Motion.SwapRise.toPx() }
                 // Each half leaves through the hinge and the other one comes out of it.
-                val isAbove = roles.isDual && (pane == Pane.Stage) != app.settings.state.value.screensSwapped
+                val isAbove = roles.isDual && (pane == Pane.Stage) != isSwapped
                 PageTurn(pane, way = { Offset(0f, if (isAbove) reach else -reach) }) {
                     when (it) {
                         Pane.Stage -> StagePane(app)
