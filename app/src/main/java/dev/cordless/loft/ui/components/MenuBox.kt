@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -38,8 +40,10 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import dev.cordless.loft.R
 import dev.cordless.loft.ui.screens.home.label
+import dev.cordless.loft.ui.theme.Cut
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.LoftColors
 import dev.cordless.loft.ui.theme.Motion
@@ -60,11 +64,14 @@ internal object BoxSize {
     val leastWide = 68.dp
     val hero = 104.dp
     val heroLow = 84.dp
-    val pill = 44.dp
+    val pill = 48.dp
     val pillWidth = 128.dp
     val badge = 18.dp
     val tab = 40.dp
 }
+
+/** Whether the box around something has focus. Its icon lights up with it. */
+private val LocalBoxFocused = compositionLocalOf { false }
 
 /**
  * The piece every box on a page is made of. At rest it is porcelain; [solid] glazes it in its colour and
@@ -82,18 +89,28 @@ internal fun BoxBlock(
     radius: Dp = Radius.md,
     lift: Lift = Lift.Tile,
     outlined: Boolean = true,
+    /** How much larger it gets in focus. */
+    grow: Float = Motion.BOX_SCALE,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = Loft.colors
     val tone = if (danger) colors.danger else hue
     val on by animateFloatAsState(if (solid) 1f else 0f, Motion.fast(), label = "box face")
     val press = pressScale(focused)
+    val reduced = Loft.reduceMotion
+    val showFocus = focused && LocalPadInUse.current
+    // At rest the boxes lie flat in their tray. Only the one in focus comes up, and its shadow says so.
+    val raised by animateFloatAsState(if (showFocus && outlined) 1f else 0f, Motion.focus(reduced), label = "box rises")
     Box(
         modifier
+            .zIndex(if (focused) 1f else 0f)
             .alpha(if (enabled) 1f else Motion.DISABLED_ALPHA)
-            .then(if (outlined) Modifier.focusTarget(focused, radius, scale = 1f, if (danger) colors.danger else null) else Modifier)
-            .graphicsLayer { scaleX = press(); scaleY = scaleX }
-            .piece(radius, lift)
+            .then(if (outlined) Modifier.focusTarget(focused, radius, scale = grow, tone) else Modifier)
+            .graphicsLayer {
+                scaleX = press() * if (reduced) 1f else 1f + (grow - 1f) * raised
+                scaleY = scaleX
+            }
+            .piece(radius, if (showFocus || lift == Lift.Float) lift else Lift.Low)
             .drawBehind {
                 if (on <= 0f) return@drawBehind
                 // Switched on, the same piece is glazed, and light still falls on it from above.
@@ -101,7 +118,7 @@ internal fun BoxBlock(
             }
             .clip(RoundedCornerShape(radius))
             .then(if (enabled && onTap != null) Modifier.onTap { onTap() } else Modifier),
-    ) { if (solid) OnSolid(tone) { content() } else content() }
+    ) { CompositionLocalProvider(LocalBoxFocused provides (showFocus && outlined)) { if (solid) OnSolid(tone) { content() } else content() } }
 }
 
 /** Draws any row as a box. [cell] says which shape it has. */
@@ -267,7 +284,24 @@ private fun WholeWords(text: String, color: Color) = BoxWithConstraints {
 
 @Composable
 private fun BoxIcon(icon: Int, chip: Color?, size: Dp) =
-    if (chip != null) IconPlate(icon, chip, size) else RaisedMark(icon, size * 0.86f)
+    if (chip != null) LitPlate(icon, chip, size) else RaisedMark(icon, size * 0.86f)
+
+/** The plate of an icon in a menu: a quiet tint at rest, and the full colour while its box has focus. */
+@Composable
+internal fun LitPlate(icon: Int, hue: Color, size: Dp, modifier: Modifier = Modifier) {
+    val lit by animateFloatAsState(if (LocalBoxFocused.current) 1f else 0f, Motion.fast(), label = "plate")
+    val quiet = Loft.colors.ringFor(hue)
+    val corner = (size * 0.28f * Cut.corners).coerceAtMost(size / 2)
+    Box(modifier.size(size), Alignment.Center) {
+        if (lit < 1f) {
+            Box(Modifier.fillMaxSize().drawBehind { drawRoundRect(quiet, cornerRadius = CornerRadius(corner.toPx()), alpha = QUIET_PLATE) })
+            LoftIcon(icon, size = size * 0.58f, tint = quiet)
+        }
+        if (lit > 0f) IconPlate(icon, hue, size, Modifier.graphicsLayer { alpha = lit })
+    }
+}
+
+private const val QUIET_PLATE = 0.1f
 
 /** On or off without needing its colour: a tick on a seal, or an empty ring. */
 @Composable
@@ -298,7 +332,7 @@ private fun SliderBox(row: RowItem.Slider, cell: BoxCell, focused: Boolean, held
     BoxBlock(focused && !held, hue, onTap, modifier, enabled = row.enabled) {
         Column(Modifier.fillMaxSize().padding(horizontal = Space.x3, vertical = Space.x3), Arrangement.SpaceBetween) {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Space.x2), Alignment.CenterVertically) {
-                row.icon?.let { IconPlate(it, hue, Space.x8) }
+                row.icon?.let { LitPlate(it, hue, Space.x8) }
                 LoftText(row.label.get(), Loft.type.body, Modifier.weight(1f))
                 LoftText(row.value.toString(), Loft.type.headline, color = tone)
             }
@@ -335,13 +369,13 @@ private fun Blocks(value: Int, steps: Int, on: Color, rising: Boolean, modifier:
 private const val FIRST_STAIR = 0.24f
 private const val BLOCK_OFF = 0.7f
 
-/** A few choices side by side. The outline stands on the one in use, because moving is choosing. */
+/** A few choices side by side. The one in use is glazed; the outline stands on the one being looked at. */
 @Composable
 private fun CardsBox(row: RowItem.Cards, focused: Boolean, hue: Color, modifier: Modifier, onPick: (Int) -> Unit) {
     Row(modifier, Arrangement.spacedBy(Size.gap)) {
         row.options.forEachIndexed { index, name ->
-            val chosen = index == row.selected
-            BoxBlock(focused && chosen, hue, { onPick(index) }, Modifier.weight(1f).fillMaxSize(), solid = chosen, enabled = row.enabled) {
+            val chosen = index == (row.current ?: row.selected)
+            BoxBlock(focused && index == row.selected, hue, { onPick(index) }, Modifier.weight(1f).fillMaxSize(), solid = chosen, enabled = row.enabled) {
                 val tone = toneOf(hue, chosen)
                 BoxFace(OneCell, name.get(), mark = row.marks.getOrNull(index)?.let { { size -> Mark(it, tone, size) } })
                 if (chosen) Lamp(true, hue)

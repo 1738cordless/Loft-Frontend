@@ -17,6 +17,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
@@ -26,7 +27,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import dev.cordless.loft.R
 import dev.cordless.loft.core.settings.IconKind
@@ -34,6 +37,7 @@ import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.asSolid
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -145,10 +149,19 @@ fun Bundled(
 internal fun PlatformCard(console: Console, hue: Color, modifier: Modifier = Modifier) {
     val ink = cardInk(hue)
     val filter = remember(ink) { duotone(ink) }
-    // The card has corners of its own. What shows outside them is more of the same card.
+    // The card has round corners of its own. It is drawn a little larger, so that only the tile's corners count.
     val isPale = Loft.colors.paleCards
     val under = if (isPale) Color.White else ink
-    Bundled(if (isPale) console.pale else console.card, modifier.background(under), filter = filter)
+    Box(modifier.background(under).clipToBounds()) { Bundled(if (isPale) console.pale else console.card, Modifier.larger(CARD_ZOOM), filter = filter) }
+}
+
+private const val CARD_ZOOM = 1.1f
+
+/** Measured larger than there is room for, and centred: sharper than stretching it afterwards. */
+private fun Modifier.larger(by: Float) = layout { item, room ->
+    val (wide, high) = (room.maxWidth * by).roundToInt() to (room.maxHeight * by).roundToInt()
+    val placed = item.measure(Constraints.fixed(wide, high))
+    layout(room.maxWidth, room.maxHeight) { placed.place((room.maxWidth - wide) / 2, (room.maxHeight - high) / 2) }
 }
 
 /** The console of a card, turned and large on the stage: the same one in the same colour, so the two screens belong together. */

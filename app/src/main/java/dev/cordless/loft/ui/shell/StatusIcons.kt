@@ -6,9 +6,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size as DrawSize
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -16,14 +19,19 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
+import dev.cordless.loft.ui.theme.contrastOf
 
 /** How strong the parts of a status icon are that are not lit. */
 private const val UNLIT = 0.2f
@@ -76,6 +84,57 @@ internal fun BatteryIcon(level: Int, isCharging: Boolean, said: String, modifier
         if (isCharging) bolt(Offset(body.width / 2, body.height / 2), size.height * 0.62f, ink, behind)
     }
 }
+
+/**
+ * The battery as one solid pill that empties from the right, with the number cut out of it. So the picture and the
+ * number are one thing. Almost empty, it turns to the warning colour.
+ */
+@Composable
+internal fun BatteryPill(level: Int, isCharging: Boolean, showsNumber: Boolean, said: String, modifier: Modifier = Modifier) {
+    val colors = Loft.colors
+    val full by animateFloatAsState(level / 100f, Motion.base(), label = "battery")
+    val fill = if (level <= LOW_BATTERY && !isCharging) colors.danger else colors.textPrimary
+    val cut = if (contrastOf(fill, Color.White) >= contrastOf(fill, Color.Black)) Color.White else Color(0xFF14161C)
+    val style = Loft.type.label
+    val measurer = rememberTextMeasurer(cacheSize = 4)
+    val number = remember(level, showsNumber, style) { if (showsNumber) measurer.measure(level.toString(), style, maxLines = 1) else null }
+    Canvas(modifier.size(if (isCharging && showsNumber) PILL_CHARGING else PILL, PILL_HIGH).semantics { contentDescription = said }) {
+        val nub = size.height * 0.13f
+        val body = DrawSize(size.width - nub * 1.7f, size.height)
+        val round = CornerRadius(size.height * 0.36f)
+        val shell = Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, body), round)) }
+        drawPath(shell, fill, alpha = EMPTY)
+        drawRoundRect(fill, Offset(body.width + nub * 0.7f, size.height * 0.32f), DrawSize(nub, size.height * 0.36f), CornerRadius(nub / 2), alpha = if (full > 0.97f) 1f else 0.5f)
+        val edge = body.width * full
+        clipPath(shell) { drawRect(fill, size = DrawSize(edge, body.height)) }
+        fun face(ink: Color) {
+            val bolt = if (isCharging) size.height * 0.34f else 0f
+            val gap = if (isCharging && number != null) size.height * 0.16f else 0f
+            val wide = (number?.size?.width ?: 0) + bolt + gap
+            val left = (body.width - wide) / 2
+            number?.let { drawText(it, ink, Offset(left, (body.height - it.size.height) / 2)) }
+            if (isCharging) {
+                val at = Offset(body.width - left - bolt / 2, body.height / 2)
+                val reach = size.height * 0.34f
+                drawPath(
+                    Path().apply {
+                        BOLT.forEachIndexed { i, (x, y) -> if (i == 0) moveTo(at.x + x * reach, at.y + y * reach) else lineTo(at.x + x * reach, at.y + y * reach) }
+                        close()
+                    },
+                    ink,
+                )
+            }
+        }
+        clipRect(right = edge) { face(cut) }
+        clipRect(left = edge) { face(fill) }
+    }
+}
+
+private const val LOW_BATTERY = 15
+private const val EMPTY = 0.22f
+private val PILL = 38.dp
+private val PILL_CHARGING = 50.dp
+private val PILL_HIGH = 21.dp
 
 /** A bolt with an edge in the colour of what it lies on, so it is clear in front of a full battery and an empty one. */
 private fun DrawScope.bolt(at: Offset, reach: Float, ink: Color, edge: Color) {

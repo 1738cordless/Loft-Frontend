@@ -91,7 +91,7 @@ internal class GridMenus(
             add(sizeCards(wanted, {
                 trial.end()
                 if (wanted == tile.size) PadResult.Quiet else if (grid.resize(wanted)) PadResult.Selected else PadResult.Edge
-            }) { size -> trial.look(tile, size) })
+            }, inUse = tile.size) { size -> trial.look(tile, size) })
             // A photo picker covers Loft, so the page steps aside for it. Anything else stays on the page.
             if (widgets.isWidget(tile.widget)) {
                 addAll(widget.options(tile).map { row -> if (row is RowItem.Action) row.copy(onOpen = { close(); row.onOpen() }) else row })

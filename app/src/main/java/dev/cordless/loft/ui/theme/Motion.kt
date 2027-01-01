@@ -60,6 +60,9 @@ object Motion {
     const val DISABLED_ALPHA = 0.4f
     const val EDIT_SCALE = 0.94f
 
+    /** A box in a menu, which has close neighbours. */
+    const val BOX_SCALE = 1.02f
+
     /** What is being carried stands this much larger than the rest. */
     const val HELD_SCALE = 1.1f
 

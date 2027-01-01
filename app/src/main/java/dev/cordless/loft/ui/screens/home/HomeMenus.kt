@@ -44,13 +44,14 @@ import dev.cordless.loft.ui.theme.Space
 import dev.cordless.loft.ui.theme.SystemHues
 
 /** The four sizes, side by side, each drawn as the shape it takes on a shelf. */
-fun sizeCards(chosen: TileSize, onOpen: (() -> PadResult)? = null, onSelect: (TileSize) -> Unit) = RowItem.Cards(
-    "size", text(R.string.home_size), text(R.string.home_size_about),
+fun sizeCards(chosen: TileSize, onOpen: (() -> PadResult)? = null, inUse: TileSize? = null, onSelect: (TileSize) -> Unit) = RowItem.Cards(
+    "size", text(R.string.home_size), text(if (inUse == null) R.string.home_size_about else R.string.home_size_take),
     options = TileSize.entries.map { text(it.label) },
     marks = TileSize.entries.map { OptionMark.Shape(it.cols, it.rows) },
     selected = chosen.ordinal,
     onSelect = { onSelect(TileSize.entries[it]) },
     onOpen = onOpen,
+    current = inUse?.ordinal,
 )
 
 /** The size being looked at for one tile. It only becomes the tile's own with A. */
@@ -162,7 +163,7 @@ class HomeMenus(
         val widget = widgets.of(tile)
         val now = state.sizeOf(tile)
         val wanted = trial.sizeOf(tile, now)
-        add(sizeCards(wanted, { take(wanted != now) { state.resize(tile.id, wanted) } }) { size -> trial.look(tile, size) })
+        add(sizeCards(wanted, { take(wanted != now) { state.resize(tile.id, wanted) } }, inUse = now) { size -> trial.look(tile, size) })
         // A photo picker covers Loft, so the page steps aside for it. Anything else stays on the page.
         addAll(widget.options(tile).map { row -> if (row is RowItem.Action) row.copy(onOpen = { closing(row.onOpen) }) else row })
         add(moveRow(tile))

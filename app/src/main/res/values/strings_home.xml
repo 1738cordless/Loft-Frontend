@@ -3,6 +3,8 @@
     <string name="home_grid">Home grid</string>
     <string name="home_grid_free">A free space</string>
     <string name="home_grid_add">Add a game or app</string>
+    <string name="home_hold">Hold to move</string>
+    <string name="home_hold_hint">%1$s · Hold to move</string>
     <string name="home_grid_open">Open · Hold to move</string>
     <string name="home_grid_cell">Empty space %1$d</string>
     <string name="home_grid_swap">Swap</string>
@@ -42,6 +44,7 @@
     <string name="home_move">Move</string>
     <string name="home_move_about">Pick it up and carry it along the shelf or to another one.</string>
     <string name="home_size">Size</string>
+    <string name="home_size_take">Left and right show each size. Nothing changes until you pick one.</string>
     <string name="home_size_about">Small, tall, wide or big. A short shelf grows when a tile needs the height.</string>
     <string name="home_open_on">Open on</string>
     <string name="home_open_on_about">Which screen this app opens on. Default follows your Screens setting.</string>

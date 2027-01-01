@@ -104,7 +104,7 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
     val preview: Preview
         get() = when (focused?.id.takeIf { level != Level.Sections }) {
             Rows.THEME -> Preview.Themes
-            Rows.MOTION -> Preview.Motion
+            Rows.MOTION, Rows.OUTLINE -> Preview.Motion
             Rows.INTRO -> Preview.Wordmark
             Rows.REST -> Preview.Rest
             Rows.BUTTONS -> Preview.Buttons
@@ -297,12 +297,16 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
                 Rows.HOME, text(R.string.settings_home), text(R.string.settings_home_about), R.drawable.ic_home,
                 options = listOf(text(R.string.settings_home_grid), text(R.string.settings_home_continuous), text(R.string.settings_home_shelves)),
                 marks = listOf(OptionMark.Icon(R.drawable.ic_grid), OptionMark.Icon(R.drawable.ic_motion), OptionMark.Icon(R.drawable.ic_shelf)),
-                selected = if (isGrid) host.saved.homeMoves.ordinal else 2,
+                selected = if (isGrid) host.saved.homeMoves.ordinal else 2, span = BoxSpan.Wide,
             ) { index ->
                 HomeMoves.entries.getOrNull(index)?.let { moves -> host.change { it.copy(homeMoves = moves) } }
                 if ((index < 2) != isGrid) host.switchHome()
             }
         },
+        RowItem.Toggle(
+            Rows.OUTLINE, text(R.string.settings_outline), text(R.string.settings_outline_about), R.drawable.ic_palette,
+            isOn = host.saved.dynamicOutline,
+        ) { on -> host.change { it.copy(dynamicOutline = on) } },
         RowItem.Toggle(
             Rows.MOTION, text(R.string.settings_motion), text(R.string.settings_motion_about), R.drawable.ic_motion,
             isOn = host.saved.reduceMotion,
@@ -547,6 +551,7 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
         const val CUSTOMIZE = "customize"
         const val BUTTONS = "buttons"
         const val MOTION = "motion"
+        const val OUTLINE = "outline"
         const val INTRO = "intro"
         const val REST = "rest"
         const val HOME = "home"

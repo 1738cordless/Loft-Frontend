@@ -19,7 +19,7 @@ sealed interface UiText {
 
     fun resolve(context: Context): String = when (this) {
         is Raw -> value
-        is Res -> context.getString(id, *args.toTypedArray())
+        is Res -> context.getString(id, *args.map { if (it is UiText) it.resolve(context) else it }.toTypedArray())
         is Count -> context.resources.getQuantityString(id, count, count)
     }
 }

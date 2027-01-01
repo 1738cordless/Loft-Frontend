@@ -44,12 +44,16 @@ import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Size
 import kotlin.math.exp
+import kotlin.math.sin
 import kotlinx.coroutines.flow.collectLatest
 
 /** True while a controller is in use. Touch hides the cursor until the next button press. */
 val LocalPadInUse = compositionLocalOf { true }
 
 private val LocalCursor = staticCompositionLocalOf<Cursor?> { null }
+
+/** True when the outline wears the colours of what it holds and keeps moving. */
+val LocalDynamicOutline = staticCompositionLocalOf { false }
 
 /** False inside anything that does not have focus now, or is on its way out. */
 private val LocalMayHold = compositionLocalOf { true }
@@ -92,6 +96,16 @@ private class Cursor {
     private var spin = 0f
     private var drift = 0f
 
+    /** In this way of drawing it, light runs round it for as long as somebody is playing with it, and then rests. */
+    var isDynamic = false
+        set(value) {
+            if (field == value) return
+            field = value
+            sweepOf = null
+            isAwake = true
+        }
+    private var breath = 0f
+
     /** The two colours running round a point. It is made once for a pair of colours and only turned after that. */
     private var sweep = SweepGradient(0f, 0f, intArrayOf(0, 0), null)
     private var sweepOf: Pair<Color, Color>? = null
@@ -110,7 +124,7 @@ private class Cursor {
             owner = by
             spin = SPIN_KICK
             // Only the kinds that show both colours have something to turn.
-            drift = if (kind.turns) DRIFT_TIME else 0f
+            drift = if (isDynamic) DYNAMIC_TIME else if (kind.turns) DRIFT_TIME else 0f
         }
         coords = at
         target = place
@@ -153,7 +167,11 @@ private class Cursor {
         ring = lerp(ring.first, wantedRing.first, change) to lerp(ring.second, wantedRing.second, change)
         spin *= exp(-seconds * SPIN_FADES)
         drift = (drift - seconds).coerceAtLeast(0f)
-        if (!reduced) angle = (angle + (spin + DRIFT * drift.coerceAtMost(1f)) * seconds) % 360f
+        if (!reduced) {
+            val pace = (if (isDynamic) DYNAMIC_PACE else DRIFT) * drift.coerceAtMost(1f)
+            angle = (angle + (spin * (if (isDynamic) 0.5f else 1f) + pace) * seconds) % 360f
+            breath = if (isDynamic) (sin(drift * BREATH) * 0.5f + 0.5f) * drift.coerceAtMost(1f) else 0f
+        }
         picture++
         val isResting = !motion.isMoving && (alpha == 0f || alpha == 1f) && (drift == 0f || reduced)
         if (isResting) {
@@ -169,14 +187,19 @@ private class Cursor {
         val gap = stroke / 2 - Size.focusBite.toPx()
         val rect = motion.rectFor(target).inflate(gap)
         val corner = motion.radiusFor(radius * scale) + gap
-        cursorShape(kind, rect, corner, stroke, sweep(rect), lerp(ring.first, ring.second, 0.5f), alpha, glow, GLOW.toPx())
+        cursorShape(kind, rect, corner, stroke, sweep(rect), lerp(ring.first, ring.second, 0.5f), alpha, if (isDynamic) 0.8f + 0.2f * breath else glow, GLOW.toPx() * if (isDynamic) 1.15f + 0.35f * breath else 1f, isDynamic)
     }
 
     private fun sweep(rect: Rect): ShaderBrush {
         if (ring != sweepOf) {
             sweepOf = ring
             val near = ring.first.toArgb()
-            sweep = SweepGradient(0f, 0f, intArrayOf(near, ring.second.toArgb(), near), null)
+            val far = ring.second.toArgb()
+            sweep = if (isDynamic) {
+                // One short light with a long tail, and the second colour across from it.
+                val light = lerp(ring.first, Color.White, 0.78f).toArgb()
+                SweepGradient(0f, 0f, intArrayOf(near, far, far, near, light, near), floatArrayOf(0f, 0.3f, 0.52f, 0.78f, 0.93f, 1f))
+            } else SweepGradient(0f, 0f, intArrayOf(near, far, near), null)
         }
         val shader = sweep
         turn.setRotate(angle)
@@ -197,6 +220,11 @@ private class Cursor {
         const val SPIN_FADES = 5f
         const val DRIFT = 46f
         const val DRIFT_TIME = 1.4f
+
+        /** Degrees a second, and after how many seconds without a move it comes to rest. */
+        const val DYNAMIC_PACE = 105f
+        const val DYNAMIC_TIME = 20f
+        const val BREATH = 2.4f
     }
 }
 
@@ -208,10 +236,12 @@ fun CursorHost(modifier: Modifier = Modifier, content: @Composable BoxScope.() -
     val padInUse = LocalPadInUse.current
     val kind = Loft.recipe.cursor
     val glow = if (Loft.colors.isLight) 0.5f else 0.75f
+    val isDynamic = LocalDynamicOutline.current
     SideEffect {
         cursor.reduced = reduced
         cursor.glow = glow
         cursor.kind = kind
+        cursor.isDynamic = isDynamic
     }
     LaunchedEffect(padInUse) { cursor.wanted = padInUse }
     LaunchedEffect(cursor) {
@@ -266,7 +296,12 @@ fun Modifier.focusTarget(focused: Boolean, radius: Dp, scale: Float = Motion.FOC
     val insetPx = if (snug) with(LocalDensity.current) { Size.focusReach.toPx() } else 0f
     val radiusPx = with(LocalDensity.current) { radius.toPx() } - insetPx
     val colors = Loft.colors
-    val color = if (hue == colors.danger) colors.danger to colors.danger else colors.outlineNear to colors.outlineFar
+    val isDynamic = LocalDynamicOutline.current
+    val color = when {
+        hue == colors.danger -> colors.danger to colors.danger
+        isDynamic && hue != null -> remember(hue, colors) { livelyPair(hue, colors) }
+        else -> colors.outlineNear to colors.outlineFar
+    }
     val grow = if (Loft.reduceMotion) 1f else scale
     val holds = focused && LocalMayHold.current
     val key = remember { Any() }

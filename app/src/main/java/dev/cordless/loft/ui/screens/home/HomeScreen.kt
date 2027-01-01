@@ -318,7 +318,8 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
     private fun shelfHints(): List<Hint> = buildList {
         val tile = state.focusedTile
         val verb = if (tile == null) text(R.string.home_add) else widgets.of(tile).verb(tile)
-        verb?.let { add(Hint(PadButton.A, it) { press(PadAction.Open) }) }
+        val said = if (tile == null) verb else verb?.let { text(R.string.home_hold_hint, it) } ?: text(R.string.home_hold)
+        said?.let { add(Hint(PadButton.A, it) { press(PadAction.Open) }) }
         addNavigationHints()
     }
 

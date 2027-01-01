@@ -47,7 +47,7 @@ import dev.cordless.loft.ui.theme.Space
 internal fun HeroBox(row: RowItem.Action, hero: HeroFace, focused: Boolean, hue: Color, modifier: Modifier, onTap: () -> Unit) {
     val paper = Loft.colors
     val inner = innerRadius(Radius.lg, Size.frame)
-    BoxBlock(focused, hue, onTap, modifier, enabled = row.enabled, radius = Radius.lg) { OnFace {
+    BoxBlock(focused, hue, onTap, modifier, enabled = row.enabled, radius = Radius.lg, grow = 1f) { OnFace {
         // The same frame as every tile, so the outline never touches a colour of its own kind.
         Box(Modifier.fillMaxSize().padding(Size.frame).clip(RoundedCornerShape(inner)).accented(paper).slants().wellEdge(inner)) { hero.ground?.invoke() }
         BoxWithConstraints { Row(
@@ -99,9 +99,11 @@ internal fun PillBox(row: RowItem, focused: Boolean, hue: Color, modifier: Modif
     val isOn = (row as? RowItem.Toggle)?.isOn
     val solid = (row as? RowItem.Action)?.isFeature == true
     val said = isOn?.let { stringResource(if (it) R.string.value_on else R.string.value_off) }
-    BoxBlock(focused, hue, onTap, modifier.semantics { said?.let { stateDescription = it } }, solid = solid, enabled = row.enabled, radius = Radius.bar, lift = Lift.Low) {
-        Row(Modifier.fillMaxSize().padding(start = Space.x3, end = Space.x2), Arrangement.spacedBy(Space.x2), Alignment.CenterVertically) {
-            row.icon?.let { LoftIcon(it, size = Size.iconSm, tint = if (solid) colors.solidInk(hue) else colors.ringFor(hue)) }
+    BoxBlock(focused, hue, onTap, modifier.semantics { said?.let { stateDescription = it } }, solid = solid, enabled = row.enabled, radius = Radius.md) {
+        // Next to a switch there is no room for a plate.
+        val isPlain = solid || isOn != null
+        Row(Modifier.fillMaxSize().padding(start = if (isPlain) Space.x3 else Space.x2, end = Space.x2), Arrangement.spacedBy(Space.x2), Alignment.CenterVertically) {
+            row.icon?.let { if (isPlain) LoftIcon(it, size = Size.iconSm, tint = if (solid) colors.solidInk(hue) else colors.ringFor(hue)) else LitPlate(it, hue, Space.x8) }
             LoftText(row.label.get(), Loft.type.label, Modifier.weight(1f), maxLines = 2)
             isOn?.let { PillSwitch(it) }
         }

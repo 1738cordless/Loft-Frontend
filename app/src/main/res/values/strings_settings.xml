@@ -11,7 +11,7 @@
     <string name="settings_home">Home</string>
     <string name="settings_home_about">A grid that turns whole pages, one that slides along without an end to a page, or shelves one above the other.</string>
     <string name="settings_home_grid">Pages</string>
-    <string name="settings_home_continuous">Continuous</string>
+    <string name="settings_home_continuous">Endless scroll</string>
     <string name="settings_home_shelves">Shelves</string>
     <string name="settings_vibration">Vibration</string>
     <string name="settings_screens">Screens</string>
@@ -35,6 +35,8 @@
     <string name="settings_buttons_about">Match the labels on your controller. The bottom button always opens and the right button goes back.</string>
     <string name="settings_buttons_nintendo">Nintendo</string>
     <string name="settings_buttons_xbox">Xbox</string>
+    <string name="settings_outline">Dynamic outline</string>
+    <string name="settings_outline_about">The outline takes the colors of what it stands on, and light runs around it. It rests after 20 seconds to save battery.</string>
     <string name="settings_motion">Reduce motion</string>
     <string name="settings_motion_about">Replaces movement with short fades. The outline here moves the way focus moves everywhere.</string>
 

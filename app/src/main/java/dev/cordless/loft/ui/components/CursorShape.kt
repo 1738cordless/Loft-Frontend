@@ -10,10 +10,13 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.coerceIn
 import dev.cordless.loft.core.settings.CursorKind
+import dev.cordless.loft.ui.theme.LoftColors
+import dev.cordless.loft.ui.theme.contrastOf
 
 /**
  * The outline around what has focus, in the way the theme draws it. [rect] is the middle of the line, [ring]
@@ -21,6 +24,8 @@ import dev.cordless.loft.core.settings.CursorKind
  */
 internal fun DrawScope.cursorShape(
     kind: CursorKind, rect: Rect, corner: Float, stroke: Float, ring: Brush, plain: Color, alpha: Float = 1f, light: Float = 1f, reach: Float = stroke * 1.9f,
+    /** Every kind shows both colours then, not only the two that always do. */
+    isDynamic: Boolean = false,
 ) {
     val round = corner.coerceAtMost(rect.minDimension / 2)
     val outer = rect.inflate(stroke / 2)
@@ -39,16 +44,39 @@ internal fun DrawScope.cursorShape(
                 lit.topLeft, lit.size, CornerRadius(round + stroke / 2 - line / 2), alpha, Stroke(line),
             )
         }
-        CursorKind.Plain -> drawRoundRect(plain, rect.topLeft, rect.size, CornerRadius(round), Stroke(stroke), alpha)
+        CursorKind.Plain -> drawRoundRect(if (isDynamic) ring else SolidColor(plain), rect.topLeft, rect.size, CornerRadius(round), alpha, Stroke(stroke))
         CursorKind.Corners -> drawPath(corners(rect, round), ring, alpha, Stroke(stroke * 1.15f, cap = StrokeCap.Round, join = StrokeJoin.Round))
         CursorKind.Glow -> {
             shine(1.6f, reach * 2f)
             val thin = stroke * 0.5f
             val inner = rect.deflate((stroke - thin) / 2)
-            drawRoundRect(SolidColor(plain), inner.topLeft, inner.size, CornerRadius((round - (stroke - thin) / 2).coerceAtLeast(0f)), alpha, Stroke(thin))
+            drawRoundRect(if (isDynamic) ring else SolidColor(plain), inner.topLeft, inner.size, CornerRadius((round - (stroke - thin) / 2).coerceAtLeast(0f)), alpha, Stroke(thin))
         }
     }
 }
+
+/** The two colours of a dynamic outline around something of [hue]: strong ones that stand out from the page. Greys stay the theme's own. */
+internal fun livelyPair(hue: Color, colors: LoftColors): Pair<Color, Color> {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(hue.toArgb(), hsv)
+    if (hsv[1] < LEAST_COLOUR) return colors.outlineNear to colors.outlineFar
+    fun strong(turned: Float): Color {
+        val tone = (hsv[0] + turned + 360f) % 360f
+        var value = 1f
+        var full = hsv[1].coerceIn(0.62f, 0.9f)
+        repeat(20) {
+            val color = Color.hsv(tone, full, value)
+            if (contrastOf(color, colors.skyNear) >= READABLE) return color
+            if (colors.isLight) value -= 0.04f else full -= 0.03f
+        }
+        return Color.hsv(tone, full.coerceIn(0f, 1f), value)
+    }
+    return strong(0f) to strong(SECOND_TURN)
+}
+
+private const val LEAST_COLOUR = 0.14f
+private const val READABLE = 3.1f
+private const val SECOND_TURN = 32f
 
 /** Only the four corners of a rounded box, each with a short straight end on both sides. */
 private fun corners(box: Rect, round: Float) = Path().apply {

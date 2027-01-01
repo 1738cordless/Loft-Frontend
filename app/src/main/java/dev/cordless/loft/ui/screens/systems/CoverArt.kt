@@ -60,7 +60,7 @@ internal fun hueAt(index: Int): Color = SystemHues[index % SystemHues.size]
 internal fun paperFor(hue: Color, colors: LoftColors) = lerp(colors.skyNear, hue, 0.1f)
 
 /** The corner of a platform's card, always the same share of its side. */
-internal fun cardRadius(side: Dp): Dp = (side * 0.115f * Cut.corners).coerceAtMost(side * 0.3f)
+internal fun cardRadius(side: Dp): Dp = (side * 0.1f * Cut.corners).coerceAtMost(side * 0.3f)
 
 /** Small covers get the small corner, so the rounding never eats the words. */
 internal fun coverRadius(size: DpSize): Dp = if (minOf(size.width, size.height) < 80.dp) Radius.sm else Radius.md

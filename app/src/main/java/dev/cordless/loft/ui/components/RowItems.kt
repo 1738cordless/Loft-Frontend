@@ -119,6 +119,8 @@ sealed interface RowItem {
         val selected: Int,
         val onSelect: (Int) -> Unit,
         val onOpen: (() -> PadResult)? = null,
+        /** The one in use, where left and right only look at the others and A takes one. Null where looking is choosing. */
+        val current: Int? = null,
     ) : RowItem
 
     /** A value from 0 to [steps], shown as that many small bars. A takes hold of it, A or B lets go. */
@@ -358,6 +360,8 @@ class RowListState(columns: Int = 0, private val rows: () -> List<RowItem>) : Pa
     fun pick(row: RowItem.Cards, index: Int): PadResult {
         want(items.indexOfFirst { it.id == row.id })
         if (index != row.selected) row.onSelect(index)
+        // A finger points at the one it wants, so there is nothing left to confirm.
+        if (row.current != null) return (items.firstOrNull { it.id == row.id } as? RowItem.Cards)?.onOpen?.invoke() ?: PadResult.Selected
         return PadResult.Selected
     }
 

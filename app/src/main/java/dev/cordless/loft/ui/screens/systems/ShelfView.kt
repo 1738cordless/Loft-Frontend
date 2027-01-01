@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.ui.components.FocusArea
+import dev.cordless.loft.ui.components.LocalDynamicOutline
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.softFoot
 import dev.cordless.loft.ui.components.tileFrame
@@ -225,10 +226,12 @@ private fun BoxScope.ShelfTile(
     // The outline goes around the art itself. In a grid all art stands on one line, like boxes on a shelf.
     val cover = fitted(cell, items.shapeOf(index))
     val frame = tileFrame(minOf(cover.width, cover.height))
+    // A dynamic outline takes the colour of the picture it stands on.
+    val art = if (focused && !items.spotlight && LocalDynamicOutline.current) rememberArt(items.idOf(index), GameArt).firstOrNull()?.colour else null
     CoverTile(
         items.group + items.idOf(index), places, current = focused, focused = focused, resting = resting,
         radius = radius ?: if (items.spotlight) cardRadius(minOf(cover.width, cover.height)) else coverRadius(cover), onTap = { items.onTap(index) }, onLongPress = { items.onHold(index) },
-        modifier = if (cover == cell) Modifier else Modifier.align(align).size(cover), hue = items.hueOf(index),
+        modifier = if (cover == cell) Modifier else Modifier.align(align).size(cover), hue = art?.let { Color(it).copy(alpha = 1f) } ?: items.hueOf(index),
         frame = frame, rim = items.rimOf(index),
     ) { items.cover(this, index, DpSize(cover.width - frame * 2, cover.height - frame * 2)) }
 }

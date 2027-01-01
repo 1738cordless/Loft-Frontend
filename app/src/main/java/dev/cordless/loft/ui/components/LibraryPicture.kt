@@ -84,7 +84,8 @@ internal fun LibraryPicture(
 internal fun AppPicture(ref: AppRef, fallback: @Composable () -> Unit) {
     val apps = LocalContext.current.loft.installedApps
     var px by remember { mutableIntStateOf(0) }
-    val onSize = Modifier.fillMaxSize().onSizeChanged { px = iconSizeFor(minOf(it.width, it.height)) }
+    var isNearlySquare by remember { mutableStateOf(true) }
+    val onSize = Modifier.fillMaxSize().onSizeChanged { isNearlySquare = maxOf(it.width, it.height) <= minOf(it.width, it.height) * 1.35f; px = iconSizeFor(minOf(it.width, it.height)) }
     Box(onSize, contentAlignment = Alignment.Center) {
         if (px > 0) androidx.compose.runtime.key(ref, px) {
             val icon by produceState(apps.cachedIcon(ref, px), apps.changes) { value = apps.icon(ref, px) ?: value }
@@ -93,7 +94,7 @@ internal fun AppPicture(ref: AppRef, fallback: @Composable () -> Unit) {
                 fallback()
             } else {
                 val behind = apps.tintOf(ref) ?: Color.Transparent
-                Image(image, contentDescription = null, Modifier.fillMaxSize().background(behind), contentScale = ContentScale.Fit)
+                Image(image, contentDescription = null, Modifier.fillMaxSize().background(behind), contentScale = if (isNearlySquare) ContentScale.Crop else ContentScale.Fit)
             }
         }
     }

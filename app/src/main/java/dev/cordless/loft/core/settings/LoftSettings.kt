@@ -37,6 +37,8 @@ data class LoftSettings(
     val haptics: HapticLevel = HapticLevel.Light,
     val glyphs: GlyphStyle = GlyphStyle.Nintendo,
     val reduceMotion: Boolean = false,
+    /** The outline takes the colour of what it stands on, and light runs round it. */
+    val dynamicOutline: Boolean = false,
     val secondScreen: SecondScreen = SecondScreen.Auto,
     /** True when the player has swapped the screens from Loft's first guess. */
     val screensSwapped: Boolean = false,
