@@ -226,7 +226,7 @@ private fun SheetTitle(face: SheetFace, page: MenuSpec, onSettings: (() -> Unit)
                 shown.art?.invoke(HeaderArt)
                 Column(Modifier.weight(1f)) {
                     // With tabs, the line over the title says which one is open.
-                    val kicker = tabs.getOrNull(page.list.tab)?.label?.takeIf { page.hasTabs } ?: shown.kicker
+                    val kicker = tabs.getOrNull(page.list.tab)?.label?.takeIf { page.hasTabs && it != shown.title } ?: shown.kicker
                     kicker?.let { LoftText(it.get(), Loft.type.label, color = colors.textSecondary) }
                     val title = shown.title.get()
                     val isLong = title.length > LONG_TITLE || page.hasTabs

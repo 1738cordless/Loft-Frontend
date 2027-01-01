@@ -120,6 +120,17 @@ internal fun gridMetrics(width: Dp, height: Dp, aspect: Float, look: ShelfLook, 
     return GridMetrics(columns, cover, cover / aspect, under)
 }
 
+/** A platform with less than a line of games: they stand in the middle, as large as looks right, instead of small in a corner. */
+internal fun GridMetrics.forFew(count: Int, width: Dp, height: Dp, aspect: Float, look: ShelfLook): GridMetrics {
+    if (count !in 1 until columns) return this
+    val room = coverWidth(width - Size.marginHands * 2, look.gap.dp, count)
+    val tall = min(height * FEW_TALL, height - Space.x4 * 2 - under).coerceAtLeast(coverHeight)
+    val cover = min(room, tall * aspect)
+    return if (cover <= coverWidth) this.copy(columns = count) else GridMetrics(count, cover, cover / aspect, under)
+}
+
+private const val FEW_TALL = 0.52f
+
 /** Real covers this close to the shape of the shelf are trimmed to it, so rows stay perfectly even. */
 private const val NEAR = 0.1f
 

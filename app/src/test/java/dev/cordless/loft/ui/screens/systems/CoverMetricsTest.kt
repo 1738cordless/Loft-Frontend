@@ -69,6 +69,23 @@ class CoverMetricsTest {
     }
 
     @Test
+    fun `a few games stand large in one line that fits, and more than a line stay a grid`() = everywhere { width, height, aspect, look ->
+        val m = gridMetrics(width, height, aspect, look, line)
+        for (count in 1..m.columns + 1) {
+            val few = m.forFew(count, width, height, aspect, look)
+            val where = "$count on $width x $height at $aspect, $look"
+            if (count >= m.columns) {
+                assertEquals(m, few)
+                continue
+            }
+            assertEquals(where, count, few.columns)
+            atLeast(m.coverHeight, few.coverHeight + 0.01.dp, where)
+            atLeast(few.coverWidth * count + look.gap.dp * (count - 1), width - Size.marginHands * 2 + 0.01.dp, where)
+            atLeast(Space.x4 * 2 + few.coverHeight + few.under, height + 0.01.dp, where)
+        }
+    }
+
+    @Test
     fun `larger sizes never give smaller covers`() {
         for ((width, height) in areas) for (aspect in aspects) {
             val row = (0..ShelfLook.SIZE_STEPS).map { carouselMetrics(width, height, aspect, ShelfLook(size = it), line).coverHeight }

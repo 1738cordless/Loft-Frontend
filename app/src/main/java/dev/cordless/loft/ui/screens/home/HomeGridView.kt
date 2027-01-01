@@ -185,7 +185,7 @@ internal fun HomeGridView(
                 grid.removed?.let { (slot, tile) -> key("left " + tile.id) { LeavingTile(slot, tile, look.widgets, metrics, grid::settled) } }
             }
         }
-        if (columns == HomeGrid.SECTION && !single) PageDots(grid.page, Modifier.align(Alignment.BottomCenter).padding(bottom = Space.x2))
+        if (columns == HomeGrid.SECTION && !single) PageDots(grid.page, Modifier.align(Alignment.BottomCenter).padding(bottom = Space.x3))
     }
 }
 

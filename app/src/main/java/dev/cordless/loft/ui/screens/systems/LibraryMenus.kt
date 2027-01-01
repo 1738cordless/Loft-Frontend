@@ -255,7 +255,7 @@ internal class LibraryMenus(
                 add(pinRow(game))
                 if (pages.hasLaunchOptions(system, game.id)) {
                     add(RowItem.Action(
-                        "emulator", text(R.string.gp_launch), text(R.string.control_game_emulator), R.drawable.ic_controller,
+                        "emulator", text(R.string.gp_launch), text(R.string.control_game_emulator), R.drawable.ic_controller, span = BoxSpan.Wide,
                         value = pages.launchNote(system, game.id), hue = BoxHues.Play,
                     ) {
                         pages.launchWith(system, game.id, ::back)

@@ -168,15 +168,13 @@ class LoftSession(private val app: AppContainer) {
         return PadResult.Opened
     }
 
-    /** The two ways into Loft's own settings, as boxes wide enough not to be looked for. */
-    internal fun settingsRows(): List<RowItem> = buildList {
-        if (offersSettings) {
-            add(RowItem.Action("settings", text(R.string.place_settings), text(R.string.quick_settings_about), R.drawable.ic_settings, isFeature = true, hue = BoxHues.Files, span = BoxSpan.Wide) { settingsFromMenu() })
-        }
-        if (place != Place.Themes) {
-            add(RowItem.Action("theme", text(R.string.place_themes), text(R.string.settings_theme_about), R.drawable.ic_palette, hue = BoxHues.Look, span = BoxSpan.Wide) { openFromMenu(Place.Themes) })
-        }
-    }
+    /** The way into Loft's own settings, glazed so nobody has to look for it. After [before] other boxes it ends their line. */
+    private fun settingsRow(before: Int): List<RowItem> = if (!offersSettings) emptyList() else listOf(
+        RowItem.Action(
+            "settings", text(R.string.place_settings), text(R.string.quick_settings_about), R.drawable.ic_settings, isFeature = true, hue = BoxHues.Files,
+            span = if (before % BOXES_IN_LINE == 0) BoxSpan.Wide else BoxSpan.One,
+        ) { settingsFromMenu() },
+    )
 
     private fun stepPlace(by: Int): PadResult {
         if (!place.inDock) return PadResult.Edge
@@ -288,7 +286,9 @@ class LoftSession(private val app: AppContainer) {
     /** Start: what has focus and what can be done with it, then Loft itself. */
     fun openStartMenu() = openMenu(MenuSpec(::startFace) {
         val subject = screen.subjectRows()
-        startRows(subject, settingsRows(), loftRows(isTight = subject.any { it is RowItem.Header }), screen.subject()?.let(::heroOf))
+        // What stands on the card of its own is not in the line.
+        val beside = subject.takeWhile { it !is RowItem.Header }.sumOf { if (it is RowItem.Action && it.isFeature) 0 else it.span?.cols ?: 1 }
+        startRows(subject, settingsRow(beside), loftRows(isTight = subject.any { it is RowItem.Header }), screen.subject()?.let(::heroOf))
     })
 
     /** The card on top of the page. Its picture and words are those of the page itself. */
@@ -322,6 +322,9 @@ class LoftSession(private val app: AppContainer) {
                 leadsTo { back -> search.open { back() } }
             })
         }
+        if (place != Place.Themes) {
+            add(RowItem.Action("theme", text(R.string.place_themes), text(R.string.settings_theme_about), R.drawable.ic_palette, hue = BoxHues.Look, span = BoxSpan.Pill) { openFromMenu(Place.Themes) })
+        }
         add(
             RowItem.Toggle(
                 "sounds", text(R.string.quick_sounds), text(R.string.quick_sounds_about),
@@ -352,6 +355,9 @@ class LoftSession(private val app: AppContainer) {
         return PadResult.Opened
     }
 }
+
+/** Boxes side by side on a page without tabs, on the lower screen of a handheld. */
+private const val BOXES_IN_LINE = 4
 
 /**
  * Start in one page: what has focus on a card of its own, what else can be done with it, the way to the
