@@ -66,8 +66,6 @@ class ThemesScreen(private val app: AppContainer) : LoftScreen {
     /** The hands need the room: a whole theme with its name, or at least two rows of the maker. */
     override val singleStageShare get() = 0.32f
 
-    override val turnsPages: Boolean get() = model.isMaking
-
     override val hints: List<Hint>
         get() = if (model.isMaking) {
             listOfNotNull(

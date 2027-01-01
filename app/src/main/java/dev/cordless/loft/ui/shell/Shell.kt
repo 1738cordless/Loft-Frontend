@@ -2,17 +2,12 @@ package dev.cordless.loft.ui.shell
 
 import dev.cordless.loft.ui.components.LocalDrift
 import dev.cordless.loft.ui.components.get
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,6 +25,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,7 +39,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -71,9 +66,7 @@ import dev.cordless.loft.core.settings.IconKind
 import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.ui.components.Bundled
 import dev.cordless.loft.ui.components.BundledArt
-import dev.cordless.loft.ui.components.CursorFollows
 import dev.cordless.loft.ui.components.CursorHost
-import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.Ground
 import dev.cordless.loft.ui.components.HintRow
 import dev.cordless.loft.ui.components.KeyCap
@@ -83,17 +76,14 @@ import dev.cordless.loft.ui.components.LocalPressCount
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.PadButton
+import dev.cordless.loft.ui.components.PageTurn
 import dev.cordless.loft.ui.components.ProvideTouch
 import dev.cordless.loft.ui.components.ScreenEdge
 import dev.cordless.loft.ui.components.Sheet
 import dev.cordless.loft.ui.components.SoftShadow
-import dev.cordless.loft.ui.components.arrive
 import dev.cordless.loft.ui.components.edgeBar
-import dev.cordless.loft.ui.components.focusTarget
-import dev.cordless.loft.ui.components.leave
 import dev.cordless.loft.ui.components.onTap
 import dev.cordless.loft.ui.components.softBottom
-import dev.cordless.loft.ui.components.takeTurns
 import dev.cordless.loft.ui.components.tray
 import dev.cordless.loft.ui.screens.home.label
 import dev.cordless.loft.ui.screens.systems.icon
@@ -158,13 +148,13 @@ private fun Panes(app: AppContainer, glyphs: GlyphStyle, pane: Pane) {
         LocalSingleScreen provides !roles.isDual,
     ) {
         ProvideTouch(app.focus::onTouch) {
-            AnimatedContent(
-                pane,
-                Modifier.fillMaxSize().background(Loft.colors.bgBase),
-                transitionSpec = { takeTurns() },
-                label = "swap screens",
-            ) {
-                CursorFollows {
+            Box(Modifier.fillMaxSize().background(Loft.colors.bgBase)) {
+                // The ground stays while the two halves trade places over it, so nothing ever flashes.
+                PageTurn(pane == Pane.Hands, over = true) { onHands -> Backdrop(session.screen.tint, hingeBelow = !onHands) }
+                val reach = with(LocalDensity.current) { Motion.SwapRise.toPx() }
+                // Each half leaves through the hinge and the other one comes out of it.
+                val isAbove = roles.isDual && (pane == Pane.Stage) != app.settings.state.value.screensSwapped
+                PageTurn(pane, way = { Offset(0f, if (isAbove) reach else -reach) }) {
                     when (it) {
                         Pane.Stage -> StagePane(app)
                         Pane.Hands -> HandsPane(app)
@@ -183,7 +173,6 @@ private fun StagePane(app: AppContainer) {
     val density = LocalDensity.current
     var hintsWidth by remember { mutableStateOf(0.dp) }
     Box(Modifier.fillMaxSize()) {
-        Backdrop(session.screen.tint, hingeBelow = true)
         CompositionLocalProvider(LocalStageInsets provides PaddingValues(top = Size.statusRow, bottom = Size.hintRow), LocalHintsWidth provides hintsWidth) {
             PlaceContent(session, Modifier.graphicsLayer { alpha = (1f - explaining.value * 2).coerceAtLeast(0f) }) { place ->
                 session.screenAt(place).Stage(Modifier.fillMaxSize())
@@ -198,34 +187,38 @@ private fun StagePane(app: AppContainer) {
 @Composable
 private fun HandsPane(app: AppContainer) {
     val session = app.session
-    // An open page covers the tray and has a title of its own, so the bars over it leave.
-    val bars = animateFloatAsState(if (session.menuOpen) 0f else 1f, Motion.fast(), label = "bars")
+    // An open page covers the tray and has a title of its own, so the name over it leaves.
+    val titles = animateFloatAsState(if (session.menuOpen) 0f else 1f, Motion.fast(), label = "titles")
     CursorHost(Modifier.fillMaxSize()) {
-        Backdrop(session.screen.tint, hingeBelow = false)
-        Column(Modifier.fillMaxSize()) {
-            // The way around Loft lies right under the hinge, so nothing ever covers the last row of tiles.
-            if (session.place != Place.Setup) {
-                Row(Modifier.fillMaxWidth().height(Size.dockRoom).graphicsLayer { alpha = bars.value }, Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Dock(app, Modifier.edgeBar(ScreenEdge.TopStart))
-                    TitleBar(session.screen.nameplate, Modifier.edgeBar(ScreenEdge.TopEnd))
+        CompositionLocalProvider(LocalHandsActive provides !session.menuOpen) {
+            PlaceContent(session, Modifier.fillMaxSize()) { place ->
+                val screen = session.screenAt(place)
+                Column(Modifier.fillMaxSize()) {
+                    val plate = screen.nameplate
+                    if (plate != null) {
+                        val edge = if (place.inDock) ScreenEdge.TopCenter else ScreenEdge.TopStart
+                        Box(Modifier.fillMaxWidth().height(Size.titleRoom).graphicsLayer { alpha = titles.value }, if (place.inDock) Alignment.Center else Alignment.CenterStart) {
+                            TitleBar(plate, Modifier.edgeBar(edge))
+                        }
+                    }
+                    if (place.inDock) {
+                        // A place is a whole page: it lies on the ground itself, from one edge of the screen to the other.
+                        screen.Hands(Modifier.weight(1f).fillMaxWidth())
+                    } else {
+                        HandsTray(Modifier.weight(1f).padding(top = if (plate == null) Size.barMargin else 0.dp)) { screen.Hands(Modifier.fillMaxSize()) }
+                    }
                 }
             }
-            HandsTray(session.screen.hasTray, Modifier.weight(1f).padding(top = if (session.place == Place.Setup) Size.barMargin else 0.dp)) {
-                HandsContent(session, Modifier.fillMaxSize())
-            }
         }
+        DockLayer(app)
         MenuLayer(session)
     }
 }
 
-/** The tray everything on the hands lies in. It runs on below the edge of the screen. */
+/** The tray a page outside the dock lies in. It runs on below the edge of the screen. */
 @Composable
-private fun HandsTray(shown: Boolean, modifier: Modifier, content: @Composable () -> Unit) {
-    val there = animateFloatAsState(if (shown) 1f else 0f, Motion.base(), label = "tray")
-    // Without the tray, what lies on the ground runs from one edge of the screen to the other.
-    val margin = animateDpAsState(if (shown) Size.barMargin else 0.dp, Motion.base(), label = "tray margin")
-    Box(modifier.fillMaxWidth().padding(horizontal = margin.value).tray(Radius.lg, open = true, strength = there::value).clip(if (shown) TrayTop else RectangleShape)) { content() }
-}
+private fun HandsTray(modifier: Modifier, content: @Composable () -> Unit) =
+    Box(modifier.fillMaxWidth().padding(horizontal = Size.barMargin).tray(Radius.lg, open = true).clip(TrayTop)) { content() }
 
 /** Draws [more] below its own place, behind what comes after it there. */
 private fun Modifier.reachBelow(more: Dp) = layout { measurable, constraints ->
@@ -236,28 +229,24 @@ private fun Modifier.reachBelow(more: Dp) = layout { measurable, constraints ->
 
 private val TrayTop get() = RoundedCornerShape(topStart = Radius.lg, topEnd = Radius.lg)
 
-/** One display: the stage above, the tray below, and the dock and hints along the bottom edge. */
+/** One display: the stage above, the page below it, and the hints along the lower edge. */
 @Composable
 private fun SinglePane(app: AppContainer) {
     val session = app.session
-    val stageShare = session.screen.singleStageShare
     CursorHost(Modifier.fillMaxSize()) {
-        Backdrop(session.screen.tint, hingeBelow = true)
-        Column(Modifier.fillMaxSize()) {
-            CompositionLocalProvider(LocalStageInsets provides PaddingValues(top = Size.statusRow, bottom = Radius.lg)) {
-                Box(Modifier.weight(stageShare).reachBelow(Radius.lg)) {
-                    PlaceContent(session, Modifier.fillMaxSize()) { place -> session.screenAt(place).Stage(Modifier.fillMaxSize()) }
+        PlaceContent(session, Modifier.fillMaxSize()) { place ->
+            val screen = session.screenAt(place)
+            val stageShare = screen.singleStageShare
+            Column(Modifier.fillMaxSize()) {
+                CompositionLocalProvider(LocalStageInsets provides PaddingValues(top = Size.statusRow, bottom = Radius.lg)) {
+                    Box(Modifier.weight(stageShare).reachBelow(Radius.lg)) { screen.Stage(Modifier.fillMaxSize()) }
                 }
-            }
-            HandsTray(session.screen.hasTray, Modifier.weight(1f - stageShare)) {
-                Column(Modifier.fillMaxSize()) {
-                    HandsContent(session, Modifier.weight(1f).softBottom())
-                    BoxWithConstraints(Modifier.fillMaxWidth()) {
-                        val isTight = maxWidth < RoomForThree
-                        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                            if (session.place != Place.Setup) Dock(app, Modifier.edgeBar(ScreenEdge.BottomStart))
-                            HintRow(session.hints, isTight = isTight)
-                        }
+                CompositionLocalProvider(LocalHandsActive provides !session.menuOpen) {
+                    val hands = Modifier.weight(1f - stageShare)
+                    if (place.inDock) {
+                        screen.Hands(hands.fillMaxWidth().padding(bottom = Size.hintRow).softBottom())
+                    } else {
+                        HandsTray(hands) { screen.Hands(Modifier.fillMaxSize().padding(bottom = Size.hintRow).softBottom()) }
                     }
                 }
             }
@@ -266,35 +255,17 @@ private fun SinglePane(app: AppContainer) {
         val plate = session.screen.nameplate?.let { if (session.place.inDock) it.fact?.let { fact -> Nameplate(fact, onTap = it.onTap) } else it }
         TitleBar(plate, Modifier.align(Alignment.TopStart).edgeBar(ScreenEdge.TopStart))
         StatusBar(app.status, Modifier.align(Alignment.TopEnd), short = true)
+        BoxWithConstraints(Modifier.align(Alignment.BottomEnd)) { HintRow(session.hints, isTight = maxWidth < RoomForThree) }
+        DockLayer(app)
         MenuLayer(session)
-    }
-}
-
-@Composable
-private fun HandsContent(session: LoftSession, modifier: Modifier) {
-    CompositionLocalProvider(LocalHandsActive provides (!session.dockFocused && !session.menuOpen)) {
-        PlaceContent(session, modifier) { place -> session.screenAt(place).Hands(Modifier.fillMaxSize()) }
     }
 }
 
 /** Both screens change place with the same slide, so the device moves as one surface. */
 @Composable
 private fun PlaceContent(session: LoftSession, modifier: Modifier = Modifier, content: @Composable (Place) -> Unit) {
-    val distance = with(LocalDensity.current) { Motion.TabSlide.roundToPx() }
-    val reduced = Loft.reduceMotion
-    AnimatedContent(
-        session.place, modifier.fillMaxSize(),
-        transitionSpec = {
-            if (reduced) {
-                takeTurns()
-            } else {
-                val way = session.slide * distance
-                (slideInHorizontally(tween(Motion.BASE, easing = Motion.Standard)) { way } + arrive()) togetherWith
-                    (slideOutHorizontally(tween(Motion.BASE, easing = Motion.Standard)) { -way } + leave())
-            }
-        },
-        label = "place",
-    ) { CursorFollows { content(it) } }
+    val distance = with(LocalDensity.current) { Motion.TabSlide.toPx() }
+    PageTurn(session.place, modifier, way = { Offset(session.slide * distance, 0f) }, content = content)
 }
 
 @Composable
@@ -387,7 +358,43 @@ private fun TitleBar(plate: Nameplate?, modifier: Modifier) {
     }
 }
 
-private val LongestTitle = 232.dp
+private val LongestTitle = 320.dp
+
+/**
+ * The bar comes up from the lower edge for L and R, over whatever is there, and sinks away again. While it is
+ * gone a small grip is left at the edge: the way to it for a finger.
+ */
+@Composable
+private fun BoxScope.DockLayer(app: AppContainer) {
+    val session = app.session
+    val isThere = session.place.inDock && !session.menuOpen
+    val up = animateFloatAsState(
+        if (isThere && session.dockShown) 1f else 0f, if (session.dockShown) Motion.settle(Loft.reduceMotion) else Motion.base(), label = "dock",
+    )
+    val grip = animateFloatAsState(if (isThere && !session.dockShown) 1f else 0f, Motion.base(), label = "grip")
+    val ink = Loft.colors.textMuted
+    if (isThere) {
+        Box(
+            Modifier.align(Alignment.BottomCenter).size(GripRoom, GripHeight).onTap { session.showDock() }.drawBehind {
+                val bar = androidx.compose.ui.geometry.Size(GripWidth.toPx(), Size.pill.toPx())
+                drawRoundRect(ink, Offset((size.width - bar.width) / 2, size.height - Size.dot.toPx() - bar.height), bar, CornerRadius(bar.height / 2), alpha = 0.6f * grip.value)
+            },
+        )
+    }
+    val isGone by remember { derivedStateOf { up.value <= 0f } }
+    if (isGone && !session.dockShown) return
+    Dock(
+        app,
+        Modifier.align(Alignment.BottomCenter).graphicsLayer {
+            translationY = (1f - up.value) * size.height * 1.2f
+            alpha = (up.value * 3f).coerceIn(0f, 1f)
+        }.edgeBar(ScreenEdge.BottomCenter),
+    )
+}
+
+private val GripRoom = 160.dp
+private val GripHeight = 24.dp
+private val GripWidth = 36.dp
 
 /**
  * The way around Loft: a bar with a model for every place. The one you are in stands on a glazed plate, and
@@ -400,7 +407,7 @@ private fun Dock(app: AppContainer, modifier: Modifier = Modifier) {
     val at = Place.dock.indexOf(session.dockPlace).coerceAtLeast(0)
     val isFlat = Loft.recipe.dock == DockKind.Marks
     val plateAt = animateFloatAsState(at.toFloat(), Motion.settle(Loft.reduceMotion), label = "dock plate")
-    FocusArea(modifier, active = session.dockFocused && !session.menuOpen) {
+    Box(modifier) {
         Row(
             Modifier.height(Size.dock).padding(horizontal = DockPad).drawBehind {
                 val plate = androidx.compose.ui.geometry.Size(DockCell.toPx(), DockPlate.toPx())
@@ -424,8 +431,7 @@ private fun Dock(app: AppContainer, modifier: Modifier = Modifier) {
                 val here = session.dockPlace == place
                 val lit = animateFloatAsState(if (here) 1f else 0f, Motion.base(), label = "dock icon")
                 Box(
-                    Modifier.size(DockCell, DockPlate).focusTarget(session.dockFocused && here, Radius.full, scale = 1f)
-                        .semantics { selected = here }.onTap { session.onDockTap(place) },
+                    Modifier.size(DockCell, DockPlate).semantics { selected = here }.onTap { session.onDockTap(place) },
                     Alignment.Center,
                 ) {
                     val rise = Modifier.size(DockIcon).graphicsLayer { val s = 1f + 0.1f * lit.value; scaleX = s; scaleY = s }
@@ -437,10 +443,8 @@ private fun Dock(app: AppContainer, modifier: Modifier = Modifier) {
                 }
             }
         }
-        if (!session.screen.turnsPages) {
-            KeyCap(PadButton.L1, Modifier.align(Alignment.TopStart).offset(-Space.x2, -Space.x1 - Size.rim))
-            KeyCap(PadButton.R1, Modifier.align(Alignment.TopEnd).offset(Space.x2, -Space.x1 - Size.rim))
-        }
+        KeyCap(PadButton.L1, Modifier.align(Alignment.TopStart).offset(-Space.x2, -Space.x1 - Size.rim))
+        KeyCap(PadButton.R1, Modifier.align(Alignment.TopEnd).offset(Space.x2, -Space.x1 - Size.rim))
     }
 }
 

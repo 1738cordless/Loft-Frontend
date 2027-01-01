@@ -34,8 +34,6 @@ class SettingsScreen(private val app: AppContainer) : LoftScreen {
         model.open(Section.Art)
     }
 
-    override val turnsPages get() = true
-
     // Two rows of boxes and the sections need more room than a stage with one drawing on it.
     override val singleStageShare = 0.36f
 

@@ -45,10 +45,7 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
     private val pages = GamePages(app)
     private val handoff = GameHandoff(app, state) { system, id, back -> pages.launchWith(system, id, back) }
     private val menus = LibraryMenus(app, state, pictures, photoPicker::open, pages)
-    private val actions = LibraryActions(app, state, places, menus) { action ->
-        app.session.focusContent()
-        app.focus.press(action)
-    }
+    private val actions = LibraryActions(app, state, places, menus) { action -> app.focus.press(action) }
 
     /** What can be done on a game's own page. */
     private val detail = DetailActions(
@@ -131,8 +128,6 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
             return Nameplate(text(game.title), place) { actions.press(PadAction.Back) }
         }
 
-    /** The large squares stand free. Everything else lies in the tray. */
-    override val hasTray get() = state.loading != Loading.Ready || state.system == null || state.level != Level.Systems || state.prefs.shelfView != LibraryView.Carousel
     override val tint: Color? get() = state.system?.let { state.hueOf(it.system.id) }
     override val mayGoFast: Boolean get() = state.hasLongList
 

@@ -37,20 +37,14 @@ import dev.cordless.loft.ui.screens.systems.icon
 import dev.cordless.loft.ui.screens.systems.step
 import dev.cordless.loft.ui.screens.themes.ThemesScreen
 import dev.cordless.loft.ui.screens.update.UpdateScreen
+import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.SystemHues
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
-internal inline fun leaveDock(
-    action: PadAction,
-    current: Place,
-    target: Place,
-    focusContent: () -> Unit,
-    show: (Place) -> Unit,
-): PadResult {
-    focusContent()
-    if (action != PadAction.Open || target == current) return PadResult.Moved
-    show(target)
-    return PadResult.TabChanged
-}
+/** The bar with the places stays for L and R alone. Whatever else is pressed wants the page under it. */
+internal fun keepsDock(action: PadAction) = action == PadAction.PrevTab || action == PadAction.NextTab
 
 /**
  * The single source of truth for what Loft is showing. Both activities draw it and neither owns it,
@@ -80,8 +74,10 @@ class LoftSession(private val app: AppContainer) {
     var slide by mutableIntStateOf(1)
         private set
 
-    var dockFocused by mutableStateOf(false)
+    /** The bar with the places. It comes up for L and R and goes away by itself. */
+    var dockShown by mutableStateOf(false)
         private set
+    private var dockLeaves: Job? = null
 
     var menu by mutableStateOf<MenuSpec?>(null)
         private set
@@ -95,7 +91,7 @@ class LoftSession(private val app: AppContainer) {
 
     private var returnPath by mutableStateOf(emptyList<Place>())
 
-    /** The dock item that is lit: this place, or the one it was opened from. */
+    /** The place in the bar: this one, or the one it was opened from. */
     val dockPlace: Place get() = if (place.inDock) place else returnPath.firstOrNull() ?: Place.Home
     private var lastResult = PadResult.Quiet
 
@@ -116,22 +112,27 @@ class LoftSession(private val app: AppContainer) {
     /** For touch: runs the same feedback a button press would. */
     fun finish(result: PadResult) = app.feedback.play(result)
 
-    fun focusContent() { dockFocused = false }
+    fun showDock() {
+        dockShown = true
+        dockLeaves?.cancel()
+        dockLeaves = app.main.launch {
+            delay(Motion.DOCK_STAYS)
+            dockShown = false
+        }
+    }
 
-    /** With two screens the dock lies by the hinge, over the tray; sharing one, it lies along the lower edge. */
-    private val towardsDock get() = if (app.roles.isDual) PadAction.Up else PadAction.Down
+    fun hideDock() {
+        dockLeaves?.cancel()
+        dockShown = false
+    }
 
     private fun handle(event: PadEvent): PadResult {
         if (place.route(event.action) == PadAction.Swap) return if (event.isRepeat) PadResult.Quiet else swap()
         menu?.takeIf { menuOpen }?.let { return handleMenu(it, event) }
-        if (dockFocused) return handleDock(event)
+        if (!keepsDock(event.action)) hideDock()
 
         val result = screen.onPad(event)
         if (place == Place.Setup && result == PadResult.Ignored && event.action != PadAction.Menu) return PadResult.Quiet
-        if (place != Place.Setup && result == PadResult.Edge && event.action == towardsDock && !event.isRepeat) {
-            dockFocused = true
-            return PadResult.Moved
-        }
         if (result != PadResult.Ignored) return result
         return when (event.action) {
             PadAction.Menu -> { openStartMenu(); PadResult.Opened }
@@ -156,20 +157,10 @@ class LoftSession(private val app: AppContainer) {
         }
     }
 
-    private fun handleDock(event: PadEvent): PadResult = when (event.action) {
-        PadAction.Left, PadAction.PrevTab -> stepPlace(-1)
-        PadAction.Right, PadAction.NextTab -> stepPlace(1)
-        PadAction.Open, PadAction.Back -> leaveDock(event.action, place, dockPlace, ::focusContent, ::show)
-        PadAction.Menu -> { openStartMenu(); PadResult.Opened }
-        PadAction.Up, PadAction.Down ->
-            if (event.action == towardsDock) PadResult.Edge else leaveDock(event.action, place, dockPlace, ::focusContent, ::show)
-        else -> PadResult.Quiet
-    }
-
     private fun stepPlace(by: Int): PadResult {
-        val here = Place.dock.indexOf(dockPlace)
-        val next = Place.dock.getOrNull(here + by) ?: return PadResult.Edge
-        show(next)
+        if (!place.inDock) return PadResult.Edge
+        showDock()
+        show(place.beside(by) ?: return PadResult.Edge)
         return PadResult.TabChanged
     }
 
@@ -195,12 +186,14 @@ class LoftSession(private val app: AppContainer) {
     fun go(target: Place) {
         if (target == place) return
         show(target)
-        dockFocused = false
+        hideDock()
     }
 
     fun onDockTap(target: Place) {
-        val result = leaveDock(PadAction.Open, place, target, ::focusContent, ::show)
-        if (result == PadResult.TabChanged) finish(result)
+        showDock()
+        if (target == place) return
+        show(target)
+        finish(PadResult.TabChanged)
     }
 
     private fun show(target: Place) {
@@ -212,6 +205,7 @@ class LoftSession(private val app: AppContainer) {
     }
 
     fun openMenu(spec: MenuSpec) {
+        hideDock()
         spec.thaw()
         menuClosing = false
         menu = spec
@@ -244,12 +238,7 @@ class LoftSession(private val app: AppContainer) {
     }
 
     /** What the buttons do now, for whichever layer has them. */
-    val hints: List<Hint> get() = menu?.takeIf { menuOpen }?.let(::sheetHints) ?: if (dockFocused) {
-        listOf(
-            Hint(PadButton.A, text(R.string.hint_select)) { app.focus.press(PadAction.Open) },
-            Hint(PadButton.Start, text(R.string.hint_menu)) { app.focus.press(PadAction.Menu) },
-        )
-    } else screen.hints
+    val hints: List<Hint> get() = menu?.takeIf { menuOpen }?.let(::sheetHints) ?: screen.hints
 
     private fun sheetHints(spec: MenuSpec): List<Hint> = spec.hints?.invoke() ?: buildList {
         val list = spec.list

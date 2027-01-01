@@ -186,6 +186,27 @@ class LibraryStateTest {
     }
 
     @Test
+    fun `up goes into a platform and down comes back out of a line of games, but neither while held`() {
+        val state = library(row())
+        assertEquals(PadResult.Edge, state.move(PadAction.Up, isRepeat = true))
+        assertEquals(Level.Systems, state.level)
+        assertEquals(PadResult.Opened, state.press(PadAction.Up))
+        assertEquals(Level.Games, state.level)
+        assertEquals("c", state.openSystemId)
+        assertEquals(PadResult.Edge, state.press(PadAction.Up))
+        assertEquals(PadResult.Edge, state.move(PadAction.Down, isRepeat = true))
+        assertEquals(PadResult.WentBack, state.press(PadAction.Down))
+        assertEquals(Level.Systems, state.level)
+    }
+
+    @Test
+    fun `up in a grid of platforms goes up the rows and opens nothing`() {
+        val state = library(LibraryPrefs(shelf = ShelfLook(view = LibraryView.Grid)))
+        assertEquals(PadResult.Edge, state.press(PadAction.Up))
+        assertEquals(Level.Systems, state.level)
+    }
+
+    @Test
     fun `the cross stays a cross while travelling past a system that prefers another view`() {
         val state = library(cross().with("a") { it.copy(look = it.look.copy(view = LibraryView.Grid)) })
         state.press(PadAction.Down, PadAction.Right)

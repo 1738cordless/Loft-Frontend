@@ -104,10 +104,12 @@ internal fun GameCover(
     size: DpSize,
     modifier: Modifier = Modifier,
     mark: SystemMark = SystemMark.Controller,
+    /** True on a shelf whose cards all have one shape, where art of another shape stands whole on its card. */
+    isWhole: Boolean = false,
 ) {
     val art = rememberArt(game.id, GameArt)
     FilledTile(size, modifier) {
-        ArtPicture(art, Loft.colors.plateOf(hue).second, Modifier.fillMaxSize()) {
+        ArtPicture(art, Loft.colors.plateOf(hue).second, Modifier.fillMaxSize(), card = if (isWhole) size.width / size.height else null) {
             GameFace(game.title, shortName, hue, mark.icon, consoleOf(game.systemId), size)
         }
     }

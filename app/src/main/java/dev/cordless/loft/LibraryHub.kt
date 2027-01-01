@@ -47,6 +47,7 @@ import dev.cordless.loft.ui.screens.androidapps.AppChoices
 import dev.cordless.loft.ui.screens.androidapps.appGames
 import dev.cordless.loft.ui.screens.setup.LibrarySetup
 import dev.cordless.loft.ui.screens.systems.LibraryPrefs
+import dev.cordless.loft.ui.screens.systems.prefersSquare
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -154,6 +155,12 @@ internal class LibraryHub(private val app: AppContainer) {
                 else -> SystemMark.Shelf
             },
         )
+    }
+
+    /** Which covers to look for, so that they fit the cards of a platform. */
+    fun prefersSquareArt(systemId: String): Boolean {
+        val box = systems.firstOrNull { it.id == systemId }?.coverAspect ?: return false
+        return prefersSquare(looks.state.value.of(systemId).look.shape.aspectFor(box))
     }
 
     /** Where a system is in the catalog. Its colour goes by that. */

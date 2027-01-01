@@ -123,12 +123,15 @@ internal fun gridMetrics(width: Dp, height: Dp, aspect: Float, look: ShelfLook, 
 /** Real covers this close to the shape of the shelf are trimmed to it, so rows stay perfectly even. */
 private const val NEAR = 0.1f
 
+/** True when art of shape [art] may fill a card of shape [card]: at most a sliver of it is lost. */
+internal fun fills(art: Float, card: Float) = abs(art / card - 1f) <= NEAR
+
 /** The room a cover of shape [art] takes inside [cell]: its own shape, never cut and never boxed in. */
 internal fun fitted(cell: DpSize, art: Float?): DpSize {
     if (art == null || !art.isFinite() || art <= 0f) return cell
     val shape = cell.width / cell.height
     return when {
-        abs(art / shape - 1f) <= NEAR -> cell
+        fills(art, shape) -> cell
         art > shape -> DpSize(cell.width, cell.width / art)
         else -> DpSize(cell.height * art, cell.height)
     }

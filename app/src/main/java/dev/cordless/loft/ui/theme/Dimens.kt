@@ -80,7 +80,9 @@ object Size {
     val statusRow = 60.dp
     val hintRow = 62.dp
     val dock = 52.dp
-    val dockRoom = 68.dp
+
+    /** The name over the hands, with its margins. */
+    val titleRoom = 60.dp
     val tabs = 52.dp
     val touch = 48.dp
     val gap = 12.dp

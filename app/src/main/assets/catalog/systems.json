@@ -179,7 +179,7 @@
         "zip",
         "7z"
       ],
-      "coverAspect": 0.9,
+      "coverAspect": 1,
       "playOn": "emulator",
       "emulators": [
         "melonds",
@@ -207,7 +207,7 @@
         "zcxi",
         "z3dsx"
       ],
-      "coverAspect": 0.9,
+      "coverAspect": 1,
       "playOn": "emulator",
       "emulators": [
         "azahar-rf",

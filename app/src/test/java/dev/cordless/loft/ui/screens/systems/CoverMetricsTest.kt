@@ -15,8 +15,8 @@ import org.junit.Test
 class CoverMetricsTest {
     /** The inside of the tray: the two dual-screen shapes, then a Retroid Pocket 5. */
     private val areas = listOf(
-        472.dp - Size.barMargin * 2 to 411.dp - Size.dockRoom,
-        620.dp - Size.barMargin * 2 to 350.dp - Size.dockRoom,
+        472.dp to 411.dp - Size.titleRoom,
+        620.dp to 350.dp - Size.titleRoom,
         731.dp - Size.barMargin * 2 to 208.dp - 36.dp,
     )
     private val aspects = listOf(0.58f, 0.71f, SYSTEM_ASPECT, 0.98f, 1f, 1.38f)
@@ -127,6 +127,14 @@ class CoverMetricsTest {
         assertEquals(1f, shelfAspect(1f, listOf(0.67f), 10), 0f)
         assertEquals(0.67f, shelfAspect(1f, listOf(0.67f, 0.67f, 1f, 0.67f), 10), 0f)
         assertEquals(1.8f, shelfAspect(1f, listOf(9f), 1), 0f)
+    }
+
+    @Test
+    fun `art of nearly the shape of its card fills it, and any other is shown whole`() {
+        assertEquals(true, fills(0.667f, 0.71f))
+        assertEquals(true, fills(1f, 1f))
+        assertEquals(false, fills(0.667f, 1f))
+        assertEquals(false, fills(1f, 0.667f))
     }
 
     @Test

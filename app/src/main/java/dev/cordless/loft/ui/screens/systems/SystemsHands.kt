@@ -129,7 +129,7 @@ private fun Levels(state: LibraryState, actions: LibraryActions, active: Boolean
                 } else if (view == LibraryView.Cross) {
                     Box(Modifier.padding(covered.padding)) { CrossView(state, actions, here) }
                 } else {
-                    val aspect = rememberShelfAspect(state.entry(id)?.system?.coverAspect ?: 1f, state.games(id))
+                    val aspect = rememberCoverAspect(state, id)
                     ShelfView(gameItems(id, state, actions, aspect), view == LibraryView.Grid, look, places, here, covered)
                 }
             }
@@ -168,12 +168,13 @@ internal fun gameItems(
     systemId: String,
     state: LibraryState,
     actions: LibraryActions,
-    /** The shape the shelf is laid out for, see [rememberShelfAspect]. Null for the shape of the real box. */
-    aspect: Float? = null,
+    /** The shape of its cards, see [rememberCoverAspect]. */
+    aspect: Float,
     onColumns: (Int) -> Unit = { state.gameColumns = it },
 ): ShelfItems {
     val games = state.games(systemId)
-    val system = state.entry(systemId)?.system
+    // One shape for all, or to each game the shape of its own art.
+    val isOne = state.prefs.of(systemId).look.shape != CoverShape.Box
     // On a shelf that gathers games each one keeps the colour and the mark of its own platform.
     fun platformOf(index: Int) = state.platformOf(systemId, games[index])
     fun hueOf(index: Int) = state.hueOf(platformOf(index)?.id ?: systemId)
@@ -182,7 +183,7 @@ internal fun gameItems(
         group = GAMES,
         count = games.size,
         focus = state.gameIndex(systemId),
-        aspect = aspect ?: system?.coverAspect ?: 1f,
+        aspect = aspect,
         idOf = { games[it].id },
         titleOf = { games[it].title },
         onFocus = { actions.dragToGame(systemId, games[it].id) },
@@ -190,11 +191,11 @@ internal fun gameItems(
         onHold = { actions.holdGame(systemId, games[it]) },
         onColumns = onColumns,
         hueOf = ::hueOf,
-        shapeOf = { rememberArt(games[it].id, GameArt).firstOrNull()?.aspect },
+        shapeOf = { if (isOne) null else rememberArt(games[it].id, GameArt).firstOrNull()?.aspect },
     ) { index, size ->
         val game = games[index]
         val platform = platformOf(index)
-        GameCover(game, platform?.shortName.orEmpty(), hueOf(index), size, mark = platform?.let { state.dressOf(it).mark } ?: SystemMark.Controller)
+        GameCover(game, platform?.shortName.orEmpty(), hueOf(index), size, mark = platform?.let { state.dressOf(it).mark } ?: SystemMark.Controller, isWhole = isOne)
         val marks = state.marksOf(game)
         if (marks.isNotEmpty()) marks.words(LocalContext.current)?.let { VersionPlate(it, if (state.isFavourite(game)) size.width - Size.iconMd else size.width) }
         if (state.carried == game.id) CornerMark(R.drawable.ic_move, Alignment.TopEnd, size = Size.iconMd) else if (state.isFavourite(game)) FavouriteBadge()

@@ -13,6 +13,7 @@ import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.ui.components.get
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlin.math.sqrt
 
 /** Per-platform screen rule. Wire names match [PlayOn] so existing preferences stay valid. */
 @Serializable
@@ -28,6 +29,19 @@ enum class LibraryView { Carousel, Cross, Grid }
 
 @Serializable
 enum class CoverGap { Close, Normal, Wide }
+
+/** The shape of the cards inside a platform. The cards of the platforms themselves are always square. */
+@Serializable
+enum class CoverShape(private val aspect: Float?) {
+    /** As the box stood in the shop. */
+    Box(null), Square(1f), Poster(2 / 3f), Portrait(3 / 4f), Landscape(4 / 3f), Wide(16 / 9f);
+
+    /** Width divided by height, on a platform whose real box has the shape [box]. */
+    fun aspectFor(box: Float): Float = aspect ?: box
+}
+
+/** Covers can be had as squares or as posters. This tells which of the two is nearer to a card of shape [aspect]. */
+internal fun prefersSquare(aspect: Float) = aspect > sqrt(2 / 3f)
 
 @Serializable
 enum class SystemSort { Maker, Name, MostGames }
@@ -64,6 +78,7 @@ data class ShelfLook(
     val titles: Boolean = false,
     val marquee: Boolean = true,
     val background: Boolean = true,
+    val shape: CoverShape = CoverShape.Box,
 ) {
     /** 0 to 1, whatever the file says. */
     val sizeFraction: Float get() = size.coerceIn(0, SIZE_STEPS) / SIZE_STEPS.toFloat()
@@ -106,14 +121,20 @@ data class LibraryPrefs(
     val perSystem: Map<String, SystemPrefs> = emptyMap(),
     /** Whether favourites, what was played last and the player's collections stand in front of the platforms. */
     val groups: Boolean = true,
+    /** How games look on a platform that was never changed by itself. */
+    val games: ShelfLook = ShelfLook(),
 ) {
     /** Platforms are one large square after the other until the player picks another view. */
     val shelfView: LibraryView get() = shelf.view ?: LibraryView.Carousel
 
-    fun of(systemId: String): SystemPrefs = perSystem[systemId] ?: SystemPrefs()
+    fun of(systemId: String): SystemPrefs = perSystem[systemId] ?: SystemPrefs(look = games)
 
     fun with(systemId: String, change: (SystemPrefs) -> SystemPrefs): LibraryPrefs =
         copy(perSystem = perSystem + (systemId to change(of(systemId))))
+
+    /** Changes the games of every platform at once. Whatever else a platform has of its own stays. */
+    fun withEvery(change: (ShelfLook) -> ShelfLook): LibraryPrefs =
+        copy(games = change(games), perSystem = perSystem.mapValues { (_, own) -> own.copy(look = change(own.look)) })
 
     /** The order of a shelf. Null for one that comes in an order of its own: played last, or the one the player gave it. */
     fun sortOf(systemId: String): GameSort? = of(systemId).let { saved ->

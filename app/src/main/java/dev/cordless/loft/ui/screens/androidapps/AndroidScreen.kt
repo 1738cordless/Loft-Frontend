@@ -31,12 +31,10 @@ import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.home.LaunchChooser
 import dev.cordless.loft.ui.screens.home.LaunchScreenPoster
 import dev.cordless.loft.ui.screens.home.PictureInBox
-import dev.cordless.loft.ui.screens.home.pageStep
 import dev.cordless.loft.ui.screens.home.widgets.AppIcon
 import dev.cordless.loft.ui.screens.home.widgets.StageArea
 import dev.cordless.loft.ui.screens.home.widgets.screenRow
 import dev.cordless.loft.ui.shell.LoftScreen
-import dev.cordless.loft.ui.shell.Nameplate
 import dev.cordless.loft.ui.theme.Motion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -50,7 +48,6 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
     private var onTabs by mutableStateOf(false)
     private val cursors = mutableStateMapOf<AppGroup, AppCursor>()
     private var columns = 1
-    private var rowsInView = 1
     private var launching by mutableStateOf(false)
     private var failure by mutableStateOf<Int?>(null)
 
@@ -73,7 +70,6 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
     private val selected get() = if (atTabs) null else items.getOrNull(index)
     override val openHoldTarget get() = selected?.let { "android:${it.key}" }
     override val mayGoFast get() = !atTabs
-    override val nameplate get() = selected?.let { Nameplate(text(it.title)) }
     override val tint get() = selected?.let { apps.tintOf(it.ref) } ?: group.hue
     override val hints: List<Hint>
         get() = buildList {
@@ -96,11 +92,9 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
         if (action.isDirection) return if (atTabs) moveOnTabs(action) else moveOnGrid(action)
         if (event.isRepeat) return PadResult.Quiet
         return when (action) {
-            // Past the last category L and R go on to the next place, as they do everywhere else.
-            PadAction.PrevTab -> if (stepGroup(-1)) PadResult.TabChanged else PadResult.Ignored
-            PadAction.NextTab -> if (stepGroup(1)) PadResult.TabChanged else PadResult.Ignored
-            PadAction.PrevPage -> page(-1)
-            PadAction.NextPage -> page(1)
+            // L and R belong to the places, so the kinds of apps are turned with the two below them.
+            PadAction.PrevPage -> if (stepGroup(-1)) PadResult.TabChanged else PadResult.Edge
+            PadAction.NextPage -> if (stepGroup(1)) PadResult.TabChanged else PadResult.Edge
             PadAction.Open -> when {
                 atTabs -> moveOnTabs(PadAction.Down)
                 event.isHold -> app.session.openDetails()
@@ -143,20 +137,12 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
         return true
     }
 
-    private fun page(by: Int): PadResult {
-        if (atTabs || items.isEmpty()) return PadResult.Edge
-        val target = pageStep(index, items.size, columns, rowsInView, by) ?: return PadResult.Edge
-        rememberSlot(target)
-        return PadResult.Moved
-    }
-
     private fun rememberSlot(slot: Int) {
         val item = items.getOrNull(slot) ?: return
         cursors[group] = AppCursor(item.key, slot)
     }
 
     private fun tap(action: PadAction) {
-        app.session.focusContent()
         app.session.onPad(PadEvent(action))
     }
 
@@ -298,14 +284,10 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
     override fun Hands(modifier: Modifier) = AndroidHands(
         apps, group, groups, if (atTabs) -1 else index, atTabs, modifier,
         onGroup = { target ->
-            app.session.focusContent()
             onTabs = false
             if (show(target)) app.session.finish(PadResult.TabChanged)
         },
-        onFit = { across, down ->
-            columns = across
-            rowsInView = down
-        },
+        onFit = { across, _ -> columns = across },
         onTouchRest = ::rememberSlot,
         onItem = ::touchItem,
     )

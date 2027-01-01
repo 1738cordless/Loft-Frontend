@@ -33,10 +33,7 @@ internal class GridMenus(
         )
     }
 
-    private fun close() {
-        app.session.closeMenu()
-        app.session.focusContent()
-    }
+    private fun close() = app.session.closeMenu()
 
     fun layoutRow() = RowItem.Action(
         "home-layout", text(if (grid.enabled) R.string.home_show_shelves else R.string.home_show_grid),
