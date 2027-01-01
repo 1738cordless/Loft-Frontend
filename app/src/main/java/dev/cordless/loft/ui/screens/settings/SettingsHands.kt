@@ -103,7 +103,9 @@ private fun SectionBoxes(model: SettingsModel, onResult: (PadResult) -> Unit, mo
     TakeTurns(model.shown, modifier, Alignment.TopCenter) { section ->
         BoxGrid(
             model.listOf(section), { result -> onResult(if (model.level == Level.Sections) { model.open(section); result } else result) },
-            Modifier.fillMaxWidth(), active = hasFocus && section == model.shown, padding = PaddingValues(Space.x4), hue = section.hue, columns = SettingsModel.COLUMNS,
+            Modifier.fillMaxWidth(), active = hasFocus && section == model.shown, padding = PaddingValues(Space.x4), hue = section.hue,
+            // With one screen this section is two even rows instead of a tall page.
+            columns = if (model.isAcross && section == Section.Look) SettingsModel.COLUMNS + 1 else SettingsModel.COLUMNS,
         )
     }
 }

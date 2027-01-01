@@ -270,12 +270,13 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
     private fun lookRows() = listOfNotNull(
         RowItem.Action(
             Rows.THEME, host.saved.recipe.title, text(R.string.settings_theme_about), R.drawable.ic_palette,
-            span = BoxSpan.Big, goesDeeper = true,
-            art = { ThemeInBox(host.saved.recipe) },
+            span = if (isAcross) BoxSpan.Wide else BoxSpan.Big, goesDeeper = true,
+            // A low box has no room for a picture, and with one screen the theme is shown right above it.
+            art = if (isAcross) null else ({ ThemeInBox(host.saved.recipe) }),
         ) { visit(Place.Themes) },
         RowItem.Action(
             Rows.CUSTOMIZE, text(R.string.settings_customize), text(R.string.settings_customize_about), R.drawable.ic_rename,
-            span = BoxSpan.Wide, goesDeeper = true,
+            span = if (isAcross) BoxSpan.One else BoxSpan.Wide, goesDeeper = true,
         ) {
             host.customizeTheme()
             PadResult.Opened
