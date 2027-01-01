@@ -18,6 +18,7 @@ This is a testing checklist, not a promise that a particular emulator or artwork
 - [x] Search the whole library, and show favourites, recent games and collections in front of the platforms.
 - [x] Sort and filter shelves, an order of your own inside a collection, collections as Home tiles, and labels for versions of the same game.
 - [x] Read more than one ROM folder, and pick the platform of a folder by hand.
+- [x] Launch options and an emulator for every platform and every game, and at least one way to launch for every platform. None of the new ones has been tried on a handheld yet.
 - [ ] Safe rescan recovery and backup/restore for settings, artwork choices and pins. Verify moved-game links across all stores. Measure large-library indexing and memory; evaluate a database migration against the current index.
 - [ ] Check the remaining emulator and core mappings against published launch contracts. Test at least one owned game per combination before marking it verified. Add missing variants, including the requested PS2 options where supported, local overrides and validated catalog updates with rollback.
 - [ ] Check whether players still need to map Prism’s standalone `Frontend` folder. Distinguish an installed RetroArch package from an available core. Recheck all discs and tracks at launch.
@@ -31,6 +32,10 @@ This is a testing checklist, not a promise that a particular emulator or artwork
 - [ ] Tune the square platform layout, marquee placement, backdrop contrast, true-aspect game covers and transitions with real art on both panels. Check long and non-Latin titles, reduced motion, single-screen proportions and fast reversals.
 - [ ] Refine Settings, sheets, the Android category browser and touch scrolling. Check that manual category changes and resets survive relaunch. Improve the Home game picker, folders, widget previews and layout customization without adding an Undo button or a permanent Add tile.
 - [x] Themes made in the app, with own backgrounds, layouts and a glass surface, and codes to share them.
+- [x] Customize every theme in place and put back what it came with, living backgrounds, own short films and GIFs, and picture tiles that take turns.
+- [x] Cover shapes for every platform, never cut off, with cards of platforms always square.
+- [x] Whole pages for Home, Platforms and Apps with one screen and with two, and a bar that comes up with L or R.
+- [ ] Judge living backgrounds and own films on a real handheld: smoothness, warmth and battery.
 - [ ] A theme browser: look through themes other players made, online, and put them on with one press.
 - [ ] Optional video previews with motion and power limits. Keep the existing Loft app icon. Judge the new sounds and haptics on real speakers.
 
