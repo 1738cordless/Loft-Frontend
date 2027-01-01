@@ -173,16 +173,9 @@ private fun cardInk(hue: Color): Color = when (Loft.colors.icons) {
     IconKind.Colour -> hue.asSolid()
 }
 
-/** The frame of a platform's card: white around a dark one, dark around a white one. Without a colour it is a shade of the card itself, so the outline around it stands alone. */
+/** The frame of a platform's card. Around a black one it is a lighter shade of the card itself, so the white outline stands alone. */
 @Composable
-internal fun rimOf(hue: Color): Color {
-    val colors = Loft.colors
-    return when {
-        colors.isGrey && colors.icons != IconKind.Colour -> if (colors.paleCards) Color.White else lerp(colors.cardInk, Color.White, 0.22f)
-        colors.paleCards -> cardInk(hue)
-        else -> Color.White
-    }
-}
+internal fun rimOf(): Color = Loft.colors.run { if (isGrey && !paleCards && icons != IconKind.Colour) lerp(cardInk, Color.White, 0.22f) else Color.White }
 
 /** Black becomes [ink] and white stays white. */
 internal fun duotone(ink: Color): ColorFilter {

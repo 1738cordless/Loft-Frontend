@@ -196,5 +196,5 @@ internal fun wholeWords(text: String, fits: (String) -> Boolean): String {
 internal fun cardRim(system: SystemDef, dress: SystemDress): Color? {
     if (consoleOf(system.id) == null) return null
     if (dress.picture != null || rememberArt(platformArtId(system.id), PlatformArt).isNotEmpty()) return null
-    return rimOf(dress.hue)
+    return rimOf()
 }

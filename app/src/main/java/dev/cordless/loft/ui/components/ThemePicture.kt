@@ -149,7 +149,7 @@ internal fun SmallCard(id: String, recipe: ThemeRecipe, side: Dp, isHeld: Boolea
     val console = consoleOf(id) ?: return
     val colors = Loft.colors
     val hue = colors.accent
-    val rim = rimOf(hue)
+    val rim = rimOf()
     val corner = (side * 0.2f * recipe.corners.scale).coerceAtMost(side * 0.46f)
     val frame = side * 0.04f * recipe.frame.scale
     val line = Cut.cursorOf(recipe) * (side / CARD).coerceIn(0.3f, 1f)

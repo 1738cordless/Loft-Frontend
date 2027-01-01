@@ -190,7 +190,7 @@ private fun SystemSquare(system: FoundSystem, side: Dp, showGames: Boolean, arri
     ) {
         val console = consoleOf(system.id)
         if (console != null) {
-            val rim = rimOf(hue)
+            val rim = rimOf()
             Box(
                 Modifier.fillMaxSize().drawBehind { drawRoundRect(rim, cornerRadius = CornerRadius(cardRadius(side).toPx())) }.padding(tileFrame(side))
                     .clip(RoundedCornerShape(innerRadius(cardRadius(side), tileFrame(side)))),
