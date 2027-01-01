@@ -154,8 +154,8 @@ single screen it stays at the lower edge and Down leads to it.
 The owner chose computer-made 3D icons and sounds for Loft. They are original work: rendered in Blender and synthesised,
 without recordings, samples or anyone's artwork. The app ships only the finished pictures and sounds.
 
-### Loft's own themes cannot be edited
-Shiro, Kuro and the ten others are fixed, so there is always a good one to go back to. Customizing one makes a copy. New
+### Loft's own themes can always come back
+Shiro, Kuro and the ten others stay in the code as they were made, so there is always a good one to go back to. New
 fields of a theme get a default that looks like Loft did before, and lists of choices only ever grow at their end, because
 theme codes store positions.
 

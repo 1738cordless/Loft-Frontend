@@ -56,13 +56,14 @@ class LoftSession(private val app: AppContainer) {
     private val search by lazy { SearchPage(app) }
     private val home = HomeScreen(app)
     private val systems = SystemsScreen(app)
+    private val themes = ThemesScreen(app)
     private val screens: Map<Place, LoftScreen> = mapOf(
         Place.Home to home,
         Place.Systems to systems,
         Place.Android to AndroidScreen(app),
         Place.Setup to SetupScreen(app),
         Place.Settings to SettingsScreen(app),
-        Place.Themes to ThemesScreen(app),
+        Place.Themes to themes,
         Place.Debug to DebugScreen(app),
         Place.Update to UpdateScreen(app),
     )
@@ -97,6 +98,12 @@ class LoftSession(private val app: AppContainer) {
 
     val screen: LoftScreen get() = screens.getValue(place)
     fun screenAt(place: Place): LoftScreen = screens.getValue(place)
+
+    /** Straight to the page where the theme in use is changed. */
+    fun customizeTheme() {
+        themes.customize()
+        go(Place.Themes)
+    }
 
     fun onPad(event: PadEvent) {
         if (!app.intro.isOver) return app.intro.skip()

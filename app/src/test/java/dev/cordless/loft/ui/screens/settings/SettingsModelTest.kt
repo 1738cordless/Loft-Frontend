@@ -57,6 +57,7 @@ private class FakeHost : SettingsHost {
     override fun allowSecondScreen() { secondScreenRefused = false }
     override fun swapScreens(): PadResult { swaps++; return PadResult.Swapped }
     override fun go(place: Place) { visited = place }
+    override fun customizeTheme() { visited = Place.Themes }
     override fun openMenu(menu: MenuSpec) { this.menu = menu }
     override fun closeMenu() { menu = null }
     override fun playTicks(onTick: () -> Unit) = repeat(2) { ticks++; onTick() }

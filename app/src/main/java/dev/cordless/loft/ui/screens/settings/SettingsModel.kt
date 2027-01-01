@@ -273,6 +273,13 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
             span = BoxSpan.Big, goesDeeper = true,
             art = { ThemeInBox(host.saved.recipe) },
         ) { visit(Place.Themes) },
+        RowItem.Action(
+            Rows.CUSTOMIZE, text(R.string.settings_customize), text(R.string.settings_customize_about), R.drawable.ic_rename,
+            span = BoxSpan.Wide, goesDeeper = true,
+        ) {
+            host.customizeTheme()
+            PadResult.Opened
+        },
         RowItem.Choice(
             Rows.BUTTONS, text(R.string.settings_buttons), text(R.string.settings_buttons_about), R.drawable.ic_controller,
             options = listOf(text(R.string.settings_buttons_nintendo), text(R.string.settings_buttons_xbox)),
@@ -532,6 +539,7 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
     /** Row ids. They double as list keys and as the way the stage knows what to draw. */
     object Rows {
         const val THEME = "theme"
+        const val CUSTOMIZE = "customize"
         const val BUTTONS = "buttons"
         const val MOTION = "motion"
         const val INTRO = "intro"

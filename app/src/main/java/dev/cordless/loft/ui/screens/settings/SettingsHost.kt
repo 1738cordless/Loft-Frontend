@@ -72,6 +72,9 @@ interface SettingsHost {
     fun allowSecondScreen()
     fun swapScreens(): PadResult
     fun go(place: Place)
+
+    /** Opens the theme in use where it can be changed. Back leads here again. */
+    fun customizeTheme()
     fun openMenu(menu: MenuSpec)
     fun closeMenu()
 
@@ -179,6 +182,7 @@ class AppSettingsHost(private val app: AppContainer) : SettingsHost {
 
     override fun swapScreens() = app.session.swap()
     override fun go(place: Place) = app.session.go(place)
+    override fun customizeTheme() = app.session.customizeTheme()
     override fun openMenu(menu: MenuSpec) = app.session.openMenu(menu)
     override fun closeMenu() = app.session.closeMenu()
 
