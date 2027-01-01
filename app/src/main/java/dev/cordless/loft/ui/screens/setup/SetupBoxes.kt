@@ -43,6 +43,7 @@ import dev.cordless.loft.ui.components.title
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.OnFace
+import dev.cordless.loft.ui.theme.OnSolid
 import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
@@ -73,7 +74,7 @@ internal fun ChoiceBox(
             .piece(radius, if (look == BoxLook.Quiet) Lift.Low else Lift.Tile)
             .drawBehind { if (look == BoxLook.Solid) drawSolid(radius.toPx().coerceAtMost(size.minDimension / 2), colors, hue) }
             .onTap(onTap = onTap),
-    ) { if (look == BoxLook.Solid) OnFace { content() } else content() }
+    ) { if (look == BoxLook.Solid) OnSolid(hue) { content() } else content() }
 }
 
 /** The main thing to do: one wide solid box. */

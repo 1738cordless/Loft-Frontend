@@ -1,8 +1,5 @@
 package dev.cordless.loft
 
-import java.time.LocalTime
-import dev.cordless.loft.core.settings.isNightAt
-import dev.cordless.loft.ui.shell.Attention
 import android.app.Activity
 import android.content.Context
 import android.os.SystemClock
@@ -23,15 +20,19 @@ import dev.cordless.loft.core.launch.InstalledApps
 import dev.cordless.loft.core.settings.JsonStore
 import dev.cordless.loft.core.settings.LoftSettings
 import dev.cordless.loft.core.settings.SecondScreen
+import dev.cordless.loft.core.settings.isNightAt
+import dev.cordless.loft.core.settings.settled
 import dev.cordless.loft.core.update.Updater
 import dev.cordless.loft.data.scrape.ArtAccount
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.screens.Extras
 import dev.cordless.loft.ui.screens.home.widgets.PictureStore
+import dev.cordless.loft.ui.shell.Attention
 import dev.cordless.loft.ui.shell.Intro
 import dev.cordless.loft.ui.shell.LoftSession
 import dev.cordless.loft.ui.shell.Place
 import java.lang.ref.WeakReference
+import java.time.LocalTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -44,7 +45,7 @@ class AppContainer(val context: Context) {
     val main = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    val settings = JsonStore(context.filesDir.resolve("settings.json"), LoftSettings.serializer(), LoftSettings(), io)
+    val settings = JsonStore(context.filesDir.resolve("settings.json"), LoftSettings.serializer(), LoftSettings().settled(), io, LoftSettings::settled)
     val screens = Screens(context) {
         if (secondScreenRefused) {
             secondScreenRefused = false

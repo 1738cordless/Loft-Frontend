@@ -246,7 +246,7 @@ internal fun GamePoster(id: String, title: String, launching: Boolean = false, n
 
 /** White words over a picture, and the ones of the theme on its own ground. */
 @Composable
-private fun OverPicture(isPicture: Boolean, content: @Composable () -> Unit) = if (isPicture) OnFace(content) else content()
+private fun OverPicture(isPicture: Boolean, content: @Composable () -> Unit) = if (isPicture) OnFace(content = content) else content()
 
 /** The time, as large as the screen likes it, and the day. For a space with nothing in it yet. */
 @Composable

@@ -81,8 +81,8 @@ private fun Tab(tab: RailTab, here: Boolean, focused: Boolean, named: Boolean, o
     val colors = Loft.colors
     val name = tab.label.get()
     val lit by animateFloatAsState(if (here) 1f else 0f, Motion.base(), label = "rail tab")
-    val ink by animateColorAsState(if (here) Color.White else colors.textPrimary, Motion.base(), label = "rail name")
-    val mark by animateColorAsState(if (here) Color.White else colors.ringFor(tab.hue ?: colors.accent), Motion.base(), label = "rail mark")
+    val ink by animateColorAsState(if (here) colors.onSolid else colors.textPrimary, Motion.base(), label = "rail name")
+    val mark by animateColorAsState(if (here) colors.onSolid else colors.ringFor(tab.hue ?: colors.accent), Motion.base(), label = "rail mark")
     val radius = Radius.md
     val face = Modifier.focusTarget(focused, radius, scale = 1f).onTap(onTap = onTap)
         .semantics { role = Role.Tab; selected = here; contentDescription = name }
@@ -100,7 +100,7 @@ private fun Tab(tab: RailTab, here: Boolean, focused: Boolean, named: Boolean, o
     ) {
         LoftIcon(tab.icon, size = Size.iconMd, tint = mark)
         LoftText(name, Loft.type.body, Modifier.weight(1f), ink)
-        if (tab.note) Box(Modifier.size(Size.dot + Size.rim).drawBehind { drawCircle(if (here) Color.White else colors.accentLamp) })
+        if (tab.note) Box(Modifier.size(Size.dot + Size.rim).drawBehind { drawCircle(if (here) colors.onSolid else colors.accentLamp) })
     }
 }
 

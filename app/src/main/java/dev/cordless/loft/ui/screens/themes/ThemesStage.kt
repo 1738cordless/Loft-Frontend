@@ -190,7 +190,7 @@ private fun Samples(recipe: ThemeRecipe) = BoxWithConstraints(Modifier.fillMaxSi
             Box(
                 Modifier.size(small).piece(Radius.md).drawBehind { drawSolid(Radius.md.toPx().coerceAtMost(size.minDimension / 2), colors, colors.accent) },
                 Alignment.Center,
-            ) { OnFace { LoftIcon(R.drawable.ic_speaker, size = small * 0.5f, tint = androidx.compose.ui.graphics.Color.White) } }
+            ) { LoftIcon(R.drawable.ic_speaker, size = small * 0.5f, tint = colors.onSolid) }
             Box(Modifier.size(small).piece(Radius.md), Alignment.Center) { IconPlate(R.drawable.ic_settings, BoxHues.Look, small * 0.56f) }
         }
         SmallCard("n64", recipe, side * 0.72f, isHeld = false)

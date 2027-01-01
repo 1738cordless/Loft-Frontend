@@ -120,6 +120,7 @@
     <string name="theme_of_steps">%1$d of %2$d</string>
 
     <string name="accent_loft">Loft</string>
+    <string name="accent_iris">Iris</string>
     <string name="accent_ocean">Ocean</string>
     <string name="accent_mint">Mint</string>
     <string name="accent_meadow">Meadow</string>
@@ -128,7 +129,6 @@
     <string name="accent_rose">Rose</string>
     <string name="accent_grape">Grape</string>
     <string name="accent_gold">Gold</string>
-    <string name="accent_ink">Ink</string>
 
     <string name="icons_mono">Black and white</string>
     <string name="icons_accent">Accent</string>

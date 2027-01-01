@@ -6,6 +6,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import dev.cordless.loft.core.settings.CardKind
 import dev.cordless.loft.core.settings.KuroRecipe
 import dev.cordless.loft.core.settings.ShiroRecipe
 import dev.cordless.loft.core.settings.ThemeRecipe
@@ -61,7 +63,11 @@ fun InTheme(recipe: ThemeRecipe, content: @Composable () -> Unit) {
 @Composable
 fun InLight(light: Boolean?, content: @Composable () -> Unit) {
     val theme = LocalTheme.current
-    val tuned = remember(theme, light) { if (light == null || light == theme.colors.isLight) theme else themeOf(theme.recipe.copy(dark = !light)) }
+    val tuned = remember(theme, light) { 
+        // The cards on the other screen stay as they are, and the console on this one goes with them.
+        if (light == null || light == theme.colors.isLight) theme
+        else themeOf(theme.recipe.copy(dark = !light, cards = if (theme.recipe.hasPaleCards) CardKind.White else CardKind.Black))
+    }
     CompositionLocalProvider(LocalTheme provides tuned, content = content)
 }
 
@@ -73,13 +79,17 @@ fun lightFor(brightness: Float?): Boolean? = when {
     else -> null
 }
 
-/** Everything inside is printed on a coloured tile, so its words and marks turn white. */
+/** Everything inside is printed on a coloured tile, so its words and marks turn white, or into [ink]. */
 @Composable
-fun OnFace(content: @Composable () -> Unit) {
+fun OnFace(ink: Color = Color.White, content: @Composable () -> Unit) {
     val theme = LocalTheme.current
-    val printed = remember(theme) { theme.copy(colors = theme.colors.onFace()) }
+    val printed = remember(theme, ink) { theme.copy(colors = theme.colors.onFace(ink)) }
     CompositionLocalProvider(LocalTheme provides printed, content = content)
 }
+
+/** Everything inside stands on what is chosen or switched on in [hue]. */
+@Composable
+fun OnSolid(hue: Color, content: @Composable () -> Unit) = OnFace(Loft.colors.solidInk(hue), content)
 
 /** Puts [paper], the colours outside a coloured tile, back for something that lies on it and has a ground of its own. */
 @Composable

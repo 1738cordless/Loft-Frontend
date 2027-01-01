@@ -124,7 +124,7 @@ fun Scene(hue: Color, modifier: Modifier = Modifier, band: Boolean = true, subje
         Ground(isTop = true)
         Box(
             Modifier.fillMaxSize().drawWithCache {
-                val (near, far) = if (colors.icons == IconKind.Colour) hue.asPlate().glaze(!colors.isLight) else colors.solidNear to colors.solidFar
+                val (near, far) = colors.sceneOf(hue)
                 val cut = sceneCut(kind, size, x, y, band, LINE.toPx())
                 val middle = Offset(size.width * x, size.height * y)
                 val face = cut?.face?.getBounds()?.intersect(Rect(Offset.Zero, size))
@@ -195,8 +195,8 @@ fun ConsoleScene(hue: Color, console: Console?, icon: Int, modifier: Modifier = 
             },
             Alignment.Center,
         ) {
-            if (console != null) Bundled(console.hero, Modifier.fillMaxSize(), isLarge = true)
-            else RaisedMark(icon, side * 0.5f, Modifier.graphicsLayer { rotationZ = SCENE_LEAN / 2 })
+            if (console != null) StageConsole(console, hue, Modifier.fillMaxSize())
+            else StageMark(icon, hue, side * 0.5f, Modifier.graphicsLayer { rotationZ = SCENE_LEAN / 2 })
         }
     }
 }
@@ -222,15 +222,14 @@ fun ConsoleGroup(hue: Color, consoles: List<Console>, modifier: Modifier = Modif
         consoles.take(Standing.size).withIndex().reversed().forEach { (place, console) ->
             val stand = Standing[place]
             val side = minOf(maxHeight * 1.04f, maxWidth * 0.52f) * stand.size
-            Bundled(
-                console.hero,
+            StageConsole(
+                console, hue,
                 Modifier.offset(maxWidth * (stand.x + shift) - side / 2, maxHeight * stand.y - side / 2).requiredSize(side).graphicsLayer {
                     val away = 1f - come.value
                     translationX = away * Space.x12.toPx() * (1f + place)
                     rotationZ = stand.lean + away * 9f
                     alpha = (come.value * 2.2f).coerceIn(0f, 1f)
                 },
-                isLarge = true,
             )
         }
     }

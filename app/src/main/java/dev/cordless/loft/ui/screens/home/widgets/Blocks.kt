@@ -73,7 +73,7 @@ fun BoxScope.CroppedMark(@DrawableRes icon: Int, size: Dp) {
         icon,
         Modifier.align(Alignment.BottomEnd).offset(size * 0.26f, size * 0.24f).requiredSize(size)
             .graphicsLayer { rotationZ = LEAN; alpha = PATTERN },
-        size, Color.White,
+        size, Loft.colors.faceInk,
     )
 }
 
@@ -121,5 +121,5 @@ fun BoxScope.CornerMark(@DrawableRes icon: Int, at: Alignment, color: Color = Lo
     Box(
         Modifier.align(at).padding(Space.x1 + Size.rim).size(size).softLift(Radius.full, Lift.Low).drawBehind { drawSolid(this.size.minDimension / 2, colors, color) },
         Alignment.Center,
-    ) { LoftIcon(icon, size = size * 0.6f, tint = Color.White, description = description) }
+    ) { LoftIcon(icon, size = size * 0.6f, tint = colors.solidInk(color), description = description) }
 }

@@ -232,7 +232,7 @@ private fun SwitchView(isOn: Boolean) {
         drawRoundRect(colors.textMuted, cornerRadius = round, alpha = 0.5f)
         drawRoundRect(Brush.horizontalGradient(listOf(colors.solidNear, colors.solidFar)), cornerRadius = round, alpha = on)
         val knob = size.height / 2 - Space.x1.toPx() * 0.8f
-        drawCircle(Color.White, knob, Offset(size.height / 2 + (size.width - size.height) * on, size.height / 2))
+        drawCircle(lerp(Color.White, colors.onSolid, on), knob, Offset(size.height / 2 + (size.width - size.height) * on, size.height / 2))
     }
 }
 
@@ -278,8 +278,9 @@ private fun DrawScope.drawOption(option: Any, recipe: ThemeRecipe, colors: LoftC
         is AccentPair -> {
             val strength = 0.17f * option.vivid / ThemeRecipe.STEPS
             val light = if (recipe.dark) 0.62f else 0.56f
+            val ends = if (option.vivid == 0) listOf(oklch(0.95f, 0f, 0f), oklch(0.45f, 0f, 0f)) else listOf(oklch(light, strength, option.near.toFloat()), oklch(light, strength, option.far.toFloat()))
             drawRoundRect(
-                Brush.linearGradient(listOf(oklch(light, strength, option.near.toFloat()), oklch(light, strength, option.far.toFloat())), box.topLeft, box.bottomRight),
+                Brush.linearGradient(ends, box.topLeft, box.bottomRight),
                 box.topLeft, box.size, corner,
             )
         }
@@ -298,7 +299,7 @@ private fun DrawScope.drawOption(option: Any, recipe: ThemeRecipe, colors: LoftC
             }
             IconKind.Accent -> {
                 drawRoundRect(solid, box.topLeft, box.size, corner)
-                drawRoundRect(Color.White, square(0.44f).topLeft, square(0.44f).size, CornerRadius(round * 0.4f))
+                drawRoundRect(colors.onSolid, square(0.44f).topLeft, square(0.44f).size, CornerRadius(round * 0.4f))
             }
             IconKind.Colour -> repeat(4) { i ->
                 val half = box.width * 0.46f
@@ -440,7 +441,7 @@ private fun DrawScope.drawOption(option: Any, recipe: ThemeRecipe, colors: LoftC
             // One card of each set, or both halves for the one that follows the theme.
             val shape = square(0.86f)
             val corner = CornerRadius(shape.width * 0.26f)
-            val dark = Color(0xFF262A38)
+            val dark = colors.cardInk
             val line = shape.width * 0.13f
             fun face(ground: Color, rim: Color) {
                 drawRoundRect(ground, shape.topLeft, shape.size, corner)

@@ -91,7 +91,7 @@ private fun SmallStage(wide: Dp) = Box(Modifier.fillMaxSize()) {
     val console = consoleOf("switch2")
     Canvas(Modifier.fillMaxSize()) {
         if (!hasPicture) sceneCut(scene, size, 0.74f, 0.5f, band = true, size.height * 0.02f)?.let { cut ->
-            val fill = Brush.linearGradient(listOf(colors.solidNear, colors.solidFar), Offset(size.width * 0.5f, size.height), Offset(size.width, 0f))
+            val fill = Brush.linearGradient(colors.sceneOf(colors.accent).toList(), Offset(size.width * 0.5f, size.height), Offset(size.width, 0f))
             clipRect {
                 drawPath(cut.face, fill)
                 for ((line, width) in cut.lines) drawPath(line, fill, style = Stroke(width))
@@ -102,7 +102,7 @@ private fun SmallStage(wide: Dp) = Box(Modifier.fillMaxSize()) {
         drawRoundRect(colors.textPrimary, Offset(left, size.height * 0.42f), DrawSize(size.width * 0.32f, line), CornerRadius(line / 2))
         drawRoundRect(colors.textSecondary, Offset(left, size.height * 0.6f), DrawSize(size.width * 0.2f, line * 0.6f), CornerRadius(line / 2), alpha = 0.7f)
     }
-    if (console != null) Bundled(console.hero, Modifier.align(Alignment.CenterEnd).padding(end = wide * 0.05f).size(wide * 0.42f), isLarge = true)
+    if (console != null) StageConsole(console, colors.accent, Modifier.align(Alignment.CenterEnd).padding(end = wide * 0.05f).size(wide * 0.42f))
 }
 
 @Composable
@@ -120,7 +120,7 @@ private fun SmallHands(recipe: ThemeRecipe, wide: Dp) = Box(Modifier.fillMaxSize
         for (i in 0..2) {
             val middle = at + Offset(bar.width * (0.2f + 0.31f * i), bar.height / 2)
             val mark = bar.height * 0.42f
-            drawRoundRect(if (i == 0) Color.White else colors.textPrimary, middle - Offset(mark / 2, mark / 2), DrawSize(mark, mark), CornerRadius(mark * 0.3f))
+            drawRoundRect(if (i == 0) colors.onSolid else colors.textPrimary, middle - Offset(mark / 2, mark / 2), DrawSize(mark, mark), CornerRadius(mark * 0.3f))
         }
         val pill = DrawSize(size.width * 0.12f, size.height * 0.035f)
         drawRoundRect(colors.textPrimary, Offset(size.width / 2 - pill.width, size.height * 0.085f), DrawSize(pill.width * 2, pill.height), CornerRadius(pill.height))

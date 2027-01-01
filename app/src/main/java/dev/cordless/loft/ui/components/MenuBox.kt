@@ -44,6 +44,7 @@ import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.LoftColors
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.OnFace
+import dev.cordless.loft.ui.theme.OnSolid
 import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
@@ -67,7 +68,7 @@ internal object BoxSize {
 
 /**
  * The piece every box on a page is made of. At rest it is porcelain; [solid] glazes it in its colour and
- * turns everything on it white, for what is on, chosen, or the one main action.
+ * turns everything on it into the ink for it, for what is on, chosen, or the one main action.
  */
 @Composable
 internal fun BoxBlock(
@@ -100,7 +101,7 @@ internal fun BoxBlock(
             }
             .clip(RoundedCornerShape(radius))
             .then(if (enabled && onTap != null) Modifier.onTap { onTap() } else Modifier),
-    ) { if (solid) OnFace { content() } else content() }
+    ) { if (solid) OnSolid(tone) { content() } else content() }
 }
 
 /** Draws any row as a box. [cell] says which shape it has. */
@@ -141,7 +142,7 @@ internal fun MenuBox(
 }
 
 @Composable
-private fun toneOf(hue: Color, solid: Boolean) = if (solid) Color.White else Loft.colors.ringFor(hue)
+private fun toneOf(hue: Color, solid: Boolean) = if (solid) Loft.colors.solidInk(hue) else Loft.colors.ringFor(hue)
 
 @Composable
 private fun ActionBox(row: RowItem.Action, cell: BoxCell, focused: Boolean, hue: Color, modifier: Modifier, onTap: () -> Unit) {
@@ -268,17 +269,18 @@ private fun WholeWords(text: String, color: Color) = BoxWithConstraints {
 private fun BoxIcon(icon: Int, chip: Color?, size: Dp) =
     if (chip != null) IconPlate(icon, chip, size) else RaisedMark(icon, size * 0.86f)
 
-/** On or off without needing its colour: a tick on a white seal, or an empty ring. */
+/** On or off without needing its colour: a tick on a seal, or an empty ring. */
 @Composable
 private fun BoxScope.Lamp(isOn: Boolean, hue: Color) {
     val tick = Loft.colors.solidOf(hue).first
     val line = Loft.colors.textMuted
+    val seal = Loft.colors.faceInk
     val shown by animateFloatAsState(if (isOn) 1f else 0f, Motion.focus(Loft.reduceMotion), label = "lamp")
     Box(
         Modifier.align(Alignment.TopEnd).padding(Size.dot).size(BoxSize.badge).drawBehind {
             val stroke = Size.rim.toPx()
             drawCircle(line, (size.minDimension - stroke) / 2, style = Stroke(stroke), alpha = LAMP_OFF * (1 - shown).coerceIn(0f, 1f))
-            drawCircle(Color.White, size.minDimension / 2 * shown.coerceIn(0f, 1f))
+            drawCircle(seal, size.minDimension / 2 * shown.coerceIn(0f, 1f))
         },
         Alignment.Center,
     ) {

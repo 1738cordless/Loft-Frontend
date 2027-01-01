@@ -34,7 +34,7 @@ data class LoftColors(
     val textPrimary: Color,
     val textSecondary: Color,
     val textMuted: Color,
-    /** A strong fill that always carries white words. */
+    /** A strong fill that carries words in [onSolid]. */
     val accent: Color,
     val accentLamp: Color,
     val focusRing: Color,
@@ -52,9 +52,14 @@ data class LoftColors(
     val trayLow: Color,
     /** Light caught by an upper edge. */
     val glint: Color,
-    /** The accent as a fill that carries white words, from its one end to the other: what is chosen or switched on. */
+    /** The accent as a fill, from its one end to the other: what is chosen or switched on. [onSolid] is what words on it are written in. */
     val solidNear: Color,
     val solidFar: Color,
+    val onSolid: Color,
+    /** True for a theme without a colour of its own: only white, grey and black. */
+    val isGrey: Boolean,
+    /** What the black of the platform cards becomes when marks are black and white. */
+    val cardInk: Color,
     /** A block that carries white words when marks are black and white. */
     val plateTop: Color,
     val plateLow: Color,
@@ -70,6 +75,8 @@ data class LoftColors(
     val icons: IconKind,
     val kind: SurfaceKind,
     val paleCards: Boolean,
+    /** What marks on a coloured tile are cut out of. */
+    val faceInk: Color = Color.White,
 ) {
     /** Empty grid cells sit directly on the sky, not on an opaque surface. */
     val gridOutline get() = if (isLight) lerp(line, textSecondary, 0.24f) else line
@@ -83,11 +90,27 @@ data class LoftColors(
         else -> lerp(hue, Color.White, if (lives) 0.4f else 0.3f)
     }
 
+    /** The accent for a large surface with white words on it. Where the accent is as light as silver, the plate takes its place. */
+    val plateSolid: Pair<Color, Color> get() = if (onSolid == Color.White) solidNear to solidFar else plateTop to plateLow
+
+    /** The band behind a console on the stage, which is as light or as dark as the cards of the platforms. */
+    fun sceneOf(hue: Color): Pair<Color, Color> {
+        val (near, far) = if (icons == IconKind.Colour) hue.asPlate().glaze(!isLight) else plateSolid
+        return when {
+            !paleCards -> near to far
+            isGrey && icons != IconKind.Colour -> if (isLight) lerp(bgBase, shade, 0.07f) to lerp(bgBase, shade, 0.3f) else Color.White to lerp(Color.White, shade, 0.24f)
+            else -> lerp(near, Color.White, 0.66f) to lerp(far, Color.White, 0.46f)
+        }
+    }
+
+    /** What stands on the fill [solidOf] gives for [hue]. */
+    fun solidInk(hue: Color): Color = if (hue == danger || (icons == IconKind.Colour && hue != accent)) Color.White else onSolid
+
     /** A block of [hue], or of what this theme uses in its place, from its lit corner to its deep one. With [words] white ones can be read on it. */
     fun plateOf(hue: Color, words: Boolean = true): Pair<Color, Color> = when {
         hue == danger -> hue.wordGlaze(!isLight)
         icons == IconKind.Mono -> plateTop to plateLow
-        icons == IconKind.Accent || hue == accent -> solidNear to solidFar
+        icons == IconKind.Accent || hue == accent -> plateSolid
         words -> hue.wordGlaze(!isLight)
         else -> hue.asPlate().glaze(!isLight)
     }
@@ -110,10 +133,9 @@ data class LoftColors(
     }
 
     /** The same roles for anything printed on a coloured tile. */
-    fun onFace() = copy(
-        textPrimary = Color.White, textSecondary = Color.White, textMuted = Color.White,
-        line = Color.White.copy(alpha = 0.3f), surface = Color.White.copy(alpha = 0.18f),
-        focusRing = Color.White, accentLamp = Color(0xFFFFE08A), success = Color.White, warning = Color.White, danger = Color.White,
+    fun onFace(ink: Color = Color.White) = copy(
+        textPrimary = ink, textSecondary = ink, textMuted = ink, line = ink.copy(alpha = 0.3f), surface = ink.copy(alpha = 0.18f),
+        focusRing = ink, accentLamp = if (ink == Color.White) Color(0xFFFFE08A) else ink, success = ink, warning = ink, danger = ink, faceInk = ink,
     )
 }
 
@@ -143,6 +165,11 @@ fun Color.asAccent(): Color? {
     fun clear(part: Float) = 0.12f + 0.78f * (part - least) / (most - least)
     return Color(clear(red), clear(green), clear(blue)).asPlate()
 }
+
+/** White or nearly black, whichever can be read on this. */
+fun Color.ink(): Color = if (luminance() > WORDS_READ_BELOW) INK else Color.White
+
+private val INK = Color(0xFF16181C)
 
 /** Darkens any colour just enough for a white icon, or an outline on white, to stand out. */
 fun Color.asPlate(): Color {

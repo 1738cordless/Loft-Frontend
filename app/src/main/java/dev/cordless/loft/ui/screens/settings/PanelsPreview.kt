@@ -157,7 +157,7 @@ private fun DrawScope.stagePart(rect: Rect, colors: LoftColors, alpha: Float) {
         val at = inside.left + inside.width * 0.6f
         drawPath(
             Path().apply { moveTo(at + lean, inside.top); lineTo(inside.right, inside.top); lineTo(inside.right, inside.bottom); lineTo(at - lean, inside.bottom); close() },
-            Brush.linearGradient(listOf(colors.solidNear, colors.solidFar), Offset(at, inside.bottom), Offset(inside.right, inside.top)), alpha,
+            Brush.linearGradient(colors.sceneOf(colors.accent).toList(), Offset(at, inside.bottom), Offset(inside.right, inside.top)), alpha,
         )
     }
     val left = inside.left + inside.width * 0.08f

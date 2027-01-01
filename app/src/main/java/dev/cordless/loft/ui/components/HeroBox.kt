@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -100,7 +101,7 @@ internal fun PillBox(row: RowItem, focused: Boolean, hue: Color, modifier: Modif
     val said = isOn?.let { stringResource(if (it) R.string.value_on else R.string.value_off) }
     BoxBlock(focused, hue, onTap, modifier.semantics { said?.let { stateDescription = it } }, solid = solid, enabled = row.enabled, radius = Radius.bar, lift = Lift.Low) {
         Row(Modifier.fillMaxSize().padding(start = Space.x3, end = Space.x2), Arrangement.spacedBy(Space.x2), Alignment.CenterVertically) {
-            row.icon?.let { LoftIcon(it, size = Size.iconSm, tint = if (solid) Color.White else colors.ringFor(hue)) }
+            row.icon?.let { LoftIcon(it, size = Size.iconSm, tint = if (solid) colors.solidInk(hue) else colors.ringFor(hue)) }
             LoftText(row.label.get(), Loft.type.label, Modifier.weight(1f), maxLines = 2)
             isOn?.let { PillSwitch(it) }
         }
@@ -117,7 +118,7 @@ private fun PillSwitch(isOn: Boolean) {
             val round = size.height / 2
             drawRoundRect(colors.textMuted, cornerRadius = CornerRadius(round), alpha = 0.55f)
             drawSolid(round, colors, colors.accent, at.coerceIn(0f, 1f))
-            drawCircle(Color.White, round - Size.rim.toPx(), Offset(round + (size.width - size.height) * at, round))
+            drawCircle(lerp(Color.White, colors.onSolid, at.coerceIn(0f, 1f)), round - Size.rim.toPx(), Offset(round + (size.width - size.height) * at, round))
         },
     )
 }

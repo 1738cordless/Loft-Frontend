@@ -426,7 +426,7 @@ private fun Dock(app: AppContainer, modifier: Modifier = Modifier) {
                 ) {
                     val rise = Modifier.size(DockIcon).graphicsLayer { val s = 1f + 0.1f * lit.value; scaleX = s; scaleY = s }
                     if (isFlat) {
-                        LoftIcon(place.icon, rise.padding(Space.x1), DockIcon - Space.x2, lerp(colors.textPrimary, Color.White, lit.value), stringResource(place.label))
+                        LoftIcon(place.icon, rise.padding(Space.x1), DockIcon - Space.x2, lerp(colors.textPrimary, colors.onSolid, lit.value), stringResource(place.label))
                     } else {
                         Bundled(if (colors.isLight) place.model.onLight else place.model.onDark, rise, description = stringResource(place.label))
                     }

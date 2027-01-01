@@ -40,7 +40,8 @@ enum class MakerTab(@param:StringRes val label: Int) {
 data class AccentPair(@param:StringRes val label: Int, val near: Int, val far: Int, val vivid: Int = ThemeRecipe.STEPS)
 
 internal val AccentPairs = listOf(
-    AccentPair(R.string.accent_loft, ThemeRecipe.NEAR, ThemeRecipe.FAR),
+    AccentPair(R.string.accent_loft, ThemeRecipe.NEAR, ThemeRecipe.FAR, 0),
+    AccentPair(R.string.accent_iris, ThemeRecipe.NEAR, ThemeRecipe.FAR),
     AccentPair(R.string.accent_ocean, 215, 262),
     AccentPair(R.string.accent_mint, 165, 215),
     AccentPair(R.string.accent_meadow, 130, 165),
@@ -49,7 +50,6 @@ internal val AccentPairs = listOf(
     AccentPair(R.string.accent_rose, 355, 320),
     AccentPair(R.string.accent_grape, 312, 272),
     AccentPair(R.string.accent_gold, 84, 62, 8),
-    AccentPair(R.string.accent_ink, ThemeRecipe.NEAR, ThemeRecipe.FAR, 0),
 )
 
 /** What stands at the right end of a row, and how Left and Right change it. */

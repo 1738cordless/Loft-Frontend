@@ -21,6 +21,8 @@ data class LoftSettings(
     /** Whether it is dark outside. Loft keeps this in step with the clock. */
     val isNight: Boolean = false,
     val themes: List<ThemeRecipe> = emptyList(),
+    /** Which of Loft's own looks these were last saved with. See [settled]. */
+    val look: Int = 0,
     /** After how many minutes without a touch the screens show the clock and the library's pictures. 0 is never. */
     val restAfter: Int = 5,
     /** The letters of Loft dropping in when it starts. */
@@ -41,4 +43,19 @@ data class LoftSettings(
     val setupDone: Boolean = false,
     val mediaVolume: String = "internal",
     val mediaLimitMb: Int = 4096,
+)
+
+private const val GREY_LOOK = 1
+
+/**
+ * Settings from an older version, brought up to this one. Shiro and Kuro used to be blue and purple, so a player who
+ * changed something else about one of them still has those two colours saved, and gets the new greys. Colours the
+ * player chose stay.
+ */
+fun LoftSettings.settled(): LoftSettings = if (look >= GREY_LOOK) this else copy(
+    look = GREY_LOOK,
+    themes = themes.map {
+        val isLofts = it.id == ThemeRecipe.SHIRO || it.id == ThemeRecipe.KURO
+        if (isLofts && it.near == ThemeRecipe.NEAR && it.far == ThemeRecipe.FAR && it.vivid == ThemeRecipe.STEPS) it.copy(vivid = 0) else it
+    },
 )

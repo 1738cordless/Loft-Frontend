@@ -105,9 +105,9 @@ private fun Tab(tab: EdgeTab, here: Boolean, focused: Boolean, onTap: () -> Unit
     val colors = Loft.colors
     val shade = colors.shade
     val shown by animateFloatAsState(if (here) 1f else 0f, Motion.base(), label = "tab face")
-    val mark by animateColorAsState(if (here) Color.White else colors.ringFor(tab.hue), Motion.base(), label = "tab mark")
-    val word by animateColorAsState(if (here) Color.White else colors.textPrimary, Motion.base(), label = "tab word")
-    val number by animateColorAsState(if (here) Color.White else colors.textMuted, Motion.base(), label = "tab number")
+    val mark by animateColorAsState(if (here) colors.solidInk(tab.hue) else colors.ringFor(tab.hue), Motion.base(), label = "tab mark")
+    val word by animateColorAsState(if (here) colors.solidInk(tab.hue) else colors.textPrimary, Motion.base(), label = "tab word")
+    val number by animateColorAsState(if (here) colors.solidInk(tab.hue) else colors.textMuted, Motion.base(), label = "tab number")
     Row(
         Modifier.fillMaxHeight().focusTarget(focused, Radius.full, scale = 1f).onTap(onTap = onTap).semantics { role = Role.Tab; selected = here }
             .drawBehind {

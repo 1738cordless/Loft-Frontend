@@ -60,6 +60,7 @@ import dev.cordless.loft.ui.theme.OnFace
 import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
+import dev.cordless.loft.ui.theme.ink
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlinx.coroutines.flow.collectLatest
@@ -328,17 +329,17 @@ private fun FeatureRow(row: RowItem.Action, focused: Boolean, look: RowLook, fol
             .height(Size.feature)
             .clipToBounds(),
     ) {
-        OnFace {
+        OnFace(look.hue.ink()) {
             // The same mark again, large and faint, so the row has something of a picture.
             LoftIcon(
                 icon, Modifier.align(Alignment.CenterEnd).offset(x = Space.x4).graphicsLayer { alpha = 0.22f; rotationZ = -10f },
-                Size.feature * 1.5f, Color.White,
+                Size.feature * 1.5f, Loft.colors.faceInk,
             )
             Row(
                 Modifier.fillMaxWidth().align(Alignment.Center).padding(horizontal = Space.x4),
                 Arrangement.spacedBy(Space.x3), Alignment.CenterVertically,
             ) {
-                LoftIcon(icon, size = Space.x8, tint = Color.White)
+                LoftIcon(icon, size = Space.x8, tint = Loft.colors.faceInk)
                 Column(Modifier.weight(1f)) {
                     LoftText(row.label.get(), Loft.type.headline)
                     row.value?.let { LoftText(it.get(), Loft.type.label) }
@@ -438,7 +439,7 @@ private fun Switch(isOn: Boolean, hue: Color) {
     val colors = Loft.colors
     val shift by animateDpAsState(if (isOn) 16.dp else 0.dp, Motion.focus(Loft.reduceMotion), label = "switch")
     val track by animateColorAsState(if (isOn) hue else colors.line, Motion.fast(), label = "track")
-    val knob by animateColorAsState(if (isOn || colors.isLight) Color.White else colors.textMuted, Motion.fast(), label = "knob")
+    val knob by animateColorAsState(if (isOn) hue.ink() else if (colors.isLight) Color.White else colors.textMuted, Motion.fast(), label = "knob")
     Box(
         Modifier
             .size(40.dp, 24.dp)

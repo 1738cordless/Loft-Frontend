@@ -136,6 +136,9 @@ data class ThemeRecipe(
     /** False for Loft's own themes, also for the player's version of one. */
     val isOwn get() = originalOf(id) == null
 
+    /** Only white, grey and black. */
+    val isGrey get() = vivid <= 0
+
     val hasPaleCards get() = cards == CardKind.White || (cards == CardKind.Match && !dark)
 
     /** How much more or less of a shade than Loft would lay over a background, from 0 to 2. */
@@ -171,9 +174,9 @@ data class ThemeRecipe(
     }
 }
 
-/** Shiro is light and Kuro is dark. Everything else starts from one of these. */
-val ShiroRecipe = ThemeRecipe(ThemeRecipe.SHIRO)
-val KuroRecipe = ThemeRecipe(ThemeRecipe.KURO, dark = true)
+/** Shiro is white and Kuro is black, with greys in between and no other colour: the games bring theirs. Everything else starts from one of these. */
+val ShiroRecipe = ThemeRecipe(ThemeRecipe.SHIRO, vivid = 0)
+val KuroRecipe = ThemeRecipe(ThemeRecipe.KURO, dark = true, vivid = 0)
 
 val BuiltInThemes = listOf(ShiroRecipe, KuroRecipe)
 

@@ -36,12 +36,14 @@ class JsonStore<T>(
     private val serializer: KSerializer<T>,
     private val default: T,
     private val scope: CoroutineScope,
+    /** Brings what an older version of Loft saved up to this one. */
+    private val settle: (T) -> T = { it },
 ) {
     private val format = object : Serializer<T> {
         override val defaultValue = default
 
         override suspend fun readFrom(input: InputStream): T = try {
-            LoftJson.decodeFromString(serializer, input.readBytes().decodeToString())
+            settle(LoftJson.decodeFromString(serializer, input.readBytes().decodeToString()))
         } catch (e: SerializationException) {
             throw CorruptionException("Unreadable ${file.name}", e)
         }

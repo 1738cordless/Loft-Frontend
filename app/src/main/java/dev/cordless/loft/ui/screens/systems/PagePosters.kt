@@ -51,6 +51,7 @@ import dev.cordless.loft.ui.components.LibraryPicture
 import dev.cordless.loft.ui.components.Lift
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.OptionMark
+import dev.cordless.loft.ui.components.PlatformCard
 import dev.cordless.loft.ui.components.RaisedMark
 import dev.cordless.loft.ui.components.Scene
 import dev.cordless.loft.ui.components.TakeTurns
@@ -112,7 +113,7 @@ internal fun PlatformArt(system: SystemDef, dress: SystemDress) {
     if (dress.picture == null || pictures == null) {
         val console = consoleOf(system.id) ?: return BoxArt(platformArtId(system.id), dress.mark.icon)
         return LibraryPicture(platformArtId(system.id), SquareArt, Modifier.fillMaxSize(), ContentScale.Crop) {
-            GlazeBlock(dress.hue, words = false) { Bundled(console.hero, Modifier.fillMaxSize().padding(Space.x1), isLarge = true) }
+            PlatformCard(console, dress.hue, Modifier.fillMaxSize())
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {

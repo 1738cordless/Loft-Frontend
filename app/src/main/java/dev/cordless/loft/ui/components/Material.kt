@@ -244,13 +244,13 @@ internal fun Modifier.glazed(hue: Color, colors: LoftColors, words: Boolean = fa
     if (size.minDimension < PRINTED.toPx()) return@drawBehind
     with(Print) { printOf(GroundPattern.Stripes, Color.White.copy(alpha = 0.07f)) }?.let { drawRect(it) }
     if (!cut) return@drawBehind
-    val face = if (colors.icons == IconKind.Mono) lerp(colors.solidNear, colors.solidFar, 0.5f) else Color.White.copy(alpha = 0.9f)
+    val face = if (colors.icons == IconKind.Mono && !colors.isGrey) lerp(colors.solidNear, colors.solidFar, 0.5f) else Color.White.copy(alpha = 0.9f)
     cornerCut(face, size.minDimension * 0.26f, Size.rim.toPx(), Space.x1.toPx())
 }
 
 /** The accent from edge to edge, printed like the plates. */
 internal fun Modifier.accented(colors: LoftColors): Modifier = drawBehind {
-    drawRect(Brush.linearGradient(listOf(colors.solidNear, colors.solidFar), Offset.Zero, Offset(size.width, size.height)))
+    drawRect(Brush.linearGradient(colors.plateSolid.toList(), Offset.Zero, Offset(size.width, size.height)))
     if (size.minDimension >= PRINTED.toPx()) with(Print) { printOf(GroundPattern.Stripes, Color.White.copy(alpha = 0.08f)) }?.let { drawRect(it) }
 }
 
@@ -261,10 +261,10 @@ private val PRINTED = 64.dp
 fun Modifier.wellEdge(radius: Dp): Modifier = drawWithContent {
     drawContent()
     val corner = cornerOf(radius)
-    drawRim(corner, Color(0xFF10142E).copy(alpha = 0.24f), Color.White.copy(alpha = 0.34f), Size.rim.toPx())
+    drawRim(corner, Color(0xFF14161C).copy(alpha = 0.24f), Color.White.copy(alpha = 0.34f), Size.rim.toPx())
 }
 
-/** A whole piece glazed in one colour, deep enough for white words: what is chosen, switched on, or the one thing to do. */
+/** A whole piece glazed in one colour, for words in its own ink: what is chosen, switched on, or the one thing to do. */
 internal fun DrawScope.drawSolid(corner: Float, colors: LoftColors, hue: Color, alpha: Float = 1f) {
     val (near, far) = colors.solidOf(hue)
     drawRoundRect(Brush.linearGradient(listOf(near, far), Offset.Zero, Offset(size.width, size.height)), cornerRadius = CornerRadius(corner), alpha = alpha)

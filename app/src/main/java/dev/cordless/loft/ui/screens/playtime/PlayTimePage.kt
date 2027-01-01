@@ -24,6 +24,7 @@ import dev.cordless.loft.ui.components.Bundled
 import dev.cordless.loft.ui.components.Lift
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.OptionMark
+import dev.cordless.loft.ui.components.PlatformCard
 import dev.cordless.loft.ui.components.RaisedMark
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.SheetFace
@@ -175,9 +176,9 @@ internal class PlayTimePage(private val app: AppContainer) {
         mark = { size ->
             val look = library.lookOf(systemId)
             FramedArt(size, lift = Lift.Low) {
-                GlazeBlock(look.hue, words = false) {
-                    if (look.console != null) Bundled(look.console.hero, Modifier.fillMaxSize().padding(Space.x1), isLarge = true)
-                    else Box(Modifier.fillMaxSize(), Alignment.Center) { RaisedMark(look.icon, size * 0.5f) }
+                if (look.console != null) PlatformCard(look.console, look.hue, Modifier.fillMaxSize())
+                else GlazeBlock(look.hue, words = false) {
+                    Box(Modifier.fillMaxSize(), Alignment.Center) { RaisedMark(look.icon, size * 0.5f) }
                 }
             }
         },

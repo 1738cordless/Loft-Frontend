@@ -159,8 +159,9 @@ internal fun IntroCover(intro: Intro, hingeBelow: Boolean, isReady: () -> Boolea
     LaunchedEffect(intro) { intro.run(reduced, isReady, play) }
     Canvas(Modifier.fillMaxSize().onTap { intro.skip() }) {
         val time = intro.time
-        val near = colors.solidNear
-        val far = colors.solidFar
+        // The ground of the intro is black in every theme, so without a colour its light is silver.
+        val near = if (colors.isGrey) SILVER else colors.solidNear
+        val far = if (colors.isGrey) Color.White else colors.solidFar
         if (reduced) {
             val gone = 1f - Motion.Decelerate.transform(((time - IntroPlan.OPENS) / 0.2f).coerceIn(0f, 1f))
             drawRect(INTRO_GROUND, alpha = gone)
@@ -199,6 +200,7 @@ private fun DrawScope.opening(mark: IntroMark, time: Float, open: Float, hingeBe
     }
 }
 
+private val SILVER = Color(0xFF9DA1AB)
 private val INTRO_GROUND = Color(0xFF16181C)
 private const val LEAN = 0.36f
 private val LINE = 7.dp

@@ -43,7 +43,11 @@ enum class CoverDesign(val cut: CoverCut, val isBright: Boolean) {
 /** The two colours of a cover, each from its upper to its lower end. White words read on both. */
 internal fun LoftColors.coverInks(hue: Color, isBright: Boolean): Pair<List<Color>, List<Color>> {
     val plate = plateOf(hue, words = true).toList()
-    val second = if (icons == IconKind.Mono) listOf(solidNear, solidFar) else plate.map { lerp(it, Color.Black, 0.34f) }
+    val second = when {
+        icons != IconKind.Mono -> plate.map { lerp(it, Color.Black, 0.34f) }
+        isGrey -> plate.map { lerp(it, Color.White, 0.15f) }
+        else -> listOf(solidNear, solidFar)
+    }
     return if (isBright) second to plate else plate to second
 }
 

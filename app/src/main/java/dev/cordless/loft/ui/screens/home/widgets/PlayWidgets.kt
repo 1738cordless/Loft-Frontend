@@ -166,7 +166,7 @@ internal abstract class PlayWidget(
         Box(
             Modifier.size(Size.iconMd).drawBehind { drawRoundRect(face, cornerRadius = CornerRadius(Radius.sm.toPx() * 0.8f)) },
             Alignment.Center,
-        ) { LoftIcon(R.drawable.ic_play, size = Size.iconXs, tint = Color.White) }
+        ) { LoftIcon(R.drawable.ic_play, size = Size.iconXs, tint = Loft.colors.onSolid) }
     }
 
     @Composable

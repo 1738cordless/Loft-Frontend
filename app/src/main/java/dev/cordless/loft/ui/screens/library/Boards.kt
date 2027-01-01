@@ -22,6 +22,7 @@ import dev.cordless.loft.ui.components.BoxHues
 import dev.cordless.loft.ui.components.Bundled
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.PlatformCard
 import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.screens.home.widgets.FramedArt
@@ -70,8 +71,8 @@ private const val MOST_LINES = 4
 /** A platform as a small framed picture of its console. */
 @Composable
 internal fun PlatformMark(look: GameLook, size: Dp) = FramedArt(size) {
-    GlazeBlock(look.hue, words = false) {
-        if (look.console != null) Bundled(look.console.tile, Modifier.fillMaxSize())
-        else Box(Modifier.fillMaxSize(), Alignment.Center) { LoftIcon(look.icon, size = size * 0.5f, tint = Color.White) }
+    if (look.console != null) PlatformCard(look.console, look.hue, Modifier.fillMaxSize())
+    else GlazeBlock(look.hue, words = false) {
+        Box(Modifier.fillMaxSize(), Alignment.Center) { LoftIcon(look.icon, size = size * 0.5f, tint = Color.White) }
     }
 }

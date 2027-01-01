@@ -180,11 +180,11 @@ private class Page(val screen: SetupScreen, val sight: SetupSight, val focused: 
     @Composable
     private fun StorageFace(option: StorageOption, name: String, icon: Int, hue: Color, chosen: Boolean) {
         val colors = Loft.colors
-        val mark = if (chosen) Color.White else colors.ringFor(hue)
+        val mark = if (chosen) colors.solidInk(hue) else colors.ringFor(hue)
         val words = @Composable {
             LoftText(name, if (state.storage.size > 2) Loft.type.body else Loft.type.headline)
             option.used?.let { used ->
-                Room(used, mark, if (chosen) Color.White.copy(alpha = 0.3f) else colors.line)
+                Room(used, mark, if (chosen) mark.copy(alpha = 0.3f) else colors.line)
                 LoftText(
                     stringResource(R.string.setup_free, Formatter.formatShortFileSize(LocalContext.current, option.free)),
                     Loft.type.label, color = colors.textSecondary,
@@ -195,12 +195,12 @@ private class Page(val screen: SetupScreen, val sight: SetupSight, val focused: 
             Row(Modifier.fillMaxSize().padding(horizontal = Space.x4), Arrangement.spacedBy(Space.x4), Alignment.CenterVertically) {
                 LoftIcon(icon, size = Size.iconLg, tint = mark)
                 Column(Modifier.weight(1f), Arrangement.spacedBy(Space.x2)) { words() }
-                if (chosen) LoftIcon(R.drawable.ic_check, size = Size.iconMd, tint = Color.White)
+                if (chosen) LoftIcon(R.drawable.ic_check, size = Size.iconMd, tint = mark)
             }
             return
         }
         Box(Modifier.fillMaxSize().padding(Space.x4)) {
-            if (chosen) LoftIcon(R.drawable.ic_check, Modifier.align(Alignment.TopEnd), Size.iconMd, Color.White)
+            if (chosen) LoftIcon(R.drawable.ic_check, Modifier.align(Alignment.TopEnd), Size.iconMd, mark)
             LoftIcon(icon, Modifier.align(Alignment.TopCenter).padding(top = Space.x4), Size.feature, mark)
             Column(
                 Modifier.fillMaxWidth().align(Alignment.BottomCenter), Arrangement.spacedBy(Space.x2), Alignment.CenterHorizontally,

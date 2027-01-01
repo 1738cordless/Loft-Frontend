@@ -3,6 +3,7 @@ package dev.cordless.loft.ui.theme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import dev.cordless.loft.core.settings.IconKind
 import dev.cordless.loft.core.settings.LivingKind
 import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.ui.theme.SampleThemes
@@ -62,9 +63,33 @@ class ContrastTest {
     }
 
     @Test
-    fun `white words can be read on everything that is chosen or switched on`() = SampleThemes.forEach { theme ->
+    fun `words can be read on everything that is chosen or switched on`() = SampleThemes.forEach { theme ->
         for (hue in SystemHues + theme.colors.accent + theme.colors.danger) theme.colors.solidOf(hue).toList().forEach {
-            assertTrue("${theme.id} ${contrast(Color.White, it)}", contrast(Color.White, it) >= 4.5f)
+            val ink = theme.colors.solidInk(hue)
+            assertTrue("${theme.id} ${contrast(ink, it)}", contrast(ink, it) >= 4.5f)
+        }
+    }
+
+    @Test
+    fun `a console stands out from its band on the stage`() = SampleThemes.forEach { theme ->
+        val colors = theme.colors
+        for (hue in SystemHues + colors.accent) {
+            val ink = when (colors.icons) {
+                IconKind.Mono -> colors.cardInk
+                IconKind.Accent -> if (colors.isGrey) colors.cardInk else colors.solidFar
+                IconKind.Colour -> hue.asSolid()
+            }
+            val (near, far) = colors.sceneOf(hue)
+            val middle = contrast(if (colors.paleCards) ink else Color.White, lerp(near, far, 0.5f))
+            assertTrue("${theme.id} $middle", middle >= 2.4f)
+        }
+    }
+
+    @Test
+    fun `without a colour everything is a grey`() = listOf(ShiroColors, KuroColors).forEach { c ->
+        for (color in listOf(c.skyFar, c.skyNear, c.accent, c.solidNear, c.solidFar, c.focusRing, c.outlineNear, c.outlineFar, c.textPrimary, c.pieceTop, c.plateTop, c.cardInk)) {
+            val spread = maxOf(color.red, color.green, color.blue) - minOf(color.red, color.green, color.blue)
+            assertTrue("$color", spread <= 0.05f)
         }
     }
 
