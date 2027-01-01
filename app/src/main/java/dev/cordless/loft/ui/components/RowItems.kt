@@ -117,10 +117,10 @@ sealed interface RowItem {
         val options: List<UiText>,
         val marks: List<OptionMark>,
         val selected: Int,
-        val onSelect: (Int) -> Unit,
-        val onOpen: (() -> PadResult)? = null,
         /** The one in use, where left and right only look at the others and A takes one. Null where looking is choosing. */
         val current: Int? = null,
+        val onSelect: (Int) -> Unit,
+        val onOpen: (() -> PadResult)? = null,
     ) : RowItem
 
     /** A value from 0 to [steps], shown as that many small bars. A takes hold of it, A or B lets go. */

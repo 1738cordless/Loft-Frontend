@@ -2,6 +2,43 @@
 
 What changed for players, newest first.
 
+## 0.8.4 — Loft Dev
+
+### Sharper backgrounds
+
+- **Backgrounds are stored as they come**, without being packed a second time. Ones that are lower than your screen are
+  enlarged with care instead of being stretched soft.
+- **The whole picture is no longer darkened.** Only a soft shade right behind a game's name stays, so it can be read.
+- **Sharpen backgrounds** gets the same pictures again in full quality for art from older versions. It is on the Get game
+  art page, and your own pictures stay as they are.
+
+### Home
+
+- **The top screen has more pages of 24 tiles**, and up to four of them. On the bottom screen that makes eight.
+- **Endless scroll**, which was called Continuous, lets a tile stand anywhere. Going back to Pages moves tiles off the page
+  edges without losing any, and Home no longer drifts to the middle.
+- **Hold to move works on shelves too.** What you hold rises off the page, on the grid as well.
+- **A size changes only when you pick it.** Left and right just show what it would look like.
+
+### Covers and icons
+
+- **A cover is a cover.** Platforms and games show their cover, and icons are for Home and for apps.
+- **Android apps and games keep their own icon** on their platform, until you give them a cover.
+- The square platform cards have tighter corners.
+
+### Look
+
+- **A new bar** for time, date, Wi-Fi and battery, with the percentage inside the battery.
+- **Lighter menus**: icons rest on quiet plates, and the box you are on rises and lights up.
+- **Dynamic outline**, under Settings, Look: it takes the colors of what it stands on, and light runs around it.
+
+### Screens
+
+- **Swap is on the left face button**: Y with the Nintendo layout, X with the Xbox layout. In menus the same button opens
+  Settings. What that button did before, like Options and deleting a letter, is on the upper face button.
+- **Swapping is steady**: the clock and the button hints stay where they are, and nothing changes its size on the way.
+- **With swapped screens the intro starts on the top screen**, and the light falls in from between the screens.
+
 ## 0.8.3 — Loft Dev
 
 ### Smoother and lighter

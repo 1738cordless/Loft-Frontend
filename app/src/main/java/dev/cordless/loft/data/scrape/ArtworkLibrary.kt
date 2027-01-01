@@ -290,9 +290,14 @@ internal class ArtworkLibrary(
         val id = memory.state.value.match(media.gameId, grid.source)?.candidateId ?: return Answer.Failed(ScrapeProblem.NotFound)
         val mine = converter.sketch(store.cache.fileOf(media).readBytes()) ?: return Answer.Failed(ScrapeProblem.BadAnswer)
         return grid.media(id, setOf(MediaKind.Hero)).then { options ->
+            var sawAll = true
             for (option in options) {
                 currentCoroutineContext().ensureActive()
-                val seen = grid.download(option.thumbnail?.let { option.copy(address = it) } ?: option) as? Answer.Found ?: continue
+                val seen = grid.download(option.thumbnail?.let { option.copy(address = it) } ?: option) as? Answer.Found
+                if (seen == null) {
+                    sawAll = false
+                    continue
+                }
                 if (apart(mine, converter.sketch(seen.value) ?: continue) > SAME_PICTURE) continue
                 return@then grid.download(option).then { content ->
                     val put = store.cache.put(media.gameId, media.systemId, MediaKind.Hero, content, media.source)
@@ -300,6 +305,7 @@ internal class ArtworkLibrary(
                     Answer.Found(Unit)
                 }
             }
+            if (sawAll) store.cache.settle(media.gameId, MediaKind.Hero)
             Answer.Failed(ScrapeProblem.NotFound)
         }
     }

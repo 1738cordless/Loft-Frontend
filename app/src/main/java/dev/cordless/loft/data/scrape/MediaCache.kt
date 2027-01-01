@@ -112,6 +112,12 @@ class MediaCache(
         current.value[key]?.let { current.value += key to it.copy(framing = framing) }
     }
 
+    /** A picture that was looked for again and is as good as it gets, so nobody has to look a second time. */
+    suspend fun settle(gameId: String, kind: MediaKind) = change {
+        val key = MediaKey(gameId, kind)
+        current.value[key]?.let { current.value += key to it.copy(isFine = true) }
+    }
+
     fun sizeOfSystems(): Map<String, Long> =
         current.value.values.groupBy { it.systemId }.mapValues { (_, media) -> media.sumOf { it.bytes } }
 

@@ -41,6 +41,25 @@ class MediaCacheTest {
         assertEquals(600 to 900, cache.find("a", MediaKind.Cover)!!.let { it.width to it.height })
     }
 
+    @Test fun `a background keeps its kind of file, and the one before it goes`() = runBlocking {
+        val keeping = object : PictureConverter {
+            override fun convert(content: ByteArray, shape: MediaShape, longestSide: Int) = KeepingConverter.convert(content, shape, longestSide)
+            override fun keep(content: ByteArray, shape: MediaShape, longestSide: Int) = ConvertedPicture(content, shape.width, shape.height, format = shape.format)
+        }
+        put("a", MediaKind.Hero)
+        assertEquals(listOf("snes/hero/a.webp"), files())
+        cache = MediaCache(root, keeping, Dispatchers.IO, { limit }, { time++ }).also { it.load() }
+        put("a", MediaKind.Hero, pngOf(mark = 2))
+        assertEquals(listOf("snes/hero/a.png"), files())
+        assertEquals(true, cache.find("a", MediaKind.Hero)!!.isFine)
+        cache.flush()
+        cache = open()
+        cache.load()
+        assertEquals(true, cache.find("a", MediaKind.Hero)!!.isFine)
+        put("a", source = ArtSource.Player)
+        assertEquals("covers are still written anew", listOf("snes/cover/a.own.webp", "snes/hero/a.png"), files())
+    }
+
     @Test fun `art follows a renamed game`() = runBlocking {
         put("old")
         put("old", MediaKind.Logo, pngOf(mark = 1), ArtSource.Player)
