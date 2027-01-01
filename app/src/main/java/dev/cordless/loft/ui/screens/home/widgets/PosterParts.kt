@@ -1,6 +1,5 @@
 package dev.cordless.loft.ui.screens.home.widgets
 
-import dev.cordless.loft.ui.components.asName
 import android.text.format.DateFormat
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
@@ -47,6 +46,7 @@ import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.ui.components.ConsoleScene
 import dev.cordless.loft.ui.components.LibraryPicture
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.asName
 import dev.cordless.loft.ui.components.calmWidth
 import dev.cordless.loft.ui.components.subjectX
 import dev.cordless.loft.ui.components.subjectY
@@ -253,17 +253,20 @@ private fun OverPicture(isPicture: Boolean, content: @Composable () -> Unit) = i
 internal fun ClockPoster(status: DeviceStatus, line: String? = null) {
     val single = LocalSingleScreen.current
     val type = Loft.type
-    val figures = with(LocalDensity.current) { (if (single) 64.dp else 148.dp).toSp() }
-    val face = type.display.copy(fontSize = figures, lineHeight = figures * 0.9f)
     val half = status.time.substringAfter(' ', "")
     StageArea {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Row {
-                LoftText(status.time.substringBefore(' '), face, Modifier.alignByBaseline())
-                if (half.isNotEmpty()) LoftText(half, type.display, Modifier.alignByBaseline().padding(start = Space.x3), Loft.colors.textSecondary)
+        BoxWithConstraints(contentAlignment = Alignment.Center) {
+            // Smaller while an open page has something to say below it.
+            val figures = with(LocalDensity.current) { (if (single) 64.dp else minOf(148.dp, maxHeight * 0.48f)).toSp() }
+            val face = type.display.copy(fontSize = figures, lineHeight = figures * 0.9f)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Row {
+                    LoftText(status.time.substringBefore(' '), face, Modifier.alignByBaseline())
+                    if (half.isNotEmpty()) LoftText(half, type.display, Modifier.alignByBaseline().padding(start = Space.x3), Loft.colors.textSecondary)
+                }
+                LoftText(longDate(status), if (single) type.body else type.display, color = Loft.colors.textSecondary)
+                line?.let { LoftText(it, type.body, Modifier.padding(top = Space.x2), Loft.colors.textSecondary) }
             }
-            LoftText(longDate(status), if (single) type.body else type.display, color = Loft.colors.textSecondary)
-            line?.let { LoftText(it, type.body, Modifier.padding(top = Space.x2), Loft.colors.textSecondary) }
         }
     }
 }
