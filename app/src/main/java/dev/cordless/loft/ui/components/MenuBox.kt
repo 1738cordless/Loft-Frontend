@@ -231,12 +231,27 @@ internal fun BoxScope.BoxFace(
             }
         }
         if (value != null) {
-            LoftText(if (valueFirst) value else name, if (cell.rows > 1) type.headline else type.label, color = nameColor, align = TextAlign.Center)
-            LoftText(if (valueFirst) name else value, type.label, color = colors.textSecondary, align = TextAlign.Center)
+            val said = if (valueFirst) value else name
+            WhereItFits(listOf(name, value)) { fits ->
+                // Two lines that can be read to their end, or else the name alone over both of them.
+                if (fits || valueFirst || cell.rows > 1) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    LoftText(said, if (cell.rows > 1) type.headline else type.label, color = nameColor, align = TextAlign.Center)
+                    LoftText(if (valueFirst) name else value, type.label, color = colors.textSecondary, align = TextAlign.Center)
+                } else LoftText(name, type.label, color = nameColor, maxLines = 2, align = TextAlign.Center)
+            }
         } else {
             LoftText(name, if (cell.rows > 1) type.headline else if (pictured) type.label else type.body, color = nameColor, maxLines = if (pictured) 2 else 3, align = TextAlign.Center)
         }
     }
+}
+
+/** Tells [content] whether each of [lines] fits into the width there is. */
+@Composable
+private fun WhereItFits(lines: List<String>, content: @Composable (Boolean) -> Unit) = BoxWithConstraints(contentAlignment = Alignment.Center) {
+    val measurer = rememberTextMeasurer(cacheSize = 0)
+    val style = Loft.type.label
+    val room = constraints.maxWidth
+    content(remember(lines, room, style) { lines.all { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width <= room } })
 }
 
 /** The name in a wide box, a size smaller where one of its words would have to be broken in two. */

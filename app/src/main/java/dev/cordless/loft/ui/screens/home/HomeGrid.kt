@@ -24,6 +24,7 @@ import dev.cordless.loft.ui.screens.home.widgets.PictureWidget
 import dev.cordless.loft.ui.screens.home.widgets.PlaytimeWidget
 import dev.cordless.loft.ui.screens.home.widgets.SystemsWidget
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Home as pages of four by three. Every pin is saved under the slot of its upper left cell, and each page
@@ -140,12 +141,12 @@ internal class HomeGrid(
     val column get() = columnOf(cursor)
 
     /** Two screens turn whole pages. One wide screen shows more than a page and slides along. */
-    fun firstVisible(columns: Int) = if (columns == SECTION) page * SECTION else (column - columns / 2).coerceIn(0, COLUMNS - columns)
+    /** Whole pages stand side by side, one of them or two. */
+    fun firstVisible(columns: Int) = (page * SECTION / columns * columns).coerceAtMost(COLUMNS - columns)
 
     /** A horizontal swipe changes the window, never the selected row or saved layout. */
     fun panTarget(first: Int, columns: Int): Int =
-        if (columns == SECTION) (first / SECTION.toFloat()).let { Math.round(it) }.coerceIn(0, PAGES - 1) * PER_PAGE + cursor % PER_PAGE
-        else slot(first.coerceIn(0, COLUMNS - columns) + columns / 2, row)
+        (first / SECTION.toFloat()).roundToInt().coerceIn(0, PAGES - 1) * PER_PAGE + cursor % PER_PAGE
 
     fun step(action: PadAction): Boolean = when (action) {
         PadAction.PrevPage -> goTo(page - 1)
@@ -344,8 +345,8 @@ internal class HomeGrid(
         const val ROWS = 3
         const val SECTION = 4
 
-        /** On one wide screen the rows are low, so more of them stand side by side to fill it. */
-        private const val WIDE_SECTION = 10
+        /** On one wide screen the rows are low, so two pages stand side by side to fill it. */
+        private const val WIDE_SECTION = 2 * SECTION
         const val PAGES = 5
         const val COLUMNS = PAGES * SECTION
         const val PER_PAGE = ROWS * SECTION

@@ -50,7 +50,7 @@ val MoreThemes = listOf(
     ),
     // Soda in a glass bottle.
     ThemeRecipe(
-        "ramune", "Ramune", near = 180, far = 205, vivid = 8, tint = 3, tintHue = 190, fill = GroundFill.Deep, pattern = GroundPattern.None,
+        "ramune", "Ramune", near = 180, far = 205, vivid = 8, tint = 3, tintHue = 190, fill = GroundFill.Fade, pattern = GroundPattern.None,
         living = LivingKind.Bubbles, pace = 5, presence = 7, surface = SurfaceKind.Glass, corners = CornerKind.Round, scene = SceneKind.Plain, icons = IconKind.Accent,
     ),
     // Autumn leaves, as Loft's own boxes.

@@ -189,10 +189,23 @@ An older Loft ignores the entry. Theme codes grew a second version for the new c
 
 ### Living backgrounds are small pictures moved about, not gradients
 Each one is a function of time alone, so two grounds on top of each other are always the same. Soft lights are painted
-once into a small bitmap and drawn larger. Gradients stretched over the whole screen at every step crashed the software
-graphics of the test device, and they cost a graphics chip more. They step about thirty times a second and rest when Loft
+once into a small bitmap and drawn larger. With gradients stretched over the screen at every step the software graphics of
+the test device kept crashing, and with bitmaps they did not. It is less work for a graphics chip too. They step about thirty times a second and rest when Loft
 is not in front. Text is checked against the strongest color a background can have, so it can be read at every moment.
 
 ### Films play through the platform, without a player library
 One short, silent, looping film needs a decoder and a surface, which Android has. A player library would have added
 megabytes for that. Each frame becomes a picture, so films fade, blur and cross over like any other background.
+
+### Nothing moves before it is ready
+Compose starts the clock of an animation in the same frame that builds the new page. Building a page takes longer than one
+frame, so the start of the movement was lost, and that looked like a jolt. `PageTurn` builds the new page first, almost
+invisible, waits until it has been drawn, and only then moves. Everything that changes pages goes through it.
+
+### The bar of places is not part of the cursor's way
+L and R change the place, so the bar only has to say where you are. It comes with a press and leaves again, and Up and Down
+belong to the page: Up on a platform goes into it.
+
+### Covers keep their shape
+A platform has one shape for its cards, by default that of its real box. Art that has another shape is shown whole on the
+card with its own colors behind it. Platform cards are square everywhere, so the row stays even.

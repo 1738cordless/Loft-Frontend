@@ -14,7 +14,6 @@
     <string name="start_code_wrong">That is not a theme code</string>
     <string name="start_use">Start</string>
     <string name="theme_share">Share as a code</string>
-    <string name="theme_share_about">Type this code on another Loft to get the same theme. Names and pictures stay here.</string>
     <string name="theme_share_copy">Copy the code</string>
     <string name="theme_night_on">Use at night</string>
     <string name="theme_night_about">From 7 PM to 7 AM</string>

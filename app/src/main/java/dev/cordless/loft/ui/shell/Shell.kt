@@ -126,7 +126,7 @@ fun LoftRoot(app: AppContainer, displayId: Int) {
     val pane = paneFor(app.roles, displayId)
     ThemeReveal(recipe, settings.reduceMotion, hingeBelow = pane != Pane.Hands) { theme ->
         LoftTheme(settings.reduceMotion, theme) {
-            CompositionLocalProvider(LocalDrift provides app.attention.isActive) { Panes(app, settings.glyphs, pane) }
+            CompositionLocalProvider(LocalDrift provides app.attention.isActive) { Panes(app, settings.glyphs, pane, settings.screensSwapped) }
             CompositionLocalProvider(LocalSingleScreen provides !app.roles.isDual) { RestCover(app, pane) }
         }
     }
@@ -138,7 +138,7 @@ fun LoftRoot(app: AppContainer, displayId: Int) {
 }
 
 @Composable
-private fun Panes(app: AppContainer, glyphs: GlyphStyle, pane: Pane) {
+private fun Panes(app: AppContainer, glyphs: GlyphStyle, pane: Pane, isSwapped: Boolean) {
     val session = app.session
     val roles = app.roles
     CompositionLocalProvider(
@@ -153,7 +153,7 @@ private fun Panes(app: AppContainer, glyphs: GlyphStyle, pane: Pane) {
                 PageTurn(pane == Pane.Hands, over = true) { onHands -> Backdrop(session.screen.tint, hingeBelow = !onHands) }
                 val reach = with(LocalDensity.current) { Motion.SwapRise.toPx() }
                 // Each half leaves through the hinge and the other one comes out of it.
-                val isAbove = roles.isDual && (pane == Pane.Stage) != app.settings.state.value.screensSwapped
+                val isAbove = roles.isDual && (pane == Pane.Stage) != isSwapped
                 PageTurn(pane, way = { Offset(0f, if (isAbove) reach else -reach) }) {
                     when (it) {
                         Pane.Stage -> StagePane(app)
@@ -242,7 +242,9 @@ private fun SinglePane(app: AppContainer) {
         PlaceContent(session, Modifier.fillMaxSize()) { place ->
             val screen = session.screenAt(place)
             val stageShare = screen.singleStageShare
-            Column(Modifier.fillMaxSize()) {
+            if (stageShare == 0f) {
+                CompositionLocalProvider(LocalHandsActive provides !session.menuOpen) { screen.Hands(Modifier.fillMaxSize()) }
+            } else Column(Modifier.fillMaxSize()) {
                 CompositionLocalProvider(LocalStageInsets provides PaddingValues(top = Size.statusRow, bottom = Radius.lg)) {
                     Box(Modifier.weight(stageShare).reachBelow(Radius.lg)) { screen.Stage(Modifier.fillMaxSize()) }
                 }
@@ -257,10 +259,12 @@ private fun SinglePane(app: AppContainer) {
             }
         }
         // The stage right below already says the name in the places of the dock, so only the fact is left to say.
-        val plate = session.screen.nameplate?.let { if (session.place.inDock) it.fact?.let { fact -> Nameplate(fact, onTap = it.onTap) } else it }
+        val plate = session.screen.nameplate?.let { if (session.place.inDock && session.screen.singleStageShare > 0f) it.fact?.let { fact -> Nameplate(fact, onTap = it.onTap) } else it }
         TitleBar(plate, Modifier.align(Alignment.TopStart).edgeBar(ScreenEdge.TopStart))
         StatusBar(app.status, Modifier.align(Alignment.TopEnd), short = true)
-        BoxWithConstraints(Modifier.align(Alignment.BottomEnd)) { HintRow(session.hints, isTight = maxWidth < RoomForThree) }
+        // The bar of places comes up where the hints are, so they step aside for it.
+        val hints = animateFloatAsState(if (session.place.inDock && session.dockShown && !session.menuOpen) 0f else 1f, Motion.fast(), label = "hints")
+        BoxWithConstraints(Modifier.align(Alignment.BottomEnd).graphicsLayer { alpha = hints.value }) { HintRow(session.hints, isTight = maxWidth < RoomForThree) }
         DockLayer(app)
         MenuLayer(session)
     }

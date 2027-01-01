@@ -158,19 +158,19 @@ class HomeGridTest {
         }
     }
 
-    @Test fun `one wide screen reveals the cursor at rest and every section stays reachable by swipe`() {
-        for (columns in listOf(7, 10)) {
-            for (slot in 0..59) {
-                grid.focus(slot)
-                val start = grid.firstVisible(columns)
-                assertEquals(true, start in 0..20 - columns)
-                assertEquals(true, grid.column in start until start + columns)
-                assertEquals(slot, HomeGrid.slot(grid.column, grid.row))
-                for (first in 0..20 - columns) {
-                    grid.focus(grid.panTarget(first, columns))
-                    assertEquals(first, grid.firstVisible(columns))
-                    assertEquals(slot % 12 / 4, grid.row)
-                }
+    @Test fun `one wide screen shows two whole pages and every page stays reachable by swipe`() {
+        val columns = 8
+        for (slot in 0..59) {
+            grid.focus(slot)
+            val start = grid.firstVisible(columns)
+            assertEquals(true, start in 0..20 - columns)
+            assertEquals(true, grid.column in start until start + columns)
+            assertEquals(slot, HomeGrid.slot(grid.column, grid.row))
+            assertEquals(0, start % 4)
+            for (first in listOf(0, 8, 16)) {
+                grid.focus(grid.panTarget(first, columns))
+                assertEquals(minOf(first, 12), grid.firstVisible(columns))
+                assertEquals(slot % 12, grid.cursor % 12)
             }
         }
         assertEquals(0, saves.size)

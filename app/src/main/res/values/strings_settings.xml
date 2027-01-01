@@ -12,19 +12,13 @@
     <string name="settings_home_about">One grid of tiles, or shelves one above the other. Each keeps its own things.</string>
     <string name="settings_home_grid">Grid</string>
     <string name="settings_home_shelves">Shelves</string>
-    <string name="settings_sound">Sound</string>
-    <string name="settings_sound_about">Interface sounds and how loud they are.</string>
     <string name="settings_vibration">Vibration</string>
-    <string name="settings_vibration_about">How much you feel when you press a button.</string>
     <string name="settings_screens">Screens</string>
     <string name="settings_screens_about">What each screen of your handheld shows.</string>
-    <string name="settings_updates">Updates</string>
-    <string name="settings_updates_about">The version you have, and how Loft looks for a newer one.</string>
     <string name="settings_about">About</string>
     <string name="settings_about_about">Version, credits, privacy and starting over.</string>
 
     <!-- Look -->
-    <string name="settings_theme">Theme</string>
     <string name="settings_theme_about">Colors, background, shapes and outline. Make your own too.</string>
     <string name="settings_intro">Intro</string>
     <string name="settings_intro_about">The letters of Loft when it starts. Any button skips them.</string>
@@ -86,8 +80,6 @@
     <string name="settings_build">Build %1$s</string>
 
     <!-- About -->
-    <string name="settings_version">Version</string>
-    <string name="settings_version_about">A calm home for the games on your handheld. Open this to see what is new.</string>
     <string name="settings_credits">Credits</string>
     <string name="settings_credits_about">The fonts, icons and libraries Loft is built with, and the terms they come with.</string>
     <string name="settings_privacy">Privacy</string>

@@ -153,8 +153,8 @@ internal fun HomeGridView(
                     onDragEnd = {
                         val now = grid.firstVisible(columns)
                         val went = (scroll.value - began) / metrics.stride
-                        val nearest = if (columns != HomeGrid.SECTION) (scroll.value / metrics.stride).roundToInt()
-                        else if (abs(went) < TURNS_AFTER) now else now + if (went > 0) columns else -columns
+                        // Back from the last pages goes one page, as they may share the view with the one before.
+                        val nearest = if (abs(went) < TURNS_AFTER) now else if (went > 0) now + columns else now - now.mod(columns).let { if (it == 0) columns else it }
                         if (nearest != now) onPan(nearest)
                         dragging = false
                     },
@@ -185,7 +185,7 @@ internal fun HomeGridView(
                 grid.removed?.let { (slot, tile) -> key("left " + tile.id) { LeavingTile(slot, tile, look.widgets, metrics, grid::settled) } }
             }
         }
-        if (columns == HomeGrid.SECTION && !single) PageDots(grid.page, Modifier.align(Alignment.BottomCenter).padding(bottom = Space.x3))
+        if (!single) PageDots(grid.page, Modifier.align(Alignment.BottomCenter).padding(bottom = Space.x3))
     }
 }
 
@@ -194,7 +194,7 @@ private const val TURNS_AFTER = 0.5f
 
 /** Which page of Home this is. The dot in use is a short bar that slides along. */
 @Composable
-private fun PageDots(page: Int, modifier: Modifier) {
+internal fun PageDots(page: Int, modifier: Modifier) {
     val at by animateFloatAsState(page.toFloat(), Motion.settle(Loft.reduceMotion), label = "page")
     val on = Loft.colors.focusRing
     val off = Loft.colors.textMuted

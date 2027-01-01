@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="art_settings">Artwork</string>
     <string name="art_about">Connect SteamGridDB for covers, backgrounds and logos.</string>
     <string name="art_key">SteamGridDB</string>
     <string name="art_entry">Enter API key</string>
