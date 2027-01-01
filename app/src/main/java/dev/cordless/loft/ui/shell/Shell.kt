@@ -111,6 +111,7 @@ val LocalStageInsets = compositionLocalOf { PaddingValues() }
 
 /** How much further down the display goes on below the stage, when the hands share it. Nothing with a screen each. */
 val LocalStageReach = compositionLocalOf { 0.dp }
+internal val LocalUpperPanel = compositionLocalOf { true }
 
 private val RoomForThree = 520.dp
 
@@ -198,7 +199,7 @@ private fun Panes(app: AppContainer, glyphs: GlyphStyle, here: PaneHere) {
                     PageTurn(here, way = { Offset(0f, if (here.isUpper) reach else -reach) }) { pane ->
                         // Never let the outgoing half replace the incoming display list.
                         val active = if (pane == here) GlassContent.current else null
-                        CompositionLocalProvider(GlassContent provides active) {
+                        CompositionLocalProvider(GlassContent provides active, LocalUpperPanel provides pane.isUpper) {
                             when (pane.pane) {
                                 Pane.Stage -> StagePane(app, hasBars = !pane.isSwapped, hintsWidth.value)
                                 Pane.Hands -> HandsPane(app, hasBars = pane.isSwapped)

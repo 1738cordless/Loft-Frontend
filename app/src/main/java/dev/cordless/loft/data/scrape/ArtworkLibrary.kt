@@ -301,10 +301,9 @@ internal class ArtworkLibrary(
             for (option in options) {
                 currentCoroutineContext().ensureActive()
                 // A similar but smaller upload is not an upgrade to the player's background.
-                if (option.width > 0 && option.height > 0 &&
-                    (option.width < media.width || option.height < media.height ||
-                        media.isFine && option.width == media.width && option.height == media.height)
-                ) continue
+                val detail = cropLines(option.width, option.height)
+                val saved = cropLines(media.width, media.height)
+                if (detail > 0 && (detail < saved || media.isFine && detail == saved)) continue
                 val seen = grid.preview(option) as? Answer.Found
                 if (seen == null) {
                     sawAll = false
@@ -321,7 +320,7 @@ internal class ArtworkLibrary(
                 return@then original.then { content ->
                     val shape = shapeOf(content)
                     val full = converter.sketch(content)
-                    if (shape == null || shape.width < media.width || shape.height < media.height ||
+                    if (shape == null || cropLines(shape.width, shape.height) < saved ||
                         full == null || apart(mine, full) > SAME_PICTURE
                     ) {
                         Answer.Failed(ScrapeProblem.BadAnswer)

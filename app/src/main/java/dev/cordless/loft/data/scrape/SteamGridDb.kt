@@ -62,7 +62,7 @@ class SteamGridDb(
                     val offered = reply.value.mapIndexedNotNull { place, item -> optionOf(kind, place, item) }
                     // Keep all choices. Provider order breaks ties between equally large originals.
                     found += if (kind != MediaKind.Hero) offered
-                        else offered.sortedByDescending { it.width.toLong() * it.height }
+                        else offered.sortedByDescending { cropLines(it.width, it.height) }
                             .mapIndexed { place, option -> option.copy(rank = place) }
                 }
                 is Answer.Failed -> if (reply.problem != ScrapeProblem.NotFound) return reply

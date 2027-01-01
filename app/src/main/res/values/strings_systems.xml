@@ -3,11 +3,10 @@
     <string name="row_position">Cover position</string>
     <string name="row_position_about">Place the carousel at the top, middle or bottom. Middle gives covers the full screen.</string>
     <string name="row_top">Top</string>
+    <string name="logo_both">Both</string>
+    <string name="row_logo_about">Choose where the logo and its shadow appear, even after swapping screens. Missing logos leave the artwork clear.</string>
+    <string name="stage_logo_label">Marquee screen</string>
     <string name="row_bottom">Bottom</string>
-    <string name="row_above">Marquee above</string>
-    <string name="row_below">Marquee below</string>
-    <string name="row_logo_about">Show the selected logo on the same screen as the covers when artwork is available.</string>
-    <string name="stage_logo_label">Stage marquee</string>
     <string name="systems_no_games">No games here yet.</string>
     <string name="systems_failed">Loft can\'t read its list of platforms.</string>
     <string name="systems_failed_fix">Install Loft again to put it right.</string>

@@ -33,9 +33,9 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.core.settings.recipe
-import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.data.scrape.platformArtId
-import dev.cordless.loft.ui.components.LibraryPicture
+import dev.cordless.loft.ui.shell.LocalSingleScreen
+import dev.cordless.loft.ui.shell.LocalUpperPanel
 import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.LocalDynamicOutline
 import dev.cordless.loft.ui.components.LoftText
@@ -93,21 +93,32 @@ internal fun ShelfView(
         return
     }
     BoxWithConstraints(Modifier.fillMaxSize().then(if (isGrid && covered.bottom > 0.dp) Modifier.softFoot() else Modifier)) {
+        val clean = look.browsingLook()
+        val here = look.destination.shows(LocalUpperPanel.current, LocalSingleScreen.current, stage = false)
+        val centered = isGrid || look.position == RowPosition.Middle
+        val logoBand = if (here && centered) {
+            ((maxHeight - covered.top - covered.bottom) * 0.2f).coerceAtLeast(0.dp)
+        } else 0.dp
+        val safe = covered.copy(top = covered.top + logoBand)
+        val bands = carouselBands(maxHeight, safe, clean)
+        val logoHeight = if (centered) logoBand else bands.logoHeight
+        if (here && logoHeight > 0.dp && items.focus in 0 until items.count) {
+            val id = items.idOf(items.focus)
+            PanelMarquee(
+                if (items.spotlight) platformArtId(id) else id,
+                Modifier.align(Alignment.TopCenter).offset(y = if (centered) covered.top else bands.logoTop)
+                    .size(maxWidth * 0.68f, logoHeight),
+            )
+        }
         if (isGrid) {
-            GridShelf(items, if (items.spotlight) look.copy(titles = false) else look, places, active, maxWidth, maxHeight, covered)
-        } else {
-            val bands = carouselBands(maxHeight, covered, look)
-            if (look.rowLogo && bands.logoHeight > 0.dp && items.focus in 0 until items.count) {
-                val id = items.idOf(items.focus)
-                LibraryPicture(
-                    if (items.spotlight) platformArtId(id) else id, listOf(MediaKind.Logo),
-                    Modifier.align(Alignment.TopCenter).offset(y = bands.logoTop).size(maxWidth * 0.68f, bands.logoHeight),
-                )
+            BoxWithConstraints(Modifier.padding(top = logoBand).clipToBounds()) {
+                GridShelf(items, if (items.spotlight) clean.copy(titles = false) else clean, places, active, maxWidth, maxHeight, covered)
             }
+        } else {
             if (items.spotlight) {
                 SpotlightShelf(items, look.copy(titles = false), places, active, maxWidth, maxHeight, bands.covers)
             } else {
-                CarouselShelf(items, look, places, active, maxWidth, maxHeight, bands.covers)
+                CarouselShelf(items, clean, places, active, maxWidth, maxHeight, bands.covers)
             }
         }
     }

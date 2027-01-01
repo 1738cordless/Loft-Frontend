@@ -41,7 +41,7 @@ class GameArtFinder(
     private fun isMisfit(game: LibraryGame, media: CachedMedia): Boolean {
         if (media.isPlayers || media.source == ArtSource.Folder || media.width <= 0 || media.height <= 0) return false
         if (media.kind == MediaKind.Hero) {
-            return media.height < SHARP_BACKGROUND && now() - (memory.state.value.noSharp[game.id] ?: return true) > LOOK_AGAIN_AFTER
+            return cropLines(media.width, media.height) < SHARP_BACKGROUND && now() - (memory.state.value.noSharp[game.id] ?: return true) > LOOK_AGAIN_AFTER
         }
         if (media.kind != MediaKind.Cover || !isSquare(game.systemId)) return false
         if (media.width >= media.height * LEAST_SQUARE) return false
@@ -76,16 +76,20 @@ class GameArtFinder(
                     failure = failure ?: failed
                 }
                 is Answer.Found -> for ((kind, option) in answer.value) {
-                    if (kind == MediaKind.Hero && option.height in 1 until SHARP_BACKGROUND) {
-                        memory.rememberNoSharp(game.id, now())
-                        // Even below the sharp threshold, a wider original can carry more detail.
+                    if (kind == MediaKind.Hero) {
+                        val detail = cropLines(option.width, option.height)
                         val existing = cache.find(game.id, kind)
-                        if (onlyMissing && existing != null &&
-                            existing.width.toLong() * existing.height >= option.width.toLong() * option.height
-                        ) continue
+                        // Saved matches may omit dimensions. The cache checks the actual file before writing.
+                        if (onlyMissing && existing != null && detail > 0 && cropLines(existing.width, existing.height) >= detail) {
+                            if (detail in 1 until SHARP_BACKGROUND) memory.rememberNoSharp(game.id, now())
+                            continue
+                        }
                     }
-                    when (val result = fetch(provider, game, option)) {
+                    when (val result = fetch(provider, game, option, onlyMissing)) {
                         is Answer.Found -> {
+                            if (kind == MediaKind.Hero && cropLines(result.value.media.width, result.value.media.height) < SHARP_BACKGROUND) {
+                                memory.rememberNoSharp(game.id, now())
+                            }
                             wanted -= kind
                             stored++
                             // Art of this very run had to go again: the rest of the library will not fit either.
@@ -145,9 +149,9 @@ class GameArtFinder(
         return provider.search(query).then { Answer.Found(judge(query, it)) }
     }
 
-    private suspend fun fetch(provider: ArtProvider, game: LibraryGame, option: MediaOption): Answer<PutResult.Stored> =
+    private suspend fun fetch(provider: ArtProvider, game: LibraryGame, option: MediaOption, onlyMissing: Boolean): Answer<PutResult.Stored> =
         provider.download(option).then { content ->
-            when (val result = cache.put(game.id, game.systemId, option.kind, content, provider.source)) {
+            when (val result = cache.put(game.id, game.systemId, option.kind, content, provider.source, upgradeOnly = onlyMissing)) {
                 is PutResult.Stored -> Answer.Found(result)
                 PutResult.NoSpace -> Answer.Failed(ScrapeProblem.NoSpace)
                 else -> Answer.Failed(ScrapeProblem.BadAnswer)

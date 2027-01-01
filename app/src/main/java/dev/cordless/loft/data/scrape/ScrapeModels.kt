@@ -10,7 +10,7 @@ enum class MediaKind(val folder: String, val longestSide: Int, val mostBytes: In
     Icon("icon", 512, MOST_PICTURE, 32),
     BackCover("back", 1024, MOST_PICTURE, 200),
     Box3d("box3d", 1024, MOST_PICTURE, 200),
-    Screenshot("screenshot", 1920, MOST_PICTURE),
+    Screenshot("screenshot", 3840, MOST_PICTURE),
     TitleScreen("title", 1024, MOST_PICTURE),
     Logo("logo", 1024, MOST_PICTURE),
     Hero("hero", 3840, MOST_PICTURE, 200),

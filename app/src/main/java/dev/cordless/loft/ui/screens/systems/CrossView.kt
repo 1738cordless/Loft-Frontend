@@ -35,7 +35,8 @@ import dev.cordless.loft.data.play.GamePlay
 import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.data.scrape.platformArtId
 import dev.cordless.loft.ui.components.FocusArea
-import dev.cordless.loft.ui.components.LibraryPicture
+import dev.cordless.loft.ui.shell.LocalSingleScreen
+import dev.cordless.loft.ui.shell.LocalUpperPanel
 import dev.cordless.loft.ui.components.LocalDynamicOutline
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
@@ -76,7 +77,7 @@ internal fun CrossView(state: LibraryState, actions: LibraryActions, active: Boo
                             GamePlay(id, times, played)
                         }.flowOn(Dispatchers.Default).collect { value = it }
                     }
-                    CrossInfo(platformArtId(id), entry.system.name, totals, info, look.marquee)
+                    CrossInfo(platformArtId(id), entry.system.name, totals, info, look.destination)
                 }
             } else {
                 key(id) {
@@ -94,7 +95,7 @@ internal fun CrossView(state: LibraryState, actions: LibraryActions, active: Boo
                         val look = state.prefs.of(id).look
                         val items = gameItems(id, state, actions, rememberCoverAspect(state, id))
                         VerticalCovers(items, actions.places, look, wheel)
-                        CrossInfo(game.id, game.title, state.playOf(game.id), info, look.marquee)
+                        CrossInfo(game.id, game.title, state.playOf(game.id), info, look.destination)
                     }
                 }
             }
@@ -150,7 +151,7 @@ private fun CrossInfo(
     name: String,
     play: GamePlay?,
     modifier: Modifier,
-    showMarquee: Boolean,
+    destination: MarqueeScreen,
 ) {
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val room = maxHeight * 0.42f
@@ -161,9 +162,12 @@ private fun CrossInfo(
             LoftText(block.text, block.style, Modifier.onCrossPicture(), maxLines = block.lines)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.x2)) {
-            if (showMarquee && room >= Size.touch && hasArt(artId, MediaKind.Logo)) {
-                LibraryPicture(artId, listOf(MediaKind.Logo), Modifier.fillMaxWidth().height(room)) { title() }
-            } else title()
+            if (destination == MarqueeScreen.Off) title()
+            else if (destination.shows(LocalUpperPanel.current, LocalSingleScreen.current, stage = false) &&
+                room >= Size.touch && hasArt(artId, MediaKind.Logo)
+            ) {
+                PanelMarquee(artId, Modifier.fillMaxWidth().height(room))
+            }
             if (play != null) {
                 CrossPlayStats(play)
             }

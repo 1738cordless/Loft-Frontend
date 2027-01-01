@@ -2,6 +2,9 @@
 
 One short entry per decision that would be expensive to change later.
 
+### A marquee belongs to a physical display
+Route the artwork and its shadow together, independently of the controls. Only one copy appears in combined mode. Preserve the old title setting for use with marquees off.
+
 ### Separate file preservation from resolution checks
 An original file can still be too short for a full-screen crop. Track a completed higher-resolution search separately, verify the full picture against the saved one, and keep framing during replacement.
 

@@ -8,9 +8,37 @@ import dev.cordless.loft.data.catalog.PlayOn
 import dev.cordless.loft.data.catalog.SystemMark
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class LibraryPrefsTest {
+    @Test fun `marquee and shadow stay on the physical display through a swap`() {
+        for (top in listOf(true, false)) {
+            assertEquals(top, MarqueeScreen.Top.shows(top, single = false, stage = true))
+            assertEquals(top, MarqueeScreen.Top.shows(top, single = false, stage = false))
+            assertEquals(!top, MarqueeScreen.Bottom.shows(top, single = false, stage = true))
+            assertEquals(!top, MarqueeScreen.Bottom.shows(top, single = false, stage = false))
+            assertEquals(true, MarqueeScreen.Both.shows(top, single = false, stage = false))
+            assertEquals(false, MarqueeScreen.Off.shows(top, single = false, stage = true))
+        }
+        for (mode in MarqueeScreen.entries) {
+            assertEquals(mode != MarqueeScreen.Off, mode.shows(true, single = true, stage = true))
+            assertFalse(mode.shows(true, single = true, stage = false))
+        }
+    }
+
+    @Test fun `platform and game marquee screens persist independently`() {
+        val old = read("""{"shelf":{"marquee":true,"rowLogo":false}}""")
+        assertEquals(MarqueeScreen.Top, old.shelf.destination)
+        val next = old.withEvery { it.copy(marqueeScreen = MarqueeScreen.Bottom, titles = true) }
+        val restored = read(LoftJson.encodeToString(LibraryPrefs.serializer(), next))
+        assertEquals(MarqueeScreen.Top, restored.shelf.destination)
+        assertEquals(MarqueeScreen.Bottom, restored.of("gc").look.destination)
+        assertFalse(restored.of("gc").look.browsingLook().titles)
+        assertTrue(restored.games.copy(marqueeScreen = MarqueeScreen.Off).browsingLook().titles)
+    }
+
     @Test fun `custom platform order survives JSON without changing the legacy default`() {
         val legacy = read("{}")
         assertEquals(SystemSort.Maker, legacy.sort)

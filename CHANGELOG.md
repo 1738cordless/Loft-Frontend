@@ -2,6 +2,12 @@
 
 What changed for players, newest first.
 
+## 0.8.9 — Loft Dev
+
+- Background searches rank detail left after cropping, flag short banners, and retain original screenshot fallbacks up to 3840 pixels.
+
+- Choose Top, Bottom, Both or Off under Marquee screen for platforms and games. The logo and shadow stay together on the chosen display when controls swap. Enabled marquees no longer add text titles or substitute a name for a missing logo.
+
 ## 0.8.8 — Loft Dev
 
 - The artwork gallery loads the original background after focus settles. The stage keeps standard SteamGridDB banners at native resolution. Sharpen backgrounds rechecks short older downloads even if they were marked complete.

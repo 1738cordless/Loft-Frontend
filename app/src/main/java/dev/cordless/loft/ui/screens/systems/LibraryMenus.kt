@@ -503,10 +503,11 @@ internal class LibraryMenus(
                 options = listOf(text(R.string.row_top), text(R.string.marquee_middle), text(R.string.row_bottom)),
                 selected = look.position.ordinal, hue = BoxHues.Look, span = BoxSpan.Wide,
             ) { index -> change { it.copy(position = RowPosition.entries[index]) } },
-            if (view != LibraryView.Carousel || look.position == RowPosition.Middle) null else RowItem.Toggle(
-                start + "rowLogo", text(if (look.position == RowPosition.Bottom) R.string.row_above else R.string.row_below),
-                text(R.string.row_logo_about), R.drawable.ic_image, isOn = look.rowLogo, hue = BoxHues.Art,
-            ) { on -> change { it.copy(rowLogo = on) } },
+            RowItem.Choice(
+                start + "marquee", text(R.string.stage_logo_label), text(R.string.row_logo_about), R.drawable.ic_monitor,
+                options = listOf(text(R.string.row_top), text(R.string.row_bottom), text(R.string.logo_both), text(R.string.value_off)),
+                selected = look.destination.ordinal, hue = BoxHues.Screen, span = BoxSpan.Wide,
+            ) { index -> change { it.copy(marqueeScreen = MarqueeScreen.entries[index]) } },
             if (isShelf) sortRow() else RowItem.Choice(
                 start + "shape", text(R.string.shape_title), text(if (of == Looks.Every) R.string.shape_every_about else R.string.shape_about), R.drawable.ic_resize,
                 options = CoverShape.entries.map { text(it.label) },
@@ -533,7 +534,7 @@ internal class LibraryMenus(
                 start + "logoCards", text(R.string.platform_logo_cards), text(R.string.platform_logo_cards_about), R.drawable.ic_image,
                 isOn = look.logoCards, hue = BoxHues.Art,
             ) { on -> change { it.copy(logoCards = on) } },
-            if (isShelf) null else RowItem.Toggle(
+            if (isShelf || look.destination != MarqueeScreen.Off) null else RowItem.Toggle(
                 start + "titles", text(R.string.systems_titles), text(R.string.systems_titles_about), R.drawable.ic_rename,
                 enabled = view != LibraryView.Cross, isOn = look.titles, hue = BoxHues.Look,
             ) { on -> change { it.copy(titles = on) } },
@@ -541,11 +542,7 @@ internal class LibraryMenus(
                 start + "playtime", text(R.string.carousel_playtime), text(R.string.carousel_playtime_about), R.drawable.ic_clock,
                 isOn = look.showPlaytime, hue = BoxHues.Look,
             ) { on -> change { it.copy(showPlaytime = on) } },
-            RowItem.Toggle(
-                start + "marquee", text(R.string.stage_logo_label), text(R.string.control_logo_help), R.drawable.ic_monitor,
-                isOn = look.marquee, hue = BoxHues.Screen,
-            ) { on -> change { it.copy(marquee = on) } },
-            if (of is Looks.One) null else placeRow(start, look.marquee),
+            if (of is Looks.One) null else placeRow(start, look.destination != MarqueeScreen.Off),
             RowItem.Toggle(
                 start + "background", text(R.string.menu_background), text(R.string.control_background_help), R.drawable.ic_image,
                 isOn = look.background, hue = BoxHues.Screen,

@@ -70,6 +70,18 @@ internal fun ArtworkChoice.media(): Set<MediaKind> = kinds.mapNotNullTo(mutableS
 @Serializable
 enum class RowPosition { Top, Middle, Bottom }
 
+@Serializable
+enum class MarqueeScreen {
+    Top, Bottom, Both, Off;
+
+    fun shows(upper: Boolean, single: Boolean, stage: Boolean): Boolean = when {
+        this == Off -> false
+        single -> stage
+        this == Both -> true
+        else -> upper == (this == Top)
+    }
+}
+
 /** How one shelf of covers is drawn. The row of systems has one, and so does each system. */
 @Serializable
 data class ShelfLook(
@@ -86,7 +98,18 @@ data class ShelfLook(
     val logoCards: Boolean = true,
     val position: RowPosition = RowPosition.Bottom,
     val rowLogo: Boolean = true,
+    val marqueeScreen: MarqueeScreen? = null,
 ) {
+    // Interpret the old stage / row switches until a physical display is selected.
+    val destination: MarqueeScreen get() = marqueeScreen ?: when {
+        marquee && rowLogo -> MarqueeScreen.Both
+        marquee -> MarqueeScreen.Top
+        rowLogo -> MarqueeScreen.Bottom
+        else -> MarqueeScreen.Off
+    }
+
+    fun browsingLook() = if (titles && destination != MarqueeScreen.Off) copy(titles = false) else this
+
     /** 0 to 1, whatever the file says. */
     val sizeFraction: Float get() = size.coerceIn(0, SIZE_STEPS) / SIZE_STEPS.toFloat()
 

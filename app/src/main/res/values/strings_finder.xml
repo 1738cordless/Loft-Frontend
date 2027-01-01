@@ -11,6 +11,7 @@
     <string name="find_size">This picture is too large.</string>
     <string name="find_wait">SteamGridDB is busy. Try again later.</string>
     <string name="find_failed">Couldn’t get artwork. Try again.</string>
+    <string name="find_short_banner">%1$d × %2$d · Upscaled on 1080p</string>
     <string name="find_dimensions">%1$d × %2$d</string>
     <string name="find_one_help">Choose a SteamGridDB image or use a local file.</string>
     <string name="find_bulk_help">Send titles to SteamGridDB on unmetered internet. ROM files stay on this device.</string>

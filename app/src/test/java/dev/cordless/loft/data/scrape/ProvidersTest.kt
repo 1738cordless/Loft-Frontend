@@ -128,7 +128,7 @@ class ProvidersTest {
         assertNull(request().url.queryParameter("dimensions"))
     }
 
-    @Test fun `batch picks most pixels across hero pages while a manual choice still downloads its own original`() = runBlocking {
+    @Test fun `batch ranks usable crop detail across pages while manual choices retain their original`() = runBlocking {
         val chosen = server.url("/hero/first.png?version=2")
         val thumb = server.url("/thumb/first.png")
         reply("""{"success":true,"page":0,"total":4,"limit":2,"data":[
@@ -139,11 +139,14 @@ class ProvidersTest {
             {"url":"$thumb","thumb":"$thumb","width":3840,"height":1240}]}""")
         val kinds = setOf(MediaKind.Hero)
         val options = found(grid.media("12", kinds))
-        assertEquals(listOf(3840, 1920, 1600), options.map { it.width })
+        assertEquals(listOf(3840, 1600, 1920), options.map { it.width })
+        assertEquals(620, cropLines(1920, 620))
+        assertEquals(1080, cropLines(1920, 1080))
+        assertEquals(720, cropLines(1280, 2160))
         assertEquals(3840, bestMedia(options.reversed(), kinds, emptySet()).getValue(MediaKind.Hero).width)
         assertNull(request().url.queryParameter("dimensions"))
         assertEquals("1", request().url.queryParameter("page"))
-        val manual = options.last()
+        val manual = options.single { it.width == 1600 }
         assertEquals(thumb.toString(), manual.thumbnail)
         reply(pngOf(800, 325))
         assertArrayEquals(pngOf(800, 325), found(grid.preview(manual)))

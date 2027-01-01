@@ -306,8 +306,13 @@ internal class ArtworkPages(private val app: AppContainer) {
         lateinit var page: MenuSpec
         fun refresh() {
             state.update(options.mapIndexed { i, option ->
-                val caption = if (option.width > 0 && option.height > 0) app.context.getString(R.string.find_dimensions, option.width, option.height)
-                    else app.context.getString(slot.displayName)
+                val lines = dev.cordless.loft.data.scrape.cropLines(option.width, option.height)
+                val caption = when {
+                    option.width <= 0 || option.height <= 0 -> app.context.getString(slot.displayName)
+                    slot == MediaKind.Hero && lines < dev.cordless.loft.data.scrape.SHARP_BACKGROUND ->
+                        app.context.getString(R.string.find_short_banner, option.width, option.height)
+                    else -> app.context.getString(R.string.find_dimensions, option.width, option.height)
+                }
                 ArtTile(i.toString(), caption, files[i.toString()], if (option.height > 0 && option.width > 0) option.width.toFloat() / option.height else 1f, i in skipped)
             })
         }

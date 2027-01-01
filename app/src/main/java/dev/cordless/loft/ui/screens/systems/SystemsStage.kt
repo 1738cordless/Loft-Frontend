@@ -67,6 +67,7 @@ import dev.cordless.loft.ui.screens.home.widgets.alignment
 import dev.cordless.loft.ui.screens.home.widgets.beside
 import dev.cordless.loft.ui.screens.home.widgets.words
 import dev.cordless.loft.ui.shell.LocalSingleScreen
+import dev.cordless.loft.ui.shell.LocalUpperPanel
 import dev.cordless.loft.ui.shell.LocalStageInsets
 import dev.cordless.loft.ui.shell.LocalStageReach
 import dev.cordless.loft.ui.shell.reachBelow
@@ -98,7 +99,10 @@ internal fun SystemsStage(state: LibraryState, modifier: Modifier) {
     BoxWithConstraints(modifier) {
         val reach = LocalStageReach.current
         val size = with(LocalDensity.current) { IntSize(maxWidth.roundToPx(), (maxHeight + reach).roundToPx()) }
-        val art = rememberStageArt(subject, state.lookOf(subject), size) { neighboursOf(state) }
+        val look = state.lookOf(subject)
+        val enabled = look.destination != MarqueeScreen.Off
+        val here = look.destination.shows(LocalUpperPanel.current, LocalSingleScreen.current, stage = true)
+        val art = rememberStageArt(subject, look.copy(marquee = here), size) { neighboursOf(state) }
         // Everything travels the way the player does: to the right, and the next one comes in from the right.
         val places = remember { intArrayOf(0, 0) }
         val travel = remember { { if (places[1] < places[0]) -1 else 1 } }
@@ -109,7 +113,8 @@ internal fun SystemsStage(state: LibraryState, modifier: Modifier) {
                 places[1] = at
             }
             CompositionLocalProvider(LocalTravel provides travel) { Ground(art, state, reach) }
-            Scrim(art, reach)
+            val foreground = if (enabled) here && art.logo != null else art.logo == null
+            if (foreground) Scrim(art, reach)
             // Tie the numbers to the artwork on screen, not a newer selection still loading.
             val id = art.subject.gameId
             val view = state.gamesView(state.openSystemId)
@@ -120,7 +125,7 @@ internal fun SystemsStage(state: LibraryState, modifier: Modifier) {
             }
             val reserve = if (stats) Size.hintRow else 0.dp
             val room = DpSize(maxWidth, (maxHeight - reserve).coerceAtLeast(0.dp))
-            Box(Modifier.fillMaxSize().padding(bottom = reserve)) {
+            if (foreground) Box(Modifier.fillMaxSize().padding(bottom = reserve)) {
                 Marquee(art, state, room, travel)
             }
             if (stats && id != null) {
@@ -312,6 +317,36 @@ internal fun scrimFor(hero: Float?, hasLogo: Boolean, logo: Float?): Float {
     return if (front >= MIDDLE) strength else -strength
 }
 
+/** Only the physical panel chosen for the covers draws this layer. Never reuse a previous selection. */
+@Composable
+internal fun PanelMarquee(id: String, modifier: Modifier) {
+    val media = rememberArt(id, listOf(MediaKind.Logo)).firstOrNull() ?: return
+    val cache = rememberMediaCache() ?: return
+    val context = LocalContext.current
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val pixels = IntSize(constraints.maxWidth, constraints.maxHeight)
+        var loaded by remember(cache, media, pixels) { mutableStateOf<LoadedArt?>(null) }
+        LaunchedEffect(cache, media, pixels) {
+            loaded = readArt(context, cache, media, pixels, fill = false)
+            cache.markUsed(id, MediaKind.Logo)
+        }
+        val logo = loaded ?: return@BoxWithConstraints
+        val size = marqueeSize(logo.shape, DpSize(maxWidth, maxHeight), LocalDensity.current.density)
+        LogoFace(logo, size, null)
+    }
+}
+
+@Composable
+private fun LogoFace(logo: LoadedArt, size: DpSize, description: String?) {
+    val context = LocalContext.current
+    val painter = remember(logo) { logo.image.asPainter(context) }
+    Image(
+        painter, contentDescription = null, Modifier.size(size).offset(y = Size.rim), contentScale = ContentScale.Fit,
+        alpha = LOGO_SIDE, colorFilter = ColorFilter.tint(Loft.colors.scrim),
+    )
+    Image(painter, contentDescription = description, Modifier.size(size), contentScale = ContentScale.Fit)
+}
+
 @Composable
 private fun Marquee(art: StageArt, state: LibraryState, screen: DpSize, travel: () -> Int) {
     val isSingle = LocalSingleScreen.current
@@ -330,15 +365,8 @@ private fun Marquee(art: StageArt, state: LibraryState, screen: DpSize, travel: 
             // The lower part of a single screen starts right below, so there the marquee may use what is left.
             val tall = (if (isSingle) maxHeight * 0.84f else screen.height * MARQUEE_HEIGHT * if (aside) 1f else scale).coerceAtMost(maxHeight * 0.96f)
             if (shown.logo != null) {
-                val context = LocalContext.current
-                val painter = remember(shown.logo) { shown.logo.image.asPainter(context) }
                 val size = marqueeSize(shown.logo.shape, DpSize(screen.width * if (aside) calmWidth else (MARQUEE_WIDTH * scale).coerceAtMost(WIDEST), tall), LocalDensity.current.density)
-                // A thin side under it keeps it apart from a picture of nearly the same colour.
-                Image(
-                    painter, contentDescription = null, Modifier.size(size).offset(y = Size.rim), contentScale = ContentScale.Fit,
-                    alpha = LOGO_SIDE, colorFilter = ColorFilter.tint(Loft.colors.scrim),
-                )
-                Image(painter, contentDescription = nameOf(shown.subject, state), Modifier.size(size), contentScale = ContentScale.Fit)
+                LogoFace(shown.logo, size, nameOf(shown.subject, state))
             } else {
                 BigName(shown, state, aside, DpSize(screen.width * if (aside) calmWidth else NAME_WIDTH, if (isSingle) maxHeight * 0.92f else screen.height * 0.6f))
             }

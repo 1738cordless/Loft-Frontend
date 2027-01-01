@@ -84,17 +84,21 @@ class ScrapeRunnerTest {
         val hero = MediaKind.Hero
         val batch = Process(grid).open()
         try {
-            val option = MediaOption(grid.source, hero, "https://x.invalid/full", width = 1920, height = 620)
+            val option = MediaOption(grid.source, hero, "https://x.invalid/full", width = 3840, height = 1240)
             val title = cleanName(game.title).title
             grid.answers[title] = Answer.Found(listOf(Candidate(grid.source, "12", listOf(title), true, media = listOf(option))))
             grid.downloadAnswer = { Answer.Found(pngOf(1920, 620)) }
+            batch.cache.put(game.id, game.systemId, hero, pngOf(1920, 1050), grid.source)
+            batch.finder.find(game, setOf(hero))
+            assertEquals(1050, batch.cache.find(game.id, hero)?.height)
+            grid.downloadAnswer = { Answer.Found(pngOf(3840, 1240)) }
             batch.cache.put(game.id, game.systemId, hero, pngOf(1600, 650), grid.source)
             batch.finder.find(game, setOf(hero))
-            assertEquals(1920, batch.cache.find(game.id, hero)?.width)
+            assertEquals(1240, batch.cache.find(game.id, hero)?.height)
             batch.cache.put(game.id, game.systemId, hero, pngOf(1600, 650), ArtSource.Player)
             batch.finder.find(game, setOf(hero), onlyMissing = false)
             assertEquals(1600, batch.cache.find(game.id, hero)?.width)
-            assertEquals(1, grid.downloads)
+            assertEquals(2, grid.downloads)
         } finally {
             batch.job.cancelAndJoin()
         }

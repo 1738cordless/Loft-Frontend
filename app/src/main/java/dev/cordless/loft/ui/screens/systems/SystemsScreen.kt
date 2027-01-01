@@ -118,6 +118,8 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
         get() {
             val entry = state.system ?: return null
             val id = entry.system.id
+            val look = if (state.level == Level.Systems) state.prefs.shelf else state.prefs.of(id).look
+            if (state.level != Level.Detail && look.destination != MarqueeScreen.Off) return null
             val game = state.game.takeIf { state.level != Level.Systems }
                 ?: return Nameplate(text(entry.system.name.takeIf { it.length <= LONGEST_NAME } ?: entry.system.shortName), counted(R.plurals.systems_games, entry.games.size))
             // While only some of the games are on show, that is what the place is counted in.

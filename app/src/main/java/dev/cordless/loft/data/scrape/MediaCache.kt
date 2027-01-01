@@ -198,7 +198,7 @@ class MediaCache(
     }
 
     /** Checks, converts and stores [content]. A picture the player chose goes with [ArtSource.Player]. */
-    suspend fun put(gameId: String, systemId: String, kind: MediaKind, content: ByteArray, source: ArtSource, repairing: CachedMedia? = null): PutResult = change {
+    suspend fun put(gameId: String, systemId: String, kind: MediaKind, content: ByteArray, source: ArtSource, repairing: CachedMedia? = null, upgradeOnly: Boolean = false): PutResult = change {
         require(isSafe(gameId) && isSafe(systemId)) { "Not an id" }
         val key = MediaKey(gameId, kind)
         val before = current.value[key]
@@ -212,7 +212,13 @@ class MediaCache(
 
         val picture = if (!kind.isPicture) null else {
             val side = kind.longestSide
-            (if (kind == MediaKind.Hero) converter.keep(content, shape, side) else converter.convert(content, shape, side)) ?: return@change PutResult.NotMedia
+            val background = kind == MediaKind.Hero || kind == MediaKind.Screenshot
+            (if (background) converter.keep(content, shape, side) else converter.convert(content, shape, side)) ?: return@change PutResult.NotMedia
+        }
+        if (kind == MediaKind.Hero && before != null && picture != null && (upgradeOnly || repairing != null)) {
+            val retained = cropLines(picture.width, picture.height)
+            val previous = cropLines(before.width, before.height)
+            if (retained < previous || (upgradeOnly && retained == previous)) return@change PutResult.TooSmall
         }
         val bytes = picture?.webp ?: content
         val name = gameId + (if (source == ArtSource.Player) PLAYERS else "") + "." + (picture?.format ?: shape.format).ending

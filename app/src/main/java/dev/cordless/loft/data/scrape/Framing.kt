@@ -3,7 +3,11 @@ package dev.cordless.loft.data.scrape
 import kotlinx.serialization.Serializable
 
 /** Below this many lines a background has to be stretched on the screen of a handheld. */
-internal const val SHARP_BACKGROUND = 1000
+internal const val SHARP_BACKGROUND = 1080
+
+/** Vertical detail remaining after a 16:9 crop. Extra width in a banner gets discarded. */
+internal fun cropLines(width: Int, height: Int): Int =
+    minOf(width.toLong() * 9 / 16, height.toLong()).coerceAtLeast(0).toInt()
 
 /**
  * Which part of a picture shows where it is cut to fit. [x] and [y] run from -1, the left or upper end, to 1, and 0 is
