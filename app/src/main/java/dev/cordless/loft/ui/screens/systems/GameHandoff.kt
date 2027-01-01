@@ -17,6 +17,7 @@ import dev.cordless.loft.core.launch.shouldKeepSecondScreen
 import dev.cordless.loft.core.play.PlayResult
 import dev.cordless.loft.core.play.toGame
 import dev.cordless.loft.data.catalog.SystemDef
+import dev.cordless.loft.data.emulators.LaunchDiagnosis
 import dev.cordless.loft.data.emulators.LaunchProblem
 import dev.cordless.loft.data.library.LibraryGame
 import dev.cordless.loft.data.library.isInstalledAppId
@@ -57,7 +58,7 @@ internal class GameHandoff(
             LaunchPreference.Ask -> PlatformScreen.Ask
             LaunchPreference.Top -> PlatformScreen.Top
             LaunchPreference.Bottom -> PlatformScreen.Bottom
-            null -> state.prefs.of(system.id).playOn
+            null -> state.prefs.screenOf(system.id, game.id)
         }
         return when (val target = decidePlatformLaunch(app.roles.isDual, app.settings.value.launchScreen, saved, system.playOn)) {
             is LaunchDecision.Direct -> handoff(game, system, target.screen)
@@ -85,7 +86,7 @@ internal class GameHandoff(
         if (library.isApp(game.id)) return openApp(game, screen)
         val index = library.index.value
         val file = index?.launchReference(game.id) ?: run { missing(); return PadResult.Failed }
-        val catalog = library.emulators ?: run { failure(game, system, screen, LaunchProblem.NotInstalled); return PadResult.Failed }
+        val catalog = library.emulators ?: run { failure(game, system, screen, LaunchDiagnosis(LaunchProblem.NotInstalled, emptyList())); return PadResult.Failed }
         val roles = app.roles
         val display = resolveLaunchDisplayId(roles, screen)
         val page = app.session.place
@@ -111,12 +112,12 @@ internal class GameHandoff(
                         app.session.finish(PadResult.Launched)
                     }
                     is PlayResult.AskFirst -> if (mayLaunch()) choose(system, game.id) { }
-                    is PlayResult.Failed -> if (mayLaunch()) failure(game, system, screen, result.diagnosis.problem)
+                    is PlayResult.Failed -> if (mayLaunch()) failure(game, system, screen, result.diagnosis)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                if (mayLaunch()) failure(game, system, screen, LaunchProblem.Refused)
+                if (mayLaunch()) failure(game, system, screen, LaunchDiagnosis(LaunchProblem.Refused, emptyList()))
             } finally {
                 if (tracking && !started) {
                     library.plays.launchFailed()
@@ -197,7 +198,8 @@ internal class GameHandoff(
         PadResult.WentBack
     }
 
-    private fun failure(game: LibraryGame, system: SystemDef, screen: LaunchScreen?, problem: LaunchProblem) {
+    private fun failure(game: LibraryGame, system: SystemDef, screen: LaunchScreen?, diagnosis: LaunchDiagnosis) {
+        val problem = diagnosis.problem
         val label = when (problem) {
             LaunchProblem.NotInstalled -> R.string.library_no_emulator
             LaunchProblem.ActivityMissing -> R.string.library_no_activity
@@ -210,12 +212,13 @@ internal class GameHandoff(
             LaunchProblem.Refused -> R.string.library_refused
             LaunchProblem.ClosedAtOnce -> R.string.library_quick_exit
         }
-        app.session.openMenu(MenuSpec({ SheetFace(text(label), text(game.title)) }) {
+        val title = diagnosis.emulatorName?.takeIf { problem == LaunchProblem.NotInstalled }?.let { text(R.string.launch_named_missing, it) } ?: text(label)
+        app.session.openMenu(MenuSpec({ SheetFace(title, text(game.title)) }) {
             buildList {
                 if (problem == LaunchProblem.NoAccess || problem == LaunchProblem.FileMissing) add(folderRow())
                 if (problem == LaunchProblem.NoGameId) add(RowItem.Header("why", text(R.string.launch_no_id_help)))
                 add(RowItem.Action("choose", text(R.string.library_choose_emulator), text(system.name), R.drawable.ic_controller, goesDeeper = true) {
-                    choose(system, game.id) { failure(game, system, screen, problem) }
+                    choose(system, game.id) { failure(game, system, screen, diagnosis) }
                     PadResult.Opened
                 })
                 if (problem == LaunchProblem.IncompleteSet) {

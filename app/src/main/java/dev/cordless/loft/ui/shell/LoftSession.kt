@@ -153,7 +153,28 @@ class LoftSession(private val app: AppContainer) {
             PadAction.NextTab -> spec.turn(1)
             PadAction.PrevPage -> spec.skip(-1)
             PadAction.NextPage -> spec.skip(1)
+            PadAction.Favourite -> if (offersSettings && !spec.list.isBusy && !event.isRepeat) settingsFromMenu() else PadResult.Quiet
             else -> PadResult.Quiet
+        }
+    }
+
+    /** Every page that opens over a place leads to Settings in one press, except where that is where the player is. */
+    val offersSettings: Boolean get() = place != Place.Settings && place != Place.Setup
+
+    /** Straight there, whatever pages lie under the one on show. */
+    fun settingsFromMenu(): PadResult {
+        dismissPages()
+        go(Place.Settings)
+        return PadResult.Opened
+    }
+
+    /** The two ways into Loft's own settings, as boxes wide enough not to be looked for. */
+    internal fun settingsRows(): List<RowItem> = buildList {
+        if (offersSettings) {
+            add(RowItem.Action("settings", text(R.string.place_settings), text(R.string.quick_settings_about), R.drawable.ic_settings, isFeature = true, hue = BoxHues.Files, span = BoxSpan.Wide) { settingsFromMenu() })
+        }
+        if (place != Place.Themes) {
+            add(RowItem.Action("theme", text(R.string.place_themes), text(R.string.settings_theme_about), R.drawable.ic_palette, hue = BoxHues.Look, span = BoxSpan.Wide) { openFromMenu(Place.Themes) })
         }
     }
 
@@ -251,6 +272,7 @@ class LoftSession(private val app: AppContainer) {
         // A page that is only read has nothing to press.
         if (list.focused != null || spec.actsOnOpen) add(Hint(PadButton.A, text(verb)) { app.focus.press(PadAction.Open) })
         add(Hint(PadButton.B, text(if (list.isBusy) R.string.hint_back else R.string.hint_close)) { app.focus.press(PadAction.Back) })
+        if (offersSettings && !list.isBusy) add(Hint(PadButton.Y, text(R.string.place_settings)) { app.focus.press(PadAction.Favourite) })
         if (spec.step != null && !list.isBusy) {
             val next = if (spec.hasTabs) PadButton.R2 to PadAction.NextPage else PadButton.R1 to PadAction.NextTab
             add(Hint(next.first, text(R.string.hint_next)) { app.focus.press(next.second) })
@@ -266,7 +288,7 @@ class LoftSession(private val app: AppContainer) {
     /** Start: what has focus and what can be done with it, then Loft itself. */
     fun openStartMenu() = openMenu(MenuSpec(::startFace) {
         val subject = screen.subjectRows()
-        startRows(subject, loftRows(isTight = subject.any { it is RowItem.Header }), screen.subject()?.let(::heroOf))
+        startRows(subject, settingsRows(), loftRows(isTight = subject.any { it is RowItem.Header }), screen.subject()?.let(::heroOf))
     })
 
     /** The card on top of the page. Its picture and words are those of the page itself. */
@@ -300,20 +322,6 @@ class LoftSession(private val app: AppContainer) {
                 leadsTo { back -> search.open { back() } }
             })
         }
-        if (place != Place.Settings) {
-            add(
-                RowItem.Action("settings", text(R.string.place_settings), text(R.string.quick_settings_about), R.drawable.ic_settings, hue = BoxHues.Quiet, span = BoxSpan.Pill) {
-                    openFromMenu(Place.Settings)
-                },
-            )
-        }
-        if (place != Place.Themes) {
-            add(
-                RowItem.Action("theme", text(R.string.place_themes), text(R.string.settings_theme_about), R.drawable.ic_palette, hue = BoxHues.Look, span = BoxSpan.Pill) {
-                    openFromMenu(Place.Themes)
-                },
-            )
-        }
         add(
             RowItem.Toggle(
                 "sounds", text(R.string.quick_sounds), text(R.string.quick_sounds_about),
@@ -346,13 +354,18 @@ class LoftSession(private val app: AppContainer) {
 }
 
 /**
- * Start in one page: what has focus on a card of its own, what else can be done with it, then Loft itself.
- * A screen that has more to offer than fits brings tabs of its own, and they follow the first page.
+ * Start in one page: what has focus on a card of its own, what else can be done with it, the way to the
+ * [settings], then Loft itself. A screen that has more to offer than fits brings tabs of its own, and they
+ * follow the first page. One that starts with a tab has a page of its own there, and Loft comes last.
  */
-internal fun startRows(subject: List<RowItem>, loft: List<RowItem>, hero: HeroFace? = null): List<RowItem> {
+internal fun startRows(subject: List<RowItem>, settings: List<RowItem>, loft: List<RowItem>, hero: HeroFace? = null): List<RowItem> {
     val main = subject.firstOrNull { it is RowItem.Action && it.isFeature }
     val own = subject.map { row -> if (row !== main || hero == null) row else (row as RowItem.Action).copy(hero = hero, span = BoxSpan.Hero) }
     val tabs = own.indexOfFirst { it is RowItem.Header && it.isTab }
-    if (tabs < 0) return own + loft
-    return listOf(RowItem.Header("tab loft", text(R.string.menu_tab_loft), R.drawable.ic_home, isTab = true)) + own.take(tabs) + loft + own.drop(tabs)
+    val name = RowItem.Header("tab loft", text(R.string.menu_tab_loft), R.drawable.ic_home, isTab = true)
+    return when {
+        tabs < 0 -> own + settings + loft
+        tabs == 0 -> subject.take(1) + settings + subject.drop(1) + name + loft
+        else -> listOf(name) + own.take(tabs) + settings + loft + own.drop(tabs)
+    }
 }

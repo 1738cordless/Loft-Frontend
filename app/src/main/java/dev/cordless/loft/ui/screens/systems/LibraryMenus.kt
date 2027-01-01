@@ -22,12 +22,15 @@ import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.OptionMark
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.SheetFace
+import dev.cordless.loft.ui.components.consoleOf
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.components.title
+import dev.cordless.loft.ui.screens.home.widgets.GameLook
 import dev.cordless.loft.ui.screens.home.widgets.PictureProblem
 import dev.cordless.loft.ui.screens.home.widgets.PictureStore
 import dev.cordless.loft.ui.screens.home.widgets.hueOf
+import dev.cordless.loft.ui.screens.library.PlatformMark
 import dev.cordless.loft.ui.screens.surprise.SurpriseShelf
 import dev.cordless.loft.ui.theme.SystemHues
 
@@ -56,6 +59,7 @@ internal class LibraryMenus(
         val game = focusedGame
         val dress = state.dressOf(system)
         val games = state.system?.games.orEmpty().size
+        if (all) return allFace()
         return SheetFace(
             if (game != null) text(game.title) else text(if (system.name.length > LONG_NAME) system.shortName else system.name),
             if (game != null) text(system.shortName) else text(app.context.resources.getQuantityString(R.plurals.systems_games, games, games)),
@@ -68,27 +72,36 @@ internal class LibraryMenus(
             // The first tab is about what has focus. The others show what their boxes change.
             poster = { row ->
                 if (game != null && app.session.menu?.list?.tab == 0) GameScene(game.id, game.title, system.name)
-                else WithCoverPictures(pictures) { PlatformPoster(if (all && app.session.menu?.list?.tab != 0) ALL + row else row, state, preview) }
+                else WithCoverPictures(pictures) { PlatformPoster(row, state, preview) }
             },
             fillsStage = true,
             banner = (game?.id ?: platformArtId(system.id)).let { id -> { CardGround(id) } },
         )
     }
 
+    /** Start on the row of platforms is about all of them. Select is about the one in front. */
+    private fun allFace(): SheetFace {
+        val platforms = state.platforms.size
+        return SheetFace(
+            text(R.string.place_systems), text(app.context.resources.getQuantityString(R.plurals.menu_platforms, platforms, platforms)), SystemHues[0],
+            poster = { row ->
+                // What is set for the games of every platform shows on the one in front.
+                val shown = if (row?.startsWith(EVERY) == true) row.removePrefix(EVERY) else ALL + row
+                WithCoverPictures(pictures) { PlatformPoster(shown, state, preview) }
+            },
+            fillsStage = true,
+        )
+    }
+
     /** What is wanted most of the platform or the game in focus. */
     private fun focusRows(): List<RowItem> = buildList {
         val customize = RowItem.Action("customize", text(R.string.hint_customize), text(R.string.start_customize_about), R.drawable.ic_rename, hue = BoxHues.Look) { app.session.openDetails() }
-        val system = state.system?.system ?: return@buildList
         val game = focusedGame
         if (game != null) {
             add(playRow(game))
             add(favouriteRow(game))
             add(pinRow(game))
-            add(customize)
-        } else if (state.collectionScope == CollectionScope.Platforms) {
-            add(RowItem.Action("open", text(R.string.hint_open), icon = R.drawable.ic_external, isFeature = true, hue = BoxHues.Play) { closing(state::openSystem) })
-            add(RowItem.Action("pin", text(R.string.pin_home), text(R.string.more_pin_shelf_about), R.drawable.ic_pin, hue = BoxHues.Screen) { app.extras.pinShelf(system.id) })
-            if (system.emulators.isNotEmpty()) add(launchRow(system, null))
+            state.platformOf(state.openSystemId, game)?.let { add(launchRow(it, game.id)) }
             add(customize)
         }
     }
@@ -110,13 +123,46 @@ internal class LibraryMenus(
     /** Which emulator opens a platform or, with a [gameId], this one game. */
     private fun launchRow(system: SystemDef, gameId: String?) = RowItem.Action(
         "emulator", text(R.string.gp_launch), text(if (gameId == null) R.string.control_system_emulator else R.string.control_game_emulator), R.drawable.ic_controller,
-        value = pages.pickedName(system, gameId), hue = BoxHues.Play,
+        enabled = pages.hasLaunchOptions(system, gameId), value = pages.launchNote(system, gameId), hue = BoxHues.Play,
     ) { deeper { back -> pages.launchWith(system, gameId, back) } }
+
+    /** Which screen a platform or, with a [gameId], this one game opens on. With one screen there is nothing to choose. */
+    fun screenRow(system: SystemDef, gameId: String?): RowItem? {
+        if (!app.roles.isDual || isGroup(system.id)) return null
+        val saved = if (gameId == null) state.prefs.of(system.id).playOn else state.prefs.gameScreens[gameId]
+        return RowItem.Choice(
+            "screen", text(R.string.systems_play_on), text(if (gameId == null) R.string.systems_play_on_about else R.string.launch_screen_game_about), R.drawable.ic_monitor,
+            options = listOf(text(if (gameId == null) R.string.systems_play_default else R.string.gp_inherit)) + PlatformScreen.entries.map { text(it.label) },
+            selected = saved?.let { it.ordinal + 1 } ?: 0, hue = BoxHues.Screen, span = BoxSpan.Wide,
+        ) { index ->
+            val screen = if (index == 0) null else PlatformScreen.entries[index - 1]
+            if (gameId == null) state.editSystem(system.id) { it.copy(playOn = screen) } else state.edit { it.withScreen(gameId, screen) }
+        }
+    }
+
+    /** Every platform with the emulator it opens in, so that all of them can be set in one go. */
+    private fun launchers(): List<RowItem> = state.platforms.map { it.system }.filter { pages.hasLaunchOptions(it, null) }.map { system ->
+        val dress = state.dressOf(system)
+        RowItem.Action(
+            "launch " + system.id, text(system.shortName), text(R.string.control_system_emulator), R.drawable.ic_controller, value = pages.launchNote(system, null), hue = dress.hue,
+            mark = { size -> PlatformMark(GameLook(dress.hue, dress.mark.icon, consoleOf(system.id)), size) },
+        ) { deeper { back -> pages.launchWith(system, null, back) } }
+    }
 
     fun subjectRows(): List<RowItem> = buildList {
         if (state.loading != Loading.Ready) return@buildList
-        addAll(focusRows())
         val id = if (state.collectionScope == CollectionScope.Platforms) null else state.system?.system?.id
+        if (id == null && state.system != null) {
+            add(RowItem.Header("tab platforms", text(R.string.place_systems), R.drawable.ic_systems, isTab = true))
+            addAll(lookRows(Looks.Shelf))
+            add(RowItem.Header("tab every", text(R.string.more_tab_games), R.drawable.ic_shelf, isTab = true))
+            addAll(lookRows(Looks.Every))
+            val launchers = launchers()
+            if (launchers.isNotEmpty()) {
+                add(RowItem.Header("tab launch", text(R.string.launch_tab), R.drawable.ic_controller, isTab = true))
+                addAll(launchers)
+            }
+        } else addAll(focusRows())
         if (id != null) {
             add(RowItem.Header("tab games", text(R.string.more_tab_games), R.drawable.ic_controller, isTab = true))
             addAll(gameRows(id, state))
@@ -152,8 +198,9 @@ internal class LibraryMenus(
         add(app.extras.groupsRow())
         add(app.extras.playTimeRow())
         add(hiddenRow(null))
+        if (id == null) return@buildList
         add(RowItem.Header("tab covers", text(R.string.menu_tab_covers), R.drawable.ic_carousel, isTab = true))
-        addAll(lookRows(id))
+        addAll(lookRows(Looks.One(id)))
     }
 
     /** Fetches art for one platform or, with null, for every game. */
@@ -206,11 +253,10 @@ internal class LibraryMenus(
                 add(playRow(game).copy(art = { BoxArt(game.id, dressed.mark.icon) }))
                 add(favouriteRow(game))
                 add(pinRow(game))
-                // An Android app opens itself, so there is nothing to choose.
-                if (!app.library.isApp(game.id)) {
+                if (pages.hasLaunchOptions(system, game.id)) {
                     add(RowItem.Action(
                         "emulator", text(R.string.gp_launch), text(R.string.control_game_emulator), R.drawable.ic_controller,
-                        value = pages.pickedName(system, game.id), hue = BoxHues.Play,
+                        value = pages.launchNote(system, game.id), hue = BoxHues.Play,
                     ) {
                         pages.launchWith(system, game.id, ::back)
                         PadResult.Opened
@@ -286,18 +332,7 @@ internal class LibraryMenus(
                 art = { WithCoverPictures(pictures) { PlatformArt(system, dress) } },
             ) { deeper { back -> app.session.artwork.item(ArtworkTarget(id, system.name), back) } })
             add(RowItem.Action("pin", text(R.string.pin_home), text(R.string.more_pin_shelf_about), R.drawable.ic_pin, hue = BoxHues.Screen) { app.extras.pinShelf(id) })
-            if (system.emulators.isNotEmpty()) add(RowItem.Action(
-                "emulator", text(R.string.gp_launch), text(R.string.control_system_emulator), R.drawable.ic_controller, value = pages.pickedName(system, null), hue = BoxHues.Play,
-            ) { deeper { back -> pages.launchWith(system, null, back) } })
-            if (!isGroup(id) && app.roles.isDual) add(
-                RowItem.Choice(
-                    "screen", text(R.string.systems_play_on), text(R.string.systems_play_on_about), R.drawable.ic_monitor,
-                    options = listOf(text(R.string.systems_play_default)) + PlatformScreen.entries.map { text(it.label) },
-                    selected = saved.playOn?.let { it.ordinal + 1 } ?: 0, hue = BoxHues.Screen,
-                ) { index ->
-                    state.editSystem(id) { it.copy(playOn = if (index == 0) null else PlatformScreen.entries[index - 1]) }
-                },
-            )
+            if (pages.hasLaunchOptions(system, null)) add(launchRow(system, null))
             if (!isGroup(id)) add(RowItem.Action(
                 "batch", text(R.string.menu_get_art), text(R.string.find_system_help), R.drawable.ic_download, hue = BoxHues.Art,
             ) { deeper { back -> getArt(id, back) } })
@@ -342,7 +377,7 @@ internal class LibraryMenus(
             add(RowItem.Header("tab games", text(R.string.more_tab_games), R.drawable.ic_sort_up, isTab = true))
             addAll(gameRows(id, state))
             add(RowItem.Header("tab covers", text(R.string.menu_tab_covers), R.drawable.ic_carousel, isTab = true))
-            addAll(lookRows(id))
+            addAll(lookRows(Looks.One(id)))
         }
     }
 
@@ -356,21 +391,60 @@ internal class LibraryMenus(
         }
     }
 
-    /** How covers are laid out: a system's games or, with null, the systems themselves. */
-    private fun lookRows(systemId: String?): List<RowItem> {
-        val start = if (systemId == null) ALL else ""
-        val look = if (systemId == null) state.prefs.shelf else state.prefs.of(systemId).look
-        val view = if (systemId == null) state.shelfView else state.gamesView(systemId)
-        fun change(edit: (ShelfLook) -> ShelfLook) =
-            if (systemId == null) state.edit { it.copy(shelf = edit(it.shelf)) } else state.editSystem(systemId) { it.copy(look = edit(it.look)) }
+    /** What a page about covers is about. */
+    private sealed interface Looks {
+        /** The row of platforms. */
+        data object Shelf : Looks
+
+        /** The games of every platform at once. */
+        data object Every : Looks
+
+        data class One(val systemId: String) : Looks
+    }
+
+    /** How covers are laid out. */
+    private fun lookRows(of: Looks): List<RowItem> {
+        val start = when (of) {
+            Looks.Shelf -> ALL
+            Looks.Every -> EVERY
+            is Looks.One -> ""
+        }
+        val look = when (of) {
+            Looks.Shelf -> state.prefs.shelf
+            Looks.Every -> state.prefs.games
+            is Looks.One -> state.prefs.of(of.systemId).look
+        }
+        val view = when (of) {
+            Looks.Shelf -> state.shelfView
+            Looks.Every -> state.prefs.viewOf("")
+            is Looks.One -> state.gamesView(of.systemId)
+        }
+        val isShelf = of == Looks.Shelf
+        fun change(edit: (ShelfLook) -> ShelfLook) = when (of) {
+            Looks.Shelf -> state.edit { it.copy(shelf = edit(it.shelf)) }
+            Looks.Every -> state.edit { it.withEvery(edit) }
+            is Looks.One -> state.editSystem(of.systemId) { it.copy(look = edit(it.look)) }
+        }
+        fun choose(view: LibraryView) = when (of) {
+            Looks.Shelf -> state.chooseView(null, view)
+            Looks.Every -> change { it.copy(view = view) }
+            is Looks.One -> state.chooseView(of.systemId, view)
+        }
         return listOfNotNull(
             RowItem.Choice(
                 start + "view", text(R.string.menu_layout), text(R.string.systems_view_about), view.icon,
                 options = LibraryView.entries.map { text(it.label) },
                 marks = LibraryView.entries.map { layoutMark(it, look.sizeFraction, look.gap) },
                 selected = view.ordinal, hue = BoxHues.Look, span = BoxSpan.Big,
-            ) { index -> state.chooseView(systemId, LibraryView.entries[index]) },
-            if (systemId == null) sortRow() else null,
+            ) { index -> choose(LibraryView.entries[index]) },
+            if (isShelf) sortRow() else RowItem.Choice(
+                start + "shape", text(R.string.shape_title), text(if (of == Looks.Every) R.string.shape_every_about else R.string.shape_about), R.drawable.ic_resize,
+                options = CoverShape.entries.map { text(it.label) },
+                marks = CoverShape.entries.map { shape ->
+                    if (shape == CoverShape.Box) OptionMark.Icon(R.drawable.ic_disc) else shapeMark(shape.aspectFor(1f))
+                },
+                selected = look.shape.ordinal, hue = BoxHues.Art, span = BoxSpan.Wide,
+            ) { index -> change { it.copy(shape = CoverShape.entries[index]) } },
             RowItem.Slider(
                 start + "size", text(R.string.systems_size), text(R.string.systems_size_about), R.drawable.ic_resize,
                 steps = ShelfLook.SIZE_STEPS, value = look.size.coerceIn(0, ShelfLook.SIZE_STEPS), hue = BoxHues.Look,
@@ -393,7 +467,7 @@ internal class LibraryMenus(
                 start + "background", text(R.string.menu_background), text(R.string.control_background_help), R.drawable.ic_image,
                 isOn = look.background, hue = BoxHues.Screen,
             ) { on -> change { it.copy(background = on) } },
-            if (systemId != null) null else RowItem.Toggle(
+            if (!isShelf) null else RowItem.Toggle(
                 start + "groups", text(R.string.group_show), text(R.string.group_show_about), R.drawable.ic_shelf,
                 isOn = state.prefs.groups, hue = BoxHues.Look,
             ) { on -> state.edit { it.copy(groups = on) } },
@@ -409,6 +483,9 @@ internal class LibraryMenus(
     companion object {
         /** Starts the ids of rows about the shelf of all systems. */
         const val ALL = "all "
+
+        /** Starts the ids of rows about the games of every platform. */
+        const val EVERY = "every "
 
         /** A longer name does not fit on the card on top of a page. */
         const val LONG_NAME = 20

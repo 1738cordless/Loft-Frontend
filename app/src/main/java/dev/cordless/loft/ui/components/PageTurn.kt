@@ -81,4 +81,5 @@ fun <T> PageTurn(
     }
 }
 
-private const val BARELY = 1 / 250f
+/** Too faint to see, and still drawn: a page at this strength is ready before it shows. */
+internal const val BARELY = 1 / 250f

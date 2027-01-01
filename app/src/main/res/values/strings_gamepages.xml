@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="gp_launch">Launch with</string>
+    <string name="gp_launch">Launch options</string>
     <string name="gp_auto">Automatic</string>
     <string name="gp_inherit">Same as platform</string>
     <string name="gp_saves">Emulators may keep separate saves. Changing this won’t move your progress.</string>

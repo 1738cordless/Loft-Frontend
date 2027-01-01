@@ -193,8 +193,13 @@ private fun HandsPane(app: AppContainer) {
         CompositionLocalProvider(LocalHandsActive provides !session.menuOpen) {
             PlaceContent(session, Modifier.fillMaxSize()) { place ->
                 val screen = session.screenAt(place)
-                Column(Modifier.fillMaxSize()) {
-                    val plate = screen.nameplate
+                if (screen.keepsTitleRoom) {
+                    screen.Hands(Modifier.fillMaxSize())
+                    Box(Modifier.fillMaxWidth().height(Size.titleRoom).graphicsLayer { alpha = titles.value }, Alignment.Center) {
+                        TitleBar(screen.handsPlate, Modifier.edgeBar(ScreenEdge.TopCenter))
+                    }
+                } else Column(Modifier.fillMaxSize()) {
+                    val plate = screen.handsPlate
                     if (plate != null) {
                         val edge = if (place.inDock) ScreenEdge.TopCenter else ScreenEdge.TopStart
                         Box(Modifier.fillMaxWidth().height(Size.titleRoom).graphicsLayer { alpha = titles.value }, if (place.inDock) Alignment.Center else Alignment.CenterStart) {
@@ -275,6 +280,7 @@ private fun MenuLayer(session: LoftSession) {
         spec, session.menuClosing,
         onGone = session::onMenuGone,
         onResult = session::finish,
+        onSettings = { session.finish(session.settingsFromMenu()) }.takeIf { session.offersSettings },
         onDismiss = {
             session.closeMenu()
             session.finish(dev.cordless.loft.core.input.PadResult.Closed)

@@ -40,7 +40,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Children of the platform and game menus. The caller owns the parent and its cursor. */
-internal class GamePages(private val app: AppContainer) {
+internal class GamePages(
+    private val app: AppContainer,
+    /** Which screen a platform or one game opens on. Null where there is nothing to choose. */
+    private val screenRow: (SystemDef, gameId: String?) -> RowItem?,
+) {
     private val library get() = app.library
     private val session get() = app.session
     private val context get() = app.context
@@ -52,7 +56,22 @@ internal class GamePages(private val app: AppContainer) {
         return library.emulators?.optionsFor(system.id, system.emulators)?.firstOrNull { it.ref == ref }?.let { text(it.displayName()) }
     }
 
+    /** What a box that leads to [launchWith] says under its name. */
+    fun launchNote(system: SystemDef, gameId: String?): UiText? = when {
+        system.emulators.isEmpty() || gameId?.let(library::isApp) == true -> null
+        else -> pickedName(system, gameId) ?: text(if (gameId == null) R.string.gp_auto else R.string.gp_inherit)
+    }
+
+    /** True when there is anything about opening a platform or game that the player can choose. */
+    fun hasLaunchOptions(system: SystemDef, gameId: String?) = launchNote(system, gameId) != null || screenRow(system, gameId) != null
+
+    /** How a platform or, with a [gameId], this one game opens: in which emulator, and on which screen. */
     fun launchWith(system: SystemDef, gameId: String?, back: () -> Unit) {
+        if (launchNote(system, gameId) == null) {
+            val name = gameId?.let { library.index.value?.game(it)?.title } ?: system.name
+            session.openMenu(MenuSpec({ SheetFace(text(R.string.gp_launch), text(name), BoxHues.Play) }, onClosed = back) { listOfNotNull(screenRow(system, gameId)) })
+            return
+        }
         val title = text(R.string.gp_launch)
         load(title, back, { launchWith(system, gameId, back) }) { index ->
             val game = gameId?.let { index?.game(it) }
@@ -153,7 +172,11 @@ internal class GamePages(private val app: AppContainer) {
                 })
             }
         }
-        page = MenuSpec(face = { face }, onClosed = back) { rows }
+        page = MenuSpec(face = { face }, onClosed = back) {
+            val screen = screenRow(system, game?.id)
+            if (screen == null) rows else listOf(RowItem.Header("with", text(R.string.launch_emulator))) + rows.takeWhile { it.id != "sources" } +
+                listOf(RowItem.Header("where", text(R.string.systems_play_on)), screen) + rows.dropWhile { it.id != "sources" }
+        }
         if (options.choices.any { it.canUse && it.option.ref == picked }) page.list.focusOn("option:$picked")
         return page
     }

@@ -123,6 +123,8 @@ data class LibraryPrefs(
     val groups: Boolean = true,
     /** How games look on a platform that was never changed by itself. */
     val games: ShelfLook = ShelfLook(),
+    /** The screen single games open on, where that differs from their platform. */
+    val gameScreens: Map<String, PlatformScreen> = emptyMap(),
 ) {
     /** Platforms are one large square after the other until the player picks another view. */
     val shelfView: LibraryView get() = shelf.view ?: LibraryView.Carousel
@@ -135,6 +137,12 @@ data class LibraryPrefs(
     /** Changes the games of every platform at once. Whatever else a platform has of its own stays. */
     fun withEvery(change: (ShelfLook) -> ShelfLook): LibraryPrefs =
         copy(games = change(games), perSystem = perSystem.mapValues { (_, own) -> own.copy(look = change(own.look)) })
+
+    fun withScreen(gameId: String, screen: PlatformScreen?): LibraryPrefs =
+        copy(gameScreens = if (screen == null) gameScreens - gameId else gameScreens + (gameId to screen))
+
+    /** The screen a game opens on: its own, or else that of its platform. */
+    fun screenOf(systemId: String, gameId: String): PlatformScreen? = gameScreens[gameId] ?: of(systemId).playOn
 
     /** The order of a shelf. Null for one that comes in an order of its own: played last, or the one the player gave it. */
     fun sortOf(systemId: String): GameSort? = of(systemId).let { saved ->

@@ -76,6 +76,12 @@ interface LoftScreen : PadHandler {
     /** What has focus, in words, for the top of the hands. Null for nothing to say. */
     val nameplate: Nameplate? get() = null
 
+    /** The same over the hands, where a screen whose page speaks for itself can leave it away. */
+    val handsPlate: Nameplate? get() = nameplate
+
+    /** True for a screen that keeps clear of the name by itself, so that nothing jumps when the name comes or goes. */
+    val keepsTitleRoom: Boolean get() = false
+
     /** The mood of the focused thing, washed faintly over both backdrops. Null for none. */
     val tint: Color? get() = null
 

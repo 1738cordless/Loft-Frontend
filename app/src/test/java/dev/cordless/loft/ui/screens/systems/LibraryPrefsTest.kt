@@ -59,6 +59,14 @@ class LibraryPrefsTest {
     }
 
     @Test
+    fun `a game opens on its own screen, then on that of its platform`() {
+        val prefs = LibraryPrefs().with("nds") { it.copy(playOn = PlatformScreen.Emulator) }.withScreen("nds/1", PlatformScreen.Top)
+        assertEquals(PlatformScreen.Top, prefs.screenOf("nds", "nds/1"))
+        assertEquals(PlatformScreen.Emulator, prefs.screenOf("nds", "nds/2"))
+        assertEquals(PlatformScreen.Emulator, prefs.withScreen("nds/1", null).screenOf("nds", "nds/1"))
+    }
+
+    @Test
     fun `a cover takes the shape of the real box until the player picks one`() {
         assertEquals(1.38f, CoverShape.Box.aspectFor(1.38f), 0f)
         assertEquals(1f, CoverShape.Square.aspectFor(1.38f), 0f)

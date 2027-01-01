@@ -28,6 +28,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
@@ -113,7 +116,15 @@ class MenuSpec(
 
 /** Loft's one pop-up: a page of boxes that rises over the hands while everything behind it steps back. */
 @Composable
-fun Sheet(spec: MenuSpec, closing: Boolean, onGone: () -> Unit, onResult: (PadResult) -> Unit, onDismiss: () -> Unit) {
+fun Sheet(
+    spec: MenuSpec,
+    closing: Boolean,
+    onGone: () -> Unit,
+    onResult: (PadResult) -> Unit,
+    /** Leads to Settings from the head of every page. Null where that leads nowhere new. */
+    onSettings: (() -> Unit)? = null,
+    onDismiss: () -> Unit,
+) {
     val reduced = Loft.reduceMotion
     val dim = remember { Animatable(0f) }
     val rise = remember { Animatable(0f) }
@@ -123,6 +134,8 @@ fun Sheet(spec: MenuSpec, closing: Boolean, onGone: () -> Unit, onResult: (PadRe
             dim.animateTo(0f, Motion.exit())
             onGone()
         } else {
+            // Putting a page together can take longer than one frame, and the motion should not pay for it.
+            untilDrawn()
             launch { dim.animateTo(1f, Motion.base()) }
             rise.animateTo(1f, Motion.settle(reduced))
         }
@@ -145,7 +158,7 @@ fun Sheet(spec: MenuSpec, closing: Boolean, onGone: () -> Unit, onResult: (PadRe
             Modifier.graphicsLayer {
                 val p = rise.value
                 // Solid almost at once: a page you can look through is two pages on top of each other.
-                alpha = (p * SOLID_AFTER).coerceIn(0f, 1f)
+                alpha = (p * SOLID_AFTER).coerceIn(BARELY, 1f)
                 if (!reduced) {
                     val s = STARTS_AT + (1 - STARTS_AT) * p
                     scaleX = s
@@ -168,7 +181,7 @@ fun Sheet(spec: MenuSpec, closing: Boolean, onGone: () -> Unit, onResult: (PadRe
                     val face = page.faceNow()
                     // A page with a card on top has said what it is about already.
                     val titled = page.showsTitle && page.list.all.none { it is RowItem.Action && it.hero != null }
-                    if (titled) SheetTitle(face, page, onResult)
+                    if (titled) SheetTitle(face, page, onSettings, onResult)
                     val inside = PaddingValues(start = Space.x3, end = Space.x3, top = if (titled) Space.x1 else Space.x3, bottom = Space.x4)
                     if (page.custom != null) {
                         page.custom.invoke(Modifier.weight(1f).padding(inside), onResult)
@@ -199,7 +212,7 @@ private val HeaderArt = 40.dp
 private val TrayShape get() = RoundedCornerShape(topStart = Radius.lg, topEnd = Radius.lg)
 
 @Composable
-private fun SheetTitle(face: SheetFace, page: MenuSpec, onResult: (PadResult) -> Unit) {
+private fun SheetTitle(face: SheetFace, page: MenuSpec, onSettings: (() -> Unit)?, onResult: (PadResult) -> Unit) {
     val colors = Loft.colors
     val tabs = page.list.tabs
     val hasNeighbours = page.step != null && !page.hasTabs
@@ -222,5 +235,21 @@ private fun SheetTitle(face: SheetFace, page: MenuSpec, onResult: (PadResult) ->
             }
         }
         if (hasNeighbours) Glyph(PadButton.R1, Modifier.onTap { onResult(page.turn(1)) }, colors.textSecondary)
+        onSettings?.let { SettingsKey(it) }
+    }
+}
+
+/** Always in the same corner: a cog, and the button that goes there from anywhere on the page. */
+@Composable
+private fun SettingsKey(onTap: () -> Unit) {
+    val colors = Loft.colors
+    val name = stringResource(R.string.place_settings)
+    Row(
+        Modifier.height(BoxSize.tab).piece(Radius.full, Lift.Low).clip(RoundedCornerShape(Radius.full)).onTap { onTap() }
+            .semantics(mergeDescendants = true) { contentDescription = name }.padding(horizontal = Space.x3),
+        Arrangement.spacedBy(Space.x2), Alignment.CenterVertically,
+    ) {
+        LoftIcon(R.drawable.ic_settings, size = Size.iconMd, tint = colors.textPrimary)
+        Glyph(PadButton.Y, color = colors.textSecondary)
     }
 }

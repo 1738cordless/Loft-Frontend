@@ -224,6 +224,14 @@ internal fun layoutMark(view: LibraryView, size: Float, gap: CoverGap) = OptionM
     }
 }
 
+/** A card of this shape, width divided by height. */
+internal fun shapeMark(aspect: Float) = OptionMark.Drawn { tone, _ ->
+    val side = size.minDimension * 0.84f
+    val wide = if (aspect >= 1f) side else side * aspect
+    val high = wide / aspect
+    drawRoundRect(tone, Offset((size.width - wide) / 2, (size.height - high) / 2), DrawSize(wide, high), CornerRadius(side * 0.12f))
+}
+
 private enum class Shows { Scene, Games, Shelf }
 
 /** What the focused box of the platform page changes: the platform's art, its games, or the row of all platforms. */

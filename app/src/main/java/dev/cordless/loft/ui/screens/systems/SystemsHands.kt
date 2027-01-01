@@ -34,6 +34,7 @@ import dev.cordless.loft.ui.components.title
 import dev.cordless.loft.ui.screens.home.widgets.CornerMark
 import dev.cordless.loft.ui.screens.home.widgets.StageName
 import dev.cordless.loft.ui.shell.LocalHandsActive
+import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Radius
@@ -83,7 +84,9 @@ private fun Library(state: LibraryState, actions: LibraryActions, detail: Detail
                 Levels(state, actions, active, covered)
             },
             top = {
-                GameDetailHands(state, detail, active && level == Level.Detail, actions::finish)
+                Box(if (LocalSingleScreen.current) Modifier else Modifier.padding(top = Size.titleRoom)) {
+                    GameDetailHands(state, detail, active && level == Level.Detail, actions::finish)
+                }
             },
         )
         PlaceBadge(state)
@@ -97,6 +100,8 @@ private fun Levels(state: LibraryState, actions: LibraryActions, active: Boolean
     val colors = Loft.colors
     val openId = state.openSystemId
     val onShelf = state.level == Level.Systems
+    // With a screen of its own, the page has the name of the game in a bar along its upper edge.
+    val underTitle = if (LocalSingleScreen.current) Modifier else Modifier.padding(top = Size.titleRoom)
     ExpandingLayers(
         open = !onShelf && !state.gamesInShelfCross,
         cover = { places.find(SHELF + openId) ?: places.find(CROSS + openId) },
@@ -118,7 +123,7 @@ private fun Levels(state: LibraryState, actions: LibraryActions, active: Boolean
             val gamesView = state.gamesView(openId)
             // The cross moves between systems by itself; the other views fade from one system to the next.
             val showing = if (gamesView == LibraryView.Cross) null else openId
-            TakeTurns(showing to gamesView, Modifier.fillMaxSize()) { (shownId, view) ->
+            TakeTurns(showing to gamesView, Modifier.fillMaxSize().then(underTitle)) { (shownId, view) ->
                 val id = shownId ?: openId
                 val look = state.prefs.of(id).look
                 val here = active && state.level == Level.Games && id == openId
