@@ -5,13 +5,20 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -49,6 +56,7 @@ import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.arrive
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.leave
+import dev.cordless.loft.ui.components.softBottom
 import dev.cordless.loft.ui.components.takeTurns
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.components.title
@@ -92,11 +100,17 @@ import dev.cordless.loft.ui.screens.home.widgets.lookOf
 import dev.cordless.loft.ui.screens.home.widgets.screenRow
 import dev.cordless.loft.ui.screens.systems.step
 import dev.cordless.loft.ui.screens.systems.versionWords
+import dev.cordless.loft.ui.shell.LocalSingleScreen
+import dev.cordless.loft.ui.shell.LocalStageInsets
 import dev.cordless.loft.ui.shell.LoftScreen
+import dev.cordless.loft.ui.shell.Nameplate
 import dev.cordless.loft.ui.shell.Place
 import dev.cordless.loft.ui.shell.startRows
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
+import dev.cordless.loft.ui.theme.Radius
+import dev.cordless.loft.ui.theme.Size
+import dev.cordless.loft.ui.theme.Space
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -108,8 +122,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 internal fun gridColumns(roles: ScreenRoles, screens: List<ScreenInfo>): Int {
-    val panel = roles.handsId ?: roles.stageId
-    val screen = screens.firstOrNull { it.id == panel } ?: return 4
+    // With a second screen for everything else, one page is large enough to fill the other one.
+    if (roles.isDual) return HomeGrid.SECTION
+    val panel = roles.stageId
+    val screen = screens.firstOrNull { it.id == panel } ?: return HomeGrid.SECTION
     return HomeGrid.columns(screen.widthPx, screen.heightPx)
 }
 
@@ -236,8 +252,13 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         return Subject.NewGame(game, app.library.lookOf(game.systemId), file)
     }
 
-    // Reserve room for three touchable rows even when the poster shares this panel.
-    override val singleStageShare get() = if (grid.enabled) 0.36f else super.singleStageShare
+    // The grid is a page of its own, with one display too. Only choosing something new needs a stage beside it.
+    override val singleStageShare get() = if (grid.enabled) 0f else super.singleStageShare
+
+    override val handsPlate: Nameplate? get() = null
+
+    override val nameplate: Nameplate?
+        get() = if (grid.enabled && !picker.isOpen) grid.focused?.let { Nameplate(widgets.of(it).name(it)) } else null
 
     override val tint: Color?
         get() = when (val now = subject) {
@@ -746,9 +767,9 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         ) { adding ->
             CursorFollows {
                 if (adding) {
-                    PickerView(picker, apps, active = picker.isOpen, pickerActions, Modifier.fillMaxSize())
+                    BesideStage { PickerView(picker, apps, active = picker.isOpen, pickerActions, Modifier.fillMaxSize()) }
                 } else if (grid.enabled) {
-                    HomeGridView(grid, GridLook(widgets, arriving?.id, live, playingAmong(grid.onPage())), gridColumns, ::touchGrid, ::panGrid)
+                    FullPage { HomeGridView(grid, GridLook(widgets, arriving?.id, live, playingAmong(grid.onPage())), gridColumns, ::touchGrid, ::panGrid) }
                 } else {
                     ShelvesView(state, shelfActions, live, arriving?.id, Modifier.fillMaxSize())
                 }
@@ -756,7 +777,28 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         }
     }
 
+    /** With one display the page keeps clear of the bars, and the pages of Home are counted beside the hints. */
+    @Composable
+    private fun FullPage(grid: @Composable () -> Unit) {
+        if (!LocalSingleScreen.current) return grid()
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().padding(top = Size.statusRow, bottom = Size.hintRow)) { grid() }
+            Box(Modifier.align(Alignment.BottomStart).padding(start = Space.x3).height(Size.hintRow), Alignment.Center) { PageDots(this@HomeScreen.grid.page, Modifier) }
+        }
+    }
+
+    /** With one display, what is being chosen is shown above the choice. */
+    @Composable
+    private fun BesideStage(choice: @Composable () -> Unit) {
+        if (!LocalSingleScreen.current || !grid.enabled) return choice()
+        Column(Modifier.fillMaxSize()) {
+            CompositionLocalProvider(LocalStageInsets provides PaddingValues(top = Size.statusRow, bottom = Radius.lg)) { Stage(Modifier.weight(PICKER_STAGE)) }
+            Box(Modifier.weight(1f - PICKER_STAGE).padding(bottom = Size.hintRow).softBottom()) { choice() }
+        }
+    }
+
     private companion object {
+        const val PICKER_STAGE = 0.36f
         const val MOST_PLAYING = 2
         const val LOW_BATTERY = 15
         const val OPENS_FROM = 0.3f

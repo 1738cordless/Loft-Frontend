@@ -67,7 +67,7 @@ internal fun List<Place>.opening(from: Place, target: Place): List<Place> = when
  * when focus cannot go further: an Edge towards the dock moves focus there.
  */
 interface LoftScreen : PadHandler {
-    /** Share of the height above the dock when the two panes use one display. */
+    /** Share of the height the stage gets when the two panes use one display. Nothing for a page that wants all of it and keeps clear of the bars itself. */
     val singleStageShare: Float get() = 0.42f
 
     /** Up to three, shown on the stage. */

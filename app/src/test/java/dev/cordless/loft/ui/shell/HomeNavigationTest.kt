@@ -67,7 +67,7 @@ class HomeNavigationTest {
         }
     }
 
-    @Test fun `handheld shape rather than display number determines grid navigation`() {
+    @Test fun `one wide display shows two pages of Home and any other shows one`() {
         val square = ScreenInfo(
             id = 7, name = "Square", widthPx = 1080, heightPx = 1080, densityDpi = 320, xDpi = 320f, yDpi = 320f,
             refreshRate = 60f, rotation = 0, flags = 0, state = Display.STATE_ON, isExternal = false,
@@ -76,9 +76,9 @@ class HomeNavigationTest {
         val small = gridColumns(ScreenRoles(stageId = 0, handsId = 7), screens)
         val wide = gridColumns(ScreenRoles(stageId = 7, handsId = 0), screens)
         assertEquals(4, small)
-        assertEquals(10, wide)
+        assertEquals(4, wide)
         assertEquals(4, gridColumns(ScreenRoles(stageId = 7, handsId = null), screens))
-        assertEquals(10, gridColumns(ScreenRoles(stageId = 0, handsId = null), screens))
+        assertEquals(8, gridColumns(ScreenRoles(stageId = 0, handsId = null), screens))
         assertEquals(4, HomeGrid.columns(1240, 1080))
         assertEquals(4, HomeGrid.columns(1440, 1080))
         val grid = HomeGrid { error("A screen swap cannot save a layout") }
