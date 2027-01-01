@@ -114,5 +114,8 @@ interface LoftScreen : PadHandler {
 /** True when the stage and the hands share one display, so there is less height for both. */
 val LocalSingleScreen = staticCompositionLocalOf { false }
 
+/** True where the clock and the button hints lie over the hands: with one screen, and after the two traded places. */
+val LocalBarsHere = staticCompositionLocalOf { false }
+
 /** False while a menu or another layer has focus, so the hands should not draw an outline. */
 val LocalHandsActive = androidx.compose.runtime.compositionLocalOf { true }

@@ -30,7 +30,7 @@ private val LeastLargeCover = 112.dp
 
 /** There a cover has to be large enough for its title, or a row of games would be a row of letters. */
 private val SmallestOnShort = 88.dp
-private val ShortScreen = 220.dp
+private val ShortScreen = 300.dp
 
 /** How far the focus outline reaches past a cover, and a little air. */
 internal val OutlineRoom = Size.focusReach

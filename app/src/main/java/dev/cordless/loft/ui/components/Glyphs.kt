@@ -16,7 +16,10 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.core.settings.GlyphStyle
@@ -125,8 +128,9 @@ fun HintRow(hints: List<Hint>, modifier: Modifier = Modifier, isTight: Boolean =
     var shown = hints.take(4).sortedBy { it.button }.map { it to it.verb.get() }
     // On a narrow screen a hint is left out rather than cut short.
     while (isTight && shown.size > 1 && shown.sumOf { HINT_ALONE + it.second.length } > TIGHT_ROOM) shown = shown.dropLast(1)
+    val around = if (Loft.colors.isLight) Color.White else Loft.colors.skyFar
     Row(
-        modifier.edgeBar(ScreenEdge.BottomEnd).height(Size.bar).padding(start = Space.x3, end = Space.x4),
+        modifier.padding(start = Size.gap, end = Size.barMargin + Space.x1, top = Size.gap / 2, bottom = Size.barMargin).height(Size.bar),
         Arrangement.spacedBy(Space.x4), Alignment.CenterVertically,
     ) {
         shown.forEach { (hint, verb) ->
@@ -135,12 +139,29 @@ fun HintRow(hints: List<Hint>, modifier: Modifier = Modifier, isTight: Boolean =
                 Arrangement.spacedBy(Space.x2),
                 Alignment.CenterVertically,
             ) {
-                Glyph(hint.button, color = if (hint.button == PadButton.A) Loft.colors.focusRing else Loft.colors.textPrimary)
-                LoftText(verb, Loft.type.label)
+                Glyph(
+                    hint.button,
+                    Modifier.drawBehind {
+                        val more = OUTLINE.toPx() / 2
+                        val whole = androidx.compose.ui.geometry.Size(size.width + more * 2, size.height + more * 2)
+                        val isRound = size.width < size.height * 1.1f
+                        drawRoundRect(around, Offset(-more, -more), whole, CornerRadius(if (isRound) whole.height / 2 else size.height * 0.3f + more))
+                    },
+                    if (hint.button == PadButton.A) Loft.colors.focusRing else Loft.colors.textPrimary,
+                )
+                // No bar behind them: an outline keeps the words readable on any picture and over any cover.
+                Box {
+                    val style = Loft.type.label
+                    val line = with(LocalDensity.current) { OUTLINE.toPx() }
+                    LoftText(verb, style.copy(drawStyle = Stroke(line, join = StrokeJoin.Round)), Modifier.clearAndSetSemantics { }, around)
+                    LoftText(verb, style)
+                }
             }
         }
     }
 }
+
+private val OUTLINE = 4.dp
 
 /** Widths counted in letters: what a glyph and its gaps take, and what fits beside the dock. */
 private const val HINT_ALONE = 6

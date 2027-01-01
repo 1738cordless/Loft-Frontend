@@ -26,6 +26,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.coerceIn
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
@@ -99,6 +100,7 @@ import dev.cordless.loft.ui.screens.home.widgets.lookOf
 import dev.cordless.loft.ui.screens.home.widgets.screenRow
 import dev.cordless.loft.ui.screens.systems.step
 import dev.cordless.loft.ui.screens.systems.versionWords
+import dev.cordless.loft.ui.shell.LocalBarsHere
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.shell.LocalStageInsets
 import dev.cordless.loft.ui.shell.LoftScreen
@@ -121,10 +123,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 internal fun gridColumns(roles: ScreenRoles, screens: List<ScreenInfo>): Int {
-    // With a second screen for everything else, one page is large enough to fill the other one.
-    if (roles.isDual) return HomeGrid.SECTION
-    val panel = roles.stageId
+    val panel = if (roles.isDual) roles.handsId else roles.stageId
     val screen = screens.firstOrNull { it.id == panel } ?: return HomeGrid.SECTION
+    // One page fills the squarer screen. After a swap two stand side by side on the wide one.
+    if (roles.isDual && screen.widthPx * 2 < screen.heightPx * 3) return HomeGrid.SECTION
     return HomeGrid.columns(screen.widthPx, screen.heightPx)
 }
 
@@ -772,12 +774,14 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         }
     }
 
-    /** With one display the page keeps clear of the bars, and the pages of Home are counted beside the hints. */
+    /** Under the clock and the hints the page keeps clear of them, and the pages of Home are counted beside the hints. */
     @Composable
     private fun FullPage(grid: @Composable () -> Unit) {
-        if (!LocalSingleScreen.current) return grid()
+        if (!LocalBarsHere.current) return grid()
+        // With two screens the room under the clock is already left free.
+        val top = if (LocalSingleScreen.current) Size.statusRow else 0.dp
         Box(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().padding(top = Size.statusRow, bottom = Size.hintRow)) { grid() }
+            Box(Modifier.fillMaxSize().padding(top = top, bottom = Size.hintRow)) { grid() }
             Box(Modifier.align(Alignment.BottomStart).padding(start = Space.x3).height(Size.hintRow), Alignment.Center) { PageDots(this@HomeScreen.grid.page, Modifier) }
         }
     }

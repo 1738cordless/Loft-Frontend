@@ -37,6 +37,7 @@ import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.leave
 import dev.cordless.loft.ui.components.onTap
 import dev.cordless.loft.ui.components.pageFoot
+import dev.cordless.loft.ui.components.softFoot
 import dev.cordless.loft.ui.components.takeTurns
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.components.title
@@ -83,7 +84,7 @@ fun SettingsHands(model: SettingsModel, onResult: (PadResult) -> Unit, modifier:
             Row(Modifier.fillMaxSize()) {
                 SideRail(
                     model.railTabs(), model.shown.ordinal, LocalHandsActive.current && model.level == Level.Sections, names = true,
-                    Modifier.width(RailWidth).padding(start = Space.x4, top = Space.x6), caps = true,
+                    Modifier.width(RailWidth).padding(start = Space.x4, top = Space.x4), caps = false,
                 ) { index -> Section.entries.getOrNull(index)?.let { onResult(model.show(it)) } }
                 SectionBoxes(model, onResult, Modifier.weight(1f).fillMaxHeight())
             }
@@ -101,7 +102,7 @@ private fun SettingsModel.railTabs() = Section.entries.map {
 @Composable
 private fun SectionBoxes(model: SettingsModel, onResult: (PadResult) -> Unit, modifier: Modifier) {
     val hasFocus = LocalHandsActive.current && model.level == Level.Rows
-    TakeTurns(model.shown, modifier, Alignment.TopCenter) { section ->
+    TakeTurns(model.shown, modifier.softFoot(), Alignment.TopCenter) { section ->
         BoxGrid(
             model.listOf(section), { result -> onResult(if (model.level == Level.Sections) { model.open(section); result } else result) },
             Modifier.fillMaxWidth(), active = hasFocus && section == model.shown, padding = PaddingValues(Space.x4, Space.x4, Space.x4, Space.x4 + pageFoot), hue = section.hue,

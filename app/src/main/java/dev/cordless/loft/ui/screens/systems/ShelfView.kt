@@ -35,6 +35,7 @@ import dev.cordless.loft.R
 import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.softFoot
 import dev.cordless.loft.ui.components.tileFrame
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
@@ -87,7 +88,7 @@ internal fun ShelfView(
         }
         return
     }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize().then(if (isGrid && covered.bottom > 0.dp) Modifier.softFoot() else Modifier)) {
         if (isGrid) {
             GridShelf(items, look, places, active, maxWidth, maxHeight, covered)
         } else if (items.spotlight) {

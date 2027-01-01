@@ -35,6 +35,7 @@ import dev.cordless.loft.ui.components.puffyPanel
 import dev.cordless.loft.ui.components.title
 import dev.cordless.loft.ui.screens.home.widgets.CornerMark
 import dev.cordless.loft.ui.screens.home.widgets.StageName
+import dev.cordless.loft.ui.shell.LocalBarsHere
 import dev.cordless.loft.ui.shell.LocalHandsActive
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.theme.Loft
@@ -109,6 +110,8 @@ private fun Levels(state: LibraryState, actions: LibraryActions, active: Boolean
     val openId = state.openSystemId
     val onShelf = state.level == Level.Systems
     // With a screen of its own, the page has the name of the game in a bar along its upper edge.
+    // The large cards of the shelf stay clear of the clock where it lies over them.
+    val shelfCovered = if (LocalBarsHere.current && !LocalSingleScreen.current) covered.copy(top = Size.titleRoom) else covered
     val underTitle = if (LocalSingleScreen.current) Modifier else Modifier.padding(top = Size.titleRoom)
     ExpandingLayers(
         open = !onShelf && !state.gamesInShelfCross,
@@ -123,7 +126,7 @@ private fun Levels(state: LibraryState, actions: LibraryActions, active: Boolean
                         CrossView(state, actions, active && (onShelf || state.level == Level.Games && state.gamesInShelfCross))
                     }
                 } else {
-                    ShelfView(systemItems(state, actions), it == LibraryView.Grid, state.prefs.shelf, places, active && onShelf, covered)
+                    ShelfView(systemItems(state, actions), it == LibraryView.Grid, state.prefs.shelf, places, active && onShelf, shelfCovered)
                 }
             }
         },

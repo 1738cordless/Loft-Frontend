@@ -26,6 +26,7 @@ import dev.cordless.loft.ui.components.LocalPadInUse
 import dev.cordless.loft.ui.components.domino
 import dev.cordless.loft.ui.components.pageFoot
 import dev.cordless.loft.ui.components.rememberEntrance
+import dev.cordless.loft.ui.components.softFoot
 import dev.cordless.loft.ui.components.softTop
 import dev.cordless.loft.ui.screens.home.widgets.Skeleton
 import dev.cordless.loft.ui.shell.LocalHandsActive
@@ -102,7 +103,7 @@ internal fun BlockGrid(
         }
     }
     FocusArea(
-        Modifier.fillMaxSize().softTop { grid.canScrollBackward }.clipToBounds(),
+        Modifier.fillMaxSize().softTop { grid.canScrollBackward }.softFoot().clipToBounds(),
         active && LocalHandsActive.current,
     ) {
         LazyVerticalGrid(

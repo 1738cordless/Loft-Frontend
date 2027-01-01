@@ -155,9 +155,9 @@ internal fun StageConsole(console: Console, hue: Color, modifier: Modifier = Mod
 
 /** The console alone, white on a cover: its dark parts are those of the cards. */
 @Composable
-internal fun SmallConsole(console: Console, modifier: Modifier = Modifier) {
+internal fun SmallConsole(console: Console, modifier: Modifier = Modifier, isLarge: Boolean = false) {
     val ink = Loft.colors.cardInk
-    Bundled(console.tile, modifier, filter = remember(ink) { duotone(ink) })
+    Bundled(if (isLarge) console.hero else console.tile, modifier, isLarge = isLarge, filter = remember(ink) { duotone(ink) })
 }
 
 /** The mark that stands on the stage in place of a console. */

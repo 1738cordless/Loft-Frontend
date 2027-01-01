@@ -43,7 +43,6 @@ import dev.cordless.loft.data.scrape.MediaKey
 import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.data.scrape.platformArtId
 import dev.cordless.loft.loft
-import dev.cordless.loft.ui.components.Bundled
 import dev.cordless.loft.ui.components.ConsoleGroup
 import dev.cordless.loft.ui.components.ConsoleScene
 import dev.cordless.loft.ui.components.FocusArea
@@ -54,6 +53,7 @@ import dev.cordless.loft.ui.components.OptionMark
 import dev.cordless.loft.ui.components.PlatformCard
 import dev.cordless.loft.ui.components.RaisedMark
 import dev.cordless.loft.ui.components.Scene
+import dev.cordless.loft.ui.components.SmallConsole
 import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.consoleOf
 import dev.cordless.loft.ui.components.innerRadius
@@ -95,7 +95,7 @@ internal fun BoxArt(id: String, icon: Int, kinds: List<MediaKind> = SquareArt) =
     val game = library.index.collectAsState().value?.game(id)
     val look = game?.let { library.lookOf(it.systemId) }
     if (look == null) BoxMark(icon) else CoverBlock(game.title, look.hue) {
-        if (look.console != null) Bundled(look.console.hero, Modifier.fillMaxSize().padding(bottom = Space.x4), isLarge = true)
+        if (look.console != null) SmallConsole(look.console, Modifier.fillMaxSize().padding(bottom = Space.x4), isLarge = true)
         else BoxMark(look.icon)
     }
 }

@@ -57,21 +57,10 @@ internal fun WifiIcon(signal: Int, said: String, modifier: Modifier = Modifier, 
 
 private const val ARC = 88f
 
-/** The battery: a solid shell with a gap around what is left in it. Charging turns it green and strikes a bolt through it. */
+/** The battery: a solid shell with a gap around what is left in it. Charging strikes a bolt through it. [behind] is what it lies on. */
 @Composable
-internal fun BatteryIcon(level: Int, isCharging: Boolean, said: String, modifier: Modifier = Modifier, height: Dp = 16.dp, ink: Color = Loft.colors.textPrimary) {
-    val colors = Loft.colors
+internal fun BatteryIcon(level: Int, isCharging: Boolean, said: String, modifier: Modifier = Modifier, height: Dp = 16.dp, ink: Color, behind: Color) {
     val full by animateFloatAsState(level / 100f, Motion.base(), label = "battery")
-    val fill by animateColorAsState(
-        when {
-            isCharging -> colors.success
-            level <= 10 -> colors.danger
-            level <= 20 -> colors.warning
-            else -> ink
-        },
-        Motion.base(), label = "battery colour",
-    )
-    val behind = if (colors.isLight) colors.pieceTop else colors.pieceLow
     Canvas(modifier.size(height * 1.95f, height).semantics { contentDescription = said }) {
         val line = size.height * 0.145f
         val cap = size.height * 0.2f
@@ -82,8 +71,8 @@ internal fun BatteryIcon(level: Int, isCharging: Boolean, said: String, modifier
         val inset = line * 1.75f
         val room = DrawSize(body.width - inset * 2, body.height - inset * 2)
         val soft = CornerRadius((round - inset).coerceAtLeast(room.height * 0.18f))
-        drawRoundRect(fill, Offset(inset, inset), room, soft, alpha = UNLIT)
-        if (full > 0f) drawRoundRect(fill, Offset(inset, inset), DrawSize((room.width * full).coerceAtLeast(room.height * 0.36f), room.height), soft)
+        drawRoundRect(ink, Offset(inset, inset), room, soft, alpha = UNLIT)
+        if (full > 0f) drawRoundRect(ink, Offset(inset, inset), DrawSize((room.width * full).coerceAtLeast(room.height * 0.36f), room.height), soft)
         if (isCharging) bolt(Offset(body.width / 2, body.height / 2), size.height * 0.62f, ink, behind)
     }
 }

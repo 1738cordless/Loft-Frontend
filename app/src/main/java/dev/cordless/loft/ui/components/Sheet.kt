@@ -40,6 +40,7 @@ import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.ui.screens.home.label
 import dev.cordless.loft.ui.screens.systems.icon
+import dev.cordless.loft.ui.shell.LocalBarsHere
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
@@ -142,15 +143,16 @@ fun Sheet(
     }
     val colors = Loft.colors
     val single = LocalSingleScreen.current
+    val hasBars = LocalBarsHere.current
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
             .drawBehind { drawRect(colors.scrim, alpha = SCRIM * dim.value) }
             .onTap { onDismiss() }
-            // With one screen the hints stay in sight under the page.
-            .padding(start = PageMargin, end = PageMargin, top = PageMargin, bottom = if (single) Size.hintRow + PageMargin else 0.dp),
+            // On the upper screen the hints stay in sight under the page.
+            .padding(start = PageMargin, end = PageMargin, top = PageMargin, bottom = if (hasBars) Size.hintRow + PageMargin else 0.dp),
         // The tray grows out of the lower edge of its screen, as the bars do.
-        if (single) Alignment.Center else Alignment.BottomCenter,
+        if (hasBars) Alignment.Center else Alignment.BottomCenter,
     ) {
         val tallest = maxHeight
         AnimatedContent(
@@ -177,7 +179,7 @@ fun Sheet(
                     rail.map { RailTab(it.id, it.label, it.icon ?: R.drawable.ic_grid, it.hue) }, page.list.tab, !closing && page.list.onRail, names = false,
                     Modifier.width(RailSize.tab).padding(top = Space.x2),
                 ) { onResult(page.list.openTab(it)) }
-                CursorFollows { Column(Modifier.padding(start = if (rail == null) 0.dp else RailSize.room).fillMaxWidth().heightIn(least, tallest).tray(Radius.lg, open = !single, page = true).clip(if (single) RoundedCornerShape(Radius.lg) else TrayShape).onTap { }) {
+                CursorFollows { Column(Modifier.padding(start = if (rail == null) 0.dp else RailSize.room).fillMaxWidth().heightIn(least, tallest).tray(Radius.lg, open = !hasBars, page = true).clip(if (hasBars) RoundedCornerShape(Radius.lg) else TrayShape).onTap { }) {
                     val face = page.faceNow()
                     // A page with a card on top has said what it is about already.
                     val titled = page.showsTitle && page.list.all.none { it is RowItem.Action && it.hero != null }

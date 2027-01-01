@@ -84,7 +84,9 @@ fun paletteOf(recipe: ThemeRecipe): LoftColors {
     /** White and black with a breath of the tint. [amount] says how much of it this role can take. */
     fun grey(light: Float, amount: Float = 1f): Color {
         val least = (if (r.dark) 0.012f else 0.005f) * if (r.isGrey) 0.5f else 1f
-        return oklch(light, (least + (if (r.dark) 0.055f else 0.05f) * tint) * amount, r.tintHue.toFloat())
+        val breath = (least + (if (r.dark) 0.055f else 0.05f) * tint) * amount
+        // Without a colour the ink on tinted paper is still ink, not brown.
+        return oklch(light, if (r.isGrey && !r.dark && light < 0.5f) breath.coerceAtMost(INK) else breath, r.tintHue.toFloat())
     }
 
     val shared = when {
@@ -99,6 +101,9 @@ fun paletteOf(recipe: ThemeRecipe): LoftColors {
     }
     return if (r.dark) dark(r, ::grey, shared, near, far, strength) else light(r, ::grey, shared, near, far, strength)
 }
+
+/** The most colour dark ink may have in a theme without one. */
+private const val INK = 0.01f
 
 /** A fixed colour, a little deeper or paler where it would not stand out from all of [behind]. */
 private fun Color.standing(up: Boolean, behind: List<Color>): Color {

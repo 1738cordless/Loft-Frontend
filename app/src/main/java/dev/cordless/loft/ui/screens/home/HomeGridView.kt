@@ -63,6 +63,7 @@ import dev.cordless.loft.ui.screens.home.shelves.TileSize
 import dev.cordless.loft.ui.screens.home.widgets.CornerMark
 import dev.cordless.loft.ui.screens.home.widgets.HomeWidgets
 import dev.cordless.loft.ui.screens.home.widgets.TileBox
+import dev.cordless.loft.ui.shell.LocalBarsHere
 import dev.cordless.loft.ui.shell.LocalHandsActive
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.theme.Loft
@@ -105,7 +106,7 @@ internal fun HomeGridView(
     onCell: (slot: Int, hold: Boolean) -> Unit,
     onPan: (Int) -> Unit,
 ) {
-    val single = LocalSingleScreen.current
+    val single = LocalBarsHere.current
     val gap = if (single) Size.gap else Space.x4
     val clearance = if (single) Space.x1 else Space.x3
     val reduced = Loft.reduceMotion

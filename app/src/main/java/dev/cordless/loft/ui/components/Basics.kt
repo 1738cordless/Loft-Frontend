@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtMost
+import androidx.compose.ui.unit.dp
 import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.ui.theme.Cut
 import dev.cordless.loft.ui.theme.Loft
@@ -131,6 +132,24 @@ val LocalPageEnds = compositionLocalOf { PaddingValues() }
 
 /** The lower of [LocalPageEnds]. */
 val pageFoot: Dp @Composable get() = LocalPageEnds.current.calculateBottomPadding()
+
+/** What runs on under the hints grows faint there, so the words in front of it can be read. */
+@Composable
+internal fun Modifier.softFoot(): Modifier {
+    val foot = pageFoot
+    if (foot == 0.dp) return this
+    return graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        val deep = foot.toPx() * 1.2f
+        val from = size.height - deep
+        drawRect(
+            Brush.verticalGradient(0f to Color.Black, 0.5f to Color.Black.copy(alpha = FAINT), 1f to Color.Black.copy(alpha = FAINT), startY = from, endY = size.height),
+            androidx.compose.ui.geometry.Offset(0f, from), androidx.compose.ui.geometry.Size(size.width, deep), blendMode = BlendMode.DstIn,
+        )
+    }
+}
+
+private const val FAINT = 0.22f
 
 /** Reports any finger on the screen, so focus outlines step aside while touch is in use. */
 val LocalOnTouch = staticCompositionLocalOf<() -> Unit> { {} }

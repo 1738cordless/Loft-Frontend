@@ -26,6 +26,13 @@ What changed for players, newest first.
 - **Lists run to the edge of the screen.** Nothing is cut off where the bar was, and the bar only comes up with L or R.
 - **The top face button swaps the screens on every page**, not only on Home. Favorites are in the menu of a game.
 
+### Cleaner bars
+
+- **The clock and the button hints stay on the top screen** when you swap, just like with one screen.
+- **The clock bar is new**: the time on a light bar, closed by a plate with Wi-Fi and battery.
+- **The button hints are only icons and words now**, without a bar behind them.
+- The L and R marks are gone from the side of Settings. The buttons still switch sections.
+
 ### Emulators
 
 - **melonDS and its copies are found by themselves**, also WatermelonDS and other versions with a name of their own. The

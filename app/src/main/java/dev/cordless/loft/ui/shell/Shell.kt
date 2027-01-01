@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -159,8 +160,8 @@ private fun Panes(app: AppContainer, glyphs: GlyphStyle, pane: Pane, isSwapped: 
                 val isAbove = roles.isDual && (pane == Pane.Stage) != isSwapped
                 PageTurn(pane, way = { Offset(0f, if (isAbove) reach else -reach) }) {
                     when (it) {
-                        Pane.Stage -> StagePane(app)
-                        Pane.Hands -> HandsPane(app)
+                        Pane.Stage -> StagePane(app, hasBars = !isSwapped)
+                        Pane.Hands -> HandsPane(app, hasBars = isSwapped)
                         Pane.Both -> SinglePane(app)
                     }
                 }
@@ -169,43 +170,49 @@ private fun Panes(app: AppContainer, glyphs: GlyphStyle, pane: Pane, isSwapped: 
     }
 }
 
+/** The clock and the button hints stay on the upper screen. [hasBars] says whether that is where this half is now. */
 @Composable
-private fun StagePane(app: AppContainer) {
+private fun StagePane(app: AppContainer, hasBars: Boolean) {
     val session = app.session
     val explaining = animateFloatAsState(if (session.menuOpen) 1f else 0f, Motion.base(), label = "explain")
     val density = LocalDensity.current
     var hintsWidth by remember { mutableStateOf(0.dp) }
     Box(Modifier.fillMaxSize()) {
-        CompositionLocalProvider(LocalStageInsets provides PaddingValues(top = Size.statusRow, bottom = Size.hintRow), LocalHintsWidth provides hintsWidth) {
+        val insets = if (hasBars) PaddingValues(top = Size.statusRow, bottom = Size.hintRow) else PaddingValues(vertical = Size.barMargin)
+        CompositionLocalProvider(LocalStageInsets provides insets, LocalHintsWidth provides hintsWidth) {
             PlaceContent(session, Modifier.graphicsLayer { alpha = (1f - explaining.value * 2).coerceAtLeast(0f) }) { place ->
                 session.screenAt(place).Stage(Modifier.fillMaxSize())
             }
         }
         CompositionLocalProvider(LocalHintsWidth provides hintsWidth) { SheetStage(session, explaining::value) }
-        StatusBar(app.status, Modifier.align(Alignment.TopEnd))
-        HintRow(session.hints, Modifier.align(Alignment.BottomEnd).onSizeChanged { hintsWidth = with(density) { it.width.toDp() } })
+        if (hasBars) StatusBar(app.status, Modifier.align(Alignment.TopEnd))
+        if (hasBars) HintRow(session.hints, Modifier.align(Alignment.BottomEnd).onSizeChanged { hintsWidth = with(density) { it.width.toDp() } })
     }
 }
 
 @Composable
-private fun HandsPane(app: AppContainer) {
+private fun HandsPane(app: AppContainer, hasBars: Boolean) {
     val session = app.session
     // An open page covers the tray and has a title of its own, so the name over it leaves.
     val titles = animateFloatAsState(if (session.menuOpen) 0f else 1f, Motion.fast(), label = "titles")
     CursorHost(Modifier.fillMaxSize()) {
-        CompositionLocalProvider(LocalHandsActive provides !session.menuOpen) {
+        // Lists run on under the hints and end above them.
+        val ends = PaddingValues(bottom = if (hasBars) Size.hintRow else 0.dp)
+        CompositionLocalProvider(LocalHandsActive provides !session.menuOpen, LocalPageEnds provides ends, LocalBarsHere provides hasBars) {
             PlaceContent(session, Modifier.fillMaxSize()) { place ->
                 val screen = session.screenAt(place)
                 if (screen.keepsTitleRoom) {
                     screen.Hands(Modifier.fillMaxSize())
-                    Box(Modifier.fillMaxWidth().height(Size.titleRoom).graphicsLayer { alpha = titles.value }, Alignment.Center) {
-                        TitleBar(screen.handsPlate, Modifier.edgeBar(ScreenEdge.TopCenter))
+                    Box(Modifier.fillMaxWidth().height(Size.titleRoom).graphicsLayer { alpha = titles.value }, if (hasBars) Alignment.CenterStart else Alignment.Center) {
+                        TitleBar(screen.handsPlate, Modifier.edgeBar(if (hasBars) ScreenEdge.TopStart else ScreenEdge.TopCenter))
                     }
                 } else Column(Modifier.fillMaxSize()) {
                     val plate = screen.handsPlate
+                    if (plate == null && hasBars) Spacer(Modifier.height(Size.statusRow))
                     if (plate != null) {
-                        val edge = if (place.inDock) ScreenEdge.TopCenter else ScreenEdge.TopStart
-                        Box(Modifier.fillMaxWidth().height(Size.titleRoom).graphicsLayer { alpha = titles.value }, if (place.inDock) Alignment.Center else Alignment.CenterStart) {
+                        val isCentered = place.inDock && !hasBars
+                        val edge = if (isCentered) ScreenEdge.TopCenter else ScreenEdge.TopStart
+                        Box(Modifier.fillMaxWidth().height(Size.titleRoom).graphicsLayer { alpha = titles.value }, if (isCentered) Alignment.Center else Alignment.CenterStart) {
                             TitleBar(plate, Modifier.edgeBar(edge))
                         }
                     }
@@ -213,13 +220,14 @@ private fun HandsPane(app: AppContainer) {
                         // A place is a whole page: it lies on the ground itself, from one edge of the screen to the other.
                         screen.Hands(Modifier.weight(1f).fillMaxWidth())
                     } else {
-                        HandsTray(Modifier.weight(1f).padding(top = if (plate == null) Size.barMargin else 0.dp)) { screen.Hands(Modifier.fillMaxSize()) }
+                        HandsTray(Modifier.weight(1f).padding(top = if (plate == null && !hasBars) Size.barMargin else 0.dp)) { screen.Hands(Modifier.fillMaxSize()) }
                     }
                 }
             }
         }
+        if (hasBars) Bars(app, short = false)
         DockLayer(app)
-        MenuLayer(session)
+        CompositionLocalProvider(LocalBarsHere provides hasBars) { MenuLayer(session) }
     }
 }
 
@@ -242,7 +250,7 @@ private val TrayTop get() = RoundedCornerShape(topStart = Radius.lg, topEnd = Ra
 private fun SinglePane(app: AppContainer) {
     val session = app.session
     CursorHost(Modifier.fillMaxSize()) {
-        PlaceContent(session, Modifier.fillMaxSize()) { place ->
+        CompositionLocalProvider(LocalBarsHere provides true) { PlaceContent(session, Modifier.fillMaxSize()) { place ->
             val screen = session.screenAt(place)
             val stageShare = screen.singleStageShare
             if (stageShare == 0f) {
@@ -260,17 +268,24 @@ private fun SinglePane(app: AppContainer) {
                     }
                 }
             }
-        }
+        } }
         // The stage right below already says the name in the places of the dock, so only the fact is left to say.
         val plate = session.screen.nameplate?.let { if (session.place.inDock && session.screen.singleStageShare > 0f) it.fact?.let { fact -> Nameplate(fact, onTap = it.onTap) } else it }
         TitleBar(plate, Modifier.align(Alignment.TopStart).edgeBar(ScreenEdge.TopStart))
-        StatusBar(app.status, Modifier.align(Alignment.TopEnd), short = true)
-        // The bar of places comes up where the hints are, so they step aside for it.
-        val hints = animateFloatAsState(if (session.place.inDock && session.dockShown && !session.menuOpen) 0f else 1f, Motion.fast(), label = "hints")
-        BoxWithConstraints(Modifier.align(Alignment.BottomEnd).graphicsLayer { alpha = hints.value }) { HintRow(session.hints, isTight = maxWidth < RoomForThree) }
+        Bars(app, short = true)
         DockLayer(app)
-        MenuLayer(session)
+        CompositionLocalProvider(LocalBarsHere provides true) { MenuLayer(session) }
     }
+}
+
+/** The clock and the hints over a page with things to choose. */
+@Composable
+private fun BoxScope.Bars(app: AppContainer, short: Boolean) {
+    val session = app.session
+    StatusBar(app.status, Modifier.align(Alignment.TopEnd), short)
+    // The bar of places comes up where the hints are, so they step aside for it.
+    val hints = animateFloatAsState(if (session.place.inDock && session.dockShown && !session.menuOpen) 0f else 1f, Motion.fast(), label = "hints")
+    BoxWithConstraints(Modifier.align(Alignment.BottomEnd).graphicsLayer { alpha = hints.value }) { HintRow(session.hints, isTight = maxWidth < RoomForThree) }
 }
 
 /** Both screens change place with the same slide, so the device moves as one surface. */
@@ -314,35 +329,38 @@ private fun Backdrop(tint: Color?, hingeBelow: Boolean) {
     }
 }
 
-/** Date, time, Wi-Fi and battery, on one floating bar. */
+/** Date and time on a light bar, and what the device has left on a strong plate that closes it. */
 @Composable
 private fun StatusBar(status: DeviceStatus, modifier: Modifier, short: Boolean = false) {
     val colors = Loft.colors
     val recipe = Loft.recipe
     val level = status.batteryPercent.coerceIn(0, 100)
     Row(
-        modifier.edgeBar(ScreenEdge.TopEnd).height(Size.bar).padding(start = Space.x4 + Space.x1, end = Space.x4),
+        modifier.edgeBar(ScreenEdge.TopEnd).height(Size.bar).padding(start = Space.x4 + Space.x1, end = Space.x1),
         Arrangement.spacedBy(Space.x3),
         Alignment.CenterVertically,
     ) {
-        if (!short && recipe.showsDate) {
-            LoftText(status.date, Loft.type.label, color = colors.textSecondary)
-            Divider()
-        }
+        if (!short && recipe.showsDate) LoftText(status.date, Loft.type.label, color = colors.textSecondary)
         LoftText(status.time, Loft.type.headline)
-        Divider()
-        WifiIcon(status.wifiSignal, stringResource(if (status.wifiSignal > 0) R.string.wifi_on else R.string.wifi_none))
-        Row(horizontalArrangement = Arrangement.spacedBy(Size.dot), verticalAlignment = Alignment.CenterVertically) {
-            BatteryIcon(level, status.isCharging, stringResource(if (status.isCharging) R.string.battery_charging else R.string.battery_level, level))
-            if (recipe.showsPercent) LoftText(stringResource(R.string.home_percent, level), Loft.type.label)
+        val ink = colors.onSolid
+        Row(
+            Modifier.height(Size.bar - Space.x2).drawBehind {
+                drawRoundRect(
+                    Brush.linearGradient(listOf(colors.solidNear, colors.solidFar), Offset.Zero, Offset(size.width, size.height)),
+                    cornerRadius = CornerRadius((Radius.bar - Space.x1).coerceAtLeast(Radius.sm / 2).toPx().coerceAtMost(size.height / 2)),
+                )
+            }.padding(horizontal = Space.x3 + Space.x1 / 2),
+            Arrangement.spacedBy(Space.x3),
+            Alignment.CenterVertically,
+        ) {
+            WifiIcon(status.wifiSignal, stringResource(if (status.wifiSignal > 0) R.string.wifi_on else R.string.wifi_none), tint = ink)
+            BatteryIcon(
+                level, status.isCharging, stringResource(if (status.isCharging) R.string.battery_charging else R.string.battery_level, level),
+                ink = ink, behind = lerp(colors.solidNear, colors.solidFar, 0.5f),
+            )
+            if (recipe.showsPercent) LoftText(stringResource(R.string.home_percent, level), Loft.type.label, color = ink)
         }
     }
-}
-
-@Composable
-private fun Divider() {
-    val line = Loft.colors.line
-    Box(Modifier.size(Size.edge, Space.x4).drawBehind { drawRoundRect(line, cornerRadius = CornerRadius(size.width / 2)) })
 }
 
 /** What has focus, in words: a name and one fact about it. The fact gives way before the name is cut short. */
