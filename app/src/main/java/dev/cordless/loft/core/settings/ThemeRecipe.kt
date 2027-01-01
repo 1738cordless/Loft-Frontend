@@ -17,6 +17,18 @@ enum class PatternSize(val scale: Float) { Fine(0.7f), Normal(1f), Bold(1.8f) }
 @Serializable
 enum class GroundFill { Calm, Fade, Deep }
 
+/** What lives on the ground: drawn in code, in the colours of the theme, and always slow. */
+@Serializable
+enum class LivingKind { None, Glow, Waves, Bubbles, Confetti, Stars, Beams, Blocks, Rain }
+
+/** Which of the two screens it lives on. */
+@Serializable
+enum class LivingPlace { Both, Top, Bottom }
+
+/** A picture of the player's own covers the screen, or is shown whole. */
+@Serializable
+enum class PictureFit { Fill, Whole }
+
 /** What a console on the top screen stands in front of. */
 @Serializable
 enum class SceneKind { Band, Disc, Wave, Plain }
@@ -109,19 +121,40 @@ data class ThemeRecipe(
     val dock: DockKind = DockKind.Models,
     val showsDate: Boolean = true,
     val showsPercent: Boolean = true,
+    val living: LivingKind = LivingKind.None,
+    val livingPlace: LivingPlace = LivingPlace.Both,
+    /** 0 stands still, [PACE] is how fast Loft would have it. */
+    val pace: Int = PACE,
+    /** How clearly it stands out from the ground. */
+    val presence: Int = STEPS / 2,
+    val pictureFit: PictureFit = PictureFit.Fill,
+    /** How far the player's own pictures are out of focus. */
+    val blur: Int = 0,
+    /** The theme by Loft that a theme of the player's own started from. */
+    val from: String? = null,
 ) {
-    val isOwn get() = id != SHIRO && id != KURO && MoreThemes.none { it.id == id }
+    /** False for Loft's own themes, also for the player's version of one. */
+    val isOwn get() = originalOf(id) == null
 
     val hasPaleCards get() = cards == CardKind.White || (cards == CardKind.Match && !dark)
 
     /** How much more or less of a shade than Loft would lay over a background, from 0 to 2. */
     val shadeScale get() = shade * 2f / STEPS
 
+    /** What moves on this screen. A picture of the player's own takes its place. */
+    fun livingOn(isTop: Boolean): LivingKind {
+        val isHere = livingPlace == LivingPlace.Both || (livingPlace == LivingPlace.Top) == isTop
+        return if (isHere && pictureOn(isTop) == null) living else LivingKind.None
+    }
+
+    fun pictureOn(isTop: Boolean) = if (isTop) topPicture else bottomPicture
+
     val pictures get() = listOfNotNull(topPicture, bottomPicture)
 
     /** The same with every number inside its range, whatever a file says. */
     fun clean() = copy(
         near = near.mod(360), far = far.mod(360), vivid = vivid.coerceIn(0, STEPS), tintHue = tintHue.mod(360), tint = tint.coerceIn(0, STEPS),
+        pace = pace.coerceIn(0, STEPS), presence = presence.coerceIn(0, STEPS), blur = blur.coerceIn(0, STEPS),
         dim = dim.coerceIn(0, STEPS), shade = shade.coerceIn(0, STEPS), cursorWidth = cursorWidth.coerceIn(0, WIDEST), name = name.take(LONGEST_NAME),
     )
 
@@ -129,6 +162,7 @@ data class ThemeRecipe(
         const val SHIRO = "Shiro"
         const val KURO = "Kuro"
         const val STEPS = 10
+        const val PACE = 4
         const val WIDEST = 4
         const val LONGEST_NAME = 20
         const val NEAR = 248
@@ -137,17 +171,40 @@ data class ThemeRecipe(
     }
 }
 
-/** Shiro is light and Kuro is dark. These two come with Loft and never change. */
+/** Shiro is light and Kuro is dark. Everything else starts from one of these. */
 val ShiroRecipe = ThemeRecipe(ThemeRecipe.SHIRO)
 val KuroRecipe = ThemeRecipe(ThemeRecipe.KURO, dark = true)
 
 val BuiltInThemes = listOf(ShiroRecipe, KuroRecipe)
 
-/** Shiro and Kuro, the player's in the order they were made, and the others by Loft. */
-val LoftSettings.allThemes: List<ThemeRecipe> get() = BuiltInThemes + themes.filter { it.isOwn } + MoreThemes
+/** How Loft made the theme [id]. Null for a theme of the player's own. */
+fun originalOf(id: String?): ThemeRecipe? = BuiltInThemes.firstOrNull { it.id == id } ?: MoreThemes.firstOrNull { it.id == id }
+
+/**
+ * Shiro and Kuro, the player's in the order they were made, and the others by Loft. One of Loft's that the player
+ * changed is saved among the player's under its own id, and stands in the place of the original here.
+ */
+val LoftSettings.allThemes: List<ThemeRecipe> get() = BuiltInThemes.map(::versionOf) + themes.filter { it.isOwn } + MoreThemes.map(::versionOf)
+
+/** The name stays Loft's, so it is always clear which theme it was. */
+private fun LoftSettings.versionOf(original: ThemeRecipe) = themes.firstOrNull { it.id == original.id }?.copy(name = original.name) ?: original
+
+/** True for a theme by Loft that the player made different. */
+fun LoftSettings.isChanged(id: String) = originalOf(id)?.let { versionOf(it).clean() != it } == true
+
+/** Keeps [theme] in place of the one with its id. One of Loft's that is as it came again needs no keeping. */
+fun LoftSettings.keeping(theme: ThemeRecipe): LoftSettings {
+    val kept = theme.clean()
+    val original = originalOf(theme.id) ?: return copy(themes = if (themes.any { it.id == kept.id }) themes.map { if (it.id == kept.id) kept else it } else themes + kept)
+    val others = themes.filterNot { it.id == original.id }
+    return copy(themes = if (kept.copy(name = original.name) == original) others else others + kept.copy(name = original.name))
+}
+
+/** Undoes everything the player changed about one of Loft's themes. */
+fun LoftSettings.asItCame(id: String) = if (originalOf(id) == null) this else copy(themes = themes.filterNot { it.id == id })
 
 /** The theme in use, which may be another one at night. One that is gone leaves Shiro behind. */
-val LoftSettings.recipe: ThemeRecipe get() = (allThemes.firstOrNull { it.id == wornId } ?: ShiroRecipe).clean()
+val LoftSettings.recipe: ThemeRecipe get() = (allThemes.firstOrNull { it.id == wornId } ?: versionOf(ShiroRecipe)).clean()
 
 private val LoftSettings.wornId get() = nightTheme?.takeIf { isNight } ?: theme
 

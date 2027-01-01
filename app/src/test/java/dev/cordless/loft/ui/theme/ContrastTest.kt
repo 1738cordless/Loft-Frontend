@@ -3,6 +3,8 @@ package dev.cordless.loft.ui.theme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import dev.cordless.loft.core.settings.LivingKind
+import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.ui.theme.SampleThemes
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,7 +16,11 @@ class ContrastTest {
         return (light + 0.05f) / (dark + 0.05f)
     }
 
-    private fun grounds(c: LoftColors) = mapOf(
+    /** Whatever lives on the ground is drawn in between the sky and these two, so passing on both ends is passing on all of it. */
+    private fun grounds(theme: LoftThemeSpec) = groundsOf(theme.colors) +
+        if (theme.recipe.living == LivingKind.None) emptyMap() else mapOf("livingNear" to theme.colors.livingNear, "livingFar" to theme.colors.livingFar)
+
+    private fun groundsOf(c: LoftColors) = mapOf(
         "bgBase" to c.bgBase, "bgRaised" to c.bgRaised, "surface" to c.surface, "surfaceFocused" to c.surfaceFocused,
         "skyFar" to c.skyFar, "skyNear" to c.skyNear,
         "pieceTop" to c.pieceTop, "pieceLow" to c.pieceLow, "trayTop" to c.trayTop, "trayLow" to c.trayLow,
@@ -23,7 +29,7 @@ class ContrastTest {
     private fun check(least: Float, inks: (LoftColors) -> Map<String, Color>) {
         val misses = SampleThemes.flatMap { theme ->
             inks(theme.colors).flatMap { (ink, color) ->
-                grounds(theme.colors).mapNotNull { (ground, behind) ->
+                grounds(theme).mapNotNull { (ground, behind) ->
                     contrast(color, behind).takeIf { it < least }?.let { "${theme.id}: $ink on $ground is $it, needs $least" }
                 }
             }

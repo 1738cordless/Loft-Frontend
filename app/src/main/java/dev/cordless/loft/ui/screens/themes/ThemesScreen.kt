@@ -2,7 +2,6 @@ package dev.cordless.loft.ui.screens.themes
 
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,11 +24,14 @@ import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.ThemePicture
+import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.arrive
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.components.title
 import dev.cordless.loft.ui.screens.home.widgets.PhotoPicker
+import dev.cordless.loft.ui.screens.home.widgets.PictureProblem
+import dev.cordless.loft.ui.screens.home.widgets.PictureRoom
 import dev.cordless.loft.ui.screens.search.typePage
 import dev.cordless.loft.ui.shell.LoftScreen
 import dev.cordless.loft.ui.shell.Nameplate
@@ -39,23 +41,22 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Every theme to choose from, and the maker for the player's own. */
+/** Every theme to choose from, and the maker that changes any of them. */
 class ThemesScreen(private val app: AppContainer) : LoftScreen {
-    private val photos = PhotoPicker(app) { ask, uri ->
+    private val photos = PhotoPicker(app, films = true) { ask, uri ->
         val (side, id) = ask.split(':', limit = 2)
-        app.themePictures.bring(uri, id) { name ->
+        app.themePictures.bring(uri, side, PictureRoom.Ground) { name ->
             if (side == START) app.main.launch { startWith(name, coloursIn(name)) } else model.setPicture(id, isTop = side == TOP, name)
         }
     }
+
+    /** Call this right before going to [Place.Themes]: it then opens in the maker, on the theme in use, and Back leads back. */
+    fun customize() = model.sendToMaker()
     private var startWith: (String, PictureColours?) -> Unit = { _, _ -> }
 
     /** Read from a small copy, which holds all the colours that matter. */
     private suspend fun coloursIn(name: String): PictureColours? = withContext(Dispatchers.IO) {
-        val path = app.themePictures.file(name).path
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(path, bounds)
-        val step = generateSequence(1) { it * 2 }.first { minOf(bounds.outWidth, bounds.outHeight) / (it * 2) < SMALL }
-        val small = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = step }) ?: return@withContext null
+        val small = app.themePictures.small(name, SMALL) ?: return@withContext null
         coloursOf(IntArray(small.width * small.height).also { small.getPixels(it, 0, small.width, 0, 0, small.width, small.height) })
     }
     private val model: ThemesModel = ThemesModel(Host())
@@ -69,7 +70,7 @@ class ThemesScreen(private val app: AppContainer) : LoftScreen {
     override val hints: List<Hint>
         get() = if (model.isMaking) {
             listOfNotNull(
-                hint(PadButton.X, R.string.theme_remove, PadAction.Options).takeIf { model.canRemove },
+                hint(PadButton.X, if (model.isOnPicture) R.string.theme_remove else R.string.theme_restore, PadAction.Options).takeIf { model.canReset },
                 hint(PadButton.Y, R.string.theme_undo, PadAction.Favourite).takeIf { model.isChanged },
                 hint(PadButton.B, R.string.hint_done, PadAction.Back),
             )
@@ -88,16 +89,29 @@ class ThemesScreen(private val app: AppContainer) : LoftScreen {
     override fun onPad(event: PadEvent) = model.onPad(event)
     override fun onEnter() = model.arrive()
     override fun onLeave() {
-        if (model.isMaking) model.finish()
+        model.left()
+        listOf(TOP, BOTTOM, START).forEach(app.themePictures::clearProblem)
+    }
+
+    /** A few words about a picture that is being copied or could not be used. */
+    private fun noteOn(isTop: Boolean): UiText? {
+        val side = if (isTop) TOP else BOTTOM
+        if (app.themePictures.isBusy(side)) return text(R.string.home_picture_copying)
+        return when (app.themePictures.problemOf(side)) {
+            PictureProblem.TooBig -> text(R.string.theme_picture_too_big)
+            PictureProblem.Unreadable -> text(R.string.home_picture_unreadable)
+            PictureProblem.NoPicker -> text(R.string.home_picture_no_picker)
+            null -> null
+        }
     }
 
     /** Select: what else can be done with the theme in focus. */
     override fun details(): MenuSpec? {
-        if (model.isMaking) return null
-        val theme = model.focused ?: return null
+        val theme = (if (model.isMaking) model.inUse else model.focused) ?: return null
         return MenuSpec({ faceOf(theme) }) {
             listOfNotNull(
-                action("customise", R.string.theme_customise, R.drawable.ic_palette) { model.customise(theme) },
+                action("customise", R.string.theme_customise, R.drawable.ic_palette) { model.customise(theme) }.takeIf { !model.isMaking },
+                action("reset", R.string.theme_reset, R.drawable.ic_reset, value = R.string.theme_reset_about) { model.reset(theme) }.takeIf { model.isChanged(theme) },
                 when {
                     model.isForNight(theme) -> null
                     else -> action("night", R.string.theme_night_on, R.drawable.ic_clock, value = R.string.theme_night_about) {
@@ -114,8 +128,8 @@ class ThemesScreen(private val app: AppContainer) : LoftScreen {
                 action("copy", R.string.theme_copy, R.drawable.ic_plus) {
                     model.duplicate(theme)
                     PadResult.Selected
-                },
-                action("delete", R.string.theme_delete, R.drawable.ic_trash, isDanger = true) { askDelete(theme) }.takeIf { theme.isOwn },
+                }.takeIf { !model.isMaking },
+                action("delete", R.string.theme_delete, R.drawable.ic_trash, isDanger = true) { askDelete(theme) }.takeIf { theme.isOwn && !model.isMaking },
             )
         }
     }
@@ -166,7 +180,7 @@ class ThemesScreen(private val app: AppContainer) : LoftScreen {
     @Composable
     override fun Hands(modifier: Modifier) {
         photos.Register()
-        ThemesHands(model, app.session::finish, modifier)
+        ThemesHands(model, app.session::finish, ::noteOn, modifier)
     }
 
     private inner class Host : ThemesHost {
@@ -193,7 +207,7 @@ class ThemesScreen(private val app: AppContainer) : LoftScreen {
 
         override fun pickStart(onDone: (String, PictureColours?) -> Unit): PadResult {
             startWith = onDone
-            return if (photos.open("$START:new")) PadResult.Opened else PadResult.Failed
+            return ask(START, "new")
         }
 
         override fun takeColours(theme: ThemeRecipe, onDone: (PictureColours?) -> Unit): PadResult {
@@ -227,8 +241,14 @@ class ThemesScreen(private val app: AppContainer) : LoftScreen {
             return PadResult.Opened
         }
 
-        override fun pickPicture(id: String, isTop: Boolean): PadResult =
-            if (photos.open("${if (isTop) TOP else BOTTOM}:$id")) PadResult.Opened else PadResult.Failed
+        override fun pickPicture(id: String, isTop: Boolean): PadResult = ask(if (isTop) TOP else BOTTOM, id)
+
+        private fun ask(side: String, id: String): PadResult {
+            app.themePictures.clearProblem(side)
+            if (photos.open("$side:$id")) return PadResult.Opened
+            app.themePictures.report(side, PictureProblem.NoPicker)
+            return PadResult.Failed
+        }
 
         override fun askName(theme: ThemeRecipe, onDone: (String) -> Unit): PadResult {
             app.session.openMenu(

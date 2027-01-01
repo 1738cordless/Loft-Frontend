@@ -62,6 +62,11 @@ data class LoftColors(
     val chipTop: Color,
     val chipLow: Color,
     val chipInk: Color,
+    /** What a living background is drawn with. Words can be read on both, so they can on everything between them and the sky. */
+    val livingNear: Color,
+    val livingFar: Color,
+    /** True when something lives on the ground, so what has to stand out from it needs more of its colour. */
+    val lives: Boolean,
     val icons: IconKind,
     val kind: SurfaceKind,
     val paleCards: Boolean,
@@ -74,8 +79,8 @@ data class LoftColors(
         hue == null -> focusRing
         hue == danger -> danger
         icons != IconKind.Colour -> focusRing
-        isLight -> lerp(hue, Color.Black, 0.17f)
-        else -> lerp(hue, Color.White, 0.3f)
+        isLight -> lerp(hue, Color.Black, if (lives) 0.34f else 0.17f)
+        else -> lerp(hue, Color.White, if (lives) 0.4f else 0.3f)
     }
 
     /** A block of [hue], or of what this theme uses in its place, from its lit corner to its deep one. With [words] white ones can be read on it. */
