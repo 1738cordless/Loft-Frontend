@@ -68,7 +68,8 @@ class HomeGridTest {
         grid.focus(1)
         grid.pin(b)
         grid.focus(0)
-        for (slot in 2..59) {
+        val last = HomeGrid.PAGES * HomeGrid.PER_PAGE - 1
+        for (slot in 2..last) {
             val tile = Tile("g$slot", "game", game = GamePin("$slot", "gba", "One"))
             assertEquals(true, grid.pinAvailable(tile))
             assertEquals(tile, grid.focused)
@@ -77,7 +78,7 @@ class HomeGridTest {
         assertEquals(true, grid.pinAvailable(a))
         assertEquals(a, grid.focused)
         assertEquals(b, grid.at(1))
-        assertEquals(60, saves.size)
+        assertEquals(last + 1, saves.size)
     }
 
     @Test fun `gaps survive a round trip and removing the last pin leaves an empty grid`() {
@@ -124,7 +125,7 @@ class HomeGridTest {
         assertEquals(16, grid.cursor)
         grid.drop()
         assertEquals(mapOf(16 to a), saves.last().pins)
-        grid.focus(59)
+        grid.focus(HomeGrid.PAGES * HomeGrid.PER_PAGE - 1)
         assertEquals(false, grid.step(PadAction.Right))
         assertEquals(false, grid.step(PadAction.Down))
         assertEquals(false, grid.step(PadAction.NextPage))
@@ -133,12 +134,12 @@ class HomeGridTest {
     @Test fun `three continuous rows keep every old slot across the two panel widths`() {
         for (row in 0..2) {
             grid.focus(row * 4)
-            for (column in 0..19) {
+            for (column in 0 until HomeGrid.COLUMNS) {
                 val expected = column / 4 * 12 + row * 4 + column % 4
                 assertEquals(expected, grid.cursor)
-                assertEquals(column < 19, grid.step(PadAction.Right))
+                assertEquals(column < HomeGrid.COLUMNS - 1, grid.step(PadAction.Right))
             }
-            for (column in 19 downTo 0) {
+            for (column in HomeGrid.COLUMNS - 1 downTo 0) {
                 assertEquals(column / 4 * 12 + row * 4 + column % 4, grid.cursor)
                 assertEquals(column > 0, grid.step(PadAction.Left))
             }
@@ -147,10 +148,10 @@ class HomeGridTest {
     }
 
     @Test fun `two screens turn whole pages and a swipe keeps the place on them`() {
-        for (slot in 0..59) {
+        for (slot in 0 until HomeGrid.PAGES * 12) {
             grid.focus(slot)
             assertEquals(slot / 12 * 4, grid.firstVisible(4))
-            for (page in 0..4) {
+            for (page in 0 until HomeGrid.PAGES) {
                 grid.focus(grid.panTarget(page * 4, 4))
                 assertEquals(page * 4, grid.firstVisible(4))
                 assertEquals(slot % 12, grid.cursor % 12)
@@ -160,16 +161,16 @@ class HomeGridTest {
 
     @Test fun `one wide screen shows two whole pages and every page stays reachable by swipe`() {
         val columns = 8
-        for (slot in 0..59) {
+        for (slot in 0 until HomeGrid.PAGES * 12) {
             grid.focus(slot)
             val start = grid.firstVisible(columns)
-            assertEquals(true, start in 0..20 - columns)
+            assertEquals(true, start in 0..HomeGrid.COLUMNS - columns)
             assertEquals(true, grid.column in start until start + columns)
             assertEquals(slot, HomeGrid.slot(grid.column, grid.row))
-            assertEquals(0, start % 4)
-            for (first in listOf(0, 8, 16)) {
+            assertEquals("always a whole screen, never half of two", 0, start % 8)
+            for (first in listOf(0, 8, 16, 24)) {
                 grid.focus(grid.panTarget(first, columns))
-                assertEquals(minOf(first, 12), grid.firstVisible(columns))
+                assertEquals(first, grid.firstVisible(columns))
                 assertEquals(slot % 12, grid.cursor % 12)
             }
         }
@@ -315,7 +316,7 @@ class HomeGridTest {
     }
 
     @Test fun `a full home refuses to grow anything`() {
-        grid.load(GridLayout(pins = (0..59).associateWith { game("g" + it) }))
+        grid.load(GridLayout(pins = (0 until HomeGrid.PAGES * HomeGrid.PER_PAGE).associateWith { game("g" + it) }))
         assertEquals(false, grid.resize(TileSize.Wide))
         assertEquals(0, saves.size)
     }
@@ -336,7 +337,7 @@ class HomeGridTest {
         known.load(GridLayout(pins = mapOf(0 to game("a", TileSize.Large), 5 to game("b"), 3 to game("c", TileSize.Wide), 8 to Tile("t", "clock"), 9 to Tile("x", "gone"))))
         assertEquals(setOf("a", "b", "c", "t"), known.tiles.map { it.id }.toSet())
         assertEquals(TileSize.Large, known.at(0)?.size)
-        assertEquals(TileSize.Small, known.at(3)?.size)
+        assertEquals("across an edge is a place like any other on continuous Home", TileSize.Wide, known.at(3)?.size)
         assertEquals("b", known.tiles.first { it.id == "b" }.id)
         assertEquals(null, known.at(5))
     }
@@ -413,7 +414,7 @@ class HomeGridTest {
                 val stood = grid.column
                 grid.step(action)
                 first = grid.slideFrom(first, columns)
-                assertEquals(true, first in 0..20 - columns)
+                assertEquals(true, first in 0..HomeGrid.COLUMNS - columns)
                 assertEquals(true, grid.column in first until first + columns)
                 if (!page) assertEquals(true, kotlin.math.abs(first - before) <= kotlin.math.abs(grid.column - stood) + 1)
                 assertEquals("it rests once it is there", first, grid.slideFrom(first, columns))
@@ -422,7 +423,7 @@ class HomeGridTest {
     }
 
     @Test fun `sliding along, a finger leaves Home where it let go`() {
-        for (columns in listOf(4, 8)) for (slot in 0..59) for (first in 0..20 - columns) {
+        for (columns in listOf(4, 8)) for (slot in 0 until HomeGrid.PAGES * 12) for (first in 0..HomeGrid.COLUMNS - columns) {
             grid.focus(slot)
             val row = grid.row
             grid.focus(grid.slideTarget(first, columns))
@@ -443,5 +444,38 @@ class HomeGridTest {
         assertEquals("one free page after the last one", 11, end(isContinuous = false))
         assertEquals(false, grid.leadsOn(PadAction.NextPage, isContinuous = false))
         assertEquals(3, grid.lastFirst(4, isContinuous = true))
+    }
+
+    @Test fun `the upper screen always has a second page of its own`() {
+        grid.load(GridLayout(pins = mapOf(0 to a)))
+        grid.focus(0)
+        assertEquals(true, grid.leadsOn(PadAction.NextPage, isContinuous = false, columns = 8))
+        assertEquals(true, grid.step(PadAction.NextPage, columns = 8))
+        assertEquals(8, grid.firstVisible(8))
+        assertEquals(false, grid.leadsOn(PadAction.NextPage, isContinuous = false, columns = 8))
+        assertEquals(true, grid.step(PadAction.PrevPage, columns = 8))
+        assertEquals(0, grid.firstVisible(8))
+    }
+
+    @Test fun `on continuous Home a tile can stand anywhere, and with pages it moves off the edge`() {
+        val big = Tile("big", ShelfPin.WIDGET, TileSize.Large, shelf = ShelfPin("nes", "NES"))
+        grid.load(GridLayout(pins = mapOf(0 to big)))
+        grid.flow(true)
+        grid.focus(0)
+        grid.lift()
+        val stands = mutableListOf(grid.column)
+        repeat(6) { grid.step(PadAction.Right); stands += grid.column }
+        assertEquals("every column, without leaping over an edge", (0..6).toList(), stands)
+        repeat(3) { grid.step(PadAction.Left) }
+        grid.drop()
+        assertEquals(setOf(3), saves.last().pins.keys)
+        val kept = HomeGrid { }
+        kept.load(saves.last())
+        kept.flow(true)
+        assertEquals("it is there again the next time", setOf(3), kept.shown.keys)
+        grid.flow(false)
+        val at = saves.last().pins.keys.single()
+        assertEquals(true, at % 4 + big.size.cols <= 4)
+        assertEquals("nothing is lost on the way", "big", saves.last().pins.values.single().id)
     }
 }
