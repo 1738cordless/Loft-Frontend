@@ -143,8 +143,8 @@ private fun dark(r: ThemeRecipe, grey: (Float, Float) -> Color, shared: Shared, 
     val (skyFar, skyNear) = skyOf(r, grey(0.14f, 0.8f) to grey(0.205f, 1f), 0.2f to 0.26f, 0.27f to 0.32f, near, far, strength)
     val behind = listOf(raised, focused, grey(0.3f, 1f), skyFar, skyNear)
     val dots = if (r.fill == GroundFill.Calm) grey(0.29f, 1.2f) else lerp(skyNear, Color.White, 0.13f)
-    val livingNear = oklch(0.375f, strength * 0.56f, near)
-    val livingFar = oklch(0.365f, strength * 0.56f, far)
+    val livingNear = oklch(0.44f, strength * 0.56f, near)
+    val livingFar = oklch(0.43f, strength * 0.56f, far)
     val lives = if (r.living == LivingKind.None) emptyList() else listOf(livingNear, livingFar)
     fun words(from: Float) = readable(from, 0.012f, r.tintHue.toFloat(), up = true, if (r.fill == GroundFill.Calm) 4.7f else 6.2f, behind, lives)
     return LoftColors(

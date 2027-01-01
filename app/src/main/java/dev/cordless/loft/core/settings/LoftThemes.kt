@@ -15,7 +15,7 @@ val MoreThemes = listOf(
     // The sea at night.
     ThemeRecipe(
         "umi", "Umi", dark = true, near = 200, far = 258, tint = 6, tintHue = 235, fill = GroundFill.Fade, pattern = GroundPattern.None,
-        living = LivingKind.Waves, pace = 4, presence = 6, scene = SceneKind.Plain, surface = SurfaceKind.Glass, cursor = CursorKind.Glow, icons = IconKind.Accent,
+        living = LivingKind.Waves, pace = 4, presence = 8, scene = SceneKind.Plain, surface = SurfaceKind.Glass, cursor = CursorKind.Glow, icons = IconKind.Accent,
     ),
     // Cherry blossom, coming down slowly.
     ThemeRecipe(
@@ -35,7 +35,7 @@ val MoreThemes = listOf(
     // Grapes, and the night sky over them.
     ThemeRecipe(
         "budo", "Budo", dark = true, near = 312, far = 280, tint = 7, tintHue = 300, fill = GroundFill.Fade, pattern = GroundPattern.None,
-        living = LivingKind.Stars, pace = 5, presence = 8, shelf = ShelfKind.Turn, icons = IconKind.Accent, cursor = CursorKind.Glow,
+        living = LivingKind.Stars, pace = 5, presence = 10, shelf = ShelfKind.Turn, icons = IconKind.Accent, cursor = CursorKind.Glow,
     ),
     // Ink on paper, and nothing else.
     ThemeRecipe(
