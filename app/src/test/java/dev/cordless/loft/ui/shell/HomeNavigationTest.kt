@@ -53,7 +53,7 @@ class HomeNavigationTest {
         assertEquals(positions, positions.map { it.forProfile(GlyphStyle.Xbox) })
     }
 
-    @Test fun `both profiles use the same Android keys including Home swap`() {
+    @Test fun `both profiles use the same Android keys, and Y trades the screens on every page`() {
         for (style in GlyphStyle.entries) {
             assertEquals(PadAction.Open, padActionFor(96, style))
             assertEquals(PadAction.Back, padActionFor(97, style))
@@ -62,9 +62,10 @@ class HomeNavigationTest {
             assertEquals(PadAction.Open, padActionFor(KeyEvent.KEYCODE_ENTER, style))
             assertEquals(PadAction.Back, padActionFor(KeyEvent.KEYCODE_ESCAPE, style))
             val y = padActionFor(100, style)!!
-            assertEquals(PadAction.Swap, Place.Home.route(y))
-            assertEquals(PadAction.Favourite, Place.Home.route(y, inMenu = true))
-            assertEquals(PadAction.Favourite, Place.Systems.route(y))
+            assertEquals(PadAction.Swap, routed(y, inMenu = false, isDual = true))
+            assertEquals("in a menu it opens Settings", PadAction.Favourite, routed(y, inMenu = true, isDual = true))
+            assertEquals("with one screen there is nothing to trade", PadAction.Favourite, routed(y, inMenu = false, isDual = false))
+            assertEquals(PadAction.Open, routed(PadAction.Open, inMenu = false, isDual = true))
         }
     }
 

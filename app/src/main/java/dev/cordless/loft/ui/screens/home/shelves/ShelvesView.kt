@@ -52,8 +52,8 @@ import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.LoftTile
 import dev.cordless.loft.ui.components.channel
 import dev.cordless.loft.ui.components.domino
+import dev.cordless.loft.ui.components.pageFoot
 import dev.cordless.loft.ui.components.rememberEntrance
-import dev.cordless.loft.ui.components.softBottom
 import dev.cordless.loft.ui.components.softTop
 import dev.cordless.loft.ui.components.takeTurns
 import dev.cordless.loft.ui.screens.home.label
@@ -93,7 +93,8 @@ private class Standing(val key: String, val shelfId: String, val slot: Slot, val
 fun ShelvesView(state: HomeState, actions: ShelfActions, live: Boolean, arrivingId: String?, modifier: Modifier = Modifier) {
     val isEntering = rememberEntrance(isWanted = arrivingId == null)
     BoxWithConstraints(modifier) {
-        val metrics = remember(maxWidth, maxHeight) { ShelfMetrics(maxWidth.value, maxHeight.value) }
+        val room = maxHeight - pageFoot
+        val metrics = remember(maxWidth, room) { ShelfMetrics(maxWidth.value, room.value) }
         SideEffect { state.onViewport(metrics) }
         if (!state.isLoaded) return@BoxWithConstraints
 
@@ -107,7 +108,7 @@ fun ShelvesView(state: HomeState, actions: ShelfActions, live: Boolean, arriving
         val standing = standingTiles(state, metrics)
         val playing = actions.playing(standing.mapNotNull { it.tile })
         FocusArea(
-            Modifier.fillMaxSize().softBottom().softTop { scroll.down.value > 0.5f }.clipToBounds().dragShelves(scroll, metrics, scope, touch),
+            Modifier.fillMaxSize().softTop { scroll.down.value > 0.5f }.clipToBounds().dragShelves(scroll, metrics, scope, touch),
             active = LocalHandsActive.current,
         ) {
             shelves.forEachIndexed { index, shelf ->

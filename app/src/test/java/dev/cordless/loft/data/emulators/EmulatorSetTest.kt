@@ -37,6 +37,25 @@ class EmulatorSetTest {
     }
 
     @Test
+    fun `a fork under a name of its own opens what its model opens`() {
+        val set = EmulatorSet(bundled().emulators)
+        val door = set.option("melonds")!!.emulator.profiles.first().activity
+        assertEquals("melonds", set.doors[door])
+        val found = set.withForks(listOf(FoundFork("melonds", "org.someone.Ds", "Someone's DS"), FoundFork("melonds", "me.magnum.melonds", "melonDS")))
+        val fork = found.option("melonds-org-someone-ds")!!
+        assertEquals("Someone's DS", fork.emulator.name)
+        assertEquals(listOf("org.someone.Ds"), fork.emulator.packages)
+        assertTrue(fork.isTrusted)
+        val order = found.optionsFor("nds", listOf("watermelonds", "melonds", "retroarch:melondsds")).map { it.ref }
+        assertEquals(listOf("watermelonds", "melonds", "melonds-org-someone-ds", "retroarch:melondsds"), order.take(4))
+        assertEquals("a name the list knows is no fork", set.emulators.size + 1, found.emulators.size)
+        val installed = mapOf("org.someone.Ds" to InstalledPackage("org.someone.Ds", "1", 1))
+        val chosen = chooseEmulator(found, EmulatorChoices(), "nds", "g", "Game.nds", listOf("watermelonds", "melonds"), installed)
+        assertEquals("melonds-org-someone-ds", (chosen as ChoiceResult.Chosen).option.ref)
+        assertEquals("it is gone again with the app", set.emulators, found.withForks(emptyList()).emulators)
+    }
+
+    @Test
     fun `an own entry counts as checked`() {
         assertFalse(loadEmulators(bundledText(), null).set.option("duckstation")!!.isTrusted)
         assertTrue(loadEmulators(bundledText(), own("duckstation" to "Mine")).set.option("duckstation")!!.isTrusted)

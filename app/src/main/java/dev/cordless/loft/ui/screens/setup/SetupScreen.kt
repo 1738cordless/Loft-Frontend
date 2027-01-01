@@ -1,5 +1,6 @@
 package dev.cordless.loft.ui.screens.setup
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -15,6 +16,7 @@ import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.ui.components.Hint
+import dev.cordless.loft.ui.components.LocalPageEnds
 import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.RowListState
@@ -268,7 +270,7 @@ class SetupScreen(private val app: AppContainer) : LoftScreen {
     }
 
     @Composable
-    override fun Hands(modifier: Modifier) = SetupHands(this, LocalHandsActive.current, modifier)
+    override fun Hands(modifier: Modifier) = SetupHands(this, LocalHandsActive.current, modifier.padding(LocalPageEnds.current))
 
     @Composable
     override fun Stage(modifier: Modifier) = SetupStage(this, modifier)

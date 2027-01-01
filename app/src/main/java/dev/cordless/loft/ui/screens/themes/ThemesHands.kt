@@ -54,6 +54,7 @@ import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.focusTarget
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.onTap
+import dev.cordless.loft.ui.components.pageFoot
 import dev.cordless.loft.ui.components.piece
 import dev.cordless.loft.ui.components.takeTurns
 import dev.cordless.loft.ui.components.titleNow
@@ -123,7 +124,7 @@ private fun Shelf(model: ThemesModel, count: Int, focus: Int, keyOf: (Int) -> St
         if (reduced) grid.scrollToItem(focus, offset) else grid.animateScrollToItem(focus, offset)
     }
     LazyVerticalGrid(
-        GridCells.Fixed(columns), Modifier.fillMaxSize(), grid, PaddingValues(Size.marginHands, Space.x4, Size.marginHands, Space.x8),
+        GridCells.Fixed(columns), Modifier.fillMaxSize(), grid, PaddingValues(Size.marginHands, Space.x4, Size.marginHands, maxOf(Space.x8, Space.x4 + pageFoot)),
         verticalArrangement = Arrangement.spacedBy(Space.x4), horizontalArrangement = Arrangement.spacedBy(Space.x3),
     ) { items(count, key = keyOf) { card(it) } }
 }
@@ -159,7 +160,7 @@ private fun Maker(model: ThemesModel, finish: (PadResult) -> Unit, noteOn: (isTo
     LaunchedEffect(model.row) { list.reveal(model.row, reduced) }
     val rows = model.rows
     LazyColumn(
-        Modifier.fillMaxSize(), list, PaddingValues(Size.marginHands, Space.x2, Size.marginHands, Space.x6),
+        Modifier.fillMaxSize(), list, PaddingValues(Size.marginHands, Space.x2, Size.marginHands, maxOf(Space.x6, Space.x3 + pageFoot)),
         verticalArrangement = Arrangement.spacedBy(Space.x2),
     ) {
         itemsIndexed(rows, key = { _, row -> model.tab.name + row.id }) { index, row ->

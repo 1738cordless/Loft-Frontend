@@ -9,6 +9,7 @@ import dev.cordless.loft.core.launch.InstalledApp
 import dev.cordless.loft.core.launch.NamedApp
 import dev.cordless.loft.core.launch.readNamedApp
 import dev.cordless.loft.core.launch.refIn
+import dev.cordless.loft.core.play.forksAmong
 import dev.cordless.loft.core.play.gamePlayer
 import dev.cordless.loft.core.play.readEmulators
 import dev.cordless.loft.core.settings.JsonStore
@@ -242,6 +243,19 @@ internal class LibraryHub(private val app: AppContainer) {
         app.main.launch { plays.lastEnded.filterNotNull().collect { player.returned() } }
     }
 
+    /** Builds of emulators under names of their own join the list of emulators as soon as they are installed. */
+    private suspend fun findForks(apps: List<InstalledApp>) {
+        val set = emulators ?: return
+        val names = apps.associate { it.ref.packageName to it.ref.label } - context.packageName
+        val next = set.withForks(context.packageManager.forksAmong(names, set.doors))
+        if (next === set) return
+        DebugLog.add("Library", "emulators found by what they are: ${next.packages.size - set.packages.size}")
+        withContext(Dispatchers.Main.immediate) {
+            emulators = next
+            emulatorPackages = next.packages.toSet()
+        }
+    }
+
     /**
      * Installed games join as soon as they are known. Until then scanned games are shown on their own, but an
      * empty library is not: it would flash up as a mistake.
@@ -254,6 +268,7 @@ internal class LibraryHub(private val app: AppContainer) {
             }
             return
         }
+        findForks(apps)
         val named = scan.files.mapNotNull { (id, app) -> app.refIn(apps)?.let { id to it } }.toMap()
         val games = appGames(definitions, apps, choices, emulatorPackages, context.packageName)
         val next = withApps(scan.index, definitions, games, named.values)

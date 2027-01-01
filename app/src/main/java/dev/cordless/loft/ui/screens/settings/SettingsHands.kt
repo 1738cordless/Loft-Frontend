@@ -1,6 +1,5 @@
 package dev.cordless.loft.ui.screens.settings
 
-import androidx.compose.foundation.layout.width
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.scaleIn
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
@@ -36,6 +36,7 @@ import dev.cordless.loft.ui.components.arrive
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.leave
 import dev.cordless.loft.ui.components.onTap
+import dev.cordless.loft.ui.components.pageFoot
 import dev.cordless.loft.ui.components.takeTurns
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.components.title
@@ -103,7 +104,7 @@ private fun SectionBoxes(model: SettingsModel, onResult: (PadResult) -> Unit, mo
     TakeTurns(model.shown, modifier, Alignment.TopCenter) { section ->
         BoxGrid(
             model.listOf(section), { result -> onResult(if (model.level == Level.Sections) { model.open(section); result } else result) },
-            Modifier.fillMaxWidth(), active = hasFocus && section == model.shown, padding = PaddingValues(Space.x4), hue = section.hue,
+            Modifier.fillMaxWidth(), active = hasFocus && section == model.shown, padding = PaddingValues(Space.x4, Space.x4, Space.x4, Space.x4 + pageFoot), hue = section.hue,
             // With one screen this section is two even rows instead of a tall page.
             columns = if (model.isAcross && section == Section.Look) SettingsModel.COLUMNS + 1 else SettingsModel.COLUMNS,
         )

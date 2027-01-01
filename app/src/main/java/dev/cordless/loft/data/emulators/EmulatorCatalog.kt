@@ -2,6 +2,7 @@ package dev.cordless.loft.data.emulators
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 /** emulators.json. Everything Loft knows about an emulator is in it, so a fix never needs a new version of Loft. */
 @Serializable
@@ -25,7 +26,17 @@ data class EmulatorDef(
     val profiles: List<LaunchProfile>,
     val evidence: Evidence = Evidence(),
     val notes: String = "",
+    /**
+     * True when other builds and forks keep the door this one has, under package names of their own. Any installed
+     * app with that very activity is then an emulator of this kind, see [EmulatorSet.withForks].
+     */
+    val findsForks: Boolean = false,
+    /** The entry a build that was found on the device goes by. Never written in a file. */
+    @Transient val forkOf: String? = null,
 )
+
+/** An app on this device that has the door of an emulator Loft knows, under a package name it does not know. */
+data class FoundFork(val emulatorId: String, val packageName: String, val label: String)
 
 @Serializable
 data class CoreDef(val id: String, val name: String, val systems: List<String>, val extensions: List<String> = emptyList())

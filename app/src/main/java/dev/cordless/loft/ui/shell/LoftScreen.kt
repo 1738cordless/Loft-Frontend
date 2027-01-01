@@ -41,9 +41,6 @@ enum class Place(@param:StringRes val label: Int, @param:DrawableRes val icon: I
     Update(R.string.update_title, R.drawable.ic_update, false),
     ;
 
-    /** Y trades panels on Home, without stealing the library's favourite action. Over Home, in a menu, it opens Settings like everywhere. */
-    internal fun route(action: PadAction, inMenu: Boolean = false) = if (this == Home && !inMenu && action == PadAction.Favourite) PadAction.Swap else action
-
     /** The place L or R leads to. Null at both ends of the bar, and outside it. */
     internal fun beside(by: Int): Place? = dock.indexOf(this).takeIf { it >= 0 }?.let { dock.getOrNull(it + by) }
 
@@ -51,6 +48,10 @@ enum class Place(@param:StringRes val label: Int, @param:DrawableRes val icon: I
         val dock = entries.filter { it.inDock }
     }
 }
+
+/** Y trades the two screens on every page. In a menu it opens Settings, and with one screen there is nothing to trade. */
+internal fun routed(action: PadAction, inMenu: Boolean, isDual: Boolean) =
+    if (action == PadAction.Favourite && isDual && !inMenu) PadAction.Swap else action
 
 /** Keep the original dock destination when a secondary page opens another, e.g. Settings → Updates. */
 internal fun List<Place>.opening(from: Place, target: Place): List<Place> = when {
@@ -70,7 +71,7 @@ interface LoftScreen : PadHandler {
     /** Share of the height the stage gets when the two panes use one display. Nothing for a page that wants all of it and keeps clear of the bars itself. */
     val singleStageShare: Float get() = 0.42f
 
-    /** Up to three, shown on the stage. */
+    /** Up to three, shown on the stage. The one for Y, which does the same everywhere, is added to them. */
     val hints: List<Hint>
 
     /** What has focus, in words, for the top of the hands. Null for nothing to say. */

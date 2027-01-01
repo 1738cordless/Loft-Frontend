@@ -2,6 +2,7 @@ package dev.cordless.loft.ui.screens.update
 
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -18,6 +19,7 @@ import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.update.Updater
 import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.Hint
+import dev.cordless.loft.ui.components.LocalPageEnds
 import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.RowListState
@@ -85,7 +87,7 @@ class UpdateScreen(private val app: AppContainer) : LoftScreen {
     @Composable
     override fun Hands(modifier: Modifier) {
         WatchForReturn(updater)
-        FocusArea(modifier, LocalHandsActive.current) {
+        FocusArea(modifier.padding(LocalPageEnds.current), LocalHandsActive.current) {
             UpdateHands(updater.app, updater.state, list.items, list.focused?.id, LocalSingleScreen.current) {
                 app.session.finish(list.activate(it))
             }

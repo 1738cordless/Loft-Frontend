@@ -71,7 +71,7 @@ class ThemesScreen(private val app: AppContainer) : LoftScreen {
         get() = if (model.isMaking) {
             listOfNotNull(
                 hint(PadButton.X, if (model.isOnPicture) R.string.theme_remove else R.string.theme_restore, PadAction.Options).takeIf { model.canReset },
-                hint(PadButton.Y, R.string.theme_undo, PadAction.Favourite).takeIf { model.isChanged },
+                hint(PadButton.L2, R.string.theme_undo, PadAction.PrevPage).takeIf { model.isChanged },
                 hint(PadButton.B, R.string.hint_done, PadAction.Back),
             )
         } else {

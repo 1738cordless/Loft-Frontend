@@ -291,9 +291,9 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
         PadAction.Right -> turn(1, event.isRepeat)
         PadAction.Open -> press()
         PadAction.Options -> restoreRow()
-        PadAction.Favourite -> undo()
-        PadAction.PrevTab, PadAction.PrevPage -> show(tab.ordinal - 1)
-        PadAction.NextTab, PadAction.NextPage -> show(tab.ordinal + 1)
+        PadAction.PrevPage -> undo()
+        PadAction.PrevTab -> show(tab.ordinal - 1)
+        PadAction.NextTab -> show(tab.ordinal + 1)
         // Sent here from somewhere else, the way back leads there and not to the gallery.
         PadAction.Back -> if (isSentToMaker) PadResult.Ignored else finish()
         else -> PadResult.Ignored

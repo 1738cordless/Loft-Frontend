@@ -122,7 +122,7 @@ data class Hint(val button: PadButton, val verb: UiText, val onTap: (() -> Unit)
 fun HintRow(hints: List<Hint>, modifier: Modifier = Modifier, isTight: Boolean = false) {
     if (hints.isEmpty()) return
     // Screens list the most useful first; on screen the buttons always stand in the same order.
-    var shown = hints.take(3).sortedBy { it.button }.map { it to it.verb.get() }
+    var shown = hints.take(4).sortedBy { it.button }.map { it to it.verb.get() }
     // On a narrow screen a hint is left out rather than cut short.
     while (isTight && shown.size > 1 && shown.sumOf { HINT_ALONE + it.second.length } > TIGHT_ROOM) shown = shown.dropLast(1)
     Row(

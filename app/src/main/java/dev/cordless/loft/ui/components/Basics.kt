@@ -4,11 +4,13 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -121,17 +123,14 @@ fun Modifier.softTop(isScrolled: () -> Boolean): Modifier = this
         }
     }
 
-/** The same at the lower edge, for lists that run on behind the dock of a single screen. */
-fun Modifier.softBottom(): Modifier = this
-    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-    .drawWithContent {
-        drawContent()
-        val depth = Size.gap.toPx()
-        drawRect(
-            Brush.verticalGradient(listOf(Color.Black, Color.Transparent), size.height - depth, size.height),
-            Offset(0f, size.height - depth), androidx.compose.ui.geometry.Size(size.width, depth), blendMode = BlendMode.DstIn,
-        )
-    }
+/**
+ * What floats over the ends of a page with one screen: the hints along its lower edge. A list runs on behind it to the
+ * edge of the screen and only comes to rest clear of it, so nothing is ever cut off above a bar.
+ */
+val LocalPageEnds = compositionLocalOf { PaddingValues() }
+
+/** The lower of [LocalPageEnds]. */
+val pageFoot: Dp @Composable get() = LocalPageEnds.current.calculateBottomPadding()
 
 /** Reports any finger on the screen, so focus outlines step aside while touch is in use. */
 val LocalOnTouch = staticCompositionLocalOf<() -> Unit> { {} }

@@ -24,8 +24,8 @@ import androidx.compose.ui.unit.dp
 import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.LocalPadInUse
 import dev.cordless.loft.ui.components.domino
+import dev.cordless.loft.ui.components.pageFoot
 import dev.cordless.loft.ui.components.rememberEntrance
-import dev.cordless.loft.ui.components.softBottom
 import dev.cordless.loft.ui.components.softTop
 import dev.cordless.loft.ui.screens.home.widgets.Skeleton
 import dev.cordless.loft.ui.shell.LocalHandsActive
@@ -55,7 +55,7 @@ internal fun pageStep(from: Int, count: Int, columns: Int, rows: Int, by: Int): 
     (from + by * columns * rows).coerceIn(0, (count - 1).coerceAtLeast(0)).takeIf { it != from }
 
 /**
- * A lazy grid of equal blocks that runs on behind the bar above it. [count] is null while it is not known.
+ * A lazy grid of equal blocks that runs on behind the bars above and below it. [count] is null while it is not known.
  * [focus] is -1 when none of them has it. [aspect] is the width of a block divided by its height.
  */
 @Composable
@@ -72,16 +72,18 @@ internal fun BlockGrid(
 ) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val density = LocalDensity.current
     val gap = with(density) { Gap.roundToPx() }
+    val footRoom = pageFoot
+    val foot = with(density) { footRoom.roundToPx() }
     val room = constraints.maxWidth - with(density) { Size.marginHands.roundToPx() } * 2
     val columns = columnsFor(
-        columnsIn(room, with(density) { least.roundToPx() }, gap), room, gap, aspect, constraints.maxHeight - with(density) { Space.x4.roundToPx() } * 2,
+        columnsIn(room, with(density) { least.roundToPx() }, gap), room, gap, aspect, constraints.maxHeight - foot - with(density) { Space.x4.roundToPx() } * 2,
     )
     // Worked out in whole pixels, so every block is exactly as wide as the next.
     val widthPx = (room - gap * (columns - 1)) / columns
     val heightPx = (widthPx / aspect).toInt()
     val rest = room - widthPx * columns - gap * (columns - 1)
     val margin = Size.marginHands + with(density) { rest.toDp() } / 2
-    val rows = (constraints.maxHeight / (heightPx + gap)).coerceAtLeast(1)
+    val rows = ((constraints.maxHeight - foot) / (heightPx + gap)).coerceAtLeast(1)
     SideEffect { onFit(columns, rows) }
     val width = with(density) { widthPx.toDp() }
     val height = with(density) { heightPx.toDp() }
@@ -99,18 +101,17 @@ internal fun BlockGrid(
             if (active && !pad && focus >= 0) snapshotFlow { grid.isScrollInProgress }.collect { moving -> if (!moving) grid.inSight(focus)?.let(onTouchRest) }
         }
     }
-    val single = LocalSingleScreen.current
     FocusArea(
-        Modifier.fillMaxSize().then(if (single) Modifier else Modifier.softBottom()).softTop { grid.canScrollBackward }.clipToBounds(),
+        Modifier.fillMaxSize().softTop { grid.canScrollBackward }.clipToBounds(),
         active && LocalHandsActive.current,
     ) {
         LazyVerticalGrid(
             GridCells.Fixed(columns), Modifier.fillMaxSize(), grid,
-            PaddingValues(start = margin, end = margin, top = Space.x4, bottom = Space.x4),
+            PaddingValues(start = margin, end = margin, top = Space.x4, bottom = Space.x4 + footRoom),
             verticalArrangement = Arrangement.spacedBy(Gap), horizontalArrangement = Arrangement.spacedBy(Gap),
             userScrollEnabled = count != null,
         ) {
-            if (count == null) items(columns * rows) { Skeleton(Radius.md, Modifier.size(width, height)) }
+            if (count == null) items(columns * (rows + 1)) { Skeleton(Radius.md, Modifier.size(width, height)) }
             else items(count, key) { index -> Box { block(index, width, height, Modifier.domino(if (entering) index - firstSeen else null)) } }
         }
     }
@@ -135,7 +136,7 @@ private suspend fun LazyGridState.keepInView(index: Int, columns: Int, jump: Boo
 private fun LazyGridState.inSight(focus: Int): Int? {
     val layout = layoutInfo
     val whole = layout.visibleItemsInfo.filter {
-        it.offset.y >= layout.viewportStartOffset && it.offset.y + it.size.height <= layout.viewportEndOffset
+        it.offset.y >= layout.viewportStartOffset && it.offset.y + it.size.height <= layout.viewportEndOffset - layout.afterContentPadding
     }
     if (whole.any { it.index == focus }) return null
     return whole.minByOrNull { abs(it.index - focus) }?.index

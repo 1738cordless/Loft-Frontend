@@ -13,16 +13,23 @@ data class EmulatorOption(val emulator: EmulatorDef, val core: CoreDef? = null, 
 }
 
 /** The bundled emulators with the player's own on top. */
-class EmulatorSet(bundled: List<EmulatorDef>, own: List<EmulatorDef> = emptyList()) {
+class EmulatorSet(private val bundled: List<EmulatorDef>, private val own: List<EmulatorDef> = emptyList(), private val forks: List<FoundFork> = emptyList()) {
     private val ownById = own.associateBy { it.id }
 
     /** An own entry takes the place of the bundled one with the same id. New ones come last. */
-    val emulators: List<EmulatorDef> =
+    private val written: List<EmulatorDef> =
         bundled.map { ownById[it.id] ?: it } + own.filter { entry -> bundled.none { it.id == entry.id } }
+
+    /** All of them, each followed by its forks on this device. */
+    val emulators: List<EmulatorDef> = written.flatMap { emulator ->
+        listOf(emulator) + forks.filter { it.emulatorId == emulator.id }.map { fork ->
+            emulator.copy(id = "${emulator.id}-${fork.packageName.lowercase().replace('.', '-')}", name = fork.label, packages = listOf(fork.packageName), findsForks = false, forkOf = emulator.id)
+        }
+    }
 
     /** Every option, in catalog order. What the player wrote down is as good as checked: they chose it. */
     val options: List<EmulatorOption> = emulators.flatMap { emulator ->
-        val isTrusted = emulator.status != EvidenceStatus.Unverified || emulator.id in ownById
+        val isTrusted = emulator.status != EvidenceStatus.Unverified || (emulator.forkOf ?: emulator.id) in ownById
         if (emulator.cores.isEmpty()) {
             listOf(EmulatorOption(emulator, isTrusted = isTrusted))
         } else {
@@ -34,13 +41,24 @@ class EmulatorSet(bundled: List<EmulatorDef>, own: List<EmulatorDef> = emptyList
 
     private val byRef = options.associateBy { it.ref }
 
+    /** The doors to look for in other apps: an activity, and the emulator it belongs to. */
+    val doors: Map<String, String> = written.filter { it.findsForks }.associate { it.profiles.first().activity to it.id }
+
+    /** The same with what was [found] on this device. Apps the catalog knows by name are never forks. */
+    fun withForks(found: List<FoundFork>): EmulatorSet {
+        val known = written.flatMap { it.packages }.toSet()
+        val new = found.filter { it.packageName !in known }.distinctBy { it.packageName }
+        return if (new == forks) this else EmulatorSet(bundled, own, new)
+    }
+
     /** Null when the catalog no longer has it. */
     fun option(ref: String): EmulatorOption? = byRef[ref]
 
     /** [preferred] is the order systems.json asks for. The rest follow, so a missing entry there hides nothing. */
     fun optionsFor(systemId: String, preferred: List<String> = emptyList()): List<EmulatorOption> {
         val all = options.filter { it.supports(systemId) }
-        val first = preferred.mapNotNull(::option).filter { it.supports(systemId) }
+        // A fork stands right behind the one it comes from.
+        val first = preferred.flatMap { ref -> listOfNotNull(option(ref)) + options.filter { it.emulator.forkOf == ref } }.filter { it.supports(systemId) }
         return (first + all).distinctBy { it.ref }
     }
 }

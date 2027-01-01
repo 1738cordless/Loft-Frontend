@@ -1,7 +1,5 @@
 package dev.cordless.loft.ui.shell
 
-import dev.cordless.loft.ui.components.LocalDrift
-import dev.cordless.loft.ui.components.get
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -70,8 +68,10 @@ import dev.cordless.loft.ui.components.CursorHost
 import dev.cordless.loft.ui.components.Ground
 import dev.cordless.loft.ui.components.HintRow
 import dev.cordless.loft.ui.components.KeyCap
+import dev.cordless.loft.ui.components.LocalDrift
 import dev.cordless.loft.ui.components.LocalGlyphStyle
 import dev.cordless.loft.ui.components.LocalPadInUse
+import dev.cordless.loft.ui.components.LocalPageEnds
 import dev.cordless.loft.ui.components.LocalPressCount
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
@@ -82,8 +82,8 @@ import dev.cordless.loft.ui.components.ScreenEdge
 import dev.cordless.loft.ui.components.Sheet
 import dev.cordless.loft.ui.components.SoftShadow
 import dev.cordless.loft.ui.components.edgeBar
+import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.onTap
-import dev.cordless.loft.ui.components.softBottom
 import dev.cordless.loft.ui.components.tray
 import dev.cordless.loft.ui.screens.home.label
 import dev.cordless.loft.ui.screens.systems.icon
@@ -243,18 +243,15 @@ private fun SinglePane(app: AppContainer) {
             val screen = session.screenAt(place)
             val stageShare = screen.singleStageShare
             if (stageShare == 0f) {
-                CompositionLocalProvider(LocalHandsActive provides !session.menuOpen) { screen.Hands(Modifier.fillMaxSize()) }
+                CompositionLocalProvider(LocalHandsActive provides !session.menuOpen, LocalPageEnds provides PaddingValues(bottom = Size.hintRow)) { screen.Hands(Modifier.fillMaxSize()) }
             } else Column(Modifier.fillMaxSize()) {
                 CompositionLocalProvider(LocalStageInsets provides PaddingValues(top = Size.statusRow, bottom = Radius.lg)) {
                     Box(Modifier.weight(stageShare).reachBelow(Radius.lg)) { screen.Stage(Modifier.fillMaxSize()) }
                 }
-                CompositionLocalProvider(LocalHandsActive provides !session.menuOpen) {
+                CompositionLocalProvider(LocalHandsActive provides !session.menuOpen, LocalPageEnds provides PaddingValues(bottom = Size.hintRow)) {
                     val hands = Modifier.weight(1f - stageShare)
-                    if (place.inDock) {
-                        screen.Hands(hands.fillMaxWidth().padding(bottom = Size.hintRow).softBottom())
-                    } else {
-                        HandsTray(hands) { screen.Hands(Modifier.fillMaxSize().padding(bottom = Size.hintRow).softBottom()) }
-                    }
+                    if (place.inDock) screen.Hands(hands.fillMaxWidth())
+                    else HandsTray(hands) { screen.Hands(Modifier.fillMaxSize()) }
                 }
             }
         }
@@ -370,10 +367,7 @@ private fun TitleBar(plate: Nameplate?, modifier: Modifier) {
 
 private val LongestTitle = 320.dp
 
-/**
- * The bar comes up from the lower edge for L and R, over whatever is there, and sinks away again. While it is
- * gone a small grip is left at the edge: the way to it for a finger.
- */
+/** The bar comes up from the lower edge for L and R, over whatever is there, and sinks away again without a trace. */
 @Composable
 private fun BoxScope.DockLayer(app: AppContainer) {
     val session = app.session
@@ -381,16 +375,6 @@ private fun BoxScope.DockLayer(app: AppContainer) {
     val up = animateFloatAsState(
         if (isThere && session.dockShown) 1f else 0f, if (session.dockShown) Motion.settle(Loft.reduceMotion) else Motion.base(), label = "dock",
     )
-    val grip = animateFloatAsState(if (isThere && !session.dockShown) 1f else 0f, Motion.base(), label = "grip")
-    val ink = Loft.colors.textMuted
-    if (isThere) {
-        Box(
-            Modifier.align(Alignment.BottomCenter).size(GripRoom, GripHeight).onTap { session.showDock() }.drawBehind {
-                val bar = androidx.compose.ui.geometry.Size(GripWidth.toPx(), Size.pill.toPx())
-                drawRoundRect(ink, Offset((size.width - bar.width) / 2, size.height - Size.dot.toPx() - bar.height), bar, CornerRadius(bar.height / 2), alpha = 0.6f * grip.value)
-            },
-        )
-    }
     val isGone by remember { derivedStateOf { up.value <= 0f } }
     if (isGone && !session.dockShown) return
     Dock(
@@ -401,10 +385,6 @@ private fun BoxScope.DockLayer(app: AppContainer) {
         }.edgeBar(ScreenEdge.BottomCenter),
     )
 }
-
-private val GripRoom = 160.dp
-private val GripHeight = 24.dp
-private val GripWidth = 36.dp
 
 /**
  * The way around Loft: a bar with a model for every place. The one you are in stands on a glazed plate, and

@@ -115,7 +115,7 @@ class ThemesModelTest {
         assertFalse(now.dark)
         assertEquals(emptyList<ThemeRecipe>(), host.saved.themes)
         assertTrue("the row is gone with the changes", model.rows.none { it.id == "reset" })
-        press(PadAction.Favourite)
+        press(PadAction.PrevPage)
         assertTrue(now.dark)
     }
 
@@ -164,14 +164,14 @@ class ThemesModelTest {
     fun `undo goes back to how it was and forward again`() {
         press(PadAction.Open)
         assertFalse(model.isChanged)
-        assertEquals(PadResult.Edge, press(PadAction.Favourite))
+        assertEquals(PadResult.Edge, press(PadAction.PrevPage))
         goTo(MakerTab.Shape, "corners")
         press(PadAction.Right)
         assertEquals(CornerKind.Round, now.corners)
         assertTrue(model.isChanged)
-        press(PadAction.Favourite)
+        press(PadAction.PrevPage)
         assertEquals(CornerKind.Soft, now.corners)
-        press(PadAction.Favourite)
+        press(PadAction.PrevPage)
         assertEquals(CornerKind.Round, now.corners)
     }
 

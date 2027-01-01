@@ -26,9 +26,11 @@ import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.data.catalog.SystemMark
+import dev.cordless.loft.ui.components.LocalPageEnds
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.onTap
+import dev.cordless.loft.ui.components.pageFoot
 import dev.cordless.loft.ui.components.puffyPanel
 import dev.cordless.loft.ui.components.title
 import dev.cordless.loft.ui.screens.home.widgets.CornerMark
@@ -51,10 +53,10 @@ internal const val GAMES = "games/"
 @Composable
 internal fun SystemsHands(state: LibraryState, actions: LibraryActions, detail: DetailActions, modifier: Modifier) {
     when (state.loading) {
-        Loading.Waiting -> LibrarySkeleton(modifier)
-        Loading.Failed -> Failed(modifier)
+        Loading.Waiting -> LibrarySkeleton(modifier.padding(LocalPageEnds.current))
+        Loading.Failed -> Failed(modifier.padding(LocalPageEnds.current))
         Loading.Ready -> if (state.system == null) {
-            NoGames(modifier) { actions.press(PadAction.Open) }
+            NoGames(modifier.padding(LocalPageEnds.current)) { actions.press(PadAction.Open) }
         } else {
             Library(state, actions, detail, modifier)
         }
@@ -74,7 +76,7 @@ private fun Failed(modifier: Modifier) = Column(
 private fun Library(state: LibraryState, actions: LibraryActions, detail: DetailActions, modifier: Modifier) {
     val active = LocalHandsActive.current
     val level = state.level
-    val covered = Covered()
+    val covered = Covered(bottom = pageFoot)
     Box(modifier) {
         ExpandingLayers(
             open = level == Level.Detail,
@@ -84,12 +86,12 @@ private fun Library(state: LibraryState, actions: LibraryActions, detail: Detail
                 Levels(state, actions, active, covered)
             },
             top = {
-                Box(if (LocalSingleScreen.current) Modifier else Modifier.padding(top = Size.titleRoom)) {
+                Box(if (LocalSingleScreen.current) Modifier.padding(covered.padding) else Modifier.padding(top = Size.titleRoom)) {
                     GameDetailHands(state, detail, active && level == Level.Detail, actions::finish)
                 }
             },
         )
-        PlaceBadge(state)
+        Box(Modifier.fillMaxSize().padding(covered.padding)) { PlaceBadge(state) }
     }
 }
 
@@ -129,7 +131,7 @@ private fun Levels(state: LibraryState, actions: LibraryActions, active: Boolean
                 val here = active && state.level == Level.Games && id == openId
                 if (state.isFilteredEmpty(id)) {
                     CompositionLocalProvider(LocalHandsActive provides here) {
-                        NoneToShow(state.prefs.of(id).show, Modifier.fillMaxSize()) { actions.press(PadAction.Open) }
+                        NoneToShow(state.prefs.of(id).show, Modifier.fillMaxSize().padding(covered.padding)) { actions.press(PadAction.Open) }
                     }
                 } else if (view == LibraryView.Cross) {
                     Box(Modifier.padding(covered.padding)) { CrossView(state, actions, here) }

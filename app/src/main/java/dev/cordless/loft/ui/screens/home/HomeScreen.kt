@@ -56,7 +56,6 @@ import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.arrive
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.leave
-import dev.cordless.loft.ui.components.softBottom
 import dev.cordless.loft.ui.components.takeTurns
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.components.title
@@ -303,11 +302,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
     }
 
     private fun MutableList<Hint>.addNavigationHints() {
-        if (app.roles.isDual) {
-            add(Hint(PadButton.Y, text(R.string.quick_swap)) { press(PadAction.Swap) })
-        } else {
-            add(Hint(PadButton.Select, text(R.string.hint_customize)) { press(PadAction.Sort) })
-        }
+        add(Hint(PadButton.Select, text(R.string.hint_customize)) { press(PadAction.Sort) })
         add(Hint(PadButton.Start, text(R.string.hint_menu)) { press(PadAction.Menu) })
     }
 
@@ -793,7 +788,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         if (!LocalSingleScreen.current || !grid.enabled) return choice()
         Column(Modifier.fillMaxSize()) {
             CompositionLocalProvider(LocalStageInsets provides PaddingValues(top = Size.statusRow, bottom = Radius.lg)) { Stage(Modifier.weight(PICKER_STAGE)) }
-            Box(Modifier.weight(1f - PICKER_STAGE).padding(bottom = Size.hintRow).softBottom()) { choice() }
+            Box(Modifier.weight(1f - PICKER_STAGE)) { choice() }
         }
     }
 

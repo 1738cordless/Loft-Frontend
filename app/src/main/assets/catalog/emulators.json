@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "2026.12.2",
+  "catalogVersion": "2026.12.3",
   "emulators": [
     {
       "id": "eden",
@@ -8,6 +8,7 @@
       "packages": ["dev.eden.eden_emulator", "dev.legacy.eden_emulator", "dev.eden.eden_emulator.nightly"],
       "officialSource": "https://eden-emu.dev/",
       "status": "sourceVerified",
+      "findsForks": true,
       "systems": ["switch"],
       "extensions": ["xci", "nsp", "nca", "nro", "nsz", "xcz"],
       "profiles": [
@@ -167,6 +168,7 @@
       "packages": ["org.azahar_emu.azahar", "io.github.lime3ds.android"],
       "officialSource": "https://azahar-emu.org/",
       "status": "sourceVerified",
+      "findsForks": true,
       "systems": ["n3ds"],
       "extensions": ["3ds", "3dsx", "app", "axf", "bcci", "bcxi", "cci", "cxi", "elf", "z3dsx", "zcci", "zcxi"],
       "profiles": [
@@ -199,6 +201,7 @@
       "packages": ["org.ppsspp.ppssppgold", "org.ppsspp.ppsspp", "org.ppsspp.ppsspplegacy"],
       "officialSource": "https://www.ppsspp.org/",
       "status": "sourceVerified",
+      "findsForks": true,
       "systems": ["psp"],
       "extensions": ["iso", "cso", "chd", "pbp", "elf", "prx"],
       "profiles": [
@@ -242,6 +245,7 @@
       "packages": ["org.dolphinemu.dolphinemu"],
       "officialSource": "https://dolphin-emu.org/",
       "status": "sourceVerified",
+      "findsForks": true,
       "systems": ["gc", "wii"],
       "extensions": ["rvz", "iso", "gcm", "gcz", "ciso", "wia", "wbfs", "tgc", "nfs", "wad", "dol", "elf", "m3u"],
       "profiles": [
@@ -306,6 +310,7 @@
       "packages": ["me.magnum.melonds", "me.magnum.melonds.nightly"],
       "officialSource": "https://github.com/rafaelvcaetano/melonDS-android",
       "status": "sourceVerified",
+      "findsForks": true,
       "systems": ["nds"],
       "extensions": ["nds", "dsi", "zip", "7z"],
       "profiles": [

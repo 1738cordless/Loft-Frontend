@@ -28,7 +28,6 @@ import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.Scene
 import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.get
-import dev.cordless.loft.ui.components.softBottom
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.home.LaunchChooser
 import dev.cordless.loft.ui.screens.home.LaunchScreenPoster
@@ -293,7 +292,7 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
     @Composable
     override fun Hands(modifier: Modifier) = AndroidHands(
         apps, group, groups, if (atTabs) -1 else index, atTabs,
-        if (LocalSingleScreen.current) modifier.padding(top = Size.statusRow, bottom = Size.hintRow).softBottom() else modifier,
+        if (LocalSingleScreen.current) modifier.padding(top = Size.statusRow) else modifier,
         onGroup = { target ->
             onTabs = false
             if (show(target)) app.session.finish(PadResult.TabChanged)

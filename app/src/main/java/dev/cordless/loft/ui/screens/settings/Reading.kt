@@ -30,6 +30,7 @@ import dev.cordless.loft.core.input.PadHandler
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.focusTarget
+import dev.cordless.loft.ui.components.pageFoot
 import dev.cordless.loft.ui.components.puffyPanel
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
@@ -121,7 +122,7 @@ fun ReadingPane(
                 Modifier
                     .fillMaxWidth()
                     .verticalScroll(state.scroll)
-                    .padding(PaddingValues(horizontal = Space.x4, vertical = Space.x3)),
+                    .padding(Space.x4, Space.x3, Space.x4, Space.x3 + pageFoot),
                 Arrangement.spacedBy(Space.x3),
                 content = content,
             )

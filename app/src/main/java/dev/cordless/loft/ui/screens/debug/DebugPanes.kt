@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.AppContainer
+import dev.cordless.loft.ui.components.LocalPageEnds
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.RowList
@@ -64,7 +65,7 @@ fun DebugHands(app: AppContainer, model: DebugModel, tools: DebugTools, modifier
     val active = LocalHandsActive.current
     val onResult = app.session::finish
     if (LocalSingleScreen.current) {
-        Row(modifier.padding(horizontal = Space.x2), Arrangement.spacedBy(Space.x2)) {
+        Row(modifier.padding(horizontal = Space.x2).padding(LocalPageEnds.current), Arrangement.spacedBy(Space.x2)) {
             RowList(model.list, onResult, Modifier.width(ListWidth).fillMaxHeight(), active && !model.entered)
             DebugDetail(app, model, tools, active && model.entered, Modifier.weight(1f).fillMaxHeight())
         }

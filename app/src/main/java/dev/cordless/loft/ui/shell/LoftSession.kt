@@ -134,7 +134,7 @@ class LoftSession(private val app: AppContainer) {
     }
 
     private fun handle(event: PadEvent): PadResult {
-        if (place.route(event.action, menuOpen) == PadAction.Swap) return if (event.isRepeat) PadResult.Quiet else swap()
+        if (routed(event.action, menuOpen, app.roles.isDual) == PadAction.Swap) return if (event.isRepeat) PadResult.Quiet else swap()
         menu?.takeIf { menuOpen }?.let { return handleMenu(it, event) }
         if (!keepsDock(event.action)) hideDock()
 
@@ -264,7 +264,10 @@ class LoftSession(private val app: AppContainer) {
     }
 
     /** What the buttons do now, for whichever layer has them. */
-    val hints: List<Hint> get() = menu?.takeIf { menuOpen }?.let(::sheetHints) ?: screen.hints
+    val hints: List<Hint> get() = menu?.takeIf { menuOpen }?.let(::sheetHints) ?: screen.hints.let { own ->
+        if (!app.roles.isDual || own.isEmpty() || own.any { it.button == PadButton.Y }) own
+        else own.take(3) + Hint(PadButton.Y, text(R.string.quick_swap)) { app.focus.press(PadAction.Swap) }
+    }
 
     private fun sheetHints(spec: MenuSpec): List<Hint> = spec.hints?.invoke() ?: buildList {
         val list = spec.list
