@@ -63,7 +63,7 @@ class SecondScreenPolicyTest {
                 restoreIfCovered = false,
             ),
         )
-        // Explicit re-launch (onNewIntent from iiSU/launcher) restores the covered second screen.
+        // Explicit re-launch (onNewIntent from a launcher) restores the covered second screen.
         assertEquals(
             SecondScreenAction.Launch(displayId = 4, closeExistingFirst = false),
             secondScreenAction(
@@ -78,7 +78,7 @@ class SecondScreenPolicyTest {
 
     @Test
     fun `moving main activity to the other display closes old second screen before relaunching`() {
-        // MainActivity moved to display 4 (e.g. launched from iiSU on bottom) while SecondScreenActivity was still on 4.
+        // MainActivity moved to display 4 (e.g. launched from a launcher on the bottom) while SecondScreenActivity was still on 4.
         assertEquals(
             SecondScreenAction.Launch(displayId = 0, closeExistingFirst = true),
             secondScreenAction(dual, mainDisplayId = 4, currentSecondDisplayId = 4, isSecondVisible = true),
@@ -110,7 +110,7 @@ class SecondScreenPolicyTest {
 
     @Test
     fun `stop close policy keeps second screen when Loft launched an app and closes when leaving Loft`() {
-        // Leaving Loft to Home / iiSU closes the second screen.
+        // Leaving Loft to Home closes the second screen.
         assertTrue(
             shouldCloseSecondOnStop(
                 isChangingConfigurations = false,
@@ -146,7 +146,7 @@ class SecondScreenPolicyTest {
                 shownForMs = 400L,
             ),
         )
-        // After genuinely returning to Loft and then leaving to Home/iiSU, close the second screen.
+        // After genuinely returning to Loft and then leaving to Home, close the second screen.
         assertTrue(
             shouldCloseSecondOnStop(
                 isChangingConfigurations = false,
@@ -172,7 +172,7 @@ class SecondScreenPolicyTest {
 
     @Test
     fun `post-launch verify retries once when external second screen is immediately covered and never steals game focus`() {
-        // Second screen covered by iiSU SecondaryHomeActivity right after launching from Internal (0) -> retry once.
+        // Second screen covered by a launcher's own second screen right after launching from Internal (0) -> retry once.
         assertTrue(
             shouldRetrySecondLaunch(
                 targetDisplayId = 4,

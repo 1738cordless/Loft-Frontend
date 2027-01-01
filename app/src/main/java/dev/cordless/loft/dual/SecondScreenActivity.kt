@@ -12,7 +12,7 @@ internal enum class SecondDisplayCheck {
 
     /**
      * Shares a display with [MainActivity], but actually landed on the display we asked for
-     * (meaning [MainActivity] moved onto this display, e.g. relaunched from iiSU). Close cleanly
+     * (meaning [MainActivity] moved onto this display, e.g. opened again from a launcher). Close cleanly
      * without poisoning `secondScreenRefused` so [MainActivity] can reopen on the opposite panel.
      */
     CloseWithoutRefusing,

@@ -92,6 +92,11 @@ private class Cursor {
     private var spin = 0f
     private var drift = 0f
 
+    /** The two colours running round a point. It is made once for a pair of colours and only turned after that. */
+    private var sweep = SweepGradient(0f, 0f, intArrayOf(0, 0), null)
+    private var sweepOf: Pair<Color, Color>? = null
+    private val turn = Matrix()
+
     /** Where the cursor was when it changed hands, until its new place has been measured for good. */
     private var leaving: Pair<Rect, Float>? = null
 
@@ -104,7 +109,8 @@ private class Cursor {
             if (reduced || alpha <= SEEN) alpha = 0f
             owner = by
             spin = SPIN_KICK
-            drift = DRIFT_TIME
+            // Only the kinds that show both colours have something to turn.
+            drift = if (kind.turns) DRIFT_TIME else 0f
         }
         coords = at
         target = place
@@ -167,10 +173,15 @@ private class Cursor {
     }
 
     private fun sweep(rect: Rect): ShaderBrush {
-        val near = ring.first.toArgb()
-        val far = ring.second.toArgb()
-        val shader = SweepGradient(rect.center.x, rect.center.y, intArrayOf(near, far, near), null)
-        shader.setLocalMatrix(Matrix().apply { setRotate(angle, rect.center.x, rect.center.y) })
+        if (ring != sweepOf) {
+            sweepOf = ring
+            val near = ring.first.toArgb()
+            sweep = SweepGradient(0f, 0f, intArrayOf(near, ring.second.toArgb(), near), null)
+        }
+        val shader = sweep
+        turn.setRotate(angle)
+        turn.postTranslate(rect.center.x, rect.center.y)
+        shader.setLocalMatrix(turn)
         return object : ShaderBrush() {
             override fun createShader(size: androidx.compose.ui.geometry.Size) = shader
         }
@@ -185,7 +196,7 @@ private class Cursor {
         const val SPIN_KICK = 520f
         const val SPIN_FADES = 5f
         const val DRIFT = 46f
-        const val DRIFT_TIME = 6f
+        const val DRIFT_TIME = 1.4f
     }
 }
 
@@ -226,6 +237,9 @@ fun CursorHost(modifier: Modifier = Modifier, content: @Composable BoxScope.() -
 }
 
 private const val FIRST_FRAME = 1 / 60f
+
+/** Whether both colours can be seen running round it. */
+private val CursorKind.turns get() = this == CursorKind.Ring || this == CursorKind.Corners
 
 /** A part of the screen. The cursor can only be inside it while it is [active]. */
 @Composable

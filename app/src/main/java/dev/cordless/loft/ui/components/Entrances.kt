@@ -46,7 +46,7 @@ fun <T> TakeTurns(
     way: () -> Offset = { Offset.Zero },
     contentKey: (T) -> Any? = { it },
     content: @Composable (T) -> Unit,
-) = PageTurn(target, modifier, over = false, way, grow, alignment, contentKey, content)
+) = PageTurn(target, modifier, over = false, way, grow, alignment, contentKey, content = content)
 
 /** True for the first moments of whatever remembers it, while its things may still make an entrance. */
 @Composable

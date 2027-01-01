@@ -65,15 +65,18 @@ import dev.cordless.loft.core.settings.IconKind
 import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.ui.components.Bundled
 import dev.cordless.loft.ui.components.BundledArt
+import dev.cordless.loft.ui.components.Cover
 import dev.cordless.loft.ui.components.CursorHost
 import dev.cordless.loft.ui.components.Ground
 import dev.cordless.loft.ui.components.HintRow
 import dev.cordless.loft.ui.components.KeyCap
+import dev.cordless.loft.ui.components.LocalCover
 import dev.cordless.loft.ui.components.LocalDrift
 import dev.cordless.loft.ui.components.LocalGlyphStyle
 import dev.cordless.loft.ui.components.LocalPadInUse
 import dev.cordless.loft.ui.components.LocalPageEnds
 import dev.cordless.loft.ui.components.LocalPressCount
+import dev.cordless.loft.ui.components.LocalSettled
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.PadButton
@@ -82,6 +85,7 @@ import dev.cordless.loft.ui.components.ProvideTouch
 import dev.cordless.loft.ui.components.ScreenEdge
 import dev.cordless.loft.ui.components.Sheet
 import dev.cordless.loft.ui.components.SoftShadow
+import dev.cordless.loft.ui.components.Uncovered
 import dev.cordless.loft.ui.components.edgeBar
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.onTap
@@ -102,6 +106,9 @@ val LocalStageInsets = compositionLocalOf { PaddingValues() }
 val LocalStageReach = compositionLocalOf { 0.dp }
 
 private val RoomForThree = 520.dp
+
+/** The shelves Loft always has. */
+private val OWN_SHELVES = listOf("androidgames", "androidapps")
 
 internal enum class Pane { Stage, Hands, Both }
 
@@ -126,7 +133,12 @@ fun LoftRoot(app: AppContainer, displayId: Int) {
     if (!app.isReady) return
     val context = LocalContext.current
     val paleCards = Loft.colors.paleCards
-    LaunchedEffect(app, paleCards) { BundledArt.warm(context, app.library.systems.map { it.id }, paleCards) }
+    val games by app.library.index.collectAsState()
+    val isHere = app.attention.isActive
+    LaunchedEffect(games, paleCards, isHere) {
+        // Only the cards there are games for. After a game they are read again, before anything asks for them.
+        if (isHere) BundledArt.warm(context, games?.games.orEmpty().mapTo(LinkedHashSet()) { it.systemId } + OWN_SHELVES, paleCards)
+    }
     val pane = paneFor(app.roles, displayId)
     ThemeReveal(recipe, settings.reduceMotion, hingeBelow = pane != Pane.Hands) { theme ->
         LoftTheme(settings.reduceMotion, theme) {
@@ -145,7 +157,10 @@ fun LoftRoot(app: AppContainer, displayId: Int) {
 private fun Panes(app: AppContainer, glyphs: GlyphStyle, pane: Pane, isSwapped: Boolean) {
     val session = app.session
     val roles = app.roles
+    val cover = remember { Cover() }
     CompositionLocalProvider(
+        LocalCover provides cover,
+        LocalSettled provides { true },
         LocalGlyphStyle provides glyphs,
         LocalPadInUse provides app.focus.padInUse,
         LocalPressCount provides session.presses,
@@ -154,7 +169,7 @@ private fun Panes(app: AppContainer, glyphs: GlyphStyle, pane: Pane, isSwapped: 
         ProvideTouch(app.focus::onTouch) {
             Box(Modifier.fillMaxSize().background(Loft.colors.bgBase)) {
                 // The ground stays while the two halves trade places over it, so nothing ever flashes.
-                PageTurn(pane == Pane.Hands, over = true) { onHands -> Backdrop(session.screen.tint, hingeBelow = !onHands) }
+                PageTurn(pane == Pane.Hands, over = true) { onHands -> Uncovered(cover) { Backdrop(session.screen.tint, hingeBelow = !onHands) } }
                 val reach = with(LocalDensity.current) { Motion.SwapRise.toPx() }
                 // Each half leaves through the hinge and the other one comes out of it.
                 val isAbove = roles.isDual && (pane == Pane.Stage) != isSwapped
@@ -179,12 +194,15 @@ private fun StagePane(app: AppContainer, hasBars: Boolean) {
     var hintsWidth by remember { mutableStateOf(0.dp) }
     Box(Modifier.fillMaxSize()) {
         val insets = if (hasBars) PaddingValues(top = Size.statusRow, bottom = Size.hintRow) else PaddingValues(vertical = Size.barMargin)
-        CompositionLocalProvider(LocalStageInsets provides insets, LocalHintsWidth provides hintsWidth) {
+        // An open page fades this one out, and then the ground has to be there behind it.
+        val around = LocalSettled.current
+        val settled = remember(around) { { around() && explaining.value == 0f } }
+        CompositionLocalProvider(LocalStageInsets provides insets, LocalHintsWidth provides hintsWidth, LocalSettled provides settled) {
             PlaceContent(session, Modifier.graphicsLayer { alpha = (1f - explaining.value * 2).coerceAtLeast(0f) }) { place ->
                 session.screenAt(place).Stage(Modifier.fillMaxSize())
             }
         }
-        CompositionLocalProvider(LocalHintsWidth provides hintsWidth) { SheetStage(session, explaining::value) }
+        CompositionLocalProvider(LocalHintsWidth provides hintsWidth, LocalSettled provides { false }) { SheetStage(session, explaining::value) }
         if (hasBars) StatusBar(app.status, Modifier.align(Alignment.TopEnd))
         if (hasBars) HintRow(session.hints, Modifier.align(Alignment.BottomEnd).onSizeChanged { hintsWidth = with(density) { it.width.toDp() } })
     }
@@ -298,7 +316,7 @@ private fun PlaceContent(session: LoftSession, modifier: Modifier = Modifier, co
 @Composable
 private fun MenuLayer(session: LoftSession) {
     val spec = session.menu ?: return
-    Sheet(
+    CompositionLocalProvider(LocalSettled provides { false }) { Sheet(
         spec, session.menuClosing,
         onGone = session::onMenuGone,
         onResult = session::finish,
@@ -307,7 +325,7 @@ private fun MenuLayer(session: LoftSession) {
             session.closeMenu()
             session.finish(dev.cordless.loft.core.input.PadResult.Closed)
         },
-    )
+    ) }
 }
 
 /**

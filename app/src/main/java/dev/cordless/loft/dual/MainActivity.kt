@@ -62,7 +62,7 @@ internal fun shouldCloseSecondOnStop(
 
 /**
  * Whether [MainActivity] should issue one bounded retry after launching [SecondScreenActivity]
- * onto [targetDisplayId]. Guards against a dual-screen launcher (e.g. iiSU's bottom
+ * onto [targetDisplayId]. Guards against a dual-screen launcher (e.g. one with its own bottom
  * `SecondaryHomeActivity`) briefly re-asserting itself over the external display during a launch
  * from the internal display, without ever stealing focus from a game/app Loft launched.
  */
@@ -112,7 +112,7 @@ class MainActivity : LoftActivity() {
         if (savedInstanceState != null) app.intro.cancel()
         DebugLog.add("Screens", "main activity created on display $screenId")
         lifecycleScope.launch {
-            // Wait until MainActivity is RESUMED so we never race a launcher (e.g. iiSU) transition
+            // Wait until MainActivity is RESUMED so we never race a launcher transition
             // on the opposite display, and so explicit re-launches restore a covered second screen
             // without ever stealing focus from a game running on the opposite display.
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -151,7 +151,7 @@ class MainActivity : LoftActivity() {
         app.mainDisplayId = screenId
         if (leftLoft) {
             leftLoft = false
-            // Returning to Loft from a launcher (e.g. iiSU) may bring the task to front without
+            // Returning to Loft from a launcher may bring the task to front without
             // delivering onNewIntent; restore the second screen and retry any prior refusal.
             restoreSecondOnResume = true
             if (app.secondScreenRefused) {
@@ -223,7 +223,7 @@ class MainActivity : LoftActivity() {
             }
         }
         pendingClose = task
-        // Defer briefly so a display reparent or iiSU transition (onStop -> onStart) never kills
+        // Defer briefly so a display reparent or launcher transition (onStop -> onStart) never kills
         // the second screen, while genuinely leaving Loft still cleans up promptly.
         mainHandler.postDelayed(task, CLOSE_DELAY)
     }

@@ -19,6 +19,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
@@ -60,6 +61,8 @@ fun <T> PageTurn(
     grow: Float = 1f,
     alignment: Alignment = Alignment.TopStart,
     contentKey: (T) -> Any? = { it },
+    /** True for a page that is one flat picture. It can fade by itself, without a second screen to fade on. */
+    flat: (T) -> Boolean = { false },
     content: @Composable (T) -> Unit,
 ) {
     val reduced = Loft.reduceMotion
@@ -102,6 +105,7 @@ fun <T> PageTurn(
                 Modifier.graphicsLayer {
                     // Never quite nothing: what is not drawn at all would still have to be drawn for the first time later.
                     alpha = leaf.seen.value.coerceAtLeast(BARELY)
+                    compositingStrategy = if (flat(leaf.page)) CompositingStrategy.ModulateAlpha else CompositingStrategy.Auto
                     val left = 1f - leaf.come.value
                     translationX = leaf.way.x * left
                     translationY = leaf.way.y * left
@@ -112,11 +116,13 @@ fun <T> PageTurn(
                 },
             ) {
                 FocusArea(active = leaf.isStaying && isTarget) {
-                    if (!over) content(leaf.page) else {
+                    val behind = LocalSettled.current
+                    val settled = remember(leaf, behind) { { behind() && leaf.isStaying && leaf.seen.value == 1f && leaf.come.value == 1f } }
+                    CompositionLocalProvider(LocalSettled provides settled) { if (!over) content(leaf.page) else {
                         val around = LocalCovered.current
                         val covered = remember(leaf, around) { { maxOf(around(), if (leaf.isStaying) 0f else leaves.maxOf { if (it === leaf) 0f else it.seen.value }) } }
                         CompositionLocalProvider(LocalCovered provides covered) { content(leaf.page) }
-                    }
+                    } }
                 }
             }
         }

@@ -2,6 +2,7 @@ package dev.cordless.loft.ui.screens.systems
 
 import android.content.Context
 import androidx.compose.ui.unit.IntSize
+import coil3.BitmapImage
 import coil3.Image
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
@@ -13,6 +14,9 @@ import dev.cordless.loft.data.scrape.MediaCache
 
 /** A picture ready to be drawn, with what the art index knows about it. */
 internal class LoadedArt(val media: CachedMedia, val image: Image) {
+    /** Nothing behind it can be seen through it. */
+    val isSolid: Boolean get() = (image as? BitmapImage)?.bitmap?.hasAlpha() == false
+
     /** The size of the picture as it was stored. */
     val shape: IntSize get() = if (media.width > 0 && media.height > 0) IntSize(media.width, media.height) else IntSize(image.width, image.height)
 }

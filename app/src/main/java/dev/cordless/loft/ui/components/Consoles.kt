@@ -109,6 +109,12 @@ internal object BundledArt {
         }
     }
 
+    /** Gives back the memory of everything that is not on the screen. */
+    fun letGo() {
+        small.clear()
+        large.evictAll()
+    }
+
     /** Reads the models of [systemIds] before anything asks for them. */
     suspend fun warm(context: Context, systemIds: Collection<String>, isPale: Boolean) =
         systemIds.mapNotNull(::consoleOf).distinct().forEach { read(context, if (isPale) it.pale else it.card, isLarge = false) }

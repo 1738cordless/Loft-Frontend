@@ -48,6 +48,8 @@ import dev.cordless.loft.data.scrape.MediaKey
 import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.data.scrape.platformArtId
 import dev.cordless.loft.ui.components.ConsoleScene
+import dev.cordless.loft.ui.components.HidesGround
+import dev.cordless.loft.ui.components.LocalIsLowest
 import dev.cordless.loft.ui.components.LocalSceneFoot
 import dev.cordless.loft.ui.components.LocalTravel
 import dev.cordless.loft.ui.components.LoftText
@@ -189,15 +191,16 @@ private suspend fun readBoth(context: Context, cache: MediaCache, wish: StageWis
  */
 @Composable
 private fun Ground(art: StageArt, state: LibraryState, reach: Dp) {
-    PageTurn(art, Modifier.fillMaxSize().reachBelow(reach), over = true, grow = SETTLES_FROM, contentKey = { it.ground }) { shown ->
+    PageTurn(art, Modifier.fillMaxSize().reachBelow(reach), over = true, grow = SETTLES_FROM, contentKey = { it.ground }, flat = { it.hero != null }) { shown ->
         if (shown.hero != null) {
+            if (shown.hero.isSolid) HidesGround()
             val context = LocalContext.current
             Image(
                 remember(shown.hero) { shown.hero.image.asPainter(context) }, contentDescription = null,
                 Modifier.fillMaxSize(), contentScale = shown.hero.media.framing.fill, alignment = shown.hero.media.framing.alignment,
             )
         } else {
-            CompositionLocalProvider(LocalSceneFoot provides reach) { InLight(shown.light) { Wash(shown, state) } }
+            CompositionLocalProvider(LocalSceneFoot provides reach, LocalIsLowest provides true) { InLight(shown.light) { Wash(shown, state) } }
         }
     }
 }
@@ -224,8 +227,9 @@ internal fun HandsGround(state: LibraryState, isCalm: Boolean, onPicture: (Boole
         // Told only once it is there, so titles never wait on a picture that is still being read.
         LaunchedEffect(hero != null) { onPicture(hero != null) }
         if (art == null) return@BoxWithConstraints
-        PageTurn(hero, over = hero != null, contentKey = { it?.let { one -> one.media.path to one.media.addedAt } }) { shown ->
+        PageTurn(hero, over = hero != null, contentKey = { it?.let { one -> one.media.path to one.media.addedAt } }, flat = { true }) { shown ->
             if (shown == null) return@PageTurn
+            if (shown.isSolid) HidesGround()
             val context = LocalContext.current
             Image(remember(shown) { shown.image.asPainter(context) }, contentDescription = null, Modifier.fillMaxSize(), shown.media.framing.alignment, shown.media.framing.fill)
         }

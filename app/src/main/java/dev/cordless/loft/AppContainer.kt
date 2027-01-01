@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import coil3.SingletonImageLoader
 import dev.cordless.loft.core.device.DebugLog
 import dev.cordless.loft.core.device.DeviceStatus
 import dev.cordless.loft.core.display.ScreenRoles
@@ -24,6 +25,7 @@ import dev.cordless.loft.core.settings.isNightAt
 import dev.cordless.loft.core.settings.settled
 import dev.cordless.loft.core.update.Updater
 import dev.cordless.loft.data.scrape.ArtAccount
+import dev.cordless.loft.ui.components.BundledArt
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.screens.Extras
 import dev.cordless.loft.ui.screens.home.widgets.PictureStore
@@ -36,6 +38,8 @@ import java.time.LocalTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -115,7 +119,16 @@ class AppContainer(val context: Context) {
         )
     }
 
+    /** A game needs the memory more than pictures nobody looks at. What is still on a screen stays. */
+    private suspend fun giveBackMemory() = snapshotFlow { attention.isActive }.collectLatest { isHere ->
+        if (isHere) return@collectLatest
+        delay(AWAY_FOR)
+        BundledArt.letGo()
+        SingletonImageLoader.get(context).memoryCache?.clear()
+    }
+
     init {
+        main.launch { giveBackMemory() }
         main.launch {
             settings.awaitLoaded()
             // Day and night have a theme each only when the player says so, but the hour is always known.
@@ -154,5 +167,8 @@ class AppContainer(val context: Context) {
 
     private companion object {
         const val KEEP_FOR = 3000L
+
+        /** How long Loft is out of sight before it gives back memory. A glance at a notification is shorter. */
+        const val AWAY_FOR = 10_000L
     }
 }

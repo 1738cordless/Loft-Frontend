@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -36,6 +37,7 @@ import dev.cordless.loft.core.launch.InstalledApps
 import dev.cordless.loft.data.catalog.Game
 import dev.cordless.loft.ui.components.Ground
 import dev.cordless.loft.ui.components.Lift
+import dev.cordless.loft.ui.components.LocalIsLowest
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.PageTurn
 import dev.cordless.loft.ui.components.Scene
@@ -109,7 +111,9 @@ internal sealed interface Subject {
 internal fun <T : Any> StageLayers(shown: T?, key: (T) -> Any, modifier: Modifier, ground: @Composable (T) -> Unit, poster: @Composable (T) -> Unit) {
     Box(modifier.fillMaxSize()) {
         // The old one stays whole underneath until the new one covers it.
-        PageTurn(shown, Modifier.fillMaxSize().clipToBounds(), over = true, contentKey = { it?.let(key) }) { it?.let { subject -> ground(subject) } }
+        PageTurn(shown, Modifier.fillMaxSize().clipToBounds(), over = true, contentKey = { it?.let(key) }) {
+            it?.let { subject -> CompositionLocalProvider(LocalIsLowest provides true) { ground(subject) } }
+        }
         TakeTurns(shown, Modifier.fillMaxSize(), grow = 0.95f, contentKey = { it?.let(key) }) { it?.let { subject -> poster(subject) } }
     }
 }

@@ -133,6 +133,7 @@ fun Scene(hue: Color, modifier: Modifier = Modifier, band: Boolean = true, subje
     val subjectShare = subjectY
     val foot = LocalSceneFoot.current
     Box(modifier.fillMaxSize().clipToBounds()) {
+        if (LocalIsLowest.current) HidesGround()
         Ground(isTop = true)
         Box(
             Modifier.fillMaxSize().drawWithCache {
