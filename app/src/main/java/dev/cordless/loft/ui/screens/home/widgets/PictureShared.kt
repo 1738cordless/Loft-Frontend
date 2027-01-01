@@ -84,11 +84,8 @@ internal class SharedPictures(private val store: PictureStore, private val main:
 
     private fun give(shared: Shared) {
         shared.users--
-        val idle = all.entries.filter { it.value.users == 0 }
-        idle.take((idle.size - IDLE).coerceAtLeast(0)).forEach { (key, old) ->
-            old.close()
-            all.remove(key)
-        }
+        val (films, pictures) = all.entries.filter { it.value.users == 0 }.partition { isFilm(it.key.name) }
+        (films.dropLast(IDLE_FILMS) + pictures.dropLast(IDLE)).map { it.key }.forEach { key -> all.remove(key)?.close() }
     }
 
     @Composable
@@ -136,6 +133,9 @@ internal class SharedPictures(private val store: PictureStore, private val main:
     private companion object {
         /** Enough to change place, or to look at the other screen, without reading anything again. */
         const val IDLE = 3
+
+        /** A film holds on to a decoder, and a device has only a few of those. */
+        const val IDLE_FILMS = 1
     }
 }
 

@@ -83,8 +83,8 @@ class PictureWidget(private val store: PictureStore, private val choose: (Tile) 
     override fun verb(tile: Tile) = text(if (state(tile) == WidgetState.Ready) R.string.hint_change else R.string.home_choose)
     override fun open(tile: Tile) = choose(tile)
 
-    /** Each tile on screen brings a picker for several pictures, because Android ties a picker to its window. */
-    private val pickers = mutableMapOf<String, PhotoPicker>()
+    /** Each tile on screen brings a picker for several pictures, because Android ties a picker to its window. One tile can be in sight twice. */
+    private val pickers = mutableMapOf<String, List<PhotoPicker>>()
 
     private fun lookOf(tile: Tile) = store.looks.of(tile.id, tile.picture)
     private fun change(tile: Tile, to: (PictureLook) -> PictureLook) = store.looks.change(tile.id, tile.picture, to)
@@ -105,7 +105,7 @@ class PictureWidget(private val store: PictureStore, private val choose: (Tile) 
             RowItem.Action(
                 "picture more", text(R.string.picture_add), text(R.string.picture_add_about), R.drawable.ic_plus, enabled = !isFull,
                 value = if (look.more.isEmpty()) null else text(R.string.picture_count, look.more.size + 1),
-            ) { if (pickers[tile.id]?.open(tile.id) == true) PadResult.Opened else PadResult.Failed },
+            ) { if (pickers[tile.id].orEmpty().any { it.open(tile.id) }) PadResult.Opened else PadResult.Failed },
             RowItem.Action("picture one", text(R.string.picture_one), text(R.string.picture_one_about), R.drawable.ic_trash) {
                 change(tile) { it.copy(more = emptyList()) }
                 PadResult.ToggledOff
@@ -198,8 +198,8 @@ class PictureWidget(private val store: PictureStore, private val choose: (Tile) 
         val picker = remember(tile.id) { PhotoPicker(context.loft, most = PictureLook.MOST - 1) { _, uri -> addMore(tile, uri) } }
         picker.Register()
         DisposableEffect(picker) {
-            pickers[tile.id] = picker
-            onDispose { if (pickers[tile.id] === picker) pickers -= tile.id }
+            pickers[tile.id] = pickers[tile.id].orEmpty() + picker
+            onDispose { pickers[tile.id] = pickers[tile.id].orEmpty() - picker }
         }
     }
 

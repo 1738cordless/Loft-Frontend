@@ -68,7 +68,8 @@ internal class PictureFilm(file: File, private val widthPx: Int, private val hei
 
     override fun close() {
         work.post(machine::close)
-        thread.quitSafely()
+        // The player has a last few words for its thread after it was let go.
+        main.postDelayed(thread::quitSafely, GOODBYE)
     }
 
     override fun DrawScope.draw(whole: Boolean) {
@@ -192,7 +193,7 @@ internal class PictureFilm(file: File, private val widthPx: Int, private val hei
             val at = GLES20.glGetAttribLocation(program, "at")
             GLES20.glEnableVertexAttribArray(at)
             GLES20.glVertexAttribPointer(at, 2, GLES20.GL_FLOAT, false, 0, Square)
-            GLES20.glUniform2f(GLES20.glGetUniformLocation(program, "step"), 1f / wide, 1f / high)
+            GLES20.glUniform2f(GLES20.glGetUniformLocation(program, "grain"), 1f / wide, 1f / high)
             return GLES20.glGetError() == GLES20.GL_NO_ERROR
         }
 
@@ -202,6 +203,7 @@ internal class PictureFilm(file: File, private val widthPx: Int, private val hei
         }
 
         fun close() {
+            reader?.setOnImageAvailableListener(null, null)
             player?.release()
             player = null
             surface?.release()
@@ -221,6 +223,7 @@ internal class PictureFilm(file: File, private val widthPx: Int, private val hei
     private companion object {
         const val SHORTEST = 30L
         const val KEPT = 3
+        const val GOODBYE = 500L
 
         val Square: FloatBuffer = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
             put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f))
@@ -240,12 +243,12 @@ internal class PictureFilm(file: File, private val widthPx: Int, private val hei
         /** Twenty-five looks around each point, the nearer ones counting more. The picture is tiny here, so it costs nothing. */
         const val SOFT = """
             #extension GL_OES_EGL_image_external : require
-            precision highp float; varying vec2 from; uniform samplerExternalOES film; uniform vec2 step;
+            precision highp float; varying vec2 from; uniform samplerExternalOES film; uniform vec2 grain;
             void main() {
               vec3 sum = vec3(0.0); float all = 0.0;
               for (int x = -2; x <= 2; x++) for (int y = -2; y <= 2; y++) {
                 float w = exp(-float(x * x + y * y) * 0.28);
-                sum += texture2D(film, from + vec2(float(x), float(y)) * step * 1.3).rgb * w; all += w;
+                sum += texture2D(film, from + vec2(float(x), float(y)) * grain * 1.3).rgb * w; all += w;
               }
               gl_FragColor = vec4(sum / all, 1.0);
             }
