@@ -36,6 +36,9 @@ object Motion {
     /** The stage waits this long after the last move before it changes its art. */
     const val REST = 150L
 
+    /** How long a picture has to stay before the ground behind it is left out. Longer than a step, so leafing never switches it. */
+    const val GROUND_RESTS = 700L
+
     /** The bar with the places stays this long after L or R. */
     const val DOCK_STAYS = 1_600L
 
