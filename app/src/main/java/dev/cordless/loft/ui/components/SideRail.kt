@@ -50,7 +50,8 @@ internal fun SideRail(
     focused: Boolean,
     names: Boolean,
     modifier: Modifier = Modifier,
-    caps: Boolean = true,
+    caps: Boolean = dev.cordless.loft.ui.theme.LocalGuidance.current,
+    onStep: (Int) -> Unit = {},
     onTab: (Int) -> Unit,
 ) {
     if (names) {
@@ -58,16 +59,16 @@ internal fun SideRail(
         Box(modifier) {
             Column(verticalArrangement = Arrangement.spacedBy(Size.dot)) { Tabs(tabs, selected, focused, true, onTab) }
             if (caps) {
-                KeyCap(PadButton.L1, Modifier.align(Alignment.TopStart).offset(-Space.x2, -Space.x4 - Size.rim).onTap { onTab(selected - 1) })
-                KeyCap(PadButton.R1, Modifier.align(Alignment.BottomStart).offset(-Space.x2, Space.x4 + Size.rim).onTap { onTab(selected + 1) })
+                KeyCap(PadButton.L1, Modifier.align(Alignment.TopStart).offset(-Space.x2, -Space.x4 - Size.rim).onTap { onStep(-1) })
+                KeyCap(PadButton.R1, Modifier.align(Alignment.BottomStart).offset(-Space.x2, Space.x4 + Size.rim).onTap { onStep(1) })
             }
         }
         return
     }
     Column(modifier, Arrangement.spacedBy(Space.x2), Alignment.CenterHorizontally) {
-        if (caps) KeyCap(PadButton.L1, Modifier.onTap { onTab(selected - 1) })
+        if (caps) KeyCap(PadButton.L1, Modifier.onTap { onStep(-1) })
         Tabs(tabs, selected, focused, false, onTab)
-        if (caps) KeyCap(PadButton.R1, Modifier.onTap { onTab(selected + 1) })
+        if (caps) KeyCap(PadButton.R1, Modifier.onTap { onStep(1) })
     }
 }
 

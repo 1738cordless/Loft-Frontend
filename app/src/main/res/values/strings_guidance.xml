@@ -1,0 +1,13 @@
+<resources>
+    <string name="ui_hints">UI hints</string>
+    <string name="ui_hints_about">Show descriptions, shoulder prompts and button labels.</string>
+    <string name="face_hints">Keep face buttons</string>
+    <string name="face_hints_about">Show only actions on the four face buttons.</string>
+    <string name="empty_cells">Empty squares</string>
+    <string name="empty_cells_about">Show available spaces on the Home grid.</string>
+    <string name="ring_weight">Outline width</string>
+    <string name="ring_about">Adjust the focus line for both still and dynamic outlines.</string>
+    <string name="ring_fine">Fine</string>
+    <string name="ring_normal">Regular</string>
+    <string name="ring_bold">Bold</string>
+</resources>

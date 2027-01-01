@@ -96,6 +96,9 @@ import dev.cordless.loft.ui.components.onTap
 import dev.cordless.loft.ui.components.tray
 import dev.cordless.loft.ui.screens.home.label
 import dev.cordless.loft.ui.screens.systems.icon
+import dev.cordless.loft.ui.theme.LocalEmptyCells
+import dev.cordless.loft.ui.theme.LocalGuidance
+import dev.cordless.loft.ui.theme.LocalOutlineWeight
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.LoftTheme
 import dev.cordless.loft.ui.theme.Motion
@@ -170,12 +173,16 @@ private fun Panes(app: AppContainer, glyphs: GlyphStyle, here: PaneHere) {
     val roles = app.roles
     val cover = remember { Cover() }
     val density = LocalDensity.current
-    val hintsWidth = remember { mutableStateOf(0.dp) }
+    val prefs by app.settings.state.collectAsState()
+    val hintsWidth = remember(prefs.uiHints, prefs.faceHints) { mutableStateOf(0.dp) }
     CompositionLocalProvider(
         LocalCover provides cover,
         LocalSettled provides { true },
         LocalGlyphStyle provides glyphs,
-        LocalDynamicOutline provides app.settings.state.collectAsState().value.dynamicOutline,
+        LocalDynamicOutline provides prefs.dynamicOutline,
+        LocalGuidance provides prefs.uiHints,
+        LocalEmptyCells provides prefs.showEmptyCells,
+        LocalOutlineWeight provides prefs.outlineWeight,
         LocalPadInUse provides app.focus.padInUse,
         LocalPressCount provides session.presses,
         LocalSingleScreen provides !roles.isDual,
@@ -324,9 +331,15 @@ private fun SinglePane(app: AppContainer) {
 private fun BoxScope.Bars(app: AppContainer, short: Boolean, onHands: Boolean = true, hints: Modifier = Modifier) {
     val session = app.session
     StatusBar(app.status, Modifier.align(Alignment.TopEnd), short)
+    val prefs by app.settings.state.collectAsState()
+    val actions = when {
+        prefs.uiHints -> session.hints
+        prefs.faceHints -> session.hints.filter { it.button in PadButton.A..PadButton.Y }
+        else -> return
+    }
     // The bar of places comes up where the hints are, so they step aside for it.
     val shown = animateFloatAsState(if (onHands && session.place.inDock && session.dockShown && !session.menuOpen) 0f else 1f, Motion.fast(), label = "hints")
-    BoxWithConstraints(Modifier.align(Alignment.BottomEnd).graphicsLayer { alpha = shown.value }) { HintRow(session.hints, hints, isTight = maxWidth < RoomForThree) }
+    BoxWithConstraints(Modifier.align(Alignment.BottomEnd).graphicsLayer { alpha = shown.value }) { HintRow(actions, hints, isTight = maxWidth < RoomForThree) }
 }
 
 /** Both screens change place with the same slide, so the device moves as one surface. */
@@ -372,25 +385,26 @@ private fun Backdrop(tint: Color?, hingeBelow: Boolean) {
     }
 }
 
-/** The time first and largest, the date beside it, and what the device has left: one quiet line on one piece. */
+/** Anchor the clock against the outside edge, so the optional date never separates signal from power. */
 @Composable
 private fun StatusBar(status: DeviceStatus, modifier: Modifier, short: Boolean = false) {
     val colors = Loft.colors
     val recipe = Loft.recipe
     val level = status.batteryPercent.coerceIn(0, 100)
     Row(
-        modifier.edgeBar(ScreenEdge.TopEnd).height(Size.bar).padding(start = Space.x4, end = Space.x3),
-        Arrangement.spacedBy(Space.x3),
-        Alignment.CenterVertically,
+        modifier.edgeBar(ScreenEdge.TopEnd).height(Size.bar).padding(start = Space.x3, end = Space.x1),
+        Arrangement.spacedBy(Space.x2), Alignment.CenterVertically,
     ) {
-        LoftText(status.time, Loft.type.headline)
-        if (!short && recipe.showsDate) LoftText(status.date, Loft.type.label, color = colors.textSecondary)
-        Box(Modifier.size(Size.edge, Space.x4).drawBehind { drawRoundRect(colors.textMuted, cornerRadius = CornerRadius(size.width), alpha = 0.45f) })
-        WifiIcon(status.wifiSignal, stringResource(if (status.wifiSignal > 0) R.string.wifi_on else R.string.wifi_none))
+        WifiIcon(status.wifiSignal, stringResource(if (status.wifiSignal > 0) R.string.wifi_on else R.string.wifi_none), height = Space.x4)
         BatteryPill(
             level, status.isCharging, showsNumber = recipe.showsPercent,
             stringResource(if (status.isCharging) R.string.battery_charging else R.string.battery_level, level),
         )
+        if (!short && recipe.showsDate) LoftText(status.date, Loft.type.label, color = colors.textSecondary)
+        Box(
+            Modifier.background(colors.textPrimary.copy(alpha = 0.08f), RoundedCornerShape(Radius.full))
+                .padding(horizontal = Space.x3, vertical = Space.x1), Alignment.Center,
+        ) { LoftText(status.time, Loft.type.headline) }
     }
 }
 
@@ -491,8 +505,8 @@ internal fun Dock(selectedPlace: Place, modifier: Modifier, onPick: ((Place) -> 
                 }
             }
         }
-        KeyCap(PadButton.L1, Modifier.align(Alignment.TopStart).offset(-Space.x2, -Space.x1 - Size.rim))
-        KeyCap(PadButton.R1, Modifier.align(Alignment.TopEnd).offset(Space.x2, -Space.x1 - Size.rim))
+        if (LocalGuidance.current) KeyCap(PadButton.L1, Modifier.align(Alignment.TopStart).offset(-Space.x2, -Space.x1 - Size.rim))
+        if (LocalGuidance.current) KeyCap(PadButton.R1, Modifier.align(Alignment.TopEnd).offset(Space.x2, -Space.x1 - Size.rim))
     }
 }
 

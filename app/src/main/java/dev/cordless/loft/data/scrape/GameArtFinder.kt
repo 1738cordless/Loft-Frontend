@@ -78,8 +78,11 @@ class GameArtFinder(
                 is Answer.Found -> for ((kind, option) in answer.value) {
                     if (kind == MediaKind.Hero && option.height in 1 until SHARP_BACKGROUND) {
                         memory.rememberNoSharp(game.id, now())
-                        // The one that is there is as good as another small one.
-                        if (onlyMissing && cache.find(game.id, kind) != null) continue
+                        // Even below the sharp threshold, a wider original can carry more detail.
+                        val existing = cache.find(game.id, kind)
+                        if (onlyMissing && existing != null &&
+                            existing.width.toLong() * existing.height >= option.width.toLong() * option.height
+                        ) continue
                     }
                     when (val result = fetch(provider, game, option)) {
                         is Answer.Found -> {

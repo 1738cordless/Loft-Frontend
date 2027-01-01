@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import dev.cordless.loft.R
+import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.ui.screens.home.label
@@ -102,9 +103,34 @@ class MenuSpec(
     }
 
     val hasTabs get() = list.tabs.size > 1
+    private var gear by mutableStateOf(false)
+    val gearFocused get() = gear && list.onRail
+
+    /** The last rail item is an action. Passing over it must never open Settings. */
+    fun railAction(event: PadEvent, open: () -> PadResult): PadResult? {
+        if (!list.onRail || !hasTabs) { gear = false; return null }
+        if (gear) {
+            if (event.action == PadAction.Open) return if (event.isRepeat) PadResult.Quiet else open()
+            if (event.action == PadAction.Down || event.action == PadAction.Left) return PadResult.Edge
+            gear = false
+            if (event.action == PadAction.Up) return PadResult.Moved
+        } else if (event.action == PadAction.Down && list.tab == list.tabs.lastIndex) {
+            gear = true
+            return PadResult.Moved
+        }
+        return null
+    }
+
+    fun chooseRail(index: Int): PadResult {
+        gear = false
+        return list.openTab(index)
+    }
 
     /** What L and R do here. */
-    fun turn(by: Int): PadResult = if (hasTabs) list.stepTab(by) else step?.invoke(by) ?: PadResult.Quiet
+    fun turn(by: Int): PadResult {
+        gear = false
+        return if (hasTabs) list.stepTab(by) else step?.invoke(by) ?: PadResult.Quiet
+    }
 
     /** What ZL and ZR do here. */
     fun skip(by: Int): PadResult = step?.invoke(by) ?: PadResult.Quiet
@@ -173,17 +199,25 @@ fun Sheet(
             label = "sheet",
         ) { page ->
             val rail = page.list.tabs.takeIf { page.hasTabs }
-            val least = if (rail == null) 0.dp else min(RailSize.high(rail.size) + Space.x4, tallest)
+            val gear = rail != null && onSettings != null
+            val tabs = rail.orEmpty().map { RailTab(it.id, it.label, it.icon ?: R.drawable.ic_grid, it.hue) } +
+                if (gear) listOf(RailTab("gear", text(R.string.place_settings), R.drawable.ic_settings)) else emptyList()
+            val caps = dev.cordless.loft.ui.theme.LocalGuidance.current && RailSize.high(tabs.size) <= tallest
+            val least = if (rail == null) 0.dp else min(RailSize.high(tabs.size), tallest)
             Box(Modifier.fillMaxWidth()) {
                 if (rail != null) SideRail(
-                    rail.map { RailTab(it.id, it.label, it.icon ?: R.drawable.ic_grid, it.hue) }, page.list.tab, !closing && page.list.onRail, names = false,
-                    Modifier.width(RailSize.tab).padding(top = Space.x2),
-                ) { onResult(page.list.openTab(it)) }
+                    tabs, if (gear && page.gearFocused) tabs.lastIndex else page.list.tab,
+                    !closing && page.list.onRail, names = false,
+                    modifier = Modifier.align(Alignment.CenterStart).width(RailSize.tab), caps = caps,
+                    onStep = { by -> onResult(page.turn(by)) },
+                ) { index ->
+                    if (gear && index == tabs.lastIndex) onSettings?.invoke() else onResult(page.chooseRail(index))
+                }
                 CursorFollows { Column(Modifier.padding(start = if (rail == null) 0.dp else RailSize.room).fillMaxWidth().heightIn(least, tallest).tray(Radius.lg, open = !hasBars, page = true).clip(if (hasBars) RoundedCornerShape(Radius.lg) else TrayShape).onTap { }) {
                     val face = page.faceNow()
                     // A page with a card on top has said what it is about already.
                     val titled = page.showsTitle && page.list.all.none { it is RowItem.Action && it.hero != null }
-                    if (titled) SheetTitle(face, page, onSettings, onResult)
+                    if (titled) SheetTitle(face, page, if (gear) null else onSettings, onResult)
                     val inside = PaddingValues(start = Space.x3, end = Space.x3, top = if (titled) Space.x1 else Space.x3, bottom = Space.x4)
                     if (page.custom != null) {
                         page.custom.invoke(Modifier.weight(1f).padding(inside), onResult)

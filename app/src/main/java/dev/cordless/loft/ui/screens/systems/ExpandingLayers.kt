@@ -9,13 +9,11 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -39,7 +37,6 @@ import dev.cordless.loft.ui.theme.Radius
 internal fun ExpandingLayers(
     open: Boolean,
     cover: () -> LayoutCoordinates?,
-    paper: Color,
     modifier: Modifier = Modifier,
     base: @Composable () -> Unit,
     top: @Composable () -> Unit,
@@ -47,15 +44,17 @@ internal fun ExpandingLayers(
     val reduced = Loft.reduceMotion
     val progress = remember { Animatable(if (open) 1f else 0f) }
     val origin = remember { CoverOrigin() }
-    LaunchedEffect(open) {
+    LaunchedEffect(open, reduced) {
+        val target = if (open) 1f else 0f
+        if (progress.value == target) return@LaunchedEffect
         val spec = when {
             reduced -> Motion.fast<Float>()
             open -> Motion.enter()
             else -> Motion.back()
         }
-        // What opens is put together first and moves after that, or the first frames of the motion are lost.
-        if (open && progress.value == 0f) untilDrawn()
-        progress.animateTo(if (open) 1f else 0f, spec)
+        // On Back the shelf has to be drawn and its cover measured again too. A reversal already has both.
+        if ((open && progress.value == 0f) || (!open && progress.value == 1f)) untilDrawn()
+        progress.animateTo(target, spec)
     }
     // Both also ask `open`, so on the very first frame of a change neither side is missing.
     val baseShows by remember { derivedStateOf { progress.value < 1f } }
@@ -63,7 +62,7 @@ internal fun ExpandingLayers(
 
     Box(modifier.fillMaxSize().onGloballyPositioned { origin.host = it }) {
         if (!open || baseShows) {
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - progress.value }) { base() }
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - progress.value).coerceAtLeast(BARELY) }) { base() }
         }
         if (open || topShows) {
             Box(
@@ -77,11 +76,6 @@ internal fun ExpandingLayers(
                         } else {
                             clip = false
                         }
-                    }
-                    // A sheet of the cover's own paper carries the change, then clears.
-                    .drawBehind {
-                        val p = progress.value
-                        if (p < 1f && !reduced) drawRect(paper, alpha = (p * 4).coerceAtMost(1f) * (1 - p))
                     },
             ) {
                 Box(

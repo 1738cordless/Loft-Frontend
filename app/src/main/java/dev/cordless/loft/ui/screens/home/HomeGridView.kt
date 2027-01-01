@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -34,12 +35,14 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -51,9 +54,9 @@ import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import dev.cordless.loft.R
+import dev.cordless.loft.ui.components.CursorFill
+import dev.cordless.loft.ui.components.LocalCursorFill
 import dev.cordless.loft.ui.components.LocalOnTouch
-import dev.cordless.loft.ui.components.LocalPadInUse
-import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftTile
 import dev.cordless.loft.ui.components.Well
 import dev.cordless.loft.ui.components.channel
@@ -69,6 +72,7 @@ import dev.cordless.loft.ui.screens.home.widgets.TileBox
 import dev.cordless.loft.ui.shell.LocalBarsHere
 import dev.cordless.loft.ui.shell.LocalHandsActive
 import dev.cordless.loft.ui.shell.LocalSingleScreen
+import dev.cordless.loft.ui.theme.LocalEmptyCells
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Radius
@@ -195,10 +199,12 @@ internal fun HomeGridView(
                     }
                 },
             ) {
-                for (column in near) for (row in 0 until HomeGrid.ROWS) {
-                    val slot = HomeGrid.slot(column, row)
-                    if (!grid.isFree(slot)) continue
-                    key(slot) { EmptyCell(grid, slot, metrics, { carrying.value }, onCell) }
+                CompositionLocalProvider(LocalCursorFill provides emptyHighlight(grid.moving)) {
+                    for (column in near) for (row in 0 until HomeGrid.ROWS) {
+                        val slot = HomeGrid.slot(column, row)
+                        if (!grid.isFree(slot)) continue
+                        key(slot) { EmptyCell(grid, slot, metrics, { carrying.value }, onCell) }
+                    }
                 }
                 for ((slot, tile) in grid.shown) {
                     val first = HomeGrid.columnOf(slot)
@@ -337,34 +343,50 @@ private fun LeavingTile(slot: Int, tile: Tile, widgets: HomeWidgets, metrics: Gr
     ) { Well(radius, Size.frame) { widgets.of(tile).Content(tile, boxFor(tile.size, metrics), live = false) } }
 }
 
-/**
- * A space with nothing in it: a shallow well, waiting for a tile. It opens up into a clear
- * place while something is being carried, and shows a quiet plus when it has focus.
- */
+/** The fill and plus share the outline's exact bounds, even mid-scroll or on a reversal. */
+@Composable
+private fun emptyHighlight(moving: Boolean): CursorFill {
+    val face = Loft.colors.bgRaised
+    val mark = Loft.colors.textMuted
+    val plus = painterResource(R.drawable.ic_plus)
+    return remember(face, mark, plus, moving) {
+        val tint = ColorFilter.tint(mark)
+        val paint: CursorFill = { bounds, radius, opacity ->
+            if (opacity > 0f) {
+                drawRoundRect(face, bounds.topLeft, bounds.size, CornerRadius(radius), alpha = opacity * 0.8f)
+                if (!moving) {
+                    val side = minOf(Space.x8.toPx(), bounds.minDimension)
+                    translate(bounds.center.x - side / 2, bounds.center.y - side / 2) {
+                        with(plus) { draw(androidx.compose.ui.geometry.Size(side, side), opacity, tint) }
+                    }
+                }
+            }
+        }
+        paint
+    }
+}
+
+/** The stationary wells remain available as drop targets even when normally hidden. */
 @Composable
 private fun EmptyCell(grid: HomeGrid, slot: Int, metrics: GridMetrics, carrying: () -> Float, onCell: (Int, Boolean) -> Unit) {
     val colors = Loft.colors
     val focused = LocalHandsActive.current && grid.cursor == slot
-    val lit = focused && LocalPadInUse.current
-    val shown = animateFloatAsState(if (lit) 1f else 0f, Motion.fast(), label = "empty space")
+    val visible = LocalEmptyCells.current
     val label = stringResource(R.string.home_grid_cell, slot + 1)
     val face = colors.bgRaised
     val line = colors.gridOutline
-    val mark = colors.textMuted
     val radius = cornerOf(with(LocalDensity.current) { metrics.side.toDp() })
     LoftTile(
         focused = focused, onTap = { onCell(slot, false) }, radius = radius, solid = false,
         modifier = Modifier.standsAt { metrics.place(slot, TileSize.Small) }.semantics { contentDescription = label },
     ) {
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = (if (colors.isLight) 0.5f else 0.42f) * maxOf(carrying(), shown.value) }.channel(radius))
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = (if (colors.isLight) 0.5f else 0.42f) * (if (visible) 1f else carrying()) }.channel(radius))
         Box(
             Modifier.fillMaxSize().drawBehind {
-                val open = carrying()
-                val on = shown.value
+                val open = if (visible) 1f else carrying()
                 val corner = CornerRadius(radius.toPx())
-                val fill = maxOf(on, open * 0.4f)
-                if (fill > 0f) drawRoundRect(face, cornerRadius = corner, alpha = fill * 0.8f)
                 if (open > 0f) {
+                    drawRoundRect(face, cornerRadius = corner, alpha = open * 0.32f)
                     val width = Size.edge.toPx()
                     drawRoundRect(
                         line, Offset(width / 2, width / 2), androidx.compose.ui.geometry.Size(size.width - width, size.height - width),
@@ -372,11 +394,6 @@ private fun EmptyCell(grid: HomeGrid, slot: Int, metrics: GridMetrics, carrying:
                     )
                 }
             },
-            Alignment.Center,
-        ) {
-            if (lit && !grid.moving) {
-                LoftIcon(R.drawable.ic_plus, Modifier.graphicsLayer { alpha = shown.value }, Space.x8, mark)
-            }
-        }
+        )
     }
 }

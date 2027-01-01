@@ -46,6 +46,17 @@ class PictureLooksTest {
     }
 
     @Test
+    fun `native animation frames keep their pixel size even with an odd crop`() {
+        val spot = Spot()
+        for (room in listOf(1920f, 1279f)) {
+            spot.place(room, 1080f, 1920f, 1080f, whole = false)
+            assertEquals(1920, spot.rightPx - spot.leftPx)
+            assertEquals(1080, spot.bottomPx - spot.topPx)
+            assertTrue(spot.leftPx <= 0 && spot.rightPx >= room)
+        }
+    }
+
+    @Test
     fun `films are known by their name`() {
         assertTrue(isFilm("abc.film"))
         assertFalse(isFilm("abc"))

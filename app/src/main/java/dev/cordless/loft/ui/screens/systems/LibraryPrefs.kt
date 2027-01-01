@@ -119,7 +119,8 @@ data class SystemPrefs(
 @Serializable
 data class LibraryPrefs(
     val shelf: ShelfLook = ShelfLook(),
-    val sort: SystemSort = SystemSort.Maker,
+    /** Null uses the player's own platform order, as for a manually ordered collection. */
+    val sort: SystemSort? = SystemSort.Maker,
     val perSystem: Map<String, SystemPrefs> = emptyMap(),
     /** Whether favourites, what was played last and the player's collections stand in front of the platforms. */
     val groups: Boolean = true,
@@ -127,6 +128,8 @@ data class LibraryPrefs(
     val games: ShelfLook = ShelfLook(),
     /** The screen single games open on, where that differs from their platform. */
     val gameScreens: Map<String, PlatformScreen> = emptyMap(),
+    /** Platform IDs, retained even while using an automatic sort or a different ROM folder. */
+    val platformOrder: List<String> = emptyList(),
 ) {
     /** Platforms are one large square after the other until the player picks another view. */
     val shelfView: LibraryView get() = shelf.view ?: LibraryView.Carousel

@@ -27,6 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 /** Anything of the player's own that can be drawn: a still, a moving picture or a film. */
 @Stable
@@ -189,6 +190,12 @@ internal class Spot {
         private set
     var high = 0f
         private set
+
+    // Snap the origin and extent separately: a half-pixel crop must not stretch every frame.
+    val leftPx get() = left.roundToInt()
+    val topPx get() = top.roundToInt()
+    val rightPx get() = leftPx + wide.roundToInt()
+    val bottomPx get() = topPx + high.roundToInt()
 
     fun place(roomWide: Float, roomHigh: Float, pictureWide: Float, pictureHigh: Float, whole: Boolean, x: Float = 0.5f, y: Float = 0.5f) {
         val across = roomWide / pictureWide.coerceAtLeast(1f)

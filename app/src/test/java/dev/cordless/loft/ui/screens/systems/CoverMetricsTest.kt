@@ -13,6 +13,18 @@ import org.junit.Test
 
 /** Nothing may clip or touch an edge on any screen Loft is made for, at any size and cover shape. */
 class CoverMetricsTest {
+    @Test
+    fun `wide heroes keep enough real pixels to crop to both panels without enlarging the source`() {
+        val banner = IntSize(3840, 1240)
+        val top = heroDecodeSize(banner, IntSize(1920, 1080), 1f)
+        assertTrue(top.width >= 3344 && top.height >= 1080)
+        assertEquals(top, heroDecodeSize(banner, IntSize(1240, 1080), 1f))
+        assertEquals(banner, heroDecodeSize(banner, IntSize(1920, 1080), 2f))
+        val small = IntSize(1920, 620)
+        assertEquals(small, heroDecodeSize(small, IntSize(1920, 1080), 1f))
+        assertEquals(IntSize(1280, 720), heroDecodeSize(IntSize.Zero, IntSize(1280, 720), 1f))
+    }
+
     /** The inside of the tray: the two dual-screen shapes, then a Retroid Pocket 5. */
     private val areas = listOf(
         472.dp to 411.dp - Size.titleRoom,

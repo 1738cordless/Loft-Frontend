@@ -46,13 +46,14 @@ class ThemesScreen(private val app: AppContainer) : LoftScreen {
     private val photos = PhotoPicker(app, films = true) { ask, uri ->
         val (side, id) = ask.split(':', limit = 2)
         app.themePictures.bring(uri, side, PictureRoom.Ground) { name ->
-            if (side == START) app.main.launch { startWith(name, coloursIn(name)) } else model.setPicture(id, isTop = side == TOP, name)
+            if (side == START) {
+                app.main.launch { model.setBackground(id, name, coloursIn(name)) }
+            } else model.setPicture(id, isTop = side == TOP, name)
         }
     }
 
     /** Call this right before going to [Place.Themes]: it then opens in the maker, on the theme in use, and Back leads back. */
     fun customize() = model.sendToMaker()
-    private var startWith: (String, PictureColours?) -> Unit = { _, _ -> }
 
     /** Read from a small copy, which holds all the colours that matter. */
     private suspend fun coloursIn(name: String): PictureColours? = withContext(Dispatchers.IO) {
@@ -78,7 +79,7 @@ class ThemesScreen(private val app: AppContainer) : LoftScreen {
             val theme = model.focused
             val isWorn = theme?.id == model.inUse.id
             listOfNotNull(
-                hint(PadButton.A, if (theme == null) R.string.start_use else if (isWorn) R.string.theme_customise else R.string.theme_use, PadAction.Open),
+                hint(PadButton.A, if (isWorn || model.slot == Slot.Customize) R.string.theme_customise else if (theme == null) R.string.start_use else R.string.theme_use, PadAction.Open),
                 hint(PadButton.Y, R.string.theme_customise, PadAction.Options).takeIf { theme != null && !isWorn },
                 hint(PadButton.B, R.string.hint_back, PadAction.Back),
             )
@@ -94,8 +95,12 @@ class ThemesScreen(private val app: AppContainer) : LoftScreen {
     }
 
     /** A few words about a picture that is being copied or could not be used. */
-    private fun noteOn(isTop: Boolean): UiText? {
-        val side = if (isTop) TOP else BOTTOM
+    private fun noteOn(control: Control): UiText? {
+        val side = when {
+            control is Control.Picture -> if (control.isTop) TOP else BOTTOM
+            control is Control.Do && control.deed == Deed.Picture -> START
+            else -> return null
+        }
         if (app.themePictures.isBusy(side)) return text(R.string.home_picture_copying)
         return when (app.themePictures.problemOf(side)) {
             PictureProblem.TooBig -> text(R.string.theme_picture_too_big)
@@ -175,7 +180,10 @@ class ThemesScreen(private val app: AppContainer) : LoftScreen {
     }
 
     @Composable
-    override fun Stage(modifier: Modifier) = ThemesStage(model, rememberSample(app.library), modifier)
+    override fun Stage(modifier: Modifier) {
+        val sample = if (model.isMaking && model.tab == MakerTab.Layout) rememberSample(app.library) else null
+        ThemesStage(model, sample, modifier)
+    }
 
     @Composable
     override fun Hands(modifier: Modifier) {
@@ -205,10 +213,7 @@ class ThemesScreen(private val app: AppContainer) : LoftScreen {
             return generateSequence(2) { it + 1 }.map { app.context.getString(R.string.theme_numbered, first, it) }.first { it !in taken }
         }
 
-        override fun pickStart(onDone: (String, PictureColours?) -> Unit): PadResult {
-            startWith = onDone
-            return ask(START, "new")
-        }
+        override fun pickStart(id: String) = ask(START, id)
 
         override fun takeColours(theme: ThemeRecipe, onDone: (PictureColours?) -> Unit): PadResult {
             val picture = theme.topPicture ?: theme.bottomPicture ?: return PadResult.Edge

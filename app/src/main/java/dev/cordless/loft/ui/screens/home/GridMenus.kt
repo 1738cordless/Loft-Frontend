@@ -96,6 +96,7 @@ internal class GridMenus(
             if (widgets.isWidget(tile.widget)) {
                 addAll(widget.options(tile).map { row -> if (row is RowItem.Action) row.copy(onOpen = { close(); row.onOpen() }) else row })
             }
+            tile.app?.let { add(dev.cordless.loft.ui.components.appArtworkRow(app, it)) }
             add(moveRow())
             if (app.roles.isDual && (tile.app != null || tile.game != null)) add(screenRow(tile.opensOn, grid::setScreen))
             add(RowItem.Action(
@@ -105,6 +106,7 @@ internal class GridMenus(
                 grid.remove()
                 PadResult.ToggledOff
             })
+            tile.app?.let { add(dev.cordless.loft.ui.components.uninstallRow(app, it)) }
         }
         add(layoutRow())
     }

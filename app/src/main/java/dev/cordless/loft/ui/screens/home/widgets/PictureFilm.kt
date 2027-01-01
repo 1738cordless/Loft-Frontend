@@ -236,7 +236,7 @@ internal class PictureFilm(file: File, private val widthPx: Int, private val hei
         """
         const val SHARP = """
             #extension GL_OES_EGL_image_external : require
-            precision mediump float; varying vec2 from; uniform samplerExternalOES film;
+            precision highp float; varying vec2 from; uniform samplerExternalOES film;
             void main() { gl_FragColor = vec4(texture2D(film, from).rgb, 1.0); }
         """
 

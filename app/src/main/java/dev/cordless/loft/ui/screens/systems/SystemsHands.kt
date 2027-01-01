@@ -79,15 +79,14 @@ private fun Library(state: LibraryState, actions: LibraryActions, detail: Detail
     val level = state.level
     val covered = Covered(bottom = pageFoot)
     var onPicture by remember { mutableStateOf(false) }
-    val isWords = level == Level.Detail || state.isFilteredEmpty(state.openSystemId) && level == Level.Games ||
-        (if (level == Level.Systems || state.gamesInShelfCross) state.shelfView else state.gamesView(state.openSystemId)) == LibraryView.Cross
+    // Cross protects its own labels; the reading veil would hide the player's artwork.
+    val isWords = level == Level.Detail || level == Level.Games && state.isFilteredEmpty(state.openSystemId)
     Box(modifier) {
         HandsGround(state, isWords) { onPicture = it }
         CompositionLocalProvider(LocalOnPicture provides (onPicture && !isWords)) {
         ExpandingLayers(
             open = level == Level.Detail,
             cover = { state.game?.let { actions.places.find(GAMES + it.id) ?: actions.places.find(CROSS + it.id) } },
-            paper = Loft.colors.trayLow,
             base = {
                 Levels(state, actions, active, covered)
             },
@@ -106,7 +105,6 @@ private fun Library(state: LibraryState, actions: LibraryActions, detail: Detail
 @Composable
 private fun Levels(state: LibraryState, actions: LibraryActions, active: Boolean, covered: Covered) {
     val places = actions.places
-    val colors = Loft.colors
     val openId = state.openSystemId
     val onShelf = state.level == Level.Systems
     // With a screen of its own, the page has the name of the game in a bar along its upper edge.
@@ -116,7 +114,6 @@ private fun Levels(state: LibraryState, actions: LibraryActions, active: Boolean
     ExpandingLayers(
         open = !onShelf && !state.gamesInShelfCross,
         cover = { places.find(SHELF + openId) ?: places.find(CROSS + openId) },
-        paper = paperFor(state.hueOf(openId), colors),
         modifier = Modifier.filedIn(places, CoverPlaces.AREA),
         base = {
             val view = state.shelfView

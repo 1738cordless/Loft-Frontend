@@ -92,12 +92,13 @@ class MakerRow(
 }
 
 /** What a row does when it is pressed, for the few that change no value. */
-enum class Deed { SaveAsNew, Reset }
+enum class Deed { SaveAsNew, Reset, Save, Picture }
 
 /** Everything that can be changed on one page of the maker, for the theme as it is now. [isChanged] is about one of Loft's. */
 internal fun rowsOf(tab: MakerTab, r: ThemeRecipe, isChanged: Boolean = false): List<MakerRow> = when (tab) {
     MakerTab.Colour -> listOf(
         pick("dark", R.string.theme_light_dark, listOf(false, true), listOf(R.string.theme_light, R.string.theme_dark), r.dark, { a, b -> b.copy(dark = a.dark) }) { r.copy(dark = it) },
+        MakerRow("picture", R.string.start_picture, Control.Do(Deed.Picture, R.string.start_picture_about)),
         MakerRow(
             "pair", R.string.theme_accent,
             Control.Pick(
@@ -166,6 +167,7 @@ internal fun rowsOf(tab: MakerTab, r: ThemeRecipe, isChanged: Boolean = false): 
     )
     MakerTab.Details -> listOfNotNull(
         MakerRow("name", R.string.theme_name, Control.Name(r.name)).takeIf { r.isOwn },
+        MakerRow("save", R.string.theme_save, Control.Do(Deed.Save, R.string.theme_save_about)).takeIf { r.isOwn },
         MakerRow("reset", R.string.theme_reset, Control.Do(Deed.Reset, R.string.theme_reset_about)).takeIf { isChanged },
         MakerRow("new", R.string.theme_save_new, Control.Do(Deed.SaveAsNew, R.string.theme_save_new_about)),
         switch("capitals", R.string.theme_capitals, r.capitals, { a, b -> b.copy(capitals = a.capitals) }) { r.copy(capitals = it) },

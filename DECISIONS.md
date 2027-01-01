@@ -2,6 +2,12 @@
 
 One short entry per decision that would be expensive to change later.
 
+### Hints are presentation, not remapping
+Hiding prompts never disables controller actions. A separate preference keeps only face-button actions. On tabbed menus the gear is an explicit action, not a tab that opens Settings while passing over it.
+
+### Removal belongs to Android
+Only a currently installed launcher component can request the system uninstall dialog. A pin, a ROM path or a shortcut to another app is not permission to erase files. Loft keeps its read-only library grant.
+
 ### Home is an addressable grid, not a list of occupied pages
 All 32 columns remain available. Each window shows four or eight at a time; swiping, stepping and
 turning pages use the same limit, even if the last pin is removed or the two displays swap.

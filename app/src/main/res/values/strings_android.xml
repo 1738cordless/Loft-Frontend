@@ -5,6 +5,8 @@
     <string name="android_games">Games</string>
     <string name="android_emulators">Emulators</string>
     <string name="android_options">Options</string>
+    <string name="android_uninstall">Uninstall</string>
+    <string name="android_uninstall_refused">Android couldn’t open the uninstall screen.</string>
     <string name="android_loading">Finding apps…</string>
     <string name="android_empty">Nothing here yet.</string>
     <string name="android_empty_help">To move an app here, open its options in another category.</string>

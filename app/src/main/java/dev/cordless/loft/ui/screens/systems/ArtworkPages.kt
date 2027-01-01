@@ -343,12 +343,24 @@ internal class ArtworkPages(private val app: AppContainer) {
             if (!current(page) || tile?.file == null) return PadResult.Quiet
             val option = options.getOrNull(tile.id.toInt()) ?: return PadResult.Edge
             loader?.cancel()
-            return confirm(text(R.string.find_use, app.context.getString(slot.displayName)), ::fill, { ArtPreview(tile, slot, target) }) {
-                busy(text(R.string.find_saving), ::fill, { library.select(target, match, option) }) {
-                    clear()
-                    done()
+            fun review(original: ByteArray?): PadResult {
+                val title = text(R.string.find_use, app.context.getString(slot.displayName))
+                return confirm(title, ::fill, {
+                    if (original == null) ArtPreview(tile, slot, target)
+                    else coil3.compose.AsyncImage(
+                        original, tile.label, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                        filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
+                    )
+                }) {
+                    busy(text(R.string.find_saving), ::fill, { library.select(target, match, option, original) }) {
+                        clear()
+                        done()
+                    }
                 }
             }
+            if (slot != MediaKind.Hero) return review(null)
+            busy(text(R.string.find_running), ::fill, { library.original(option) }, note = { text(tile.label) }) { review(it) }
+            return PadResult.Opened
         }
         refresh()
         page = MenuSpec(

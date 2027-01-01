@@ -52,6 +52,10 @@ val LocalPadInUse = compositionLocalOf { true }
 
 private val LocalCursor = staticCompositionLocalOf<Cursor?> { null }
 
+/** Optional content drawn inside the moving outline, not at its destination. */
+internal typealias CursorFill = DrawScope.(Rect, Float, Float) -> Unit
+internal val LocalCursorFill = staticCompositionLocalOf<CursorFill?> { null }
+
 /** True when the outline wears the colours of what it holds and keeps moving. */
 val LocalDynamicOutline = staticCompositionLocalOf { false }
 
@@ -87,6 +91,9 @@ private class Cursor {
     private var inset = 0f
     private var ring = Color.Unspecified to Color.Unspecified
     private var wantedRing = ring
+    private var fill: CursorFill? = null
+    private var lastFilled = false
+    private var fromFilled = false
     var glow = 0f
     var kind = CursorKind.Ring
     private var alpha = 0f
@@ -97,6 +104,7 @@ private class Cursor {
     private var drift = 0f
 
     /** In this way of drawing it, light runs round it for as long as somebody is playing with it, and then rests. */
+    var lineScale = 1f
     var isDynamic = false
         set(value) {
             if (field == value) return
@@ -114,10 +122,11 @@ private class Cursor {
     /** Where the cursor was when it changed hands, until its new place has been measured for good. */
     private var leaving: Pair<Rect, Float>? = null
 
-    fun hold(by: Any, at: LayoutCoordinates, radiusPx: Float, itemScale: Float, insetPx: Float, colors: Pair<Color, Color>) {
+    fun hold(by: Any, at: LayoutCoordinates, radiusPx: Float, itemScale: Float, insetPx: Float, colors: Pair<Color, Color>, content: CursorFill?) {
         val place = placeOf(at, itemScale, insetPx) ?: return
         val isNew = owner !== by
         if (isNew) {
+            fromFilled = lastFilled
             leaving = if (alpha > SEEN && !reduced) motion.rectFor(target) to motion.radiusFor(radius * scale) else null
             if (leaving == null) motion.stop()
             if (reduced || alpha <= SEEN) alpha = 0f
@@ -132,6 +141,8 @@ private class Cursor {
         scale = itemScale
         inset = insetPx
         wantedRing = colors
+        fill = content
+        lastFilled = content != null
         if (ring.first == Color.Unspecified || alpha <= SEEN) ring = colors
         // Both the change of hands and the layout that follows it start from the same picture.
         leaving?.let { (from, corner) -> motion.travel(from, corner, target, radius * scale) }
@@ -143,6 +154,7 @@ private class Cursor {
         if (owner !== by) return
         owner = null
         coords = null
+        fill = null
         isAwake = true
     }
 
@@ -183,10 +195,13 @@ private class Cursor {
     fun DrawScope.draw() {
         picture
         if (alpha <= 0f || target.isEmpty) return
-        val stroke = Size.focusStroke.toPx()
+        val stroke = Size.focusStroke.toPx() * lineScale
         val gap = stroke / 2 - Size.focusBite.toPx()
-        val rect = motion.rectFor(target).inflate(gap)
-        val corner = motion.radiusFor(radius * scale) + gap
+        val bounds = motion.rectFor(target)
+        val rounding = motion.radiusFor(radius * scale)
+        fill?.invoke(this, bounds, rounding, alpha * cursorFillAlpha(bounds, target, fromFilled))
+        val rect = bounds.inflate(gap)
+        val corner = rounding + gap
         cursorShape(kind, rect, corner, stroke, sweep(rect), lerp(ring.first, ring.second, 0.5f), alpha, if (isDynamic) 0.8f + 0.2f * breath else glow, GLOW.toPx() * if (isDynamic) 1.15f + 0.35f * breath else 1f, isDynamic)
     }
 
@@ -236,9 +251,11 @@ fun CursorHost(modifier: Modifier = Modifier, content: @Composable BoxScope.() -
     val padInUse = LocalPadInUse.current
     val kind = Loft.recipe.cursor
     val glow = if (Loft.colors.isLight) 0.5f else 0.75f
+    val lineScale = 1f + (dev.cordless.loft.ui.theme.LocalOutlineWeight.current.coerceIn(0, 2) - 1) * 0.2f
     val isDynamic = LocalDynamicOutline.current
     SideEffect {
         cursor.reduced = reduced
+        cursor.lineScale = lineScale
         cursor.glow = glow
         cursor.kind = kind
         cursor.isDynamic = isDynamic
@@ -304,17 +321,18 @@ fun Modifier.focusTarget(focused: Boolean, radius: Dp, scale: Float = Motion.FOC
     }
     val grow = if (Loft.reduceMotion) 1f else scale
     val holds = focused && LocalMayHold.current
+    val fill = LocalCursorFill.current
     val key = remember { Any() }
     val coords = remember { arrayOfNulls<LayoutCoordinates>(1) }
 
     DisposableEffect(cursor, holds) { onDispose { if (holds) cursor.letGo(key) } }
     // A static first tile can be positioned before the overlay. Claim it once the host exists.
-    DisposableEffect(cursor, holds, radiusPx, grow, insetPx, color, cursor.host != null) {
-        if (holds) coords[0]?.let { cursor.hold(key, it, radiusPx, grow, insetPx, color) }
+    DisposableEffect(cursor, holds, radiusPx, grow, insetPx, color, fill, cursor.host != null) {
+        if (holds) coords[0]?.let { cursor.hold(key, it, radiusPx, grow, insetPx, color, fill) }
         onDispose { }
     }
     return onGloballyPositioned {
         coords[0] = it
-        if (holds) cursor.hold(key, it, radiusPx, grow, insetPx, color)
+        if (holds) cursor.hold(key, it, radiusPx, grow, insetPx, color, fill)
     }
 }

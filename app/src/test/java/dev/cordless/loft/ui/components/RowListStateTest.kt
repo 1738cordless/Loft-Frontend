@@ -8,6 +8,42 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class RowListStateTest {
+    @Test
+    fun `settings on the rail waits for explicit confirmation`() {
+        val menu = MenuSpec(text("Platforms")) {
+            listOf("Layout", "Library").flatMap { name -> listOf(
+                RowItem.Header(name, text(name), isTab = true),
+                RowItem.Action("open $name", text(name)) { PadResult.Opened },
+            ) }
+        }
+        var opened = 0
+        fun tap(action: PadAction): PadResult {
+            val event = PadEvent(action)
+            return menu.railAction(event) { opened++; PadResult.Opened } ?: menu.list.onPad(event)
+        }
+        tap(PadAction.Left)
+        assertEquals(PadResult.Edge, menu.turn(-1))
+        tap(PadAction.Down)
+        assertEquals(PadResult.Edge, menu.turn(1))
+        assertEquals(false, menu.gearFocused)
+        tap(PadAction.Down)
+        assertEquals(true, menu.gearFocused)
+        assertEquals(PadResult.Edge, menu.turn(1))
+        assertEquals(false, menu.gearFocused)
+        tap(PadAction.Down)
+        assertEquals(PadResult.TabChanged, menu.turn(-1))
+        assertEquals(0, menu.list.tab)
+        assertEquals(false, menu.gearFocused)
+        tap(PadAction.Down)
+        tap(PadAction.Down)
+        tap(PadAction.Up)
+        assertEquals(false, menu.gearFocused)
+        assertEquals(0, opened)
+        tap(PadAction.Down)
+        tap(PadAction.Open)
+        assertEquals(1, opened)
+    }
+
     private var isOn = false
     private var choice = 0
     private var volume = 9

@@ -18,6 +18,36 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LibraryStateTest {
+    @Test fun `custom starts from current sort and keeps focus and groups when moving a platform`() {
+        val state = library(LibraryPrefs(sort = SystemSort.Name))
+        state.loadGroups(listOf(group(FAVOURITES_GROUP, state.entry("b")!!.games.first())))
+        val before = state.platforms.map { it.system.id }
+        val focused = state.system!!.system.id
+        state.choosePlatformSort(null)
+        assertEquals(before, saved.platformOrder)
+        state.movePlatform(focused, before.lastIndex)
+        val after = (before - focused) + focused
+        assertEquals(after, saved.platformOrder)
+        assertEquals(FAVOURITES_GROUP, state.systems.first().system.id)
+        assertEquals(state.systems.lastIndex, state.systemIndex)
+        state.choosePlatformSort(SystemSort.Maker)
+        assertEquals("c", state.platforms.first().system.id)
+        state.choosePlatformSort(null)
+        assertEquals(after, state.platforms.map { it.system.id })
+    }
+
+    @Test fun `custom moves keep absent slots and append new platforms once`() {
+        val state = library(LibraryPrefs(sort = null, platformOrder = listOf("b", "missing", "a", "b")))
+        val entries = state.platforms
+        val last = entries.last().system.id
+        state.movePlatform("c", 0)
+        assertEquals(listOf("c", "missing", "b", "a", last), saved.platformOrder)
+        state.movePlatform("missing", 0)
+        state.movePlatform("b", -1)
+        state.load(entries.reversed(), saved)
+        assertEquals(listOf("c", "b", "a", last), state.platforms.map { it.system.id })
+    }
+
     @Test fun `start describes the collection and select describes one item at all depths`() {
         val state = library()
         assertEquals(CollectionScope.Platforms, state.collectionScope)
@@ -160,19 +190,26 @@ class LibraryStateTest {
     }
 
     @Test
-    fun `in the cross, left and right change system and up and down move through games`() {
+    fun `cross platforms move vertically and right and left change depth without losing focus`() {
         val state = library(cross())
-        assertEquals(PadResult.Moved, state.press(PadAction.Right))
-        assertEquals("a", state.system?.system?.id)
+        assertEquals(PadResult.Edge, state.press(PadAction.Up))
+        assertEquals(PadResult.Edge, state.press(PadAction.Left))
+        state.press(PadAction.Down, PadAction.Up)
+        assertEquals("c", state.system?.system?.id)
         assertEquals(PadResult.Moved, state.press(PadAction.Down))
+        assertEquals(Level.Systems, state.level)
+        assertEquals("a", state.system?.system?.id)
+        assertEquals(PadResult.Edge, state.move(PadAction.Right, isRepeat = true))
+        assertEquals(PadResult.Opened, state.press(PadAction.Right))
         assertEquals(Level.Games, state.level)
         assertEquals(0, state.gameIndex("a"))
         state.press(PadAction.Down, PadAction.Down)
         assertEquals(2, state.gameIndex("a"))
-        assertEquals(PadResult.Moved, state.press(PadAction.Right))
-        assertEquals("b", state.openSystemId)
-        assertEquals(0, state.gameIndex("b"))
-        state.press(PadAction.Left)
+        assertEquals(PadResult.Edge, state.press(PadAction.Right))
+        assertEquals(PadResult.WentBack, state.press(PadAction.Left))
+        assertEquals(Level.Systems, state.level)
+        assertEquals("a", state.system?.system?.id)
+        state.press(PadAction.Right)
         assertEquals(2, state.gameIndex("a"))
     }
 
@@ -183,7 +220,7 @@ class LibraryStateTest {
         state.press(PadAction.Down)
         state.focusSystem("a")
         assertEquals(LibraryView.Cross, state.gamesView("a"))
-        assertEquals(PadResult.Moved, state.press(PadAction.Left))
+        state.focusSystem("c")
         assertEquals(1, state.gameIndex("c"))
         state.focusSystem("a")
         state.back()
@@ -196,11 +233,11 @@ class LibraryStateTest {
         val state = library(cross())
         val id = state.games("c")[1].id
         state.syncPlays(PlayHistory(games = mapOf(id to GamePlay(times = 17, played = 1_559_999L))))
-        state.press(PadAction.Down, PadAction.Down)
+        state.press(PadAction.Right, PadAction.Down)
         val play = state.playOf(state.game!!.id)
         assertEquals("25 Minutes", crossTime(play))
         assertEquals(17, play.times)
-        state.press(PadAction.Right)
+        state.press(PadAction.Down)
         assertEquals("0 Minutes", crossTime(state.playOf(state.game!!.id)))
         assertEquals(0, state.playOf(state.game!!.id).times)
         assertEquals("1 Minute", crossTime(GamePlay(played = 60_000)))
@@ -221,14 +258,28 @@ class LibraryStateTest {
     }
 
     @Test
-    fun `up from the first hanging game climbs back to the systems, but not while held`() {
+    fun `up at the first cross game never leaves the list`() {
         val state = library(cross())
-        state.press(PadAction.Down)
+        state.press(PadAction.Right, PadAction.Down, PadAction.Up)
         assertEquals(PadResult.Edge, state.move(PadAction.Up, isRepeat = true))
-        assertEquals(Level.Games, state.level)
-        assertEquals(PadResult.Moved, state.press(PadAction.Up))
-        assertEquals(Level.Systems, state.level)
         assertEquals(PadResult.Edge, state.press(PadAction.Up))
+        assertEquals(PadResult.Edge, state.move(PadAction.Left, isRepeat = true))
+        assertEquals(Level.Games, state.level)
+        assertEquals(0, state.gameIndex("c"))
+    }
+
+    @Test
+    fun `cross selection grows without overlapping neighbours while moving`() {
+        val plan = CrossPlan(10, 180f, 100f, 8f, 400f, neighbourScale = 0.6f)
+        assertEquals(1f, plan.scale(3, 3f), 0.001f)
+        assertEquals(0.6f, plan.scale(2, 3f), 0.001f)
+        for (at in listOf(3f, 3.25f, 3.5f, 4f)) {
+            for (i in 2..4) {
+                val distance = plan.top(i + 1, at) - plan.top(i, at)
+                val radii = 50f * (plan.scale(i, at) + plan.scale(i + 1, at))
+                assertEquals(8f, distance - radii, 0.001f)
+            }
+        }
     }
 
     @Test
@@ -265,12 +316,14 @@ class LibraryStateTest {
     }
 
     @Test
-    fun `a system shown as a cross on its own has no line of systems to climb to`() {
+    fun `left from standalone cross returns to the original platform layout`() {
         val state = library(row().with("c") { it.copy(look = it.look.copy(view = LibraryView.Cross)) })
         state.openSystem()
         assertFalse(state.gamesInShelfCross)
         assertEquals(PadResult.Edge, state.press(PadAction.Up))
-        assertEquals(PadResult.Edge, state.press(PadAction.Left))
+        assertEquals(PadResult.WentBack, state.press(PadAction.Left))
+        assertEquals(Level.Systems, state.level)
+        assertEquals(LibraryView.Carousel, state.shelfView)
     }
 
     @Test

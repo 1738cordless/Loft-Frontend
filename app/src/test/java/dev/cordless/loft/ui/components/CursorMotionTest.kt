@@ -25,6 +25,26 @@ class CursorMotionTest {
     }
 
     @Test
+    fun `the fill rides between adjacent cells but does not paint over a distant menu`() {
+        val next = left.translate(115f, 0f)
+        assertEquals(1f, cursorFillAlpha(left, next), 0f)
+        assertEquals(0f, cursorFillAlpha(left, right), 0f)
+        assertEquals(0f, cursorFillAlpha(Rect.Zero, next), 0f)
+        motion.travel(left, 10f, next, 10f)
+        repeat(30) {
+            motion.step(1 / 60f)
+            assertEquals(1f, cursorFillAlpha(motion.rectFor(next), next), 0f)
+        }
+    }
+
+    @Test
+    fun `leaving a pin does not put a plus on its artwork`() {
+        val next = left.translate(115f, 0f)
+        assertEquals(0f, cursorFillAlpha(left, next, fromFilled = false), 0f)
+        assertEquals(1f, cursorFillAlpha(next, next, fromFilled = false), 0f)
+    }
+
+    @Test
     fun `it stretches towards where it is going`() {
         motion.travel(left, 10f, right, 10f)
         motion.step(1 / 60f)

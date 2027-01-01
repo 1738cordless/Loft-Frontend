@@ -3,11 +3,11 @@
     <string name="place_themes">Themes</string>
     <string name="theme_unnamed">My theme</string>
     <string name="theme_numbered">%1$s %2$d</string>
-    <string name="theme_new">New theme</string>
-    <string name="start_current_about">A copy of the theme you use now.</string>
+    <string name="theme_new">New</string>
+    <string name="start_current_about">Start with a copy. Add a picture or choose colors.</string>
     <string name="start_picture">From a picture</string>
-    <string name="start_picture_about">Your picture, GIF or video as the background, with colors to match.</string>
-    <string name="start_code">From a code</string>
+    <string name="start_picture_about">Match both screens to a picture, GIF or video.</string>
+    <string name="start_code">From code</string>
     <string name="start_code_about">Type the code of a theme someone shared with you.</string>
     <string name="start_code_type">Type it</string>
     <string name="start_code_paste">Paste it</string>
@@ -36,6 +36,9 @@
     <string name="theme_by_you">Made by you</string>
     <string name="theme_in_use">In use</string>
     <string name="theme_use">Use</string>
+    <string name="theme_customize_about">Edit %1$s</string>
+    <string name="theme_save">Save theme</string>
+    <string name="theme_save_about">Keep this theme and return to Themes.</string>
     <string name="theme_customise">Customize</string>
     <string name="theme_copy">Make a copy</string>
     <string name="theme_changed">Changed</string>

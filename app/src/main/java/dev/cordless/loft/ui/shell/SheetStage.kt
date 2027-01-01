@@ -81,6 +81,7 @@ private fun Subject(face: SheetFace, row: RowItem?) {
 /** The name of the focused box and a short line of help, on a bar that grows out of the lower corner. */
 @Composable
 internal fun BoxScope.StageCaption(row: RowItem) {
+    if (!dev.cordless.loft.ui.theme.LocalGuidance.current) return
     BoxWithConstraints(Modifier.matchParentSize(), Alignment.BottomStart) {
         // On a narrow screen the help wraps earlier, so it never runs under the button hints.
         val room = maxWidth - LocalHintsWidth.current - Size.marginStage - Space.x6 - Space.x2

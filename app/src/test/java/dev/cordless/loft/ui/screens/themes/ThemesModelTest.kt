@@ -1,6 +1,8 @@
 package dev.cordless.loft.ui.screens.themes
 
-import androidx.compose.ui.semantics.selected
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadResult
@@ -39,7 +41,7 @@ class ThemesModelTest {
     }
 
     private class FakeHost : ThemesHost {
-        override var saved = LoftSettings()
+        override var saved by mutableStateOf(LoftSettings())
         var asked: Pair<String, Boolean>? = null
         var typed = "Harbour"
         private var made = 0
@@ -55,11 +57,11 @@ class ThemesModelTest {
             onDone(typed)
             return PadResult.Opened
         }
-        var picked: Pair<String, PictureColours?>? = "p.webp" to PictureColours(30, 250, 8, isDark = true)
+        var pictureTarget: String? = null
         var code = ""
         var codeWorked: Boolean? = null
-        override fun pickStart(onDone: (String, PictureColours?) -> Unit): PadResult {
-            picked?.let { onDone(it.first, it.second) }
+        override fun pickStart(id: String): PadResult {
+            pictureTarget = id
             return PadResult.Opened
         }
         override fun askCode(onDone: (String) -> Boolean): PadResult {
@@ -68,7 +70,7 @@ class ThemesModelTest {
         }
         override fun showCode(theme: ThemeRecipe) = PadResult.Opened
         override fun takeColours(theme: ThemeRecipe, onDone: (PictureColours?) -> Unit): PadResult {
-            onDone(picked?.second)
+            onDone(PictureColours(30, 250, 8, isDark = true))
             return PadResult.Selected
         }
     }
@@ -85,7 +87,7 @@ class ThemesModelTest {
 
     @Test
     fun `a press wears the focused theme, and another one opens the maker`() {
-        assertEquals(PadResult.Moved, press(PadAction.Right))
+        model.focusOn(3)
         assertEquals(PadResult.Selected, press(PadAction.Open))
         assertEquals(ThemeRecipe.KURO, host.saved.theme)
         assertFalse(model.isMaking)
@@ -95,21 +97,21 @@ class ThemesModelTest {
 
     @Test
     fun `one of Loft's own themes is changed in place and keeps its name`() {
-        press(PadAction.Open)
+        startFrom(Slot.Customize)
         assertEquals(ThemeRecipe.SHIRO, now.id)
         press(PadAction.Right)
         assertTrue(now.dark)
-        assertEquals("no copy was made", 2 + MoreThemes.size, model.themes.size)
-        assertEquals(LoftSettings().allThemes.first().name, model.themes.first().name)
-        assertTrue(model.isChanged(model.themes.first()))
+        assertEquals("no copy was made", 3, model.themes.size)
+        assertEquals(LoftSettings().allThemes.first().name, model.themes.single { it.id == ThemeRecipe.SHIRO }.name)
+        assertTrue(model.isChanged(model.themes.single { it.id == ThemeRecipe.SHIRO }))
         press(PadAction.Left)
-        assertFalse("changed back by hand is not changed", model.isChanged(model.themes.first()))
+        assertFalse("changed back by hand is not changed", model.isChanged(model.themes.single { it.id == ThemeRecipe.SHIRO }))
         assertEquals(emptyList<ThemeRecipe>(), host.saved.themes)
     }
 
     @Test
     fun `a single row goes back to how it came and leaves the rest`() {
-        press(PadAction.Open)
+        startFrom(Slot.Customize)
         press(PadAction.Right)
         goTo(MakerTab.Shape, "corners")
         assertEquals("nothing to take back yet", PadResult.Edge, press(PadAction.Options))
@@ -122,7 +124,7 @@ class ThemesModelTest {
 
     @Test
     fun `reset takes everything back, and undo brings it again`() {
-        press(PadAction.Open)
+        startFrom(Slot.Customize)
         press(PadAction.Right)
         goTo(MakerTab.Details, "reset")
         assertEquals(PadResult.WentBack, press(PadAction.Open))
@@ -135,13 +137,13 @@ class ThemesModelTest {
 
     @Test
     fun `saved under a new name, Loft's own goes back to how it came`() {
-        press(PadAction.Open)
+        startFrom(Slot.Customize)
         press(PadAction.Right)
         goTo(MakerTab.Details, "new")
         press(PadAction.Open)
         assertEquals("own-1" to "Harbour", now.id to now.name)
         assertTrue(now.dark)
-        assertFalse(model.themes.first().dark)
+        assertFalse(model.themes.single { it.id == ThemeRecipe.SHIRO }.dark)
         assertTrue(model.isMaking)
         press(PadAction.Back)
         assertEquals("own-1", model.focused?.id)
@@ -176,7 +178,7 @@ class ThemesModelTest {
 
     @Test
     fun `undo goes back to how it was and forward again`() {
-        press(PadAction.Open)
+        startFrom(Slot.Customize)
         assertFalse(model.isChanged)
         assertEquals(PadResult.Edge, press(PadAction.PrevPage))
         goTo(MakerTab.Shape, "corners")
@@ -191,7 +193,7 @@ class ThemesModelTest {
 
     @Test
     fun `left and right stop at the ends, a press starts over`() {
-        press(PadAction.Open)
+        startFrom(Slot.Customize)
         goTo(MakerTab.Ground, "pattern")
         assertEquals(PadResult.Edge, press(PadAction.Left))
         repeat(GroundPattern.entries.lastIndex) { assertEquals(PadResult.Moved, press(PadAction.Right)) }
@@ -202,7 +204,7 @@ class ThemesModelTest {
 
     @Test
     fun `the colour wheel goes round, and faster while the button is held`() {
-        press(PadAction.Open)
+        startFrom(Slot.Customize)
         goTo(MakerTab.Colour, "near")
         host.change { it.keeping(now.copy(near = 2)) }
         press(PadAction.Left)
@@ -213,7 +215,7 @@ class ThemesModelTest {
 
     @Test
     fun `an accent that matches none of the pairs is the player's own`() {
-        press(PadAction.Open)
+        startFrom(Slot.Customize)
         goTo(MakerTab.Colour, "near")
         press(PadAction.Right)
         assertEquals(-1, (model.rows.first { it.id == "pair" }.control as Control.Pick).selected)
@@ -225,7 +227,7 @@ class ThemesModelTest {
 
     @Test
     fun `pictures are asked for, set and taken away again`() {
-        press(PadAction.Open)
+        startFrom(Slot.Customize)
         goTo(MakerTab.Ground, "top")
         assertNull(model.rows.firstOrNull { it.id == "dim" })
         assertEquals(PadResult.Edge, press(PadAction.Options))
@@ -253,20 +255,20 @@ class ThemesModelTest {
     fun `deleting the theme in use leaves the closest one of Loft's`() {
         host.saved = LoftSettings(theme = "x", themes = listOf(ThemeRecipe("x", "Night", dark = true), ThemeRecipe("y", "Day")))
         model.arrive()
-        assertEquals(2, model.focus)
+        model.focusOn(6)
+        assertEquals("x", model.focused?.id)
         model.delete(model.focused!!)
         assertEquals(ThemeRecipe.KURO, host.saved.theme)
         assertEquals(listOf("y"), host.saved.themes.map { it.id })
-        model.delete(model.themes.first())
+        model.delete(model.themes.single { it.id == ThemeRecipe.SHIRO })
         model.delete(MoreThemes.first())
-        assertEquals("Loft's own themes cannot be deleted", 3 + MoreThemes.size, model.themes.size)
+        assertEquals("Loft's own themes cannot be deleted", 4, model.themes.size)
     }
 
     @Test
-    fun `the last place makes a new theme from the one in use`() {
+    fun `the first place makes a new theme from the one in use`() {
         host.saved = LoftSettings(theme = "x", themes = listOf(ThemeRecipe("x", "Night", dark = true)))
         model.arrive()
-        press(PadAction.Down); press(PadAction.Left); press(PadAction.Left)
         assertNull(model.focused)
         assertEquals(Slot.New, model.slot)
         press(PadAction.Open)
@@ -282,31 +284,63 @@ class ThemesModelTest {
     }
 
     @Test
-    fun `more themes by Loft are worn with one press and customized with the next`() {
+    fun `gallery keeps saved edits and can customize a hidden legacy theme`() {
+        assertEquals(listOf(Slot.New, Slot.Code, Slot.Customize), model.slots.take(3))
+        assertEquals(listOf(ThemeRecipe.KURO, ThemeRecipe.SHIRO, "sumi"), model.themes.map { it.id })
         val sora = MoreThemes.first()
-        startFrom(Slot.Wear(sora))
-        assertEquals(sora, now)
-        assertFalse(model.isMaking)
-        press(PadAction.Open)
+        host.saved = LoftSettings(theme = sora.id)
+        model.arrive()
+        assertEquals(sora, model.inUse)
+        startFrom(Slot.Customize)
         assertTrue(model.isMaking)
-        press(PadAction.Right)
+        press(PadAction.Open)
         press(PadAction.Back)
         assertEquals(sora.id, model.focused?.id)
-        assertTrue(model.isChanged(model.focused!!))
-        model.reset(model.focused!!)
+        model.reset(now)
         assertEquals(sora, now)
+        assertEquals(3, model.themes.size)
     }
 
     @Test
-    fun `a picture brings its colours along`() {
-        startFrom(Slot.Picture)
+    fun `picture and save work on the new theme without making a second copy`() {
+        startFrom(Slot.New)
+        val id = now.id
+        goTo(MakerTab.Colour, "picture")
+        press(PadAction.Open)
+        assertEquals(id, host.pictureTarget)
+        model.setBackground(id, "p.webp", PictureColours(30, 250, 8, isDark = true))
         assertTrue(now.dark)
         assertEquals(30 to 250, now.near to now.far)
         assertEquals("p.webp", now.topPicture)
+        assertEquals("p.webp", now.bottomPicture)
+        goTo(MakerTab.Details, "name")
+        press(PadAction.Open)
+        goTo(MakerTab.Details, "save")
+        press(PadAction.Open)
+        assertFalse(model.isMaking)
+        assertEquals(id, host.saved.themes.single().id)
+        assertEquals("Harbour", now.name)
+        assertEquals(id, model.focused?.id)
+    }
+
+    @Test
+    fun `late picture result cannot replace the next theme`() {
+        startFrom(Slot.New)
+        goTo(MakerTab.Colour, "picture")
+        press(PadAction.Open)
         press(PadAction.Back)
-        host.picked = "grey.webp" to null
-        startFrom(Slot.Picture)
-        assertEquals("a picture without colour keeps Loft's", ThemeRecipe.NEAR, now.near)
+        startFrom(Slot.New)
+        model.setBackground(host.pictureTarget!!, "late.webp", null)
+        assertNull(now.topPicture)
+        assertEquals(1, host.saved.themes.size)
+    }
+
+    @Test
+    fun `save keeps even an unchanged copy`() {
+        startFrom(Slot.New)
+        goTo(MakerTab.Details, "save")
+        press(PadAction.Open)
+        assertEquals("own-1", host.saved.themes.single().id)
     }
 
     @Test
@@ -328,7 +362,7 @@ class ThemesModelTest {
         model.arrive()
         assertEquals(ThemeRecipe.KURO, model.inUse.id)
         assertEquals(ThemeRecipe.SHIRO, model.waiting)
-        press(PadAction.Left)
+        model.focusOn(4)
         press(PadAction.Open)
         assertEquals("only the night changed", ThemeRecipe.SHIRO to ThemeRecipe.SHIRO, host.saved.theme to host.saved.nightTheme)
         host.saved = host.saved.copy(isNight = false, nightTheme = "x", themes = listOf(ThemeRecipe("x", "Mine", dark = true)))
@@ -345,7 +379,7 @@ class ThemesModelTest {
 
     @Test
     fun `every row of every page can be used with the controller alone`() {
-        press(PadAction.Open)
+        startFrom(Slot.Customize)
         for (tab in MakerTab.entries) {
             assertEquals(tab, model.tab)
             assertEquals(PadResult.Edge, press(PadAction.Up))

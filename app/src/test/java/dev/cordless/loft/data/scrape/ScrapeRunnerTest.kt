@@ -78,6 +78,28 @@ class ScrapeRunnerTest {
     @Before fun start() { process = Process() }
     @After fun stop() = runBlocking { process.job.cancelAndJoin() }
 
+    @Test fun `batch upgrades smaller automatic heroes but never a manual pick`() = runBlocking {
+        val grid = FakeProvider(ArtSource.SteamGridDb)
+        val game = games.first()
+        val hero = MediaKind.Hero
+        val batch = Process(grid).open()
+        try {
+            val option = MediaOption(grid.source, hero, "https://x.invalid/full", width = 1920, height = 620)
+            val title = cleanName(game.title).title
+            grid.answers[title] = Answer.Found(listOf(Candidate(grid.source, "12", listOf(title), true, media = listOf(option))))
+            grid.downloadAnswer = { Answer.Found(pngOf(1920, 620)) }
+            batch.cache.put(game.id, game.systemId, hero, pngOf(1600, 650), grid.source)
+            batch.finder.find(game, setOf(hero))
+            assertEquals(1920, batch.cache.find(game.id, hero)?.width)
+            batch.cache.put(game.id, game.systemId, hero, pngOf(1600, 650), ArtSource.Player)
+            batch.finder.find(game, setOf(hero), onlyMissing = false)
+            assertEquals(1600, batch.cache.find(game.id, hero)?.width)
+            assertEquals(1, grid.downloads)
+        } finally {
+            batch.job.cancelAndJoin()
+        }
+    }
+
     @Test fun `a run finds everything and says how far it is`() = runBlocking {
         process.runner.start(RunScope.Everything)
         val end = process.until(RunState.Finished)

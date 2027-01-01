@@ -20,6 +20,7 @@ import dev.cordless.loft.core.launch.LaunchDecision
 import dev.cordless.loft.core.launch.LaunchOutcome
 import dev.cordless.loft.core.launch.LaunchScreen
 import dev.cordless.loft.core.launch.decideAppLaunch
+import dev.cordless.loft.ui.components.uninstallRow
 import dev.cordless.loft.ui.components.BoxHues
 import dev.cordless.loft.ui.components.Hint
 import dev.cordless.loft.ui.components.MenuSpec
@@ -87,6 +88,7 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
             }
             if (selected != null) {
                 add(Hint(PadButton.Y, text(R.string.android_options)) { app.focus.press(PadAction.Options) })
+                add(Hint(PadButton.Select, text(R.string.hint_customize)) { app.focus.press(PadAction.Sort) })
             }
             add(Hint(PadButton.B, text(R.string.hint_back)) { app.focus.press(PadAction.Back) })
         }
@@ -109,7 +111,7 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
                 event.isHold -> app.session.openDetails()
                 else -> selected?.let(::launch) ?: PadResult.Quiet
             }
-            PadAction.Options, PadAction.Sort -> app.session.openDetails()
+            PadAction.Options, PadAction.Sort -> if (launching) PadResult.Quiet else app.session.openDetails()
             else -> PadResult.Ignored
         }
     }
@@ -239,6 +241,7 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
                     app.session.closeMenu()
                     PadResult.Selected
                 })
+                add(uninstallRow(app, item.ref))
             }
         }
     }

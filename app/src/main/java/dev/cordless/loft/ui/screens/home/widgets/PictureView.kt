@@ -67,7 +67,7 @@ class LoadedPicture(private val drawable: Drawable) : Drawable.Callback, MovingP
     fun DrawScope.draw(whole: Boolean, x: Float, y: Float) {
         frame
         spot.place(size.width, size.height, drawable.intrinsicWidth.toFloat(), drawable.intrinsicHeight.toFloat(), whole, x, y)
-        drawable.setBounds(spot.left.toInt(), spot.top.toInt(), (spot.left + spot.wide + 1).toInt(), (spot.top + spot.high + 1).toInt())
+        drawable.setBounds(spot.leftPx, spot.topPx, spot.rightPx, spot.bottomPx)
         drawIntoCanvas { drawable.draw(it.nativeCanvas) }
     }
 

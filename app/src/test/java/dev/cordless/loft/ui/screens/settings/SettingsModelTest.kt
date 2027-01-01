@@ -95,6 +95,17 @@ class SettingsModelTest {
     }
 
     @Test
+    fun `minimal prompts never change physical controls`() {
+        enter(Section.Look, "ui hints")
+        press(PadAction.Open)
+        assertFalse(host.saved.uiHints)
+        enter(Section.Look, "face hints")
+        press(PadAction.Open)
+        assertTrue(host.saved.faceHints)
+        assertEquals(GlyphStyle.Nintendo, host.saved.glyphs)
+    }
+
+    @Test
     fun `each section remembers its own row`() {
         enter(Section.Look)
         press(PadAction.Right)

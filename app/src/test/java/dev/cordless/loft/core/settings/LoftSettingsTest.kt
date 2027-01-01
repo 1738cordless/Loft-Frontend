@@ -10,6 +10,7 @@ class LoftSettingsTest {
     @Test
     fun `every field survives being saved and read back`() {
         val changed = LoftSettings(
+            uiHints = false, faceHints = true, showEmptyCells = true, outlineWeight = 2,
             soundsOn = false, soundVolume = 3, haptics = HapticLevel.Full, glyphs = GlyphStyle.Xbox, reduceMotion = true,
             secondScreen = SecondScreen.Off, screensSwapped = true, checkForUpdates = false, lastUpdateCheck = 1234567890123,
         )

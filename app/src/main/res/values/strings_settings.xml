@@ -20,8 +20,6 @@
     <string name="settings_about_about">Version, credits, privacy and starting over.</string>
 
     <!-- Look -->
-    <string name="settings_customize">Customize</string>
-    <string name="settings_customize_about">Change the theme you are using. Keep what you like, and put back the rest.</string>
     <string name="settings_theme_about">Colors, background, shapes and outline. Make your own too.</string>
     <string name="settings_intro">Intro</string>
     <string name="settings_intro_about">The letters of Loft when it starts. Any button skips them.</string>

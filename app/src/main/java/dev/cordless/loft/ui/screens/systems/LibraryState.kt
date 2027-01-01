@@ -84,6 +84,11 @@ internal class LibraryState(
             SystemSort.Maker -> entries
             SystemSort.Name -> entries.sortedWith(compareBy(NaturalOrder) { it.system.name })
             SystemSort.MostGames -> entries.sortedByDescending { it.games.size }
+            null -> {
+                val places = prefs.platformOrder.distinct().withIndex().associate { it.value to it.index }
+                // Stable sort keeps newly scanned platforms in maker order at the end.
+                entries.sortedBy { places[it.system.id] ?: Int.MAX_VALUE }
+            }
         }
     }
     val systems: List<SystemEntry> by derivedStateOf { if (prefs.groups) groups + platforms else platforms }
@@ -301,6 +306,28 @@ internal class LibraryState(
 
     fun editSystem(systemId: String, change: (SystemPrefs) -> SystemPrefs) = edit { it.with(systemId, change) }
 
+    fun choosePlatformSort(sort: SystemSort?) {
+        val initial = if (sort == null && prefs.platformOrder.isEmpty()) platforms.map { it.system.id } else null
+        column = null
+        edit { it.copy(sort = sort, platformOrder = initial ?: it.platformOrder) }
+    }
+
+    fun movePlatform(id: String, position: Int) {
+        if (prefs.sort != null) return
+        val visible = platforms.map { it.system.id }.toMutableList()
+        val from = visible.indexOf(id)
+        if (from < 0 || position !in visible.indices || position == from) return
+        // Only refill visible slots, leaving temporarily unavailable platforms in place.
+        val slots = (prefs.platformOrder + visible).distinct()
+        val present = visible.toSet()
+        visible.removeAt(from)
+        visible.add(position, id)
+        val moved = visible.iterator()
+        val order = slots.map { if (it in present) moved.next() else it }
+        column = null
+        edit { it.copy(platformOrder = order) }
+    }
+
     fun chooseView(systemId: String?, view: LibraryView) {
         stayInCross = false
         column = null
@@ -353,29 +380,22 @@ internal class LibraryState(
     private fun pageOf(systemId: String) = if (gamesView(systemId) == LibraryView.Grid) gameColumns * ROWS_IN_SIGHT else IN_A_LINE
 
     private fun moveInSystems(action: PadAction, isRepeat: Boolean): PadResult = when {
-        // Up steps into the platform in front, just as Down leads into the games of the cross.
         shelfView == LibraryView.Carousel && action == PadAction.Up && !isRepeat && system != null -> {
             openSystem()
             PadResult.Opened
         }
-        shelfView != LibraryView.Cross -> moveTo(step(shelfView, Cursor(systemIndex, column), systems.size, systemColumns, action))
-        action == PadAction.Left -> moveTo(stepLine(Cursor(systemIndex), systems.size, -1))
-        action == PadAction.Right -> moveTo(stepLine(Cursor(systemIndex), systems.size, 1))
-        action == PadAction.Down && !system?.games.isNullOrEmpty() -> {
+        shelfView == LibraryView.Cross && action == PadAction.Right && !isRepeat && system != null -> {
             enter()
             stayInCross = true
-            PadResult.Moved
+            PadResult.Opened
         }
-        else -> PadResult.Edge
+        else -> moveTo(step(shelfView, Cursor(systemIndex, column), systems.size, systemColumns, action))
     }
 
     private fun moveInGames(action: PadAction, isRepeat: Boolean): PadResult {
         val id = system?.system?.id ?: return PadResult.Edge
         val view = gamesView(id)
-        if (view == LibraryView.Cross) {
-            if (action == PadAction.Left) return travel(-1)
-            if (action == PadAction.Right) return travel(1)
-        }
+        if (view == LibraryView.Cross && action == PadAction.Left && !isRepeat) return back()
         val next = step(view, Cursor(gameIndex(id), column), games(id).size, gameColumns, action)
         if (next != null) {
             focusGame(id, games(id)[next.index].id)
@@ -383,12 +403,6 @@ internal class LibraryState(
             return PadResult.Moved
         }
         if (view == LibraryView.Carousel && action == PadAction.Down && !isRepeat) return back()
-        // Up from the first hanging game climbs back onto the line of systems. A held direction
-        // stops first, so nobody overshoots out of the list.
-        if (view == LibraryView.Cross && action == PadAction.Up && gamesInShelfCross && !isRepeat) {
-            level = Level.Systems
-            return PadResult.Moved
-        }
         return PadResult.Edge
     }
 
@@ -397,12 +411,6 @@ internal class LibraryState(
         focusedSystemId = systems[next.index].system.id
         column = next.column
         return PadResult.Moved
-    }
-
-    private fun travel(by: Int): PadResult {
-        val moved = stepSystem(by)
-        if (moved) stayInCross = true
-        return if (moved) PadResult.Moved else PadResult.Edge
     }
 
     /** The system before or after this one, staying on the same level. */
@@ -420,7 +428,7 @@ internal class LibraryState(
     }
 
     fun focusSystem(systemId: String) {
-        // A swipe or tap on the platform strip travels just like Left/Right.
+        // A swipe or tap on the platform strip keeps the open Cross layout.
         if (level == Level.Games && openSystemId != systemId) {
             stayInCross = gamesView(openSystemId) == LibraryView.Cross
             hideBadge()
@@ -501,7 +509,9 @@ internal class LibraryState(
     }
 
     private fun updateBadge() {
-        if (clock() - pressedAt < holdBeforeBadge) return
+        if (clock() - pressedAt < holdBeforeBadge) {
+            return
+        }
         badge = when (level) {
             Level.Systems -> if (prefs.sort == SystemSort.Name) mark(systems, systemIndex) { it.system.name } else null
             Level.Games -> system?.system?.id?.let { id ->
@@ -518,10 +528,10 @@ internal class LibraryState(
         // The order only depends on these two, so changing a cover size never sorts 500 games again.
         val order = derivedStateOf { prefs.sortOf(systemId) to prefs.of(systemId).show }
         val games = derivedStateOf {
-            val (sort, show) = order.value
-            val list = ordered(entry(systemId)?.games.orEmpty(), sort, show, facts)
-            val order = carry?.takeIf { it.shelfId == systemId }?.order ?: return@derivedStateOf list
-            val places = order.withIndex().associate { (place, id) -> id to place }
+            val selection = order.value
+            val list = ordered(entry(systemId)?.games.orEmpty(), selection.first, selection.second, facts)
+            val carriedOrder = carry?.takeIf { it.shelfId == systemId }?.order ?: return@derivedStateOf list
+            val places = carriedOrder.withIndex().associate { (place, id) -> id to place }
             list.sortedBy { places[it.id] ?: Int.MAX_VALUE }
         }
         var last = 0

@@ -33,7 +33,7 @@
     <string name="systems_art_missing">Missing only</string>
     <string name="systems_art_all">All games</string>
 
-    <string name="systems_view_about">A row of large covers, a cross of platforms and games, or a grid.</string>
+    <string name="systems_view_about">Carousel, Cross or Grid. In Cross, move up or down, right to enter and left to return.</string>
     <string name="systems_view_carousel">Carousel</string>
     <string name="systems_view_cross">Cross (XMB)</string>
     <string name="systems_view_grid">Grid</string>

@@ -1,6 +1,7 @@
 package dev.cordless.loft.ui.screens.home.widgets
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,11 @@ import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.launch.AppRef
 import dev.cordless.loft.core.launch.InstalledApps
 import dev.cordless.loft.core.launch.LaunchPreference
+import dev.cordless.loft.data.scrape.MediaKind
+import dev.cordless.loft.ui.components.LibraryPicture
+import dev.cordless.loft.ui.components.pinArtwork
+import dev.cordless.loft.ui.screens.systems.ArtScene
+import dev.cordless.loft.ui.screens.systems.rememberArt
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.RaisedMark
 import dev.cordless.loft.ui.components.RowItem
@@ -38,9 +44,13 @@ import dev.cordless.loft.ui.screens.home.shelves.Tile
 import dev.cordless.loft.ui.screens.home.shelves.TileSize
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
+import dev.cordless.loft.ui.theme.OnFace
 import dev.cordless.loft.ui.theme.Space
 import dev.cordless.loft.ui.theme.SystemHues
 import dev.cordless.loft.ui.theme.asAccent
+
+private val PinKinds = listOf(MediaKind.Icon, MediaKind.Cover)
+private val StageKinds = listOf(MediaKind.Hero, MediaKind.Logo)
 
 /** An installed app. */
 class AppWidget(
@@ -79,7 +89,7 @@ class AppWidget(
     @Composable
     override fun Art(tile: Tile, size: Dp) = Art(tile, state(tile), size)
 
-    /** Small and big tiles are the icon and nothing else. Long ones put its name on paper beside it. */
+    /** Long tiles extend the icon's accent under the label without printing stripes over it. */
     @Composable
     override fun Content(tile: Tile, box: TileBox, live: Boolean) {
         val state = state(tile)
@@ -94,14 +104,15 @@ class AppWidget(
                 }
             }
         }
-        GlazeBlock(hue) {
+        OnFace {
+            val face = Modifier.fillMaxSize().background(hue.asWordFace())
             if (box.size == TileSize.Wide) {
-                Row(Modifier.fillMaxSize()) {
+                Row(face) {
                     Art(tile, state, square, 0.dp)
                     words(Modifier.weight(1f).fillMaxHeight().padding(horizontal = Space.x2), TextAlign.Start)
                 }
             } else {
-                Column(Modifier.fillMaxSize()) {
+                Column(face) {
                     Art(tile, state, square, 0.dp)
                     words(Modifier.weight(1f).fillMaxWidth().padding(horizontal = Space.x1), TextAlign.Center)
                 }
@@ -115,10 +126,16 @@ class AppWidget(
     }
 
     @Composable
-    override fun Poster(tile: Tile, live: Boolean) = Poster(
-        labelOf(tile), (state(tile) as? WidgetState.Error)?.problem?.get(), tint(tile) ?: SystemHues.last(),
-        launching = moment.tileId == tile.id,
-    ) { size -> Art(tile, state(tile), size) }
+    override fun Poster(tile: Tile, live: Boolean) {
+        val ref = tile.app
+        val id = androidx.compose.runtime.remember(ref) { ref?.pinArtwork()?.id }
+        if (id != null && state(tile) == WidgetState.Ready && rememberArt(id, StageKinds).isNotEmpty()) {
+            ArtScene(id, labelOf(tile), "")
+        } else Poster(
+            labelOf(tile), (state(tile) as? WidgetState.Error)?.problem?.get(), tint(tile) ?: SystemHues.last(),
+            launching = moment.tileId == tile.id,
+        ) { size -> Art(tile, state(tile), size) }
+    }
 
     @Composable
     private fun Art(tile: Tile, state: WidgetState, size: Dp, radius: Dp = blockRadius(size)) {
@@ -130,7 +147,11 @@ class AppWidget(
         Box(Modifier.size(size).graphicsLayer { scaleX = scale; scaleY = scale }, Alignment.Center) {
             val ref = tile.app
             if (ref == null || (state is WidgetState.Error && !isHere(ref))) GlazeBlock(SystemHues.last()) { RaisedMark(icon, size * 0.5f, Modifier.align(Alignment.Center)) }
-            else AppIcon(apps, ref, size, radius)
+            else {
+                val id = androidx.compose.runtime.remember(ref) { ref.pinArtwork().id }
+                if (rememberArt(id, PinKinds).isEmpty()) AppIcon(apps, ref, size, radius)
+                else LibraryPicture(id, PinKinds, Modifier.fillMaxSize()) { AppIcon(apps, ref, size, radius) }
+            }
         }
     }
 

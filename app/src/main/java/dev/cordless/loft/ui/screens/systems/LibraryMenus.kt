@@ -236,8 +236,36 @@ internal class LibraryMenus(
 
     private fun sortRow(): RowItem = RowItem.Choice(
         ALL + "sort", text(R.string.systems_sort), text(R.string.systems_sort_about), R.drawable.ic_list,
-        options = SystemSort.entries.map { text(it.label) }, selected = state.prefs.sort.ordinal, span = BoxSpan.Wide,
-    ) { index -> state.edit { it.copy(sort = SystemSort.entries[index]) } }
+        options = SystemSort.entries.map { text(it.label) } + text(R.string.systems_sort_custom),
+        selected = state.prefs.sort?.ordinal ?: SystemSort.entries.size, span = BoxSpan.Wide,
+    ) { index -> state.choosePlatformSort(SystemSort.entries.getOrNull(index)) }
+
+    // Both steps use scrolling pages: a large library has more positions than fit in a choice popup.
+    private fun arrangePlatforms(back: () -> Unit, moving: SystemDef? = null) {
+        val title = if (moving == null) text(R.string.platform_order_edit)
+            else text(R.string.platform_order_move, moving.shortName)
+        val page = MenuSpec(title, onClosed = back) {
+            state.platforms.mapIndexed { index, entry ->
+                val system = entry.system
+                RowItem.Action(
+                    system.id, text(R.string.platform_order_slot, index + 1, system.shortName),
+                    text(if (moving == null) R.string.platform_order_about else R.string.platform_order_destination),
+                    R.drawable.ic_move, hue = state.hueOf(system.id), span = BoxSpan.Wide,
+                    isChosen = moving?.id == system.id,
+                ) {
+                    if (moving == null) deeper { returnToOrder -> arrangePlatforms(returnToOrder, system) }
+                    else {
+                        state.movePlatform(moving.id, state.platforms.indexOfFirst { it.system.id == system.id })
+                        back()
+                        PadResult.Selected
+                    }
+                }
+            }
+        }
+        val focus = moving ?: state.system?.system
+        if (focus != null && !isGroup(focus.id)) page.list.focusOn(focus.id)
+        app.session.openMenu(page)
+    }
 
     fun gamePage(): MenuSpec? {
         val game = state.game ?: return null
@@ -281,6 +309,9 @@ internal class LibraryMenus(
                     })
                 }
                 add(open("hide", R.string.menu_hide, R.string.menu_hide_about, R.drawable.ic_eye_off, BoxHues.Quiet) { hidden.ask(game, ::back) })
+                if (dev.cordless.loft.data.library.isInstalledAppId(game.id)) {
+                    app.library.appOf(game.id)?.let { add(dev.cordless.loft.ui.components.uninstallRow(app, it)) }
+                }
                 if (state.canLift) {
                     add(RowItem.Action("move", text(R.string.home_move), text(R.string.more_move_about), R.drawable.ic_move, hue = BoxHues.Screen) {
                         app.session.dismissPages()
@@ -451,6 +482,10 @@ internal class LibraryMenus(
                 },
                 selected = look.shape.ordinal, hue = BoxHues.Art, span = BoxSpan.Wide,
             ) { index -> change { it.copy(shape = CoverShape.entries[index]) } },
+            if (isShelf && state.prefs.sort == null) RowItem.Action(
+                ALL + "order", text(R.string.platform_order_edit), text(R.string.platform_order_about), R.drawable.ic_move,
+                enabled = state.platforms.size > 1, hue = BoxHues.Look, span = BoxSpan.Wide,
+            ) { deeper { back -> arrangePlatforms(back) } } else null,
             RowItem.Slider(
                 start + "size", text(R.string.systems_size), text(R.string.systems_size_about), R.drawable.ic_resize,
                 steps = ShelfLook.SIZE_STEPS, value = look.size.coerceIn(0, ShelfLook.SIZE_STEPS), hue = BoxHues.Look,

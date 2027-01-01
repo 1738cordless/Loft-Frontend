@@ -275,13 +275,14 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
             // A low box has no room for a picture, and with one screen the theme is shown right above it.
             art = if (isAcross) null else ({ ThemeInBox(host.saved.recipe) }),
         ) { visit(Place.Themes) },
-        RowItem.Action(
-            Rows.CUSTOMIZE, text(R.string.settings_customize), text(R.string.settings_customize_about), R.drawable.ic_rename,
-            span = if (isAcross) BoxSpan.One else BoxSpan.Wide, goesDeeper = true,
-        ) {
-            host.customizeTheme()
-            PadResult.Opened
-        },
+        RowItem.Toggle(
+            "ui hints", text(R.string.ui_hints), text(R.string.ui_hints_about), R.drawable.ic_controller,
+            isOn = host.saved.uiHints, span = if (isAcross) BoxSpan.One else BoxSpan.Wide,
+        ) { on -> host.change { it.copy(uiHints = on) } },
+        if (host.saved.uiHints) null else RowItem.Toggle(
+            "face hints", text(R.string.face_hints), text(R.string.face_hints_about), R.drawable.ic_controller,
+            isOn = host.saved.faceHints,
+        ) { on -> host.change { it.copy(faceHints = on) } },
         RowItem.Choice(
             Rows.BUTTONS, text(R.string.settings_buttons), text(R.string.settings_buttons_about), R.drawable.ic_controller,
             options = listOf(text(R.string.settings_buttons_nintendo), text(R.string.settings_buttons_xbox)),
@@ -307,6 +308,15 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
             Rows.OUTLINE, text(R.string.settings_outline), text(R.string.settings_outline_about), R.drawable.ic_palette,
             isOn = host.saved.dynamicOutline,
         ) { on -> host.change { it.copy(dynamicOutline = on) } },
+        RowItem.Choice(
+            "outline weight", text(R.string.ring_weight), text(R.string.ring_about), R.drawable.ic_palette,
+            options = listOf(text(R.string.ring_fine), text(R.string.ring_normal), text(R.string.ring_bold)),
+            selected = host.saved.outlineWeight.coerceIn(0, 2),
+        ) { index -> host.change { it.copy(outlineWeight = index) } },
+        RowItem.Toggle(
+            "empty cells", text(R.string.empty_cells), text(R.string.empty_cells_about), R.drawable.ic_grid,
+            isOn = host.saved.showEmptyCells,
+        ) { on -> host.change { it.copy(showEmptyCells = on) } },
         RowItem.Toggle(
             Rows.MOTION, text(R.string.settings_motion), text(R.string.settings_motion_about), R.drawable.ic_motion,
             isOn = host.saved.reduceMotion,

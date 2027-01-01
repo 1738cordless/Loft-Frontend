@@ -1,0 +1,8 @@
+<resources>
+    <string name="systems_sort_custom">Custom</string>
+    <string name="platform_order_edit">Arrange platforms</string>
+    <string name="platform_order_about">Choose a platform, then its new position.</string>
+    <string name="platform_order_move">Move %1$s to…</string>
+    <string name="platform_order_destination">Choose the new position. Other platforms shift to make room.</string>
+    <string name="platform_order_slot">%1$d. %2$s</string>
+</resources>

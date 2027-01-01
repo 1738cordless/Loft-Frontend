@@ -232,8 +232,7 @@ internal class ArtworkLibrary(
     }
 
     suspend fun preview(option: MediaOption): Answer<File> = request {
-        val thumb = option.thumbnail?.let { option.copy(address = it) } ?: option
-        grid.download(thumb).then { content ->
+        grid.preview(option).then { content ->
             val shape = shapeOf(content)?.takeIf { it.isPicture } ?: return@then Answer.Failed(ScrapeProblem.BadAnswer)
             val picture = converter.convert(content, shape, PREVIEW_SIDE) ?: return@then Answer.Failed(ScrapeProblem.BadAnswer)
             previews.mkdirs()
@@ -243,8 +242,16 @@ internal class ArtworkLibrary(
         }
     }
 
-    suspend fun select(target: ArtworkTarget, candidate: Candidate, option: MediaOption): Answer<CachedMedia> = request { store ->
-        grid.download(option).then { content ->
+    /** One explicit selection, never the gallery's reduced preview. Retained only by the confirmation page. */
+    suspend fun original(option: MediaOption): Answer<ByteArray> = request {
+        grid.download(option).then { bytes ->
+            if (shapeOf(bytes)?.isPicture == true) Answer.Found(bytes) else Answer.Failed(ScrapeProblem.BadAnswer)
+        }
+    }
+
+    suspend fun select(target: ArtworkTarget, candidate: Candidate, option: MediaOption, original: ByteArray? = null): Answer<CachedMedia> = request { store ->
+        val picture = if (original == null) grid.download(option) else Answer.Found(original)
+        picture.then { content ->
             currentCoroutineContext().ensureActive()
             save(store, target, option.kind, content).also { result ->
                 if (result is Answer.Found) {
@@ -293,7 +300,11 @@ internal class ArtworkLibrary(
             var sawAll = true
             for (option in options) {
                 currentCoroutineContext().ensureActive()
-                val seen = grid.download(option.thumbnail?.let { option.copy(address = it) } ?: option) as? Answer.Found
+                // A similar but smaller upload is not an upgrade to the player's background.
+                if (option.width > 0 && option.height > 0 &&
+                    option.width.toLong() * option.height < media.width.toLong() * media.height
+                ) continue
+                val seen = grid.preview(option) as? Answer.Found
                 if (seen == null) {
                     sawAll = false
                     continue
@@ -305,7 +316,7 @@ internal class ArtworkLibrary(
                 }
                 if (apart(mine, sketch) > SAME_PICTURE) continue
                 // Without a separate thumbnail we already have the original.
-                val original = if (option.thumbnail == null || option.thumbnail == option.address) seen else grid.download(option)
+                val original = if (option.thumbnail == null) seen else grid.download(option)
                 return@then original.then { content ->
                     val put = store.cache.put(media.gameId, media.systemId, MediaKind.Hero, content, media.source)
                     if (put is PutResult.Stored) store.cache.frame(media.gameId, MediaKind.Hero, media.framing)

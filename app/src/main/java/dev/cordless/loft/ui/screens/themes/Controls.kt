@@ -111,7 +111,15 @@ internal fun ControlView(control: Control, recipe: ThemeRecipe, onSet: (ThemeRec
     }
     is Control.Name -> LoftIcon(R.drawable.ic_rename, size = Size.iconMd, tint = Loft.colors.textSecondary)
     is Control.Code -> LoftIcon(R.drawable.ic_external, size = Size.iconMd, tint = Loft.colors.textSecondary)
-    is Control.Do -> LoftIcon(if (control.deed == Deed.Reset) R.drawable.ic_reset else R.drawable.ic_plus, size = Size.iconMd, tint = Loft.colors.textSecondary)
+    is Control.Do -> LoftIcon(
+        when (control.deed) {
+            Deed.Reset -> R.drawable.ic_reset
+            Deed.Picture -> R.drawable.ic_image
+            Deed.Save -> R.drawable.ic_check
+            Deed.SaveAsNew -> R.drawable.ic_plus
+        },
+        size = Size.iconMd, tint = Loft.colors.textSecondary,
+    )
     Control.FromPicture -> LoftIcon(R.drawable.ic_palette, size = Size.iconMd, tint = Loft.colors.textSecondary)
 }
 

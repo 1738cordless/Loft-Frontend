@@ -1,6 +1,7 @@
 package dev.cordless.loft.ui.screens.themes
 
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -14,10 +15,7 @@ import dev.cordless.loft.core.input.PadHandler
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.settings.GroundPattern
 import dev.cordless.loft.core.settings.IconKind
-import dev.cordless.loft.core.settings.KuroRecipe
 import dev.cordless.loft.core.settings.LoftSettings
-import dev.cordless.loft.core.settings.MoreThemes
-import dev.cordless.loft.core.settings.ShiroRecipe
 import dev.cordless.loft.core.settings.ThemeCode
 import dev.cordless.loft.core.settings.ThemeRecipe
 import dev.cordless.loft.core.settings.allThemes
@@ -45,8 +43,8 @@ interface ThemesHost {
     fun pickPicture(id: String, isTop: Boolean): PadResult
     fun askName(theme: ThemeRecipe, onDone: (String) -> Unit): PadResult
 
-    /** Asks for a picture and hands over its new name and the colours in it. */
-    fun pickStart(onDone: (String, PictureColours?) -> Unit): PadResult
+    /** Requests a shared background for this theme, even if focus moves during import. */
+    fun pickStart(id: String): PadResult
 
     /** Asks for a theme code. [onDone] says false when it is not one. */
     fun askCode(onDone: (String) -> Boolean): PadResult
@@ -64,7 +62,7 @@ sealed interface Slot {
 
     /** Starts from the theme in use. */
     data object New : Slot { override val id = "new" }
-    data object Picture : Slot { override val id = "picture" }
+    data object Customize : Slot { override val id = "customize" }
     data object Code : Slot { override val id = "code" }
 }
 
@@ -75,9 +73,15 @@ sealed interface Slot {
  */
 @Stable
 class ThemesModel(private val host: ThemesHost) : PadHandler {
-    /** Shiro and Kuro, the player's own, and more by Loft. */
-    val themes: List<ThemeRecipe> get() = host.saved.allThemes
-    val inUse: ThemeRecipe get() = host.saved.recipe
+    // Resolve the full catalogue only when settings change, not per card and cursor read.
+    // Older starters still resolve for day/night, codes, resets and saved edits.
+    val themes: List<ThemeRecipe> by derivedStateOf {
+        val saved = host.saved
+        val all = saved.allThemes.associateBy { it.id }
+        val starters = listOf(ThemeRecipe.KURO, ThemeRecipe.SHIRO, "sumi")
+        starters.mapNotNull(all::get) + saved.themes.filterNot { it.id in starters }.mapNotNull { all[it.id] }
+    }
+    val inUse: ThemeRecipe by derivedStateOf { host.saved.recipe }
 
     val isNight: Boolean get() = host.saved.isNight
 
@@ -85,10 +89,8 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
     val waiting: String? get() = host.saved.run { nightTheme?.let { if (isNight) theme else it } }
 
     private var cursor by mutableStateOf(Cursor(0))
-    /** The ways to a new theme stand right behind the player's own, before the others by Loft. */
-    val slots: List<Slot> get() {
-        val (more, first) = themes.partition { theme -> MoreThemes.any { it.id == theme.id } }
-        return first.map(Slot::Wear) + listOf(Slot.New, Slot.Picture, Slot.Code) + more.map(Slot::Wear)
+    val slots: List<Slot> by derivedStateOf {
+        listOf(Slot.New, Slot.Code, Slot.Customize) + themes.map(Slot::Wear)
     }
     val focus: Int get() = cursor.index.coerceIn(0, slots.lastIndex)
     val slot: Slot get() = slots[focus]
@@ -104,7 +106,7 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
     var tab by mutableStateOf(MakerTab.Colour)
         private set
     private var line by mutableIntStateOf(0)
-    val rows: List<MakerRow> get() = rowsOf(tab, inUse, isChangedNow)
+    val rows: List<MakerRow> by derivedStateOf { rowsOf(tab, inUse, isChangedNow) }
     val row: Int get() = line.coerceIn(0, rows.lastIndex)
 
     /** True for one of Loft's themes that the player made different. */
@@ -127,8 +129,7 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
 
     fun arrive() {
         isMaking = false
-        focusOn(inUse.id)
-        if (isSentToMaker) customise(inUse)
+        if (isSentToMaker) customise(inUse) else focusOn(0)
     }
 
     /** True while the maker was asked for from somewhere else, where leaving it leads back to. */
@@ -147,24 +148,21 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
         cursor = Cursor(index)
     }
 
-    private fun focusOn(id: String) = focusOn(slots.indexOfFirst { it.id == id }.coerceAtLeast(0))
+    private fun focusOn(id: String) {
+        val index = slots.indexOfFirst { it is Slot.Wear && it.id == id }
+        focusOn(if (index >= 0) index else slots.indexOf(Slot.Customize))
+    }
 
     override fun onPad(event: PadEvent): PadResult = if (isMaking) make(event) else browse(event)
 
-    /**
-     * A press wears the focused theme. On the one already worn it opens the maker, and on the places behind the
-     * player's own themes it starts a new one.
-     */
+    /** A press wears the focused theme. A second press opens the maker. */
     fun open(): PadResult = when (val here = slot) {
         is Slot.Wear -> if (here.id == inUse.id) customise(here.theme) else {
             host.change { it.wearing(here.id) }
             PadResult.Selected
         }
         Slot.New -> customise(inUse, copy = true)
-        Slot.Picture -> host.pickStart { name, colours ->
-            val base = if (colours?.isDark ?: inUse.dark) KuroRecipe else ShiroRecipe
-            startWith((colours?.on(base) ?: base.copy(pattern = GroundPattern.None)).copy(name = "", topPicture = name, bottomPicture = name, icons = IconKind.Accent))
-        }
+        Slot.Customize -> openMaker(inUse)
         Slot.Code -> host.askCode { typed ->
             ThemeCode.read(typed)?.let {
                 startWith(it)
@@ -277,6 +275,11 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
     fun setPicture(id: String, isTop: Boolean, name: String?) =
         edit(id) { if (isTop) it.copy(topPicture = name) else it.copy(bottomPicture = name) }
 
+    fun setBackground(id: String, name: String, colours: PictureColours?) = edit(id) { theme ->
+        val base = colours?.on(theme) ?: theme.copy(pattern = GroundPattern.None)
+        base.copy(dark = colours?.isDark ?: theme.dark, topPicture = name, bottomPicture = name, icons = IconKind.Accent)
+    }
+
     private fun copyOf(theme: ThemeRecipe) =
         theme.clean().copy(id = host.freshId(), name = nameFor(theme.name.takeIf { !theme.isOwn && it.isNotEmpty() }), from = if (theme.isOwn) theme.from else theme.id)
 
@@ -321,7 +324,16 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
         is Control.Picture -> host.pickPicture(inUse.id, control.isTop)
         is Control.Name -> rename(inUse)
         is Control.Code -> host.showCode(inUse)
-        is Control.Do -> if (control.deed == Deed.Reset) reset(inUse) else saveAsNew()
+        is Control.Do -> when (control.deed) {
+            Deed.Reset -> reset(inUse)
+            Deed.SaveAsNew -> saveAsNew()
+            Deed.Save -> {
+                // Edits are live. Explicit Save also keeps an unmodified copy.
+                untouched = null
+                finish()
+            }
+            Deed.Picture -> host.pickStart(inUse.id)
+        }
         is Control.FromPicture -> {
             val id = inUse.id
             host.takeColours(inUse) { found -> if (found != null) edit(id) { it.copy(near = found.near, far = found.far, vivid = found.vivid) } }
@@ -368,10 +380,10 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
         untouched?.let { (before, copy) ->
             if (inUse == copy.clean()) {
                 host.change { it.copy(themes = it.themes.filterNot { own -> own.id == copy.id }).wearing(before) }
-                focusOn(before)
             }
         }
         untouched = null
+        focusOn(inUse.id)
         return PadResult.WentBack
     }
 }

@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -67,6 +67,9 @@ import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.OnFace
 import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Space
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.withContext
 
 /** The focused theme on both of its small screens; in the maker, what is being changed at full size. */
 @Composable
@@ -102,7 +105,7 @@ private fun Making(model: ThemesModel, sample: MarqueeSample?, modifier: Modifie
             GamePoster(sample.id, sample.title)
         }
         // The ground is judged by itself, on both screens at once and at full size around them.
-        model.tab == MakerTab.Ground && !single -> Box(modifier) {
+        (model.tab == MakerTab.Ground || row == "picture") && !single -> Box(modifier) {
             Ground(isTop = true)
             StageArea { ThemePicture(model.inUse, Modifier.fillMaxSize(), isWide = true) }
         }
@@ -129,7 +132,7 @@ private fun presented(model: ThemesModel): Presented {
     val (line, icon, hue) = when (slot) {
         is Slot.Wear -> of(lineOf(slot.theme, model))
         Slot.New -> of(stringResource(R.string.start_current_about), R.drawable.ic_plus, BoxHues.Play)
-        Slot.Picture -> of(stringResource(R.string.start_picture_about), R.drawable.ic_image, BoxHues.Art)
+        Slot.Customize -> of(stringResource(R.string.theme_customize_about, model.inUse.titleNow()), R.drawable.ic_palette)
         Slot.Code -> of(stringResource(R.string.start_code_about), R.drawable.ic_external)
     }
     return Presented(slot.id, slot.title(), line, (slot as? Slot.Wear)?.theme, icon, hue)
@@ -221,14 +224,19 @@ private fun Samples(recipe: ThemeRecipe) = BoxWithConstraints(Modifier.fillMaxSi
 @Composable
 internal fun rememberSample(library: LibraryHub): MarqueeSample? {
     val cache = rememberMediaCache() ?: return null
-    val all by cache.state.collectAsState()
-    val index by library.index.collectAsState()
-    return remember(all, index) {
-        val id = all.keys.filter { it.kind == MediaKind.Hero && MediaKey(it.gameId, MediaKind.Logo) in all }.minOfOrNull { it.gameId } ?: return@remember null
-        val game = index?.game(id)
-        val system = library.systems.firstOrNull { it.id == game?.systemId || platformArtId(it.id) == id } ?: return@remember null
-        MarqueeSample(id, game?.title ?: system.name, library.lookOf(system.id))
+    val id by produceState<String?>(null, cache) {
+        cache.state.collectLatest { all ->
+            value = withContext(Dispatchers.Default) {
+                all.keys.asSequence().filter { it.kind == MediaKind.Hero && MediaKey(it.gameId, MediaKind.Logo) in all }
+                    .minOfOrNull { it.gameId }
+            }
+        }
     }
+    val key = id ?: return null
+    val index by library.index.collectAsState()
+    val game = index?.game(key)
+    val system = library.systems.firstOrNull { it.id == game?.systemId || platformArtId(it.id) == key } ?: return null
+    return MarqueeSample(key, game?.title ?: system.name, library.lookOf(system.id))
 }
 
 /** A theme code in its groups, set large, on the theme it stands for. */

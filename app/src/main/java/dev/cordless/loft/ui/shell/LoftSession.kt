@@ -152,6 +152,7 @@ class LoftSession(private val app: AppContainer) {
     }
 
     private fun handleMenu(spec: MenuSpec, event: PadEvent): PadResult {
+        if (offersSettings && spec.onInput == null) spec.railAction(event, ::settingsFromMenu)?.let { return it }
         val result = spec.onInput?.invoke(event) ?: spec.list.onPad(event)
         if (result != PadResult.Ignored) return result
         return when (event.action) {
@@ -298,7 +299,7 @@ class LoftSession(private val app: AppContainer) {
         val subject = screen.subjectRows()
         // What stands on the card of its own is not in the line.
         val beside = subject.takeWhile { it !is RowItem.Header }.sumOf { if (it is RowItem.Action && it.isFeature) 0 else it.span?.cols ?: 1 }
-        startRows(subject, settingsRow(beside), loftRows(isTight = subject.any { it is RowItem.Header }), screen.subject()?.let(::heroOf))
+        startRows(subject, if (subject.any { it is RowItem.Header && it.isTab }) emptyList() else settingsRow(beside), loftRows(isTight = subject.any { it is RowItem.Header }), screen.subject()?.let(::heroOf))
     })
 
     /** The card on top of the page. Its picture and words are those of the page itself. */

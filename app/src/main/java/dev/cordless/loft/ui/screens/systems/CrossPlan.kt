@@ -1,5 +1,6 @@
 package dev.cordless.loft.ui.screens.systems
 
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -10,9 +11,11 @@ internal class CrossPlan(
     private val rowHeight: Float,
     gap: Float,
     viewport: Float,
+    private val neighbourScale: Float = 1f,
 ) : FieldPlan {
     override val vertical = true
-    private val pitch = rowHeight + gap
+    private val pitch = rowHeight * neighbourScale + gap
+    private val extraHalf = rowHeight * (1f - neighbourScale) / 2
     private val centerTop = (viewport - rowHeight) / 2
     private val reach = ceil(viewport / (2 * pitch)).toInt() + 1
     private val end = (count - 1).coerceAtLeast(0).toFloat()
@@ -20,7 +23,13 @@ internal class CrossPlan(
     override fun width(index: Int) = rowWidth
     override fun height(index: Int) = rowHeight
     override fun left(index: Int, at: Float) = 0f
-    override fun top(index: Int, at: Float) = centerTop + (index - at) * pitch
+    override fun scale(index: Int, at: Float) = 1f - (1f - neighbourScale) * abs(index - at).coerceAtMost(1f)
+
+    // Share the extra height between the two cards crossing the centre during a drag.
+    override fun top(index: Int, at: Float): Float {
+        val distance = index - at
+        return centerTop + distance * pitch + distance.coerceIn(-1f, 1f) * extraHalf
+    }
     override fun window(at: Float): IntRange {
         val middle = at.roundToInt()
         return (middle - reach).coerceAtLeast(0)..(middle + reach).coerceAtMost(count - 1)

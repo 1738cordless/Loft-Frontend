@@ -125,7 +125,34 @@ class ProvidersTest {
         val options = found(grid.media("12", setOf(MediaKind.Hero)))
         assertEquals(listOf(1240, 620), options.map { it.height })
         assertEquals(1240, bestMedia(options, setOf(MediaKind.Hero), emptySet()).getValue(MediaKind.Hero).height)
-        assertEquals("3840x1240,1920x620,1600x650", request().url.queryParameter("dimensions"))
+        assertNull(request().url.queryParameter("dimensions"))
+    }
+
+    @Test fun `batch picks most pixels across hero pages while a manual choice still downloads its own original`() = runBlocking {
+        val chosen = server.url("/hero/first.png?version=2")
+        val thumb = server.url("/thumb/first.png")
+        reply("""{"success":true,"page":0,"total":4,"limit":2,"data":[
+            {"url":"$chosen","thumb":"$thumb","width":1600,"height":650},
+            {"url":"${server.url("/wide.png")}","width":1920,"height":620}]}""")
+        reply("""{"success":true,"page":1,"total":4,"limit":2,"data":[
+            {"url":"${server.url("/best.png")}","width":3840,"height":1240},
+            {"url":"$thumb","thumb":"$thumb","width":3840,"height":1240}]}""")
+        val kinds = setOf(MediaKind.Hero)
+        val options = found(grid.media("12", kinds))
+        assertEquals(listOf(3840, 1920, 1600), options.map { it.width })
+        assertEquals(3840, bestMedia(options.reversed(), kinds, emptySet()).getValue(MediaKind.Hero).width)
+        assertNull(request().url.queryParameter("dimensions"))
+        assertEquals("1", request().url.queryParameter("page"))
+        val manual = options.last()
+        assertEquals(thumb.toString(), manual.thumbnail)
+        reply(pngOf(800, 325))
+        assertArrayEquals(pngOf(800, 325), found(grid.preview(manual)))
+        assertEquals(thumb, request().url)
+        reply(pngOf(1600, 650))
+        assertArrayEquals(pngOf(1600, 650), found(grid.download(manual)))
+        assertEquals(chosen, request().url)
+        reply(pngOf(800, 325))
+        assertEquals(ScrapeProblem.BadAnswer, problem(grid.download(manual)))
     }
 
     @Test fun `covers for a platform are asked for as squares`() = runBlocking {

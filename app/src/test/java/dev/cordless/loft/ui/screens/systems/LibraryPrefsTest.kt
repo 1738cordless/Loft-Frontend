@@ -11,6 +11,14 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class LibraryPrefsTest {
+    @Test fun `custom platform order survives JSON without changing the legacy default`() {
+        val legacy = read("{}")
+        assertEquals(SystemSort.Maker, legacy.sort)
+        assertEquals(emptyList<String>(), legacy.platformOrder)
+        val custom = legacy.copy(sort = null, platformOrder = listOf("psx", "gc"))
+        assertEquals(custom, read(LoftJson.encodeToString(LibraryPrefs.serializer(), custom)))
+    }
+
     @Test fun `carousel statistics apply to every shelf without changing other options`() {
         val prefs = read("{}").with("gc") { it.copy(look = it.look.copy(titles = true)) }
         assertEquals(false, prefs.of("gc").look.showPlaytime)

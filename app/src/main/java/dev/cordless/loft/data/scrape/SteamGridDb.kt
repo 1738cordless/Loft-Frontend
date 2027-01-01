@@ -50,20 +50,20 @@ class SteamGridDb(
         val id = candidateId.toLongOrNull() ?: return Answer.Failed(ScrapeProblem.NotFound)
         val found = mutableListOf<MediaOption>()
         for (kind in this.kinds.filter { it in kinds }) {
-            val reply = ask {
+            val reply = ask(allPages = kind == MediaKind.Hero) {
                 addPathSegment(FOLDERS.getValue(kind)).addPathSegment("game").addPathSegment(id.toString())
                 addQueryParameter("types", "static").addQueryParameter("nsfw", "false")
                 addQueryParameter("humor", "false").addQueryParameter("epilepsy", "false")
                 if (kind == MediaKind.Cover) addQueryParameter("dimensions", if (square) "512x512,1024x1024" else "600x900,660x930,342x482")
-                if (kind == MediaKind.Hero) addQueryParameter("dimensions", "3840x1240,1920x620,1600x650")
                 if (kind == MediaKind.Icon) addQueryParameter("mimes", "image/png")
             }
             when (reply) {
                 is Answer.Found -> {
                     val offered = reply.value.mapIndexedNotNull { place, item -> optionOf(kind, place, item) }
-                    // The small ones are only 620 lines high, which a screen has to stretch. The sharp ones go first.
+                    // Keep all choices. Provider order breaks ties between equally large originals.
                     found += if (kind != MediaKind.Hero) offered
-                        else offered.sortedBy { it.height < SHARP_BACKGROUND }.mapIndexed { place, option -> option.copy(rank = place) }
+                        else offered.sortedByDescending { it.width.toLong() * it.height }
+                            .mapIndexed { place, option -> option.copy(rank = place) }
                 }
                 is Answer.Failed -> if (reply.problem != ScrapeProblem.NotFound) return reply
             }
@@ -75,24 +75,56 @@ class SteamGridDb(
         if (item["nsfw"].isYes || item["humor"].isYes || item["epilepsy"].isYes) return null
         val preview = item["thumb"].text?.toHttpUrlOrNull()?.takeIf(rules::allows)
         val address = item["url"].text?.toHttpUrlOrNull()?.takeIf(rules::allows) ?: return null
+        if (kind == MediaKind.Hero && address == preview) return null
         return MediaOption(source, kind, address.toString(), null, item["width"].number ?: 0, item["height"].number ?: 0, place, preview?.toString())
     }
 
-    /** The pictures are public. The key stays with the API. */
+    /** Only previews and visual comparisons may use the thumbnail. */
+    internal suspend fun preview(option: MediaOption): Answer<ByteArray> =
+        option.thumbnail?.let { picture(it, option.kind) } ?: download(option)
+
     override suspend fun download(option: MediaOption): Answer<ByteArray> {
-        val address = option.address.toHttpUrlOrNull()?.takeIf(rules::allows) ?: return Answer.Failed(ScrapeProblem.WrongAddress)
-        if (key() == null) return Answer.Failed(ScrapeProblem.NeedsAccount)
-        return http.get(address, "image/webp,image/png,image/jpeg", option.kind.mostBytes)
+        if (option.kind != MediaKind.Hero) return picture(option.address, option.kind)
+        if (option.address == option.thumbnail) return Answer.Failed(ScrapeProblem.WrongAddress)
+        return picture(option.address, option.kind).then { bytes ->
+            val shape = shapeOf(bytes)
+            if (shape == null || !shape.isPicture || shape.width < option.width || shape.height < option.height)
+                Answer.Failed(ScrapeProblem.BadAnswer)
+            else Answer.Found(bytes)
+        }
     }
 
-    private suspend fun ask(address: HttpUrl.Builder.() -> Unit): Answer<List<JsonElement>> {
+    /** The pictures are public. The key stays with the API. */
+    private suspend fun picture(url: String, kind: MediaKind): Answer<ByteArray> {
+        val address = url.toHttpUrlOrNull()?.takeIf(rules::allows) ?: return Answer.Failed(ScrapeProblem.WrongAddress)
+        if (key() == null) return Answer.Failed(ScrapeProblem.NeedsAccount)
+        return http.get(address, "image/webp,image/png,image/jpeg", kind.mostBytes)
+    }
+
+    private suspend fun ask(allPages: Boolean = false, address: HttpUrl.Builder.() -> Unit): Answer<List<JsonElement>> {
         val key = key() ?: return Answer.Failed(ScrapeProblem.NeedsAccount)
-        return http.get(base.newBuilder().apply(address).build(), "application/json", MOST_REPLY, key).then { content ->
+        val url = base.newBuilder().apply(address).build()
+        val items = mutableListOf<JsonElement>()
+        var page = 0
+        var remaining = MOST_REPLY
+        while (true) {
+            val next = if (page == 0) url else url.newBuilder().addQueryParameter("page", page.toString()).build()
+            val content = when (val result = http.get(next, "application/json", remaining, key)) {
+                is Answer.Failed -> return result
+                is Answer.Found -> result.value
+            }
             val reply = replyOf(content)
             val data = reply["data"]
-            if (reply["success"] != JsonPrimitive(true) || data !is JsonArray) Answer.Failed(ScrapeProblem.BadAnswer)
-            else Answer.Found(data)
+            if (reply["success"] != JsonPrimitive(true) || data !is JsonArray) return Answer.Failed(ScrapeProblem.BadAnswer)
+            items.addAll(data)
+            val total = reply["total"].number ?: break
+            if (!allPages || data.isEmpty() || items.size >= total || reply["page"].number != page) break
+            // Keep the original reply budget across pages, even for a broken total.
+            remaining -= content.size
+            if (remaining <= 0) return Answer.Failed(ScrapeProblem.TooLarge)
+            page++
         }
+        return Answer.Found(items)
     }
 
     companion object {

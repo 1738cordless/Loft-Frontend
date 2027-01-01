@@ -91,9 +91,18 @@ internal fun Ground(isTop: Boolean, modifier: Modifier = Modifier) {
             return@Box Printed(recipe, colors.dots)
         }
         OwnGround(picture, recipe.pictureFit, recipe.blur, Modifier.fillMaxSize())
-        val veil = if (colors.isLight) Color.White else Color.Black
-        Box(Modifier.fillMaxSize().drawBehind { drawRect(veil, alpha = 0.08f + 0.08f * recipe.dim) })
+        val dim = wallpaperDim(recipe.dim)
+        if (dim > 0f) {
+            val veil = if (colors.isLight) Color.White else Color.Black
+            Box(Modifier.fillMaxSize().drawBehind { drawRect(veil, alpha = dim) })
+        }
     }
+}
+
+/** No veil at zero. Keep the strongest shade, with finer control close to the original picture. */
+internal fun wallpaperDim(step: Int): Float {
+    val amount = step.coerceIn(0, ThemeRecipe.STEPS).toFloat() / ThemeRecipe.STEPS
+    return 0.88f * amount * amount
 }
 
 /** The print of the ground, on a sheet a little larger than the screen so it can move without ever showing an edge. */

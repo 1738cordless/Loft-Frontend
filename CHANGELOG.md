@@ -2,6 +2,16 @@
 
 What changed for players, newest first.
 
+## 0.8.6 — Loft Dev
+
+- Cross browses platforms vertically. Right opens the game list under the system strip; Left returns. Choose a SteamGridDB backdrop to check the original rather than the small gallery preview before saving.
+
+- The Home cursor carries its highlight and plus together. Look now has empty squares, outline width, and a choice of full hints, face buttons only, or none.
+- Themes starts with New, From code and Customize. Make a theme from a picture inside Colors. Kuro, Shiro and Sumi remain in the gallery alongside saved themes.
+- Platforms opens without the extra paper overlay. Start includes a centered Settings shortcut on the tab rail and a custom platform order.
+- Imported wallpapers can display without a tint at zero dim. Resized app pins use the icon’s color; set their artwork from Home.
+- Select an installed Android app to request uninstall through Android. Removing a Home shortcut stays separate. ROM folders remain read-only.
+
 ## 0.8.5 — Loft Dev
 
 - Home now lets you reach every empty cell in Continuous and Pages, including after swapping screens.

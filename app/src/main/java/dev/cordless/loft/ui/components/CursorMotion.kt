@@ -4,6 +4,17 @@ import androidx.compose.ui.geometry.Rect
 import kotlin.math.abs
 import kotlin.math.sqrt
 
+/** Carry the fill a cell and its gutter. On longer jumps only the outline crosses the intervening UI. */
+internal fun cursorFillAlpha(bounds: Rect, target: Rect, fromFilled: Boolean = true): Float {
+    if (bounds.isEmpty || target.isEmpty) return 0f
+    val away = maxOf(
+        abs(bounds.left - target.left), abs(bounds.right - target.right),
+        abs(bounds.top - target.top), abs(bounds.bottom - target.bottom),
+    ) / target.minDimension
+    // From a pin, wait until the trailing edge is inside the destination half of the move.
+    return if (fromFilled) ((2f - away) / 0.75f).coerceIn(0f, 1f) else (1f - 2f * away).coerceIn(0f, 1f)
+}
+
 /**
  * How the cursor travels. Its four edges are springs of their own: the ones in front go ahead and the
  * ones behind catch up, so it stretches towards where you are going and then closes around it.

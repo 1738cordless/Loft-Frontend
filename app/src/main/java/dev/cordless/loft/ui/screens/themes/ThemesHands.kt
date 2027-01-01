@@ -69,7 +69,7 @@ import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 
 @Composable
-internal fun ThemesHands(model: ThemesModel, finish: (PadResult) -> Unit, noteOn: (isTop: Boolean) -> UiText?, modifier: Modifier) =
+internal fun ThemesHands(model: ThemesModel, finish: (PadResult) -> Unit, noteOn: (Control) -> UiText?, modifier: Modifier) =
     FocusArea(modifier, LocalHandsActive.current) {
         AnimatedContent(model.isMaking, transitionSpec = { takeTurns() }, label = "theme page") { CursorFollows { if (it) Maker(model, finish, noteOn) else Gallery(model, finish) } }
     }
@@ -77,10 +77,11 @@ internal fun ThemesHands(model: ThemesModel, finish: (PadResult) -> Unit, noteOn
 @Composable
 private fun Gallery(model: ThemesModel, finish: (PadResult) -> Unit) {
     val slots = model.slots
-    Shelf(model, slots.size, model.focus, { slots[it].id }) { index ->
+    Shelf(model, slots.size, model.focus, { if (slots[it] is Slot.Wear) "wear:${slots[it].id}" else slots[it].id }) { index ->
         val slot = slots[index]
-        val mark = when (slot.id) {
+        val mark = when ((slot as? Slot.Wear)?.id) {
             model.inUse.id -> R.drawable.ic_check
+            null -> null
             model.waiting -> R.drawable.ic_clock
             else -> null
         }
@@ -90,7 +91,7 @@ private fun Gallery(model: ThemesModel, finish: (PadResult) -> Unit) {
                 // Only the one in focus moves, so a page of themes costs no more than one of them.
                 is Slot.Wear -> CompositionLocalProvider(LocalDrift provides (LocalDrift.current && index == model.focus)) { ThemePicture(slot.theme, Modifier.fillMaxSize()) }
                 Slot.New -> IconPlate(R.drawable.ic_plus, BoxHues.Play, Size.iconLg)
-                Slot.Picture -> IconPlate(R.drawable.ic_image, BoxHues.Art, Size.iconLg)
+                Slot.Customize -> IconPlate(R.drawable.ic_palette, BoxHues.Look, Size.iconLg)
                 Slot.Code -> IconPlate(R.drawable.ic_external, BoxHues.Look, Size.iconLg)
             }
         }
@@ -101,7 +102,7 @@ private fun Gallery(model: ThemesModel, finish: (PadResult) -> Unit) {
 internal fun Slot.title(): String = when (this) {
     is Slot.Wear -> theme.titleNow()
     Slot.New -> stringResource(R.string.theme_new)
-    Slot.Picture -> stringResource(R.string.start_picture)
+    Slot.Customize -> stringResource(R.string.theme_customise)
     Slot.Code -> stringResource(R.string.start_code)
 }
 
@@ -150,7 +151,7 @@ private fun Card(name: String, focused: Boolean, @DrawableRes mark: Int?, isChan
 }
 
 @Composable
-private fun Maker(model: ThemesModel, finish: (PadResult) -> Unit, noteOn: (isTop: Boolean) -> UiText?) = Column(Modifier.fillMaxSize()) {
+private fun Maker(model: ThemesModel, finish: (PadResult) -> Unit, noteOn: (Control) -> UiText?) = Column(Modifier.fillMaxSize()) {
     EdgeTabs(
         MakerTab.entries.map { EdgeTab(it.name, stringResource(it.label), null, BoxHues.Look) }, model.tab.ordinal, focused = false,
     ) { finish(model.show(it)) }
@@ -166,7 +167,7 @@ private fun Maker(model: ThemesModel, finish: (PadResult) -> Unit, noteOn: (isTo
         itemsIndexed(rows, key = { _, row -> model.tab.name + row.id }) { index, row ->
             Column {
                 row.group?.takeIf { rows.getOrNull(index - 1)?.group != it }?.let { Heading(stringResource(it), isFirst = index == 0) }
-                val note = (row.control as? Control.Picture)?.let { noteOn(it.isTop) }?.get()
+                val note = noteOn(row.control)?.get()
                 Line(row, model.inUse, index == model.row, model.isChanged(row), note) { next -> finish(model.set(index, next)) }
             }
         }

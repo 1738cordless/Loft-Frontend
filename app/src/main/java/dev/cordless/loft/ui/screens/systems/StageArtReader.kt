@@ -11,6 +11,7 @@ import coil3.size.Scale
 import dev.cordless.loft.data.scrape.CachedMedia
 import dev.cordless.loft.data.scrape.Framing
 import dev.cordless.loft.data.scrape.MediaCache
+import kotlin.math.ceil
 
 /** With [isSolid] nothing behind it can be seen through it. */
 internal class LoadedArt(val media: CachedMedia, val image: Image, val isSolid: Boolean) {
@@ -30,12 +31,22 @@ internal suspend fun warmArt(context: Context, cache: MediaCache, media: CachedM
     SingletonImageLoader.get(context).execute(requestFor(context, cache, media, size, fill = true))
 }
 
+/** Decode the whole strip needed for Crop, not a Fit-sized thumbnail stretched to panel height. */
+internal fun heroDecodeSize(source: IntSize, panel: IntSize, zoom: Float): IntSize {
+    val factor = zoom.coerceIn(1f, Framing.CLOSEST).toDouble()
+    fun pixels(n: Double) = ceil(n).toInt().coerceIn(1, 3840)
+    if (source.width <= 0 || source.height <= 0) return IntSize(pixels(panel.width * factor), pixels(panel.height * factor))
+    val crop = maxOf(panel.width.toDouble() / source.width, panel.height.toDouble() / source.height)
+    val scale = minOf(crop * factor, 1.0, 3840.0 / maxOf(source.width, source.height))
+    return IntSize(pixels(source.width * scale), pixels(source.height * scale))
+}
+
 private fun requestFor(context: Context, cache: MediaCache, media: CachedMedia, size: IntSize, fill: Boolean): ImageRequest {
     val file = cache.fileOf(media)
-    // A small panel must not seed a soft hit for the wide panel after a swap.
-    val zoom = if (fill) media.framing.zoom.coerceIn(1f, Framing.CLOSEST) else 1f
-    val width = (size.width * zoom).toInt().coerceIn(1, 3840)
-    val height = (size.height * zoom).toInt().coerceIn(1, 3840)
+    // Share a cache key when both panels need the same pixels, but not when the zoom demands more.
+    val requested = if (fill) heroDecodeSize(IntSize(media.width, media.height), size, media.framing.zoom) else size
+    val width = requested.width.coerceIn(1, 3840)
+    val height = requested.height.coerceIn(1, 3840)
     val key = "${file.path}:${media.addedAt}:stage:${width}x$height:$fill"
     return ImageRequest.Builder(context).data(file).memoryCacheKey(key)
         .size(width, height)

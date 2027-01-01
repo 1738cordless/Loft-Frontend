@@ -39,6 +39,10 @@ data class LoftSettings(
     val reduceMotion: Boolean = false,
     /** The outline takes the colour of what it stands on, and light runs round it. */
     val dynamicOutline: Boolean = false,
+    val outlineWeight: Int = 1,
+    val uiHints: Boolean = true,
+    val faceHints: Boolean = false,
+    val showEmptyCells: Boolean = false,
     val secondScreen: SecondScreen = SecondScreen.Auto,
     /** True when the player has swapped the screens from Loft's first guess. */
     val screensSwapped: Boolean = false,
