@@ -2,7 +2,12 @@
 
 What changed for players, newest first.
 
-## 0.8.7 — Loft Dev
+## 0.8.8 — Loft Dev
+
+- The artwork gallery loads the original background after focus settles. The stage keeps standard SteamGridDB banners at native resolution. Sharpen backgrounds rechecks short older downloads even if they were marked complete.
+- Includes the carousel, Cross, visibility and theme changes below.
+
+## 0.8.7 — Loft Dev candidate
 
 - Choose Top, Middle or Bottom separately for platform and game carousels. Bottom puts scraped logos above the covers; Top puts them below. The stage marquee stays independent.
 - Cross keeps the vertical list on the left without a second platform strip. Game browsing no longer needs a separate title banner.

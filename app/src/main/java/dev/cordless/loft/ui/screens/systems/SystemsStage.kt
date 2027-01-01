@@ -218,7 +218,7 @@ private fun Ground(art: StageArt, state: LibraryState, reach: Dp) {
             if (shown.hero.isSolid) HidesGround()
             val context = LocalContext.current
             Image(
-                remember(shown.hero) { shown.hero.image.asPainter(context) }, contentDescription = null,
+                remember(shown.hero) { shown.hero.image.asPainter(context, filterQuality = androidx.compose.ui.graphics.FilterQuality.High) }, contentDescription = null,
                 Modifier.fillMaxSize(), contentScale = shown.hero.media.framing.fill, alignment = shown.hero.media.framing.alignment,
             )
         } else {
@@ -253,7 +253,7 @@ internal fun HandsGround(state: LibraryState, isCalm: Boolean, onPicture: (Boole
             if (shown == null) return@PageTurn
             if (shown.isSolid) HidesGround()
             val context = LocalContext.current
-            Image(remember(shown) { shown.image.asPainter(context) }, contentDescription = null, Modifier.fillMaxSize(), shown.media.framing.alignment, shown.media.framing.fill)
+            Image(remember(shown) { shown.image.asPainter(context, filterQuality = androidx.compose.ui.graphics.FilterQuality.High) }, contentDescription = null, Modifier.fillMaxSize(), shown.media.framing.alignment, shown.media.framing.fill)
         }
         Calm(hero != null && isCalm)
     }

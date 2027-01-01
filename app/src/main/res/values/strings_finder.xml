@@ -55,6 +55,6 @@
     <string name="find_stop">Stop download</string>
     <string name="find_system_help">Choose the assets to fetch for all games on this platform.</string>
     <string name="find_sharpen">Sharpen backgrounds</string>
-    <string name="find_sharpen_about">Older versions of Loft made them smaller. This gets the same pictures again in full quality.</string>
+    <string name="find_sharpen_about">Check saved backgrounds for higher-resolution copies of the same image. Keep the current framing.</string>
     <string name="find_sharpen_left">%1$d left</string>
 </resources>

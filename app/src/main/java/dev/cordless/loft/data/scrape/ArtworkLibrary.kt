@@ -272,7 +272,7 @@ internal class ArtworkLibrary(
 
     /** Backgrounds an earlier Loft made smaller, and that SteamGridDB can give again. */
     fun toSharpen(): List<CachedMedia> = active.value?.cache?.state?.value?.values.orEmpty().filter {
-        it.kind == MediaKind.Hero && !it.isFine && memory.state.value.match(it.gameId, grid.source)?.candidateId != null
+        it.needsHeroCheck && memory.state.value.match(it.gameId, grid.source)?.candidateId != null
     }
 
     /** Fetches the very same backgrounds once more, as large as they come. One that can't be told for sure stays as it is. */
@@ -302,7 +302,8 @@ internal class ArtworkLibrary(
                 currentCoroutineContext().ensureActive()
                 // A similar but smaller upload is not an upgrade to the player's background.
                 if (option.width > 0 && option.height > 0 &&
-                    option.width.toLong() * option.height < media.width.toLong() * media.height
+                    (option.width < media.width || option.height < media.height ||
+                        media.isFine && option.width == media.width && option.height == media.height)
                 ) continue
                 val seen = grid.preview(option) as? Answer.Found
                 if (seen == null) {
@@ -318,12 +319,19 @@ internal class ArtworkLibrary(
                 // Without a separate thumbnail we already have the original.
                 val original = if (option.thumbnail == null) seen else grid.download(option)
                 return@then original.then { content ->
-                    val put = store.cache.put(media.gameId, media.systemId, MediaKind.Hero, content, media.source)
-                    if (put is PutResult.Stored) store.cache.frame(media.gameId, MediaKind.Hero, media.framing)
-                    Answer.Found(Unit)
+                    val shape = shapeOf(content)
+                    val full = converter.sketch(content)
+                    if (shape == null || shape.width < media.width || shape.height < media.height ||
+                        full == null || apart(mine, full) > SAME_PICTURE
+                    ) {
+                        Answer.Failed(ScrapeProblem.BadAnswer)
+                    } else {
+                        val put = store.cache.put(media.gameId, media.systemId, MediaKind.Hero, content, media.source, repairing = media)
+                        if (put is PutResult.Stored) Answer.Found(Unit) else Answer.Failed(ScrapeProblem.BadAnswer)
+                    }
                 }
             }
-            if (sawAll) store.cache.settle(media.gameId, MediaKind.Hero)
+            if (sawAll) store.cache.settle(media)
             Answer.Failed(ScrapeProblem.NotFound)
         }
     }

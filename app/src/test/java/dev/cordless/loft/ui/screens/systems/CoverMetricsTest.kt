@@ -42,7 +42,7 @@ class CoverMetricsTest {
     fun `wide heroes keep enough real pixels to crop to both panels without enlarging the source`() {
         val banner = IntSize(3840, 1240)
         val top = heroDecodeSize(banner, IntSize(1920, 1080), 1f)
-        assertTrue(top.width >= 3344 && top.height >= 1080)
+        assertEquals(banner, top)
         assertEquals(top, heroDecodeSize(banner, IntSize(1240, 1080), 1f))
         assertEquals(banner, heroDecodeSize(banner, IntSize(1920, 1080), 2f))
         val small = IntSize(1920, 620)

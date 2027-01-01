@@ -37,7 +37,10 @@ internal fun heroDecodeSize(source: IntSize, panel: IntSize, zoom: Float): IntSi
     fun pixels(n: Double) = ceil(n).toInt().coerceIn(1, 3840)
     if (source.width <= 0 || source.height <= 0) return IntSize(pixels(panel.width * factor), pixels(panel.height * factor))
     val crop = maxOf(panel.width.toDouble() / source.width, panel.height.toDouble() / source.height)
-    val scale = minOf(crop * factor, 1.0, 3840.0 / maxOf(source.width, source.height))
+    // A 3840 x 1240 strip is shared by both displays. Let the GPU crop the original
+    // instead of resampling twice, but keep oversized photographs bounded.
+    val native = source.width.toLong() * source.height <= 3840L * 1240
+    val scale = minOf(if (native) 1.0 else crop * factor, 1.0, 3840.0 / maxOf(source.width, source.height))
     return IntSize(pixels(source.width * scale), pixels(source.height * scale))
 }
 

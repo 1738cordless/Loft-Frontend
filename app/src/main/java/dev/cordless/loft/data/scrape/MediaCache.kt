@@ -40,9 +40,14 @@ data class CachedMedia(
     val framing: Framing = Framing(),
     /** Kept as it came, or as close to that as can be. False for backgrounds that an earlier Loft made smaller. */
     val isFine: Boolean = false,
+    val checkedHero: Boolean = false,
 ) {
     val isPlayers get() = source == ArtSource.Player
 }
+
+// Old versions marked even a small download fine. A full-bleed crop needs vertical pixels too.
+internal val CachedMedia.needsHeroCheck: Boolean get() = kind == MediaKind.Hero &&
+    source != ArtSource.Folder && !checkedHero && (!isFine || height < 1080 || width < 1920)
 
 data class MediaKey(val gameId: String, val kind: MediaKind)
 
@@ -131,9 +136,12 @@ class MediaCache(
     }
 
     /** A picture that was looked for again and is as good as it gets, so nobody has to look a second time. */
-    suspend fun settle(gameId: String, kind: MediaKind) = change {
-        val key = MediaKey(gameId, kind)
-        current.value[key]?.let { current.value += key to it.copy(isFine = true) }
+    suspend fun settle(expected: CachedMedia) = change {
+        val key = MediaKey(expected.gameId, expected.kind)
+        if (current.value[key] == expected) {
+            current.value += key to expected.copy(isFine = true, checkedHero = true)
+            unsaved++
+        }
     }
 
     fun sizeOfSystems(): Map<String, Long> =
@@ -190,10 +198,12 @@ class MediaCache(
     }
 
     /** Checks, converts and stores [content]. A picture the player chose goes with [ArtSource.Player]. */
-    suspend fun put(gameId: String, systemId: String, kind: MediaKind, content: ByteArray, source: ArtSource): PutResult = change {
+    suspend fun put(gameId: String, systemId: String, kind: MediaKind, content: ByteArray, source: ArtSource, repairing: CachedMedia? = null): PutResult = change {
         require(isSafe(gameId) && isSafe(systemId)) { "Not an id" }
         val key = MediaKey(gameId, kind)
         val before = current.value[key]
+        // A slow repair must not overwrite a new selection or a framing edit.
+        if (repairing != null && before != repairing) return@change PutResult.KeptPlayers
         if (before?.isPlayers == true && source != ArtSource.Player) return@change PutResult.KeptPlayers
         if (content.size > kind.mostBytes) return@change PutResult.NotMedia
         val shape = shapeOf(content)?.takeIf { fits(kind, it.format) } ?: return@change PutResult.NotMedia
@@ -216,7 +226,8 @@ class MediaCache(
         val time = now()
         val media = CachedMedia(
             gameId, systemId, kind, path, bytes.size.toLong(), picture?.width ?: 0, picture?.height ?: 0, source, time, time,
-            isSmall, picture?.colour, picture?.brightness, isFine = true,
+            isSmall, picture?.colour, picture?.brightness, framing = repairing?.framing ?: Framing(),
+            isFine = true, checkedHero = repairing != null,
         )
         if (kind == MediaKind.Hero || kind == MediaKind.Screenshot) opacity[path to time] = isSolidPicture(bytes)
         used.remove(key)

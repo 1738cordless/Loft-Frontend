@@ -2,6 +2,9 @@
 
 One short entry per decision that would be expensive to change later.
 
+### Separate file preservation from resolution checks
+An original file can still be too short for a full-screen crop. Track a completed higher-resolution search separately, verify the full picture against the saved one, and keep framing during replacement.
+
 ### Keep carousel geometry independent of media loading
 Reserve the opposite band for a scraped logo even when it is missing. The cursor and covers must not jump when art arrives. Store placement with each shelf, not in the global stage theme.
 

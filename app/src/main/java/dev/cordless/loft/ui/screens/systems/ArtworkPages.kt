@@ -298,6 +298,8 @@ internal class ArtworkPages(private val app: AppContainer) {
     private fun gallery(target: ArtworkTarget, match: Candidate, options: List<MediaOption>, back: () -> Unit, done: () -> Unit) {
         val slot = options.first().kind
         val state = GalleryState(galleryColumns(slot))
+        // Keep only the settled choice. Gallery tiles remain small; the stage never saves a thumbnail.
+        var focusedHero by mutableStateOf<Pair<MediaOption, ByteArray>?>(null)
         val files = mutableMapOf<String, File>()
         var loader: Job? = null
         val skipped = mutableSetOf<Int>()
@@ -359,6 +361,7 @@ internal class ArtworkPages(private val app: AppContainer) {
                 }
             }
             if (slot != MediaKind.Hero) return review(null)
+            focusedHero?.takeIf { it.first == option }?.let { return review(it.second) }
             busy(text(R.string.find_running), ::fill, { library.original(option) }, note = { text(tile.label) }) { review(it) }
             return PadResult.Opened
         }
@@ -366,7 +369,27 @@ internal class ArtworkPages(private val app: AppContainer) {
         page = MenuSpec(
             face = {
                 val place = text(R.string.loft_gallery_position, state.index + 1, state.items.size, state.focused?.label.orEmpty())
-                SheetFace(text(slot.displayName), place, BoxHues.Art, poster = { ArtPreview(state.focused, slot, target) }, fillsStage = true)
+                SheetFace(text(slot.displayName), place, BoxHues.Art, poster = {
+                    val tile = state.focused
+                    val option = if (slot == MediaKind.Hero && tile?.file != null) options.getOrNull(state.index) else null
+                    androidx.compose.runtime.LaunchedEffect(option) {
+                        if (option == null || focusedHero?.first == option) return@LaunchedEffect
+                        kotlinx.coroutines.delay(dev.cordless.loft.ui.theme.Motion.SLOW.toLong())
+                        val full = library.original(option) as? Answer.Found ?: return@LaunchedEffect
+                        ensureActive()
+                        if (current(page)) focusedHero = option to full.value
+                    }
+                    val bytes = focusedHero?.takeIf { it.first == option }?.second
+                    if (bytes == null) ArtPreview(tile, slot, target)
+                    else androidx.compose.runtime.key(option) {
+                        ArtScene(target.id, target.title, "", background = { room ->
+                            coil3.compose.AsyncImage(
+                                bytes, tile?.label, room, contentScale = ContentScale.Crop,
+                                filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
+                            )
+                        })
+                    }
+                }, fillsStage = true)
             },
             onClosed = { clear(); back() },
             custom = { modifier, finish -> ArtGallery(state, slot, { finish(choose(it)) }, modifier) },

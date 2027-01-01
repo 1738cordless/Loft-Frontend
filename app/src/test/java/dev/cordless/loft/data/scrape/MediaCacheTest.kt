@@ -31,6 +31,34 @@ class MediaCacheTest {
         runBlocking { cache.put(id, system, kind, content, source) }
     private fun files() = root.walkTopDown().filter { it.isFile && it.name != "index.json" }.map { it.relativeTo(root).invariantSeparatorsPath }.toList().sorted()
 
+    @Test fun `old short banners marked fine can be repaired once without losing framing`() = runBlocking {
+        val hero = MediaKind.Hero
+        put("a", hero, pngOf(1920, 620), ArtSource.Player)
+        val framing = Framing(x = 0.3f, zoom = 1.2f)
+        cache.frame("a", hero, framing)
+        val old = cache.find("a", hero)!!
+        assertTrue(old.isFine && old.needsHeroCheck)
+        assertFalse(old.copy(source = ArtSource.Folder).needsHeroCheck)
+        assertFalse(old.copy(width = 3840, height = 1240).needsHeroCheck)
+        val original = pngOf(3840, 1240, mark = 2)
+        assertTrue(cache.put("a", "snes", hero, original, old.source, repairing = old) is PutResult.Stored)
+        val fixed = cache.find("a", hero)!!
+        assertFalse(fixed.needsHeroCheck)
+        assertEquals(framing, fixed.framing)
+        assertArrayEquals(original, cache.fileOf(fixed).readBytes())
+        assertEquals(PutResult.KeptPlayers, cache.put("a", "snes", hero, original, old.source, repairing = old))
+    }
+
+    @Test fun `a finished same image check survives reopening`() = runBlocking {
+        put("a", MediaKind.Hero, pngOf(1600, 650), ArtSource.SteamGridDb)
+        val old = cache.find("a", MediaKind.Hero)!!
+        cache.settle(old)
+        cache.flush()
+        val reopened = open()
+        reopened.load()
+        assertFalse(reopened.find("a", MediaKind.Hero)!!.needsHeroCheck)
+    }
+
     @Test fun `one file per game and kind`() {
         put("a")
         put("a", content = pngOf(mark = 1))
