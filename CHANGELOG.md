@@ -9,7 +9,6 @@ What changed for players, newest first.
 - **Loft rests sooner.** After a button press it kept drawing for more than six seconds because of the slow colors in the
   outline. Now it is still after about one and a half, which leaves more battery and a cooler device.
 - **A moving background stops while a picture hides it**, and is there again the moment the picture leaves.
-- **Backgrounds fade with less work**, so going from one platform to the next is easier on the device.
 - **Games get more memory.** Loft lets go of pictures nobody sees shortly after a game or another app opens, and only loads
   the cards of platforms you have games for.
 - Loft's cover has an icon of its own in the platform menu.
