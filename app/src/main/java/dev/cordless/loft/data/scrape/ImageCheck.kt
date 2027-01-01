@@ -80,3 +80,18 @@ private fun webpShape(bytes: Bytes): MediaShape? {
     }
     return MediaShape(MediaFormat.WebP, width, height)
 }
+
+/**
+ * Whether nothing can be seen through a WebP, told from its first bytes. Android calls every picture in the memory of
+ * the graphics chip see-through, so it can't be asked. Anything unclear counts as see-through.
+ */
+internal fun isSolidWebp(head: ByteArray): Boolean {
+    fun says(at: Int, word: String) = head.size >= at + word.length && word.indices.all { head[at + it].toInt() == word[it].code }
+    if (!says(0, "RIFF") || !says(8, "WEBP")) return false
+    return when {
+        says(12, "VP8 ") -> true
+        says(12, "VP8L") -> head.size > 24 && head[24].toInt() and 0x10 == 0
+        says(12, "VP8X") -> head.size > 20 && head[20].toInt() and 0x12 == 0
+        else -> false
+    }
+}

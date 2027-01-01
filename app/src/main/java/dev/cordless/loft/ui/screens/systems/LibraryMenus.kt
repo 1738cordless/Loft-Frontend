@@ -362,7 +362,7 @@ internal class LibraryMenus(
                 RowItem.Choice(
                     "picture", text(R.string.menu_cover), pictureNote(id), R.drawable.ic_image,
                     options = listOf(text(R.string.menu_cover_loft), text(R.string.menu_cover_own)),
-                    marks = listOf(OptionMark.Icon(dress.mark.icon), OptionMark.Icon(R.drawable.ic_image)),
+                    marks = listOf(OptionMark.Icon(R.drawable.ic_versions), OptionMark.Icon(R.drawable.ic_image)),
                     selected = if (saved.cover == null) 0 else 1, hue = BoxHues.Art,
                     onSelect = { index ->
                         // Taking your own picture again is how it is changed for another one.

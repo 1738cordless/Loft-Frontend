@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Everything that lives as long as the process does. Built once, on the main thread. */
 class AppContainer(val context: Context) {
@@ -125,6 +126,8 @@ class AppContainer(val context: Context) {
         delay(AWAY_FOR)
         BundledArt.letGo()
         SingletonImageLoader.get(context).memoryCache?.clear()
+        // Pictures only leave memory with the next sweep, and an app behind a game may wait very long for one.
+        withContext(Dispatchers.Default) { Runtime.getRuntime().gc() }
     }
 
     init {
