@@ -58,11 +58,17 @@ fun decideGameLaunch(
     }
 }
 
-/** Maps a concrete [LaunchScreen] to its Android display id, or null to let Android choose. */
-fun resolveLaunchDisplayId(roles: ScreenRoles, screen: LaunchScreen?): Int? = when (screen) {
-    null -> null
-    LaunchScreen.Top -> roles.stageId
-    LaunchScreen.Bottom -> roles.handsId ?: roles.stageId
+/**
+ * The Android display of a [LaunchScreen], or null to let Android choose. Top and bottom are the real screens of the
+ * device: after a swap Loft's cards are on the top one, and a game for the top screen still opens there.
+ */
+fun resolveLaunchDisplayId(roles: ScreenRoles, screen: LaunchScreen?, isSwapped: Boolean): Int? {
+    val upper = if (isSwapped) roles.handsId ?: roles.stageId else roles.stageId
+    return when (screen) {
+        null -> null
+        LaunchScreen.Top -> upper
+        LaunchScreen.Bottom -> roles.otherThan(upper) ?: upper
+    }
 }
 
 /**

@@ -9,8 +9,9 @@
     <string name="settings_feel_about">Sounds and vibration.</string>
     <string name="settings_art">Artwork</string>
     <string name="settings_home">Home</string>
-    <string name="settings_home_about">One grid of tiles, or shelves one above the other. Each keeps its own things.</string>
-    <string name="settings_home_grid">Grid</string>
+    <string name="settings_home_about">A grid that turns whole pages, one that slides along without an end to a page, or shelves one above the other.</string>
+    <string name="settings_home_grid">Pages</string>
+    <string name="settings_home_continuous">Continuous</string>
     <string name="settings_home_shelves">Shelves</string>
     <string name="settings_vibration">Vibration</string>
     <string name="settings_screens">Screens</string>

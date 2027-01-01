@@ -21,6 +21,11 @@
     <string name="find_local">Choose from device</string>
     <string name="find_local_help">Save a copy. The original picture stays where it is.</string>
     <string name="find_saving">Saving…</string>
+    <string name="find_frame">Move and zoom</string>
+    <string name="find_frame_help">Choose which part of the picture shows.</string>
+    <string name="find_frame_save">Save</string>
+    <string name="find_frame_center">Center</string>
+    <string name="find_frame_zoom">Closer</string>
     <string name="find_remove">Remove artwork</string>
     <string name="find_remove_help">Forget the copy saved in Loft.</string>
     <string name="find_confirm">Remove %1$s?</string>

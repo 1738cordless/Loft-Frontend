@@ -15,7 +15,7 @@
     <string name="gp_unverified">This launch method is unverified. Some games may not start.</string>
     <string name="gp_core">Install this core in the emulator first. Loft can’t check which cores are installed.</string>
     <string name="gp_untested">This launch method hasn’t been tested on a device yet.</string>
-    <string name="gp_sources">Official sites</string>
+    <string name="gp_sources">More emulators</string>
     <string name="gp_reset">Reset game overrides</string>
     <string name="gp_reset_about">These games will follow the platform again. Saves stay where they are.</string>
     <string name="gp_confirm">Reset overrides for %1$s?</string>

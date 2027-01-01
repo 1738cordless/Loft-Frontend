@@ -401,4 +401,47 @@ class HomeGridTest {
         assertEquals(true, grid.containsGame("one"))
         assertEquals(false, grid.containsGame("two"))
     }
+
+    @Test fun `sliding along, the outline is always in sight and Home only moves as far as it has to`() {
+        for (columns in listOf(4, 8)) {
+            var first = 0
+            val walk = List(30) { PadAction.Right } + List(30) { PadAction.Left } + listOf(PadAction.NextPage, PadAction.NextPage, PadAction.Down, PadAction.PrevPage)
+            grid.focus(0)
+            for (action in walk) {
+                val before = first
+                val page = action == PadAction.NextPage || action == PadAction.PrevPage
+                val stood = grid.column
+                grid.step(action)
+                first = grid.slideFrom(first, columns)
+                assertEquals(true, first in 0..20 - columns)
+                assertEquals(true, grid.column in first until first + columns)
+                if (!page) assertEquals(true, kotlin.math.abs(first - before) <= kotlin.math.abs(grid.column - stood) + 1)
+                assertEquals("it rests once it is there", first, grid.slideFrom(first, columns))
+            }
+        }
+    }
+
+    @Test fun `sliding along, a finger leaves Home where it let go`() {
+        for (columns in listOf(4, 8)) for (slot in 0..59) for (first in 0..20 - columns) {
+            grid.focus(slot)
+            val row = grid.row
+            grid.focus(grid.slideTarget(first, columns))
+            assertEquals(row, grid.row)
+            assertEquals(first, grid.slideFrom(first, columns))
+        }
+    }
+
+    @Test fun `the outline stops where there is only empty Home ahead`() {
+        val wide = Tile("wide", ShelfPin.WIDGET, TileSize.Wide, shelf = ShelfPin("nes", "NES"))
+        grid.load(GridLayout(pins = mapOf(12 to wide)))
+        fun end(isContinuous: Boolean): Int {
+            grid.focus(0)
+            repeat(40) { if (grid.leadsOn(PadAction.Right, isContinuous)) grid.step(PadAction.Right) }
+            return grid.column
+        }
+        assertEquals("one free cell after the last tile", 6, end(isContinuous = true))
+        assertEquals("one free page after the last one", 11, end(isContinuous = false))
+        assertEquals(false, grid.leadsOn(PadAction.NextPage, isContinuous = false))
+        assertEquals(3, grid.lastFirst(4, isContinuous = true))
+    }
 }

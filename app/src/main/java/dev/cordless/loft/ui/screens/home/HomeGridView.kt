@@ -18,9 +18,11 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -103,6 +105,7 @@ internal fun HomeGridView(
     grid: HomeGrid,
     look: GridLook,
     columns: Int,
+    isContinuous: Boolean,
     onCell: (slot: Int, hold: Boolean) -> Unit,
     onPan: (Int) -> Unit,
 ) {
@@ -111,7 +114,9 @@ internal fun HomeGridView(
     val clearance = if (single) Space.x1 else Space.x3
     val reduced = Loft.reduceMotion
     val touch = LocalOnTouch.current
-    val start = grid.firstVisible(columns)
+    var slid by remember(grid, columns) { mutableIntStateOf(grid.firstVisible(columns)) }
+    val start = if (isContinuous) grid.slideFrom(slid, columns) else grid.firstVisible(columns)
+    SideEffect { slid = start }
     val carrying = animateFloatAsState(if (grid.moving) 1f else 0f, Motion.base(), label = "carrying")
     DisposableEffect(grid) { onDispose(grid::settled) }
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -139,7 +144,7 @@ internal fun HomeGridView(
         val near = from.coerceAtLeast(0)..(from + columns + 2).coerceAtMost(HomeGrid.COLUMNS - 1)
         val high = with(density) { metrics.length(HomeGrid.ROWS).toDp() }
         Box(
-            Modifier.fillMaxWidth().height(high).pointerInput(metrics.stride, columns) {
+            Modifier.fillMaxWidth().height(high).pointerInput(metrics.stride, columns, isContinuous) {
                 var began = 0f
                 detectHorizontalDragGestures(
                     onDragStart = {
@@ -149,9 +154,15 @@ internal fun HomeGridView(
                     },
                     onHorizontalDrag = { change, amount ->
                         change.consume()
-                        scope.launch { scroll.snapTo((scroll.value - amount).coerceIn(0f, ((HomeGrid.COLUMNS - columns) * metrics.stride).toFloat())) }
+                        scope.launch { scroll.snapTo((scroll.value - amount).coerceIn(0f, (grid.lastFirst(columns, isContinuous) * metrics.stride).toFloat())) }
                     },
                     onDragEnd = {
+                        if (isContinuous) {
+                            slid = (scroll.value / metrics.stride).roundToInt().coerceIn(0, grid.lastFirst(columns, true))
+                            onPan(slid)
+                            dragging = false
+                            return@detectHorizontalDragGestures
+                        }
                         val now = grid.firstVisible(columns)
                         val went = (scroll.value - began) / metrics.stride
                         // Back from the last pages goes one page, as they may share the view with the one before.
@@ -167,7 +178,9 @@ internal fun HomeGridView(
                 Modifier.fillMaxSize().layout { measurable, constraints ->
                     val placed = measurable.measure(constraints)
                     layout(placed.width, placed.height) {
-                        placed.place((constraints.maxWidth - metrics.length(columns)) / 2 - scroll.value.roundToInt(), 0)
+                        val free = constraints.maxWidth - metrics.length(columns)
+                        // A wide screen is filled from the left edge on, where the eye begins.
+                        placed.place((if (columns > HomeGrid.SECTION) minOf(Size.marginHands.roundToPx(), free / 2) else free / 2) - scroll.value.roundToInt(), 0)
                     }
                 },
             ) {
@@ -186,37 +199,11 @@ internal fun HomeGridView(
                 grid.removed?.let { (slot, tile) -> key("left " + tile.id) { LeavingTile(slot, tile, look.widgets, metrics, grid::settled) } }
             }
         }
-        if (!single) PageDots(grid.page, Modifier.align(Alignment.BottomCenter).padding(bottom = Space.x3))
     }
 }
 
 /** How much of a cell a finger has to move before the page turns. */
 private const val TURNS_AFTER = 0.5f
-
-/** Which page of Home this is. The dot in use is a short bar that slides along. */
-@Composable
-internal fun PageDots(page: Int, modifier: Modifier) {
-    val at by animateFloatAsState(page.toFloat(), Motion.settle(Loft.reduceMotion), label = "page")
-    val on = Loft.colors.focusRing
-    val off = Loft.colors.textMuted
-    Box(
-        modifier.height(DotsRoom).width(DotStep * (HomeGrid.PAGES + 1)).drawBehind {
-            val dot = Size.pill.toPx() * 1.5f
-            val step = DotStep.toPx()
-            repeat(HomeGrid.PAGES) { index ->
-                val near = (1f - abs(index - at)).coerceIn(0f, 1f)
-                val wide = dot + step * 0.8f * near
-                drawRoundRect(
-                    lerp(off, on, near), Offset(step * (index + 1) - wide / 2, (size.height - dot) / 2),
-                    androidx.compose.ui.geometry.Size(wide, dot), CornerRadius(dot / 2), alpha = 0.45f + 0.55f * near,
-                )
-            }
-        },
-    )
-}
-
-private val DotsRoom = 12.dp
-private val DotStep = 14.dp
 
 /** The corner of a tile. On a small one it stops before the tile turns into a disc. */
 private fun cornerOf(edge: Dp): Dp = minOf(Radius.md, edge * 0.34f)
@@ -358,7 +345,7 @@ private fun EmptyCell(grid: HomeGrid, slot: Int, metrics: GridMetrics, carrying:
         focused = focused, onTap = { onCell(slot, false) }, radius = radius, solid = false,
         modifier = Modifier.standsAt { metrics.place(slot, TileSize.Small) }.semantics { contentDescription = label },
     ) {
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (colors.isLight) 0.5f else 0.42f }.channel(radius))
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = (if (colors.isLight) 0.5f else 0.42f) * maxOf(carrying(), shown.value) }.channel(radius))
         Box(
             Modifier.fillMaxSize().drawBehind {
                 val open = carrying()

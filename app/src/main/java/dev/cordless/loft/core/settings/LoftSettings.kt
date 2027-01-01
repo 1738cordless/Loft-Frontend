@@ -12,6 +12,10 @@ enum class GlyphStyle { Nintendo, Xbox }
 @Serializable
 enum class SecondScreen { Auto, Always, Off }
 
+/** Home turns a page at a time, or slides along with the outline. */
+@Serializable
+enum class HomeMoves { Pages, Continuous }
+
 @Serializable
 data class LoftSettings(
     /** The id of a theme. The two that come with Loft are called Shiro and Kuro here too, as they always were. */
@@ -38,6 +42,8 @@ data class LoftSettings(
     val screensSwapped: Boolean = false,
     /** Where apps and games open on dual-screen devices unless overridden per item or platform. */
     val launchScreen: LaunchPreference = LaunchPreference.Ask,
+    /** How the grid of Home moves along. */
+    val homeMoves: HomeMoves = HomeMoves.Pages,
     val checkForUpdates: Boolean = true,
     val lastUpdateCheck: Long = 0,
     val setupDone: Boolean = false,

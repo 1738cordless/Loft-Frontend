@@ -19,6 +19,7 @@ import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.launch.LaunchPreference
 import dev.cordless.loft.core.settings.GlyphStyle
 import dev.cordless.loft.core.settings.HapticLevel
+import dev.cordless.loft.core.settings.HomeMoves
 import dev.cordless.loft.core.settings.LoftSettings
 import dev.cordless.loft.core.settings.SecondScreen
 import dev.cordless.loft.core.settings.recipe
@@ -294,10 +295,13 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
         host.homeIsGrid?.let { isGrid ->
             RowItem.Choice(
                 Rows.HOME, text(R.string.settings_home), text(R.string.settings_home_about), R.drawable.ic_home,
-                options = listOf(text(R.string.settings_home_grid), text(R.string.settings_home_shelves)),
-                marks = listOf(OptionMark.Icon(R.drawable.ic_grid), OptionMark.Icon(R.drawable.ic_shelf)),
-                selected = if (isGrid) 0 else 1,
-            ) { index -> if ((index == 0) != isGrid) host.switchHome() }
+                options = listOf(text(R.string.settings_home_grid), text(R.string.settings_home_continuous), text(R.string.settings_home_shelves)),
+                marks = listOf(OptionMark.Icon(R.drawable.ic_grid), OptionMark.Icon(R.drawable.ic_motion), OptionMark.Icon(R.drawable.ic_shelf)),
+                selected = if (isGrid) host.saved.homeMoves.ordinal else 2,
+            ) { index ->
+                HomeMoves.entries.getOrNull(index)?.let { moves -> host.change { it.copy(homeMoves = moves) } }
+                if ((index < 2) != isGrid) host.switchHome()
+            }
         },
         RowItem.Toggle(
             Rows.MOTION, text(R.string.settings_motion), text(R.string.settings_motion_about), R.drawable.ic_motion,

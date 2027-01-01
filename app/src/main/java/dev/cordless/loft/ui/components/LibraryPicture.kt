@@ -55,23 +55,25 @@ internal fun LibraryPicture(
         // Restart state, not just the collector, so the previous game can never flash over the next one.
         androidx.compose.runtime.key(cache, keys) {
             val images by choices.collectAsState(initial = keys.mapNotNull { cache.state.value[it] })
-            var position by remember(images) { mutableIntStateOf(0) }
+            var position by remember(images.map { it.path to it.addedAt }) { mutableIntStateOf(0) }
             val image = images.getOrNull(position)
             if (image == null) {
                 plain()
-            } else androidx.compose.runtime.key(image) {
-                val request = remember(context, image) {
+            } else androidx.compose.runtime.key(image.path, image.addedAt) {
+                val request = remember(context) {
                     val file = cache.fileOf(image)
                     ImageRequest.Builder(context).data(file).memoryCacheKey("${file.path}:${image.addedAt}").build()
                 }
                 var ready by remember { mutableStateOf(false) }
                 if (!ready) plain()
                 AsyncImage(
-                    request, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = scale,
+                    request, contentDescription = null, modifier = Modifier.fillMaxSize(),
+                    contentScale = if (scale == ContentScale.Crop) image.framing.fill else scale,
+                    alignment = if (scale == ContentScale.Crop) image.framing.alignment else Alignment.Center,
                     onSuccess = { ready = true },
                     onError = { position++ },
                 )
-                LaunchedEffect(image) { cache.markUsed(id, image.kind) }
+                LaunchedEffect(Unit) { cache.markUsed(id, image.kind) }
             }
         }
     }

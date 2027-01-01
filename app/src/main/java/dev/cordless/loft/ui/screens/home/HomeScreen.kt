@@ -45,6 +45,7 @@ import dev.cordless.loft.core.launch.LaunchOutcome
 import dev.cordless.loft.core.launch.LaunchPreference
 import dev.cordless.loft.core.launch.LaunchScreen
 import dev.cordless.loft.core.launch.decideAppLaunch
+import dev.cordless.loft.core.settings.HomeMoves
 import dev.cordless.loft.core.settings.JsonStore
 import dev.cordless.loft.data.catalog.Game
 import dev.cordless.loft.data.catalog.SystemEntry
@@ -352,9 +353,11 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
 
     private val gridColumns: Int get() = gridColumns(app.roles, app.screens.all)
 
+    private val isContinuous get() = app.settings.value.homeMoves == HomeMoves.Continuous
+
     private fun onGrid(event: PadEvent): PadResult = when (event.action) {
         PadAction.Up, PadAction.Down, PadAction.Left, PadAction.Right, PadAction.PrevPage, PadAction.NextPage -> {
-            if (grid.step(event.action)) {
+            if (grid.leadsOn(event.action, isContinuous) && grid.step(event.action)) {
                 moment.refused = null
                 PadResult.Moved
             } else if (grid.moving) edgeInside(event) else PadResult.Edge
@@ -384,7 +387,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
     private fun gridActive() = state.isLoaded && grid.enabled && !picker.isOpen &&
         app.session.screen === this && !app.session.menuOpen
 
-    private fun panGrid(first: Int) = browseGrid { grid.focus(grid.panTarget(first, gridColumns)) }
+    private fun panGrid(first: Int) = browseGrid { grid.focus(if (isContinuous) grid.slideTarget(first, gridColumns) else grid.panTarget(first, gridColumns)) }
 
     private inline fun browseGrid(move: () -> Boolean) {
         if (!gridActive()) return
@@ -766,7 +769,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
                 if (adding) {
                     BesideStage { PickerView(picker, apps, active = picker.isOpen, pickerActions, Modifier.fillMaxSize()) }
                 } else if (grid.enabled) {
-                    FullPage { HomeGridView(grid, GridLook(widgets, arriving?.id, live, playingAmong(grid.onPage())), gridColumns, ::touchGrid, ::panGrid) }
+                    FullPage { HomeGridView(grid, GridLook(widgets, arriving?.id, live, playingAmong(grid.onPage())), gridColumns, isContinuous, ::touchGrid, ::panGrid) }
                 } else {
                     ShelvesView(state, shelfActions, live, arriving?.id, Modifier.fillMaxSize())
                 }
@@ -774,16 +777,13 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         }
     }
 
-    /** Under the clock and the hints the page keeps clear of them, and the pages of Home are counted beside the hints. */
+    /** Under the clock and the hints the page keeps clear of them. */
     @Composable
     private fun FullPage(grid: @Composable () -> Unit) {
         if (!LocalBarsHere.current) return grid()
         // With two screens the room under the clock is already left free.
         val top = if (LocalSingleScreen.current) Size.statusRow else 0.dp
-        Box(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().padding(top = top, bottom = Size.hintRow)) { grid() }
-            Box(Modifier.align(Alignment.BottomStart).padding(start = Space.x3).height(Size.hintRow), Alignment.Center) { PageDots(this@HomeScreen.grid.page, Modifier) }
-        }
+        Box(Modifier.fillMaxSize().padding(top = top, bottom = Size.hintRow)) { grid() }
     }
 
     /** With one display, what is being chosen is shown above the choice. */

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -36,6 +37,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import dev.cordless.loft.R
 import dev.cordless.loft.data.catalog.SystemDef
@@ -114,7 +116,10 @@ internal fun PlatformArt(system: SystemDef, dress: SystemDress) {
     if (dress.picture == null || pictures == null) {
         val console = consoleOf(system.id) ?: return BoxArt(platformArtId(system.id), dress.mark.icon)
         return LibraryPicture(platformArtId(system.id), SquareArt, Modifier.fillMaxSize(), ContentScale.Crop) {
-            PlatformCard(console, dress.hue, Modifier.fillMaxSize())
+            // The card is square and its corners are its own, so a box of another shape shows its middle.
+            BoxWithConstraints(Modifier.fillMaxSize().clipToBounds(), Alignment.Center) {
+                PlatformCard(console, dress.hue, Modifier.requiredSize(max(maxWidth, maxHeight) * if (maxWidth == maxHeight) 1f else 1.1f))
+            }
         }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {

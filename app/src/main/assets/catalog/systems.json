@@ -184,8 +184,7 @@
       "emulators": [
         "watermelonds",
         "melonds",
-        "retroarch:melondsds",
-        "retroarch:desmume"
+        "retroarch:melondsds"
       ]
     },
     {

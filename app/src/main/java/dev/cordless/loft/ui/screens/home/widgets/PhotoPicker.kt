@@ -3,16 +3,13 @@ package dev.cordless.loft.ui.screens.home.widgets
 import android.content.ActivityNotFoundException
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
-import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.unit.coerceAtLeast
 import dev.cordless.loft.AppContainer
+import dev.cordless.loft.core.storage.OpenFiles
 
 /**
- * Android's own photo picker, which needs no permission. It answers for the tile that asked. With [films] it offers
+ * Android's own file manager, which needs no permission. It answers for the tile that asked. With [films] it offers
  * videos too, and with [most] above one several things can be picked, which arrive one after the other.
  */
 class PhotoPicker(
@@ -45,12 +42,12 @@ class PhotoPicker(
             askedBy = null
             if (tileId != null) uris.take(most).forEach { onPicked(tileId, it) }
         }
-        val one = rememberLauncherForActivityResult(PickVisualMedia()) { picked(listOfNotNull(it)) }
-        val several = rememberLauncherForActivityResult(PickMultipleVisualMedia(most.coerceAtLeast(2))) { picked(it) }
-        DisposableEffect(one, several) {
-            val request = PickVisualMediaRequest(if (films) PickVisualMedia.ImageAndVideo else PickVisualMedia.ImageOnly)
-            start = { if (most > 1) several.launch(request) else one.launch(request) }
-            onDispose { start = null }
+        val files = rememberLauncherForActivityResult(OpenFiles(several = most > 1)) { picked(it) }
+        DisposableEffect(files) {
+            val own = { files.launch(if (films) arrayOf("image/*", "video/*") else arrayOf("image/*")) }
+            start = own
+            // After a swap the other window is there already, and its way in must stay.
+            onDispose { if (start === own) start = null }
         }
     }
 }

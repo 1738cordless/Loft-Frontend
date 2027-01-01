@@ -84,20 +84,20 @@ class LaunchTargetingTest {
     }
 
     @Test
-    fun `resolveLaunchDisplayId targets stage for Top, hands for Bottom, and null for SystemDefault`() {
+    fun `resolveLaunchDisplayId names the real screens, also after a swap, and null for SystemDefault`() {
         val dual = ScreenRoles(stageId = 0, handsId = 2)
-        assertEquals(0, resolveLaunchDisplayId(dual, LaunchScreen.Top))
-        assertEquals(2, resolveLaunchDisplayId(dual, LaunchScreen.Bottom))
-        assertNull(resolveLaunchDisplayId(dual, null))
+        assertEquals(0, resolveLaunchDisplayId(dual, LaunchScreen.Top, isSwapped = false))
+        assertEquals(2, resolveLaunchDisplayId(dual, LaunchScreen.Bottom, isSwapped = false))
+        assertNull(resolveLaunchDisplayId(dual, null, isSwapped = false))
 
         val swapped = ScreenRoles(stageId = 2, handsId = 0)
-        assertEquals(2, resolveLaunchDisplayId(swapped, LaunchScreen.Top))
-        assertEquals(0, resolveLaunchDisplayId(swapped, LaunchScreen.Bottom))
+        assertEquals(0, resolveLaunchDisplayId(swapped, LaunchScreen.Top, isSwapped = true))
+        assertEquals(2, resolveLaunchDisplayId(swapped, LaunchScreen.Bottom, isSwapped = true))
 
         val single = ScreenRoles(stageId = 1, handsId = null)
-        assertEquals(1, resolveLaunchDisplayId(single, LaunchScreen.Top))
-        assertEquals(1, resolveLaunchDisplayId(single, LaunchScreen.Bottom))
-        assertNull(resolveLaunchDisplayId(single, null))
+        assertEquals(1, resolveLaunchDisplayId(single, LaunchScreen.Top, isSwapped = false))
+        assertEquals(1, resolveLaunchDisplayId(single, LaunchScreen.Bottom, isSwapped = false))
+        assertNull(resolveLaunchDisplayId(single, null, isSwapped = false))
     }
 
     @Test

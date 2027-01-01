@@ -87,11 +87,11 @@ internal class GamePages(
             val saved = player.picks.value
             val own = if (game == null) saved.ownPicks(index?.gamesOf(system.id).orEmpty().map { it.id }) else emptySet()
             val picked = if (game == null) saved.perSystem[system.id] else saved.perGame[game.id]
-            val sources = if (options.choices.none { it.canUse }) {
-                set.optionsFor(system.id, system.emulators)
-                    .filter { game == null || it.opens(extensionOf(game.file.name)) }
-                    .distinctBy { it.emulator.id }
-            } else emptyList()
+            val missing = set.optionsFor(system.id, system.emulators)
+                .filter { game == null || it.opens(extensionOf(game.file.name)) }.distinctBy { it.emulator.id }
+                .filter { one -> options.choices.none { it.build != null && it.option.emulator.id == one.emulator.id } }
+            // With something to play on, only the best ones that could be added are named.
+            val sources = if (options.choices.none { it.canUse }) missing else missing.filter { it.core == null }.take(MOST_MISSING)
             picker(system, game, index, options, picked, own, sources, back)
         }
     }
@@ -155,7 +155,7 @@ internal class GamePages(
                 add(RowItem.Header("sources", text(R.string.gp_sources)))
                 for (source in sources) {
                     val emu = source.emulator
-                    add(RowItem.Action("source:${emu.id}", text(emu.name), text(emu.officialSource), R.drawable.ic_external, hue = BoxHues.Screen) {
+                    add(RowItem.Action("source:${emu.id}", text(emu.name), text(R.string.gp_missing), R.drawable.ic_external, hue = BoxHues.Screen) {
                         read(page, text(emu.name), emu.officialSource)
                     })
                 }
@@ -386,3 +386,6 @@ internal class GamePages(
         const val PATIENCE = 400L
     }
 }
+
+/** How many emulators that are not installed are named below the ones that are. */
+private const val MOST_MISSING = 2

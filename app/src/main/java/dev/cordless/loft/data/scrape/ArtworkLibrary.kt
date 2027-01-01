@@ -225,8 +225,8 @@ internal class ArtworkLibrary(
         if (target.platform) return@request grid.media(candidate.id, wanted, square = true)
         val isSquare = app.library.prefersSquareArt(target.systemId)
         grid.media(candidate.id, wanted, isSquare).then { first ->
-            // The player may want the other shape all the same, so it follows after the one that fits.
-            if (MediaKind.Cover !in wanted) Answer.Found(first)
+            // The other shape only where there is none that fits the platform's cards.
+            if (MediaKind.Cover !in wanted || first.any { it.kind == MediaKind.Cover }) Answer.Found(first)
             else grid.media(candidate.id, setOf(MediaKind.Cover), !isSquare).then { Answer.Found(first + it) }
         }
     }

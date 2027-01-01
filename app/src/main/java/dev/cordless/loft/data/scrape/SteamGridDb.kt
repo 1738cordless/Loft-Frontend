@@ -55,10 +55,16 @@ class SteamGridDb(
                 addQueryParameter("types", "static").addQueryParameter("nsfw", "false")
                 addQueryParameter("humor", "false").addQueryParameter("epilepsy", "false")
                 if (kind == MediaKind.Cover) addQueryParameter("dimensions", if (square) "512x512,1024x1024" else "600x900,660x930,342x482")
+                if (kind == MediaKind.Hero) addQueryParameter("dimensions", "3840x1240,1920x620,1600x650")
                 if (kind == MediaKind.Icon) addQueryParameter("mimes", "image/png")
             }
             when (reply) {
-                is Answer.Found -> found += reply.value.mapIndexedNotNull { place, item -> optionOf(kind, place, item) }
+                is Answer.Found -> {
+                    val offered = reply.value.mapIndexedNotNull { place, item -> optionOf(kind, place, item) }
+                    // The small ones are only 620 lines high, which a screen has to stretch. The sharp ones go first.
+                    found += if (kind != MediaKind.Hero) offered
+                        else offered.sortedBy { it.height < SHARP_BACKGROUND }.mapIndexed { place, option -> option.copy(rank = place) }
+                }
                 is Answer.Failed -> if (reply.problem != ScrapeProblem.NotFound) return reply
             }
         }

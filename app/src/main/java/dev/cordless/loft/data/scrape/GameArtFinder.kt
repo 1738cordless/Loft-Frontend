@@ -34,11 +34,16 @@ class GameArtFinder(
     fun missing(game: LibraryGame, kinds: Set<MediaKind>): Set<MediaKind> = kinds.filter { cache.find(game.id, it).let { had -> had == null || isMisfit(game, had) } }.toSet()
 
     /**
-     * True for a cover from an earlier search that is a poster on a platform with square cards. It counts as missing,
-     * so the next search puts a square one in its place. The player's own pictures and files always fit.
+     * True for a cover from an earlier search that is a poster on a platform with square cards, and for a background that
+     * is too small for a screen. They count as missing, so the next search puts a better one in their place. The
+     * player's own pictures and files always fit.
      */
     private fun isMisfit(game: LibraryGame, media: CachedMedia): Boolean {
-        if (media.kind != MediaKind.Cover || media.isPlayers || media.source == ArtSource.Folder || media.width <= 0 || media.height <= 0 || !isSquare(game.systemId)) return false
+        if (media.isPlayers || media.source == ArtSource.Folder || media.width <= 0 || media.height <= 0) return false
+        if (media.kind == MediaKind.Hero) {
+            return media.height < SHARP_BACKGROUND && now() - (memory.state.value.noSharp[game.id] ?: return true) > LOOK_AGAIN_AFTER
+        }
+        if (media.kind != MediaKind.Cover || !isSquare(game.systemId)) return false
         if (media.width >= media.height * LEAST_SQUARE) return false
         return now() - (memory.state.value.noSquare[game.id] ?: return true) > LOOK_AGAIN_AFTER
     }
@@ -71,6 +76,11 @@ class GameArtFinder(
                     failure = failure ?: failed
                 }
                 is Answer.Found -> for ((kind, option) in answer.value) {
+                    if (kind == MediaKind.Hero && option.height in 1 until SHARP_BACKGROUND) {
+                        memory.rememberNoSharp(game.id, now())
+                        // The one that is there is as good as another small one.
+                        if (onlyMissing && cache.find(game.id, kind) != null) continue
+                    }
                     when (val result = fetch(provider, game, option)) {
                         is Answer.Found -> {
                             wanted -= kind

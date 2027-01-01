@@ -1,11 +1,10 @@
 package dev.cordless.loft.ui.screens.systems
 
-import dev.cordless.loft.loft
-import androidx.compose.ui.platform.LocalContext
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -14,7 +13,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.AppContainer
@@ -24,7 +25,9 @@ import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.data.scrape.Answer
 import dev.cordless.loft.data.scrape.ArtworkTarget
+import dev.cordless.loft.data.scrape.CachedMedia
 import dev.cordless.loft.data.scrape.Candidate
+import dev.cordless.loft.data.scrape.Framing
 import dev.cordless.loft.data.scrape.MediaKey
 import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.data.scrape.MediaOption
@@ -32,11 +35,14 @@ import dev.cordless.loft.data.scrape.ScrapeProblem
 import dev.cordless.loft.data.scrape.availableArt
 import dev.cordless.loft.data.scrape.platformArtId
 import dev.cordless.loft.dual.LoftActivity
+import dev.cordless.loft.loft
 import dev.cordless.loft.ui.components.BoxHues
 import dev.cordless.loft.ui.components.BoxSpan
+import dev.cordless.loft.ui.components.Hint
 import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.LibraryPicture
 import dev.cordless.loft.ui.components.MenuSpec
+import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.Scene
 import dev.cordless.loft.ui.components.SheetFace
@@ -49,6 +55,7 @@ import dev.cordless.loft.ui.screens.home.widgets.FramedArt
 import dev.cordless.loft.ui.screens.home.widgets.lookOf
 import dev.cordless.loft.ui.shell.LocalStageInsets
 import dev.cordless.loft.ui.theme.Loft
+import dev.cordless.loft.ui.theme.Shapes
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 import java.io.File
@@ -182,6 +189,9 @@ internal class ArtworkPages(private val app: AppContainer) {
                         busy(text(R.string.find_saving), ::returnHere, { library.local(target, slot, uri) }) { back() }
                     }
                 })
+                if (image != null && slot != MediaKind.Logo) add(go("frame", text(R.string.find_frame), R.drawable.ic_move, text(R.string.find_frame_help)) {
+                    frame(target, image, ::returnHere)
+                })
                 if (image != null) add(RowItem.Action("remove", text(R.string.find_remove), text(R.string.find_remove_help), R.drawable.ic_trash, isDanger = true, span = BoxSpan.Wide) {
                     val store = library.volume.value ?: return@Action PadResult.Edge
                     confirm(text(R.string.find_confirm, app.context.getString(slot.displayName)), ::returnHere) {
@@ -198,6 +208,68 @@ internal class ArtworkPages(private val app: AppContainer) {
             }
         }
         show(page)
+    }
+
+    /** Moves a picture behind its frame. Everything shows it at once, and Back puts it where it was. */
+    private fun frame(target: ArtworkTarget, image: CachedMedia, back: () -> Unit) {
+        val cache = library.volume.value?.cache ?: return
+        val picture = image.aspect ?: return
+        val window = when {
+            image.kind == MediaKind.Hero -> STAGE_SHAPE
+            image.kind == MediaKind.Icon || target.platform -> 1f
+            else -> app.library.cardShapeOf(target.systemId)
+        }
+        var now by mutableStateOf(image.framing)
+        var isKept = false
+        fun set(next: Framing): PadResult {
+            if (next == now) return PadResult.Edge
+            now = next
+            app.main.launch { cache.frame(target.id, image.kind, next) }
+            return PadResult.Moved
+        }
+        fun push(across: Float, down: Float) = set(now.pushed(across, down, picture, window))
+        fun keep(): PadResult {
+            isKept = true
+            session.closeMenu()
+            return PadResult.Selected
+        }
+        show(MenuSpec(
+            face = {
+                SheetFace(text(R.string.find_frame), text(target.title), BoxHues.Art, fillsStage = true, poster = {
+                    if (image.kind == MediaKind.Hero) ArtScene(target.id, target.title, "") else {
+                        Scene(BoxHues.Art, band = false)
+                        Box(Modifier.fillMaxSize().padding(LocalStageInsets.current).padding(Space.x4), Alignment.Center) {
+                            Box(Modifier.aspectRatio(window, matchHeightConstraintsFirst = window < STAGE_SHAPE).clip(Shapes.md)) {
+                                LibraryPicture(target.id, listOf(image.kind), Modifier.fillMaxSize(), ContentScale.Crop)
+                            }
+                        }
+                    }
+                })
+            },
+            onClosed = {
+                if (!isKept) set(image.framing)
+                app.main.launch { cache.flush() }
+                back()
+            },
+            custom = { modifier, _ -> FramingView(cache.fileOf(image), picture, window, now, { set(it) }, modifier) },
+            onInput = { event -> when (event.action) {
+                PadAction.Left -> push(-PUSH, 0f)
+                PadAction.Right -> push(PUSH, 0f)
+                PadAction.Up -> push(0f, -PUSH)
+                PadAction.Down -> push(0f, PUSH)
+                PadAction.PrevTab -> set(now.zoomed(-ZOOM))
+                PadAction.NextTab -> set(now.zoomed(ZOOM))
+                PadAction.Favourite -> set(Framing())
+                PadAction.Open -> if (event.isRepeat) PadResult.Quiet else keep()
+                else -> PadResult.Ignored
+            } },
+            hints = { listOf(
+                Hint(PadButton.A, text(R.string.find_frame_save)) { app.focus.press(PadAction.Open) },
+                Hint(PadButton.B, text(R.string.art_cancel)) { app.focus.press(PadAction.Back) },
+                Hint(PadButton.Y, text(R.string.find_frame_center)) { app.focus.press(PadAction.Favourite) },
+                Hint(PadButton.R1, text(R.string.find_frame_zoom)) { app.focus.press(PadAction.NextTab) },
+            ) },
+        ) { emptyList() })
     }
 
     private fun search(target: ArtworkTarget, kind: MediaKind, name: String, back: () -> Unit, done: () -> Unit) {
@@ -361,3 +433,8 @@ internal class ArtworkPages(private val app: AppContainer) {
 
 /** Larger than this, a cover made of a few shapes only looks empty. */
 private val LargestStandIn = 300.dp
+
+/** The shape of a top screen, and how far one press moves or zooms a picture. */
+private const val STAGE_SHAPE = 16f / 9f
+private const val PUSH = 0.04f
+private const val ZOOM = 0.1f

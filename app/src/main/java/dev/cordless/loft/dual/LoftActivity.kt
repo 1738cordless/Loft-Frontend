@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import dev.cordless.loft.core.storage.startingInStorage
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.loft
@@ -46,7 +47,7 @@ abstract class LoftActivity : ComponentActivity() {
 
     internal fun chooseArtwork(folder: Boolean): Boolean {
         val intent = if (folder) Intent(Intent.ACTION_OPEN_DOCUMENT_TREE) else
-            Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+            Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*").startingInStorage()
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         return try {
             app.keepSecondScreen = true

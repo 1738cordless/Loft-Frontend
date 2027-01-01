@@ -88,7 +88,9 @@ internal class GameHandoff(
         val file = index?.launchReference(game.id) ?: run { missing(); return PadResult.Failed }
         val catalog = library.emulators ?: run { failure(game, system, screen, LaunchDiagnosis(LaunchProblem.NotInstalled, emptyList())); return PadResult.Failed }
         val roles = app.roles
-        val display = resolveLaunchDisplayId(roles, screen)
+        // An emulator for two screens decides itself what goes where, and begins on the upper one. Left to Android, it
+        // would open on the screen with the cards, because that is where the press came from.
+        val display = resolveLaunchDisplayId(roles, screen ?: LaunchScreen.Top.takeIf { roles.isDual }, app.settings.value.screensSwapped)
         val page = app.session.place
         fun mayLaunch() = app.session.place == page && !app.session.menuOpen && app.roles == roles &&
             library.index.value === index && app.host?.hasWindowFocus() == true

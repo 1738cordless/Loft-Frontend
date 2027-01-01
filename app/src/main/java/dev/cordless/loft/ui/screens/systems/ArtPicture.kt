@@ -34,6 +34,8 @@ import dev.cordless.loft.data.scrape.MediaCache
 import dev.cordless.loft.data.scrape.MediaKey
 import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.loft
+import dev.cordless.loft.ui.components.alignment
+import dev.cordless.loft.ui.components.fill
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 
@@ -96,7 +98,7 @@ internal fun ArtPicture(
     face: @Composable () -> Unit,
 ) {
     val cache = rememberMediaCache()
-    var broken by remember(art) { mutableIntStateOf(0) }
+    var broken by remember(art.map { it.path to it.addedAt }) { mutableIntStateOf(0) }
     val media = art.getOrNull(broken)
     Box(modifier) {
         if (cache == null || media == null) face() else key(media.path, media.addedAt) {
@@ -110,7 +112,7 @@ internal fun ArtPicture(
             LaunchedEffect(source) { if (source != null) shown.animateTo(1f, Motion.fast()) }
             LaunchedEffect(Unit) { cache.markUsed(media.gameId, media.kind) }
             Box(Modifier.fillMaxSize().background(waiting))
-            val isWhole = card != null && media.aspect?.let { !fills(it, card) } == true
+            val isWhole = card != null && media.framing.isPlain && media.aspect?.let { !fills(it, card) } == true
             val fade = Modifier.fillMaxSize().graphicsLayer { alpha = if (source == DataSource.MEMORY_CACHE) 1f else shown.value }
             if (isWhole) {
                 // Read at a handful of pixels and stretched over the card: as soft as a blur, and it costs nothing.
@@ -125,7 +127,8 @@ internal fun ArtPicture(
                 )
             }
             AsyncImage(
-                request, contentDescription = null, contentScale = if (isWhole) ContentScale.Fit else ContentScale.Crop,
+                request, contentDescription = null, contentScale = if (isWhole) ContentScale.Fit else media.framing.fill,
+                alignment = media.framing.alignment,
                 // What is still in memory is simply there; only something new makes an entrance.
                 modifier = fade,
                 onSuccess = { source = it.result.dataSource },

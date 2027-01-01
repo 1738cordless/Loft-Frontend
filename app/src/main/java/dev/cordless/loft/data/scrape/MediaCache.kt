@@ -35,9 +35,15 @@ data class CachedMedia(
     /** The average colour as 0xRRGGBB, and how bright the picture is from 0 to 1. Null when not measured. */
     val colour: Int? = null,
     val brightness: Float? = null,
+    /** Which part of it shows where it is cut to fit. */
+    val framing: Framing = Framing(),
 ) {
     val isPlayers get() = source == ArtSource.Player
 }
+
+/** A wide background keeps every line it has. One in the shape of a screen needs fewer pixels for that. */
+private fun sideFor(kind: MediaKind, shape: MediaShape) =
+    if (kind == MediaKind.Hero && shape.width < shape.height * 2) minOf(kind.longestSide, 2560) else kind.longestSide
 
 data class MediaKey(val gameId: String, val kind: MediaKind)
 
@@ -90,6 +96,12 @@ class MediaCache(
     /** Call it when a picture is shown, so it is not the first to go when space runs out. */
     fun markUsed(gameId: String, kind: MediaKind) {
         used[MediaKey(gameId, kind)] = now()
+    }
+
+    /** Shows another part of a picture at once. It is kept with the next [flush]. */
+    suspend fun frame(gameId: String, kind: MediaKind, framing: Framing) = change {
+        val key = MediaKey(gameId, kind)
+        current.value[key]?.let { current.value += key to it.copy(framing = framing) }
     }
 
     fun sizeOfSystems(): Map<String, Long> =
@@ -156,7 +168,7 @@ class MediaCache(
         val isSmall = kind.isPicture && minOf(shape.width, shape.height) < kind.leastSide
         if (isSmall && source in DOWNLOADS) return@change PutResult.TooSmall
 
-        val picture = if (kind.isPicture) converter.convert(content, shape, kind.longestSide) ?: return@change PutResult.NotMedia else null
+        val picture = if (kind.isPicture) converter.convert(content, shape, sideFor(kind, shape)) ?: return@change PutResult.NotMedia else null
         val bytes = picture?.webp ?: content
         val name = gameId + (if (source == ArtSource.Player) PLAYERS else "") + "." + (if (picture != null) "webp" else shape.format.ending)
         val path = "$systemId/${kind.folder}/$name"

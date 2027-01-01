@@ -159,9 +159,12 @@ internal class LibraryHub(private val app: AppContainer) {
     }
 
     /** Which covers to look for, so that they fit the cards of a platform. */
-    fun prefersSquareArt(systemId: String): Boolean {
-        val box = systems.firstOrNull { it.id == systemId }?.coverAspect ?: return false
-        return prefersSquare(looks.state.value.of(systemId).look.shape.aspectFor(box))
+    fun prefersSquareArt(systemId: String): Boolean = systems.any { it.id == systemId } && prefersSquare(cardShapeOf(systemId))
+
+    /** The shape of a platform's cards, width divided by height: its box, or what the player picked. */
+    fun cardShapeOf(systemId: String): Float {
+        val box = systems.firstOrNull { it.id == systemId }?.coverAspect ?: 1f
+        return looks.state.value.of(systemId).look.shape.aspectFor(box)
     }
 
     /** Where a system is in the catalog. Its colour goes by that. */

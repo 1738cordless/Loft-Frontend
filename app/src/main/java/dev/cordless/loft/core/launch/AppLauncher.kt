@@ -21,7 +21,7 @@ class AppLauncher(private val app: AppContainer) {
     }
 
     fun launchIntent(intent: Intent, screen: LaunchScreen?, label: String = intent.component?.packageName ?: "intent"): LaunchOutcome {
-        val displayId = resolveLaunchDisplayId(app.roles, screen)
+        val displayId = resolveLaunchDisplayId(app.roles, screen, app.settings.value.screensSwapped)
         // Android stops Loft's main activity when the app covers it. That must not close the other
         // screen, but the flag would wrongly outlive a launch that leaves the main activity alone.
         app.lastAppLaunchAt = SystemClock.uptimeMillis()

@@ -53,9 +53,11 @@ import dev.cordless.loft.ui.components.LocalTravel
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.PageTurn
 import dev.cordless.loft.ui.components.TakeTurns
+import dev.cordless.loft.ui.components.alignment
 import dev.cordless.loft.ui.components.asName
 import dev.cordless.loft.ui.components.calmWidth
 import dev.cordless.loft.ui.components.consoleOf
+import dev.cordless.loft.ui.components.fill
 import dev.cordless.loft.ui.components.title
 import dev.cordless.loft.ui.screens.home.widgets.MarqueeScene
 import dev.cordless.loft.ui.screens.home.widgets.alignment
@@ -192,7 +194,7 @@ private fun Ground(art: StageArt, state: LibraryState, reach: Dp) {
             val context = LocalContext.current
             Image(
                 remember(shown.hero) { shown.hero.image.asPainter(context) }, contentDescription = null,
-                Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                Modifier.fillMaxSize(), contentScale = shown.hero.media.framing.fill, alignment = shown.hero.media.framing.alignment,
             )
         } else {
             CompositionLocalProvider(LocalSceneFoot provides reach) { InLight(shown.light) { Wash(shown, state) } }
@@ -225,7 +227,7 @@ internal fun HandsGround(state: LibraryState, isCalm: Boolean, onPicture: (Boole
         PageTurn(hero, over = hero != null, contentKey = { it?.let { one -> one.media.path to one.media.addedAt } }) { shown ->
             if (shown == null) return@PageTurn
             val context = LocalContext.current
-            Image(remember(shown) { shown.image.asPainter(context) }, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Image(remember(shown) { shown.image.asPainter(context) }, contentDescription = null, Modifier.fillMaxSize(), shown.media.framing.alignment, shown.media.framing.fill)
         }
         Calm(hero != null && isCalm)
     }

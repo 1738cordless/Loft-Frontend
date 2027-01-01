@@ -120,6 +120,14 @@ class ProvidersTest {
         assertEquals("false", location.queryParameter("nsfw"))
     }
 
+    @Test fun `a background that is sharp on a screen goes before a small one`() = runBlocking {
+        reply("""{"success":true,"data":[{"url":"${server.url("/small.png")}","width":1920,"height":620},{"url":"${server.url("/sharp.png")}","width":3840,"height":1240}]}""")
+        val options = found(grid.media("12", setOf(MediaKind.Hero)))
+        assertEquals(listOf(1240, 620), options.map { it.height })
+        assertEquals(1240, bestMedia(options, setOf(MediaKind.Hero), emptySet()).getValue(MediaKind.Hero).height)
+        assertEquals("3840x1240,1920x620,1600x650", request().url.queryParameter("dimensions"))
+    }
+
     @Test fun `covers for a platform are asked for as squares`() = runBlocking {
         repeat(2) { reply("""{"success":true,"data":[]}""") }
         found(grid.media("12", setOf(MediaKind.Cover), square = true))

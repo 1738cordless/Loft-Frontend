@@ -69,7 +69,7 @@ class ClockWidget(private val status: DeviceStatus, private val openOptions: (Ti
                         Modifier.fillMaxSize().padding(horizontal = Space.x3), Arrangement.SpaceBetween, Alignment.CenterVertically,
                     ) {
                         // On the smallest tiles the time alone reads better than a day cut in half.
-                        val hasDay = box.width >= RoomForBoth
+                        val hasDay = box.width >= RoomForBoth * if (digits.length > 4) 1.25f else 1f
                         if (!hasDay) Spacer(Modifier)
                         Figures(digits, min(box.width * if (hasDay) 0.27f else 0.32f, box.height * if (hasDay) 0.5f else 0.62f))
                         if (hasDay) Column(horizontalAlignment = Alignment.End) {

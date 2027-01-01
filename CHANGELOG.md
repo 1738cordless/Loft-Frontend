@@ -2,6 +2,31 @@
 
 What changed for players, newest first.
 
+## 0.8.1 — Loft Dev
+
+### Games open on the right screen
+
+- **Top is always the top screen now**, also after a swap. DS and 3DS games, which choose their own screens, begin there too.
+- **WatermelonDS and melonDS are the launch options for DS.** DeSmuME is gone. Emulators you could still add are listed
+  below the ones you have.
+
+### Sharper art
+
+- **Backgrounds are up to four times as sharp.** Loft asks for the large version first and keeps every line of it. Getting
+  art again replaces the small ones Loft chose itself.
+- **Move and zoom**: pick which part of a background, cover or icon shows. Open Artwork, choose the picture, then Move and zoom.
+- **Only square covers** are offered for platforms with square cards, like DS and 3DS. Tall ones show only when there is
+  no square one.
+
+### Home
+
+- **Pages or Continuous**: turn whole pages, or slide along with the outline. It is under Settings, Look, Home.
+- The page dots and the empty boxes are gone. The empty places only show while you move something.
+- After a swap Home begins at the left edge, and the outline stops after your last tile.
+- **Pictures, GIFs and live wallpapers are picked in the file manager**, which opens in your own storage. Picking one after a
+  swap works now too.
+- The clock tile no longer cuts off the day.
+
 ## 0.8.0 — Loft Dev
 
 ### White, gray and black

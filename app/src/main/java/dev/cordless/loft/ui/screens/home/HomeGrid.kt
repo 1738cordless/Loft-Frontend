@@ -140,9 +140,47 @@ internal class HomeGrid(
     val row get() = rowOf(cursor)
     val column get() = columnOf(cursor)
 
-    /** Two screens turn whole pages. One wide screen shows more than a page and slides along. */
     /** Whole pages stand side by side, one of them or two. */
     fun firstVisible(columns: Int) = (page * SECTION / columns * columns).coerceAtMost(COLUMNS - columns)
+
+    /**
+     * The first column to show when Home slides along, from where it stands now. It only moves as far as it has to, and
+     * keeps the next column in sight, so it is clear that there is more.
+     */
+    fun slideFrom(first: Int, columns: Int): Int {
+        val from = columnOf(place)
+        val to = from + (focused?.size ?: TileSize.Small).cols - 1
+        val beside = if (to - from + 3 <= columns) 1 else 0
+        return first.coerceIn(to + 1 + beside - columns, from - beside).coerceIn(0, COLUMNS - columns)
+    }
+
+    /** The cell for the outline after a finger has moved Home to [first]: the same one while it is still in sight. */
+    fun slideTarget(first: Int, columns: Int): Int {
+        val least = if (first == 0) 0 else first + 1
+        val most = if (first + columns >= COLUMNS) COLUMNS - 1 else first + columns - 2
+        return slot(column.coerceIn(least, most), row)
+    }
+
+    /**
+     * The last column there is a reason to go to: a free one after the last tile when Home slides along, and a free page
+     * when it turns pages.
+     */
+    fun lastColumn(isContinuous: Boolean): Int {
+        val used = shown.maxOfOrNull { (slot, tile) -> columnOf(slot) + tile.size.cols } ?: 0
+        val last = if (isContinuous) used else (used + SECTION - 1) / SECTION * SECTION + SECTION - 1
+        return last.coerceAtMost(COLUMNS - 1)
+    }
+
+    /** How far a finger can push Home along. */
+    fun lastFirst(columns: Int, isContinuous: Boolean) =
+        ((if (isContinuous) lastColumn(true) + 1 else COLUMNS) - columns).coerceIn(0, COLUMNS - columns)
+
+    /** False where there is only empty Home ahead. A tile being carried may go anywhere. */
+    fun leadsOn(action: PadAction, isContinuous: Boolean): Boolean = moving || when (action) {
+        PadAction.Right -> columnOf(place) + (focused?.size ?: TileSize.Small).cols <= lastColumn(isContinuous)
+        PadAction.NextPage -> (page + 1) * SECTION <= lastColumn(isContinuous)
+        else -> true
+    }
 
     /** A horizontal swipe changes the window, never the selected row or saved layout. */
     fun panTarget(first: Int, columns: Int): Int =
