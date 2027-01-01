@@ -42,11 +42,15 @@ sealed interface ChoiceResult {
     /** Only emulators whose launch details are a guess are installed. The player has to pick one. */
     data class AskFirst(val options: List<EmulatorOption>) : ChoiceResult
 
-    /** [option] is the one the player picked, or null when nothing fits. [others] would work right now. */
+    /**
+     * [option] is the one the player picked, or null when nothing fits. [others] would work right now. [missing]
+     * would open the file but are not installed, the best one first.
+     */
     data class None(
         val problem: LaunchProblem,
         val option: EmulatorOption?,
         val others: List<EmulatorOption>,
+        val missing: List<EmulatorOption> = emptyList(),
     ) : ChoiceResult
 }
 
@@ -69,12 +73,13 @@ fun chooseEmulator(
     val known = emulators.optionsFor(systemId, preferred)
     val present = known.filter { it.buildIn(installed) != null }
     val fitting = present.filter { it.opens(extension) }
+    val missing = (known - present.toSet()).filter { it.opens(extension) }.sortedByDescending { it.isTrusted }
 
     fun check(ref: String?, by: ChosenBy): ChoiceResult? {
         val option = ref?.let(emulators::option)?.takeIf { it.supports(systemId) } ?: return null
         val others = fitting.filter { it.ref != option.ref }
-        val build = option.buildIn(installed) ?: return ChoiceResult.None(LaunchProblem.NotInstalled, option, others)
-        if (!option.opens(extension)) return ChoiceResult.None(LaunchProblem.FileTypeUnsupported, option, others)
+        val build = option.buildIn(installed) ?: return ChoiceResult.None(LaunchProblem.NotInstalled, option, others, missing)
+        if (!option.opens(extension)) return ChoiceResult.None(LaunchProblem.FileTypeUnsupported, option, others, missing)
         return ChoiceResult.Chosen(option, build, by)
     }
 
@@ -86,8 +91,9 @@ fun chooseEmulator(
     return when {
         first != null -> ChoiceResult.Chosen(first, first.buildIn(installed)!!, ChosenBy.FirstInstalled)
         fitting.isNotEmpty() -> ChoiceResult.AskFirst(fitting)
-        present.isNotEmpty() -> ChoiceResult.None(LaunchProblem.FileTypeUnsupported, null, emptyList())
-        else -> ChoiceResult.None(LaunchProblem.NotInstalled, null, emptyList())
+        // Nothing to install would help with an ending that no emulator knows.
+        present.isNotEmpty() || missing.isEmpty() -> ChoiceResult.None(LaunchProblem.FileTypeUnsupported, null, emptyList(), missing)
+        else -> ChoiceResult.None(LaunchProblem.NotInstalled, null, emptyList(), missing)
     }
 }
 

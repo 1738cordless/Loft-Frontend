@@ -138,6 +138,12 @@ class EmulatorCatalogParserTest {
     fun `the data address can only be the game`() {
         assertRefused("as its data", file(entry(profiles = profileWith("data" to "\"file:///sdcard/{file.name}\"")
             .removeSuffix("}") + ""","extras":{"a":{"type":"uri","value":"{file.uri}"}}}""")))
+        listOf("content:{file.id}", "file:{file.id}", "https:{file.id}", "intent:{file.id}", "made:x{file.id}", "{file.id}", "Made:{file.id}").forEach {
+            assertRefused("as its data", file(entry(profiles = profileWith("data" to "\"$it\"", "handover" to "\"gameId\"", "grantReadUri" to "false"))))
+        }
+        assertTrue(reasons(file(entry(profiles = profileWith("data" to "\"made:{file.id}\"")))).any { "only goes with gameId" in it })
+        val own = file(entry(profiles = profileWith("data" to "\"made:{file.id}\"", "handover" to "\"gameId\"", "grantReadUri" to "false")))
+        assertTrue(EmulatorCatalogParser.parse(own) is EmulatorCatalogResult.Valid)
     }
 
     @Test

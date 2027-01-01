@@ -57,6 +57,14 @@ class GameIdReaderTest {
     }
 
     @Test
+    fun `a ScummVM file holds a target as it was written, and never an option`() {
+        listOf("made-up-1", "scumm:made_up", "MadeUp").forEach { assertEquals(it, read("Game.scummvm", "$it\r\n")) }
+        listOf("", "-x", "--path=/sdcard", "a b", "a:-b", "a:b:c", "../a", "a/b", "a;b", "a#b", "a".repeat(200)).forEach {
+            assertNull(it, read("made-up.scummvm", it))
+        }
+    }
+
+    @Test
     fun `an archive is read up to the file that says it`() {
         val id = sfo("TITLE_ID" to "PCSB00042")
         assertEquals("PCSB00042", read("a.vpk", zipOf("eboot.bin" to ByteArray(100_000), "sce_sys/param.sfo" to id)))
