@@ -30,8 +30,7 @@
         <package android:name="org.ppsspp.ppsspp" />
         <package android:name="org.ppsspp.ppsspplegacy" />
         <package android:name="org.dolphinemu.dolphinemu" />
-        <package android:name="me.magnum.melonds" />
-        <package android:name="me.magnum.melonds.nightly" />
+        <package android:name="com.seedlessds.app" />
         <package android:name="org.mupen64plusae.v3.fzurita.pro" />
         <package android:name="org.mupen64plusae.v3.fzurita" />
         <package android:name="com.flycast.emulator" />
