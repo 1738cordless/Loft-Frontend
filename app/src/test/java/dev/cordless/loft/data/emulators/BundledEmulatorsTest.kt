@@ -67,7 +67,7 @@ class BundledEmulatorsTest {
     @Test
     fun `only these are stopped without a path, and nothing is made up for them`() {
         val stopped = stoppedBy(LaunchProblem.NeedsFilePath)
-        assertEquals(setOf("retroarch", "aps3e", "armsx3", "winlator-cmod"), stopped.keys)
+        assertEquals(setOf("retroarch", "aps3e", "armsx3", "winlator-cmod", "bannerlator"), stopped.keys)
         assertEquals(setOf("sfo"), stopped["aps3e"])
         assertEquals(setOf("sfo"), stopped["armsx3"])
         assertEquals(setOf("desktop"), stopped["winlator-cmod"])
@@ -80,6 +80,7 @@ class BundledEmulatorsTest {
             mapOf(
                 "vita3k" to setOf("psvita", "vpk", "zip", "pkg", "sfo"), "aps3e" to setOf("ps3"), "armsx3" to setOf("ps3"),
                 "gamenative" to stores, "droiddeck" to stores, "gamehub-lite" to setOf("steam"),
+                "scummvm" to setOf("scummvm"),
             ),
             stoppedBy(LaunchProblem.NoGameId),
         )
@@ -147,6 +148,32 @@ class BundledEmulatorsTest {
             ExtraValue.Text("/data/data/com.retroarch.aarch64/cores/swanstation_libretro_android.so"), attempt.extras["LIBRETRO"],
         )
         assertEquals(emptyList<String>(), attempt.readableUris)
+    }
+
+    @Test
+    fun `WatermelonDS gets its own action, and goes before melonDS`() {
+        val option = set.option("watermelonds")!!
+        option.emulator.packages.forEach { packageName ->
+            val plan = (planLaunch(option, build(packageName), GameToLaunch("g", "nds", "a.nds", URI), null) as PlanResult.Ready).plan
+            assertEquals("$packageName.LAUNCH_ROM", plan.attempts.single().action)
+        }
+        val both = listOf("me.magnum.melonds", "me.magnum.melondualds").associateWith(::build)
+        val order = systems.first { it.id == "nds" }.emulators
+        assertEquals("watermelonds", (chooseEmulator(set, EmulatorChoices(), "nds", "g", "a.nds", order, both) as ChoiceResult.Chosen).option.ref)
+    }
+
+    @Test
+    fun `ScummVM is told the target in an address of its own`() {
+        val attempt = byId("scummvm", "a.scummvm", "scumm:made-up")
+        assertEquals("org.scummvm.scummvm.SplashActivity", attempt.activity)
+        assertEquals("scummvm:scumm:made-up", attempt.data)
+        assertEquals(emptyList<String>(), attempt.readableUris)
+    }
+
+    @Test
+    fun `MAME4droid is told which kind of archive it gets`() {
+        assertEquals("application/zip", first("mame4droid", "a.zip").mimeType)
+        assertEquals("application/x-7z-compressed", first("mame4droid", "a.7z").mimeType)
     }
 
     @Test

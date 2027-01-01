@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "2026.12.1",
+  "catalogVersion": "2026.12.2",
   "emulators": [
     {
       "id": "eden",
@@ -266,6 +266,39 @@
         "checkedOn": "2026-12-30"
       },
       "notes": "Every address in the clip data is taken as a disc, in order, so a playlist is handed over as its discs and never as the playlist. The activity only declares MAIN without data, and Android 13 blocks anything else, so the data address stays empty. Not run on a device yet."
+    },
+    {
+      "id": "watermelonds",
+      "name": "WatermelonDS",
+      "packages": ["me.magnum.melondualds", "me.magnum.melondualds.playstore", "me.magnum.melondualds.nightly"],
+      "officialSource": "https://github.com/SapphireRhodonite/WatermelonDS",
+      "status": "sourceVerified",
+      "systems": ["nds"],
+      "extensions": ["nds", "dsi", "zip", "7z"],
+      "profiles": [
+        {
+          "id": "launch-rom",
+          "activity": "me.magnum.melonds.ui.emulator.EmulatorActivity",
+          "action": "{package}.LAUNCH_ROM",
+          "extras": {
+            "uri": { "type": "string", "value": "{file.uri}" }
+          },
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/SapphireRhodonite/WatermelonDS/blob/5545a7585ea015253fcd68b7c743409f967a5ea2/README.md",
+          "https://github.com/SapphireRhodonite/WatermelonDS/blob/5545a7585ea015253fcd68b7c743409f967a5ea2/app/src/main/AndroidManifest.xml",
+          "https://github.com/SapphireRhodonite/WatermelonDS/blob/5545a7585ea015253fcd68b7c743409f967a5ea2/app/build.gradle.kts",
+          "https://github.com/SapphireRhodonite/WatermelonDS/blob/5545a7585ea015253fcd68b7c743409f967a5ea2/app/src/main/java/me/magnum/melonds/ui/emulator/EmulatorActivity.kt"
+        ],
+        "revision": "5545a7585ea015253fcd68b7c743409f967a5ea2",
+        "checkedOn": "2026-12-31"
+      },
+      "notes": "A fork of melonDS for devices with two screens, first known as melonDualDS, with package names of its own. Goes before melonDS, because a player who installed it wants it. The project prefers the data address, but its declared filter has no data, and Android 13 blocks a launch outside the filter. The uri extra is marked deprecated there and is still read. It asks for games it has scanned itself; others keep their saves in its own folder. Not run on a device yet."
     },
     {
       "id": "melonds",
@@ -954,6 +987,92 @@
       "notes": "The app reads only the address, never the declared type. The second profile uses the archive type from its other filter, for names with extra dots that Android 13 would block; it is only tried when Android finds no match for the first. Not run on a device yet."
     },
     {
+      "id": "c64-emu",
+      "name": "C64.emu",
+      "packages": ["com.explusalpha.C64Emu"],
+      "officialSource": "https://www.explusalpha.com/",
+      "status": "sourceVerified",
+      "systems": ["c64"],
+      "extensions": ["d64", "d71", "d81", "g64", "t64", "tap", "prg", "crt", "zip", "7z"],
+      "profiles": [
+        {
+          "id": "view",
+          "activity": "com.imagine.BaseActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/octet-stream",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        },
+        {
+          "id": "archive-type",
+          "activity": "com.imagine.BaseActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/zip",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/C64.emu/metadata/conf.mk",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/C64.emu/src/main/system.ccm",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/EmuFramework/metadata/conf.mk",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/imagine/tools/genAndroidMeta.sh",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/imagine/src/base/android/imagine-v9/src/main/java/com/imagine/BaseActivity.java"
+        ],
+        "revision": "master 1c12fac5ce49badaadff2e2f210dcc30b89f4943",
+        "checkedOn": "2026-12-31"
+      },
+      "notes": "The app reads only the address, never the declared type. The second profile uses the archive type from its other filter, for names with extra dots that Android 13 would block; it is only tried when Android finds no match for the first. Needs the system files of the computer, which Loft never supplies. NIB and M3U are not in its list. Not run on a device yet."
+    },
+    {
+      "id": "msx-emu",
+      "name": "MSX.emu",
+      "packages": ["com.explusalpha.MsxEmu"],
+      "officialSource": "https://www.explusalpha.com/",
+      "status": "sourceVerified",
+      "systems": ["msx"],
+      "extensions": ["rom", "mx1", "mx2", "dsk", "zip", "7z"],
+      "profiles": [
+        {
+          "id": "view",
+          "activity": "com.imagine.BaseActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/octet-stream",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        },
+        {
+          "id": "archive-type",
+          "activity": "com.imagine.BaseActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/zip",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/MSX.emu/metadata/conf.mk",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/MSX.emu/src/main/system.ccm",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/EmuFramework/metadata/conf.mk",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/imagine/tools/genAndroidMeta.sh",
+          "https://github.com/Rakashazi/emu-ex-plus-alpha/blob/1c12fac5ce49badaadff2e2f210dcc30b89f4943/imagine/src/base/android/imagine-v9/src/main/java/com/imagine/BaseActivity.java"
+        ],
+        "revision": "master 1c12fac5ce49badaadff2e2f210dcc30b89f4943",
+        "checkedOn": "2026-12-31"
+      },
+      "notes": "The app reads only the address, never the declared type. The second profile uses the archive type from its other filter, for names with extra dots that Android 13 would block; it is only tried when Android finds no match for the first. Tapes are left out, because its loader only takes cartridges and disks. Its ColecoVision side needs machine files it does not bring, so it is not offered for that. Not run on a device yet."
+    },
+    {
       "id": "vita3k",
       "name": "Vita3K",
       "packages": ["org.vita3k.emulator", "org.vita3k.emulator.ikhoeyZX"],
@@ -1405,6 +1524,148 @@
       "notes": "Opens a shortcut that Winlator made with Export for Frontend. It reads the file itself, so it needs its own access to storage. Not run on a device yet."
     },
     {
+      "id": "bannerlator",
+      "name": "Bannerlator",
+      "packages": ["com.winlator.banner"],
+      "officialSource": "https://github.com/The412Banner/Bannerlator",
+      "status": "sourceVerified",
+      "systems": ["windows", "steam", "epic", "gog"],
+      "extensions": ["desktop"],
+      "profiles": [
+        {
+          "id": "shortcut",
+          "activity": "com.winlator.star.XServerDisplayActivity",
+          "action": "android.intent.action.MAIN",
+          "extras": {
+            "shortcut_path": { "type": "string", "value": "{file.path}" }
+          },
+          "flags": ["NEW_TASK", "CLEAR_TASK"],
+          "handover": "filePath",
+          "grantReadUri": false
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/The412Banner/Bannerlator/blob/b1dd56194dd0a66945131646f0ceeed6ce7e752f/marcescence-frontends.md",
+          "https://github.com/The412Banner/Bannerlator/blob/b1dd56194dd0a66945131646f0ceeed6ce7e752f/app/src/main/AndroidManifest.xml",
+          "https://github.com/The412Banner/Bannerlator/blob/b1dd56194dd0a66945131646f0ceeed6ce7e752f/app/src/main/java/com/winlator/star/XServerDisplayActivity.java",
+          "https://github.com/The412Banner/Bannerlator/blob/b1dd56194dd0a66945131646f0ceeed6ce7e752f/app/build.gradle"
+        ],
+        "revision": "b1dd56194dd0a66945131646f0ceeed6ce7e752f",
+        "checkedOn": "2026-12-31"
+      },
+      "notes": "Opens a shortcut it exported itself, as its own page for frontends describes. It reads the file by its path, so it needs its own access to storage. Its other builds carry the names of unrelated apps and are left out on purpose. Not run on a device yet."
+    },
+    {
+      "id": "mame4droid",
+      "name": "MAME4droid",
+      "packages": ["com.seleuco.mame4d2024"],
+      "officialSource": "https://github.com/seleuco/MAME4droid-Current",
+      "status": "sourceVerified",
+      "systems": ["arcade", "neogeo"],
+      "extensions": ["zip", "7z"],
+      "profiles": [
+        {
+          "id": "zip",
+          "extensions": ["zip"],
+          "activity": "com.seleuco.mame4droid.MAME4droid",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/zip",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        },
+        {
+          "id": "seven-zip",
+          "extensions": ["7z"],
+          "activity": "com.seleuco.mame4droid.MAME4droid",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/x-7z-compressed",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/seleuco/MAME4droid-Current/blob/9df33ca197df96d8e206740b94fc54be4e379550/android-MAME4droid/app/src/main/AndroidManifest.xml",
+          "https://github.com/seleuco/MAME4droid-Current/blob/9df33ca197df96d8e206740b94fc54be4e379550/android-MAME4droid/app/build.gradle",
+          "https://github.com/seleuco/MAME4droid-Current/blob/9df33ca197df96d8e206740b94fc54be4e379550/android-MAME4droid/app/src/main/java/com/seleuco/mame4droid/Emulator.java",
+          "https://github.com/seleuco/MAME4droid-Current/blob/9df33ca197df96d8e206740b94fc54be4e379550/android-MAME4droid/app/src/main/java/com/seleuco/mame4droid/helpers/MainHelper.java"
+        ],
+        "revision": "9df33ca197df96d8e206740b94fc54be4e379550",
+        "checkedOn": "2026-12-31"
+      },
+      "notes": "Copies the set it is given into its own folder for as long as it runs, and starts it by the name of the file. A set that needs a BIOS or a parent finds them only in the folder MAME4droid was set up with. It wants sets made for a current MAME. Not run on a device yet."
+    },
+    {
+      "id": "scummvm",
+      "name": "ScummVM",
+      "packages": ["org.scummvm.scummvm"],
+      "officialSource": "https://www.scummvm.org/",
+      "status": "sourceVerified",
+      "systems": ["scummvm"],
+      "extensions": ["scummvm"],
+      "profiles": [
+        {
+          "id": "target",
+          "activity": "org.scummvm.scummvm.SplashActivity",
+          "action": "android.intent.action.MAIN",
+          "data": "scummvm:{file.id}",
+          "flags": ["NEW_TASK"],
+          "handover": "gameId"
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/scummvm/scummvm/blob/9b4bfac9e89bb317b9b16e9de6ac1f3faa7582b3/dists/android/AndroidManifest.xml",
+          "https://github.com/scummvm/scummvm/blob/9b4bfac9e89bb317b9b16e9de6ac1f3faa7582b3/dists/android/build.gradle",
+          "https://github.com/scummvm/scummvm/blob/9b4bfac9e89bb317b9b16e9de6ac1f3faa7582b3/backends/platform/android/org/scummvm/scummvm/SplashActivity.java",
+          "https://github.com/scummvm/scummvm/blob/9b4bfac9e89bb317b9b16e9de6ac1f3faa7582b3/backends/platform/android/org/scummvm/scummvm/ScummVMActivity.java",
+          "https://github.com/scummvm/scummvm/blob/9b4bfac9e89bb317b9b16e9de6ac1f3faa7582b3/backends/platform/libretro/README.md"
+        ],
+        "revision": "master 9b4bfac9e89bb317b9b16e9de6ac1f3faa7582b3",
+        "checkedOn": "2026-12-31"
+      },
+      "notes": "Its manifest has a filter for other apps that start a game by its target. Loft reads the target from the .scummvm file. The game has to be in the list of games in ScummVM first. Not run on a device yet."
+    },
+    {
+      "id": "amiberry",
+      "name": "Amiberry",
+      "packages": ["com.blitterstudio.amiberry"],
+      "officialSource": "https://amiberry.com/",
+      "status": "sourceVerified",
+      "systems": ["amiga"],
+      "extensions": ["adf", "adz", "dms", "ipf", "lha", "zip", "7z"],
+      "profiles": [
+        {
+          "id": "view",
+          "activity": "com.blitterstudio.amiberry.ui.MainActivity",
+          "action": "android.intent.action.VIEW",
+          "data": "{file.uri}",
+          "mimeType": "application/octet-stream",
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/BlitterStudio/amiberry/blob/a63df46370c193c84d75eff1e596a7cce1b3a89b/android/app/src/main/AndroidManifest.xml",
+          "https://github.com/BlitterStudio/amiberry/blob/a63df46370c193c84d75eff1e596a7cce1b3a89b/android/app/build.gradle",
+          "https://github.com/BlitterStudio/amiberry/blob/a63df46370c193c84d75eff1e596a7cce1b3a89b/android/app/src/main/java/com/blitterstudio/amiberry/ui/MainActivity.kt",
+          "https://github.com/BlitterStudio/amiberry/blob/a63df46370c193c84d75eff1e596a7cce1b3a89b/android/app/src/main/java/com/blitterstudio/amiberry/data/IntentImportExecutor.kt",
+          "https://github.com/BlitterStudio/amiberry/blob/a63df46370c193c84d75eff1e596a7cce1b3a89b/android/app/src/main/java/com/blitterstudio/amiberry/data/FileManager.kt",
+          "https://github.com/BlitterStudio/amiberry/blob/a63df46370c193c84d75eff1e596a7cce1b3a89b/android/app/src/main/java/com/blitterstudio/amiberry/data/model/AmigaFile.kt"
+        ],
+        "revision": "a63df46370c193c84d75eff1e596a7cce1b3a89b",
+        "checkedOn": "2026-12-31"
+      },
+      "notes": "Copies the game into its own storage at every start, and never over an older copy, so it comes after RetroArch and disc images are left out. Hard drive images are imported there but not started. Not run on a device yet."
+    },
+    {
       "id": "retroarch",
       "name": "RetroArch",
       "packages": ["com.retroarch.aarch64", "com.retroarch", "com.retroarch.ra32"],
@@ -1612,8 +1873,8 @@
         {
           "id": "geolith",
           "name": "Geolith",
-          "systems": ["neogeo"],
-          "extensions": ["neo"]
+          "systems": ["neogeo", "neogeocd"],
+          "extensions": ["neo", "cue", "chd"]
         },
         {
           "id": "neocd",
@@ -1722,6 +1983,90 @@
           "name": "ScummVM",
           "systems": ["scummvm"],
           "extensions": ["scummvm"]
+        },
+        {
+          "id": "citra",
+          "name": "Citra",
+          "systems": ["n3ds"],
+          "extensions": ["3ds", "3dsx", "elf", "axf", "cci", "cxi", "app"]
+        },
+        {
+          "id": "armsx2",
+          "name": "ARMSX2",
+          "systems": ["ps2"],
+          "extensions": ["iso", "chd", "cso", "zso", "gz", "bin", "img", "mdf", "nrg", "elf", "m3u"]
+        },
+        {
+          "id": "rpcs3",
+          "name": "RPCS3",
+          "systems": ["ps3"],
+          "extensions": ["iso", "sfo"]
+        },
+        {
+          "id": "vita3k",
+          "name": "Vita3K",
+          "systems": ["psvita"],
+          "extensions": ["vpk", "zip", "pkg"]
+        },
+        {
+          "id": "cemu",
+          "name": "Cemu",
+          "systems": ["wiiu"],
+          "extensions": ["wud", "wux", "wua", "rpx"]
+        },
+        {
+          "id": "xenia_edge",
+          "name": "Xenia Edge",
+          "systems": ["xbox360"],
+          "extensions": ["iso", "xex", "zar"]
+        },
+        {
+          "id": "gearsystem",
+          "name": "Gearsystem",
+          "systems": ["mastersystem", "gamegear", "sg-1000"],
+          "extensions": ["sms", "gg", "sg", "bin", "zip", "7z"]
+        },
+        {
+          "id": "mednafen_pce",
+          "name": "Beetle PCE",
+          "systems": ["pcengine", "supergrafx"],
+          "extensions": ["pce", "sgx", "cue", "ccd", "chd", "m3u", "zip", "7z"]
+        },
+        {
+          "id": "mednafen_lynx",
+          "name": "Beetle Lynx",
+          "systems": ["atarilynx"],
+          "extensions": ["lnx", "lyx", "zip", "7z"]
+        },
+        {
+          "id": "jollycv",
+          "name": "JollyCV",
+          "systems": ["colecovision"],
+          "extensions": ["col", "rom", "bin", "zip", "7z"]
+        },
+        {
+          "id": "vice_x64sc",
+          "name": "VICE x64sc",
+          "systems": ["c64"],
+          "extensions": ["d64", "d71", "d81", "g64", "t64", "tap", "prg", "crt", "nib", "m3u", "zip", "7z"]
+        },
+        {
+          "id": "puae2021",
+          "name": "PUAE 2021",
+          "systems": ["amiga"],
+          "extensions": ["adf", "adz", "dms", "ipf", "hdf", "lha", "chd", "cue", "iso", "m3u", "zip", "7z"]
+        },
+        {
+          "id": "crocods",
+          "name": "CrocoDS",
+          "systems": ["amstradcpc"],
+          "extensions": ["dsk", "sna"]
+        },
+        {
+          "id": "dosbox_core",
+          "name": "DOSBox-core",
+          "systems": ["pc"],
+          "extensions": ["exe", "com", "bat", "conf", "cue", "iso"]
         }
       ],
       "profiles": [
@@ -1752,9 +2097,9 @@
           "https://buildbot.libretro.com/nightly/android/latest/arm64-v8a/"
         ],
         "revision": "v1.22.2 and master 2a3ef41f786fb326ada4457d2ace5fc23ee57b92",
-        "checkedOn": "2026-12-30"
+        "checkedOn": "2026-12-31"
       },
-      "notes": "Needs a real file path and its own access to storage; a content address is not read. The extras are the ones RetroArch passes to itself in v1.22.2. The core has to be installed in RetroArch first, and Loft cannot see whether it is. The Google Play build keeps its shared files elsewhere, so its folders need a check on a device. Not run on a device yet."
+      "notes": "Needs a real file path and its own access to storage; a content address is not read. The extras are the ones RetroArch passes to itself in v1.22.2. The core has to be installed in RetroArch first, and Loft cannot see whether it is. The cores for newer consoles need a strong device and their own system files. The Google Play build keeps its shared files elsewhere, so its folders need a check on a device. Not run on a device yet."
     }
   ]
 }
