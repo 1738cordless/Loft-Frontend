@@ -18,7 +18,7 @@ use Home with Android apps alone. See the [testing and feature checklist](BACKLO
 - **Platforms.** Only platforms with games appear. Start changes the current collection: Platforms on the covers,
   Games inside one platform. Choose Carousel, Cross (XMB) or Grid. Select opens the highlighted item.
 - **Launch with.** Choose a platform default or a game override. The catalog includes 62 platform definitions and
-  35 emulator definitions. Compatibility depends on the emulator version, file type and device permissions.
+  42 emulator definitions. Compatibility depends on the emulator version, file type and device permissions.
 - **Android.** Browse launchable apps, games and emulators from the third dock tab.
 - **Artwork.** Choose local pictures or connect your own SteamGridDB key under Settings → Artwork.
   Online art is optional and requires an unmetered connection. Pick covers, icons, logos or backgrounds.

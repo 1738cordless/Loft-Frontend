@@ -181,3 +181,16 @@ screen is nearly square and a strip of names above the boxes cost a whole row.
 ### Several folders are one library
 Each folder is scanned and saved on its own and joined for reading. A folder that cannot be read keeps its last good
 part, so pulling out a memory card never empties the library.
+
+### Nothing moves before it is ready
+Compose starts the clock of an animation in the same frame that builds the new page. Building a page takes longer than one
+frame, so the start of the movement was lost, and that looked like a jolt. `PageTurn` builds the new page first, almost
+invisible, waits until it has been drawn, and only then moves. Everything that changes pages goes through it.
+
+### The bar of places is not part of the cursor's way
+L and R change the place, so the bar only has to say where you are. It comes with a press and leaves again, and Up and Down
+belong to the page: Up on a platform goes into it.
+
+### Covers keep their shape
+A platform has one shape for its cards, by default that of its real box. Art that has another shape is shown whole on the
+card with its own colors behind it. Platform cards are square everywhere, so the row stays even.

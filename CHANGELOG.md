@@ -2,6 +2,40 @@
 
 What changed for players, newest first.
 
+## 0.7.0 — Loft Dev
+
+### Getting around
+
+- **Every place fills the lower screen.** Home, Platforms and Apps are whole pages now, not a panel in front of something,
+  and the top screen keeps to the picture and the name.
+- **The bar with Home, Platforms and Apps is at the bottom** and only shows when you press L or R. A small grip marks
+  where it is, and a finger can bring it up too.
+- **Up goes into a platform.** Down, in a line of games, comes back out.
+- **Settings is one press away.** Start has a large Settings box, and every menu has a cog in its corner: press the button
+  beside it from anywhere on the page.
+
+### Platforms
+
+- **Start on a platform is about all of them.** The page is called Platforms. It has the look of the row, the look of the
+  games on every platform at once, and a list of all platforms with the emulator each one opens in.
+- **Select stays with the one platform**: its artwork, launch options, games and covers.
+- **Cover shapes.** Each platform starts with the shape of its real box: square for DS, a poster for Steam, and so on. Pick
+  square, poster, portrait, landscape or wide instead, for one platform or for all. Covers are never cut off: one that
+  has another shape is shown whole. Cards of platforms are always square.
+- **Artwork is looked for in the shape that fits**, so a DS game gets a square cover when there is one.
+- **Launch options for every platform and every game.** The emulator and, with two screens, the screen it opens on.
+- **More emulators and cores**, so every platform has at least one way to launch. New are WatermelonDS, MAME4droid, ScummVM,
+  Bannerlator, Amiberry, C64.emu, MSX.emu and fourteen RetroArch cores. When none is installed, Loft names the one to get.
+- A platform with only a few games shows them large, in the middle.
+- New cards for Epic Games, Android Games and Switch 2.
+
+### Smoother
+
+- **Pages are put together before they move.** Opening Settings, a menu or a platform, and swapping the screens, used to
+  lose the first part of their movement.
+- The name or marquee on the top screen travels in the direction you move, and backgrounds flow into each other.
+- Loft's own screens are prepared by Android after an update, so a page opens as quickly the first time as later.
+
 ## 0.6.1 — Loft Dev
 
 - The Updates page shows both versions in full. They were cut off when an update was waiting.
