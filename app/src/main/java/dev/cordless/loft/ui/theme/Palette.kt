@@ -3,7 +3,9 @@ package dev.cordless.loft.ui.theme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.coerceIn
 import dev.cordless.loft.core.settings.GroundFill
+import dev.cordless.loft.core.settings.LivingKind
 import dev.cordless.loft.core.settings.ThemeRecipe
 import kotlin.math.cos
 import kotlin.math.pow
@@ -54,16 +56,22 @@ internal fun contrastOf(a: Color, b: Color): Float {
     return if (x > y) x / y else y / x
 }
 
-/** Starts at [light] and goes darker, or lighter with [up], until it stands out from all of [behind] by [least]. */
-private fun readable(light: Float, strength: Float, hue: Float, up: Boolean, least: Float, behind: List<Color>): Color {
+/**
+ * Starts at [light] and goes darker, or lighter with [up], until it stands out from all of [behind] by [least]. What
+ * lives on the ground is only sometimes [under] a word, so there the minimum is enough.
+ */
+private fun readable(light: Float, strength: Float, hue: Float, up: Boolean, least: Float, behind: List<Color>, under: List<Color> = emptyList(), leastUnder: Float = minOf(least, MINIMUM)): Color {
     var l = light
     var color = oklch(l, strength, hue)
-    while (behind.any { contrastOf(color, it) < least } && l in 0.02f..0.98f) {
+    while ((behind.any { contrastOf(color, it) < least } || under.any { contrastOf(color, it) < leastUnder }) && l in 0.02f..0.98f) {
         l += if (up) 0.01f else -0.01f
         color = oklch(l, strength, hue)
     }
     return color
 }
+
+/** A little more than what body text needs, for the rounding on the way to the screen. */
+private const val MINIMUM = 4.6f
 
 /** Every colour of a theme, worked out from what the player chose. */
 fun paletteOf(recipe: ThemeRecipe): LoftColors {
@@ -105,21 +113,26 @@ private fun light(r: ThemeRecipe, grey: (Float, Float) -> Color, shared: Shared,
     val surface = grey(0.955f, 1f)
     val behind = listOf(skyFar, skyNear, base, surface)
     val dots = if (r.fill == GroundFill.Calm) grey(0.875f, 1.5f) else lerp(skyNear, Color.White, 0.5f)
-    fun words(from: Float) = readable(from, 0.028f, r.tintHue.toFloat(), up = false, if (r.fill == GroundFill.Calm) 5.2f else 6.6f, behind)
+    val livingNear = oklch(0.8f, strength * 0.56f, near)
+    val livingFar = oklch(0.79f, strength * 0.56f, far)
+    val lives = if (r.living == LivingKind.None) emptyList() else listOf(livingNear, livingFar)
+    fun words(from: Float) = readable(from, 0.028f, r.tintHue.toFloat(), up = false, if (r.fill == GroundFill.Calm) 5.2f else 6.6f, behind, lives)
     return LoftColors(
         isLight = true,
         skyFar = skyFar, skyNear = skyNear, dots = dots,
         bgBase = base, bgRaised = Color.White, surface = surface, surfaceFocused = Color.White,
         rim = Color.White, shade = oklch(0.36f, 0.05f, r.tintHue.toFloat()), line = grey(0.875f, 1.6f), edge = grey(0.9f, 1.4f),
         textPrimary = words(0.26f), textSecondary = words(0.43f), textMuted = words(0.49f),
-        accent = shared.solidNear, accentLamp = Color(0xFFBF5B08).standing(false, behind),
-        focusRing = readable(0.56f, strength, near, up = false, 4.6f, behind + Color.White),
-        outlineNear = readable(0.66f, strength, near, up = false, 3.1f, behind), outlineFar = readable(0.62f, strength, far, up = false, 3.1f, behind),
-        success = Color(0xFF16805A).standing(false, behind), warning = Color(0xFFAD5E00).standing(false, behind), danger = Color(0xFFC92D40).standing(false, behind),
+        accent = shared.solidNear, accentLamp = Color(0xFFBF5B08).standing(false, behind + lives),
+        focusRing = readable(0.56f, strength, near, up = false, 4.6f, behind + Color.White, lives, 3.1f),
+        outlineNear = readable(0.66f, strength, near, up = false, 3.1f, behind, lives), outlineFar = readable(0.62f, strength, far, up = false, 3.1f, behind, lives),
+        success = Color(0xFF16805A).standing(false, behind + lives), warning = Color(0xFFAD5E00).standing(false, behind + lives),
+        danger = Color(0xFFC92D40).standing(false, behind + lives),
         scrim = Color(0xFF12141F),
         pieceTop = Color.White, pieceLow = grey(0.965f, 0.9f), trayTop = grey(0.985f, 0.6f), trayLow = grey(0.94f, 1f), glint = Color.White,
         solidNear = shared.solidNear, solidFar = shared.solidFar,
         plateTop = grey(0.37f, 4f), plateLow = grey(0.27f, 3f), chipTop = grey(0.37f, 4f), chipLow = grey(0.27f, 3f), chipInk = Color.White,
+        livingNear = livingNear, livingFar = livingFar, lives = lives.isNotEmpty(),
         icons = r.icons, kind = r.surface, paleCards = r.hasPaleCards,
     )
 }
@@ -130,21 +143,26 @@ private fun dark(r: ThemeRecipe, grey: (Float, Float) -> Color, shared: Shared, 
     val (skyFar, skyNear) = skyOf(r, grey(0.14f, 0.8f) to grey(0.205f, 1f), 0.2f to 0.26f, 0.27f to 0.32f, near, far, strength)
     val behind = listOf(raised, focused, grey(0.3f, 1f), skyFar, skyNear)
     val dots = if (r.fill == GroundFill.Calm) grey(0.29f, 1.2f) else lerp(skyNear, Color.White, 0.13f)
-    fun words(from: Float) = readable(from, 0.012f, r.tintHue.toFloat(), up = true, if (r.fill == GroundFill.Calm) 4.7f else 6.2f, behind)
+    val livingNear = oklch(0.375f, strength * 0.56f, near)
+    val livingFar = oklch(0.365f, strength * 0.56f, far)
+    val lives = if (r.living == LivingKind.None) emptyList() else listOf(livingNear, livingFar)
+    fun words(from: Float) = readable(from, 0.012f, r.tintHue.toFloat(), up = true, if (r.fill == GroundFill.Calm) 4.7f else 6.2f, behind, lives)
     return LoftColors(
         isLight = false,
         skyFar = skyFar, skyNear = skyNear, dots = dots,
         bgBase = grey(0.125f, 0.7f), bgRaised = raised, surface = grey(0.3f, 1f), surfaceFocused = focused,
         rim = grey(0.37f, 1f), shade = Color.Black, line = grey(0.42f, 1f), edge = grey(0.36f, 1f),
         textPrimary = words(0.975f), textSecondary = words(0.86f), textMuted = words(0.75f),
-        accent = shared.solidNear, accentLamp = Color(0xFFFFCF7A).standing(true, behind),
-        focusRing = readable(0.79f, strength * 0.7f, near, up = true, 4.6f, behind),
-        outlineNear = readable(0.76f, strength, near, up = true, 3.1f, behind), outlineFar = readable(0.7f, strength, far, up = true, 3.1f, behind),
-        success = Color(0xFF7FE0AE).standing(true, behind), warning = Color(0xFFFFC46B).standing(true, behind), danger = Color(0xFFFF9DA6).standing(true, behind),
+        accent = shared.solidNear, accentLamp = Color(0xFFFFCF7A).standing(true, behind + lives),
+        focusRing = readable(0.79f, strength * 0.7f, near, up = true, 4.6f, behind, lives, 3.1f),
+        outlineNear = readable(0.76f, strength, near, up = true, 3.1f, behind, lives), outlineFar = readable(0.7f, strength, far, up = true, 3.1f, behind, lives),
+        success = Color(0xFF7FE0AE).standing(true, behind + lives), warning = Color(0xFFFFC46B).standing(true, behind + lives),
+        danger = Color(0xFFFF9DA6).standing(true, behind + lives),
         scrim = Color.Black,
         pieceTop = grey(0.355f, 1f), pieceLow = grey(0.285f, 1f), trayTop = grey(0.245f, 1f), trayLow = grey(0.185f, 1f), glint = grey(0.56f, 1f),
         solidNear = shared.solidNear, solidFar = shared.solidFar,
         plateTop = grey(0.43f, 1.4f), plateLow = grey(0.32f, 1.4f), chipTop = Color.White, chipLow = grey(0.88f, 0.6f), chipInk = grey(0.27f, 1f),
+        livingNear = livingNear, livingFar = livingFar, lives = lives.isNotEmpty(),
         icons = r.icons, kind = r.surface, paleCards = r.hasPaleCards,
     )
 }

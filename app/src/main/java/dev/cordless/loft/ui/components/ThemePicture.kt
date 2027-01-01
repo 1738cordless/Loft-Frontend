@@ -1,9 +1,8 @@
 package dev.cordless.loft.ui.components
 
-import dev.cordless.loft.ui.theme.Size
-import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -41,6 +40,7 @@ import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.ui.theme.Cut
 import dev.cordless.loft.ui.theme.InTheme
 import dev.cordless.loft.ui.theme.Loft
+import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 
 /**
@@ -109,11 +109,12 @@ private fun SmallStage(wide: Dp) = Box(Modifier.fillMaxSize()) {
 private fun SmallHands(recipe: ThemeRecipe, wide: Dp) = Box(Modifier.fillMaxSize()) {
     val colors = Loft.colors
     val big = wide * 0.31f
-    val middle = wide * HANDS * 0.6f
+    val middle = wide * HANDS * 0.48f
     Canvas(Modifier.fillMaxSize()) {
         val bar = DrawSize(size.width * 0.3f, size.height * 0.13f)
         val round = CornerRadius(if (recipe.corners.scale < 0.5f) bar.height * 0.24f else bar.height / 2)
-        val at = Offset(size.height * 0.08f, size.height * 0.08f)
+        // The bar sits at the bottom, where it comes up on Home, and the name of the platform above the cards.
+        val at = Offset((size.width - bar.width) / 2, size.height * 0.81f)
         if (recipe.bars == BarKind.Panel) drawRoundRect(colors.pieceTop, at, bar, round)
         drawRoundRect(Brush.linearGradient(listOf(colors.solidNear, colors.solidFar)), at, DrawSize(bar.width * 0.4f, bar.height), round)
         for (i in 0..2) {
@@ -122,7 +123,7 @@ private fun SmallHands(recipe: ThemeRecipe, wide: Dp) = Box(Modifier.fillMaxSize
             drawRoundRect(if (i == 0) Color.White else colors.textPrimary, middle - Offset(mark / 2, mark / 2), DrawSize(mark, mark), CornerRadius(mark * 0.3f))
         }
         val pill = DrawSize(size.width * 0.12f, size.height * 0.035f)
-        drawRoundRect(colors.textPrimary, Offset(size.width / 2 - pill.width, size.height * 0.92f), DrawSize(pill.width * 2, pill.height), CornerRadius(pill.height))
+        drawRoundRect(colors.textPrimary, Offset(size.width / 2 - pill.width, size.height * 0.085f), DrawSize(pill.width * 2, pill.height), CornerRadius(pill.height))
     }
     Row(
         Modifier.align(Alignment.TopCenter).offset(y = middle - big / 2).requiredSize(wide * 1.1f, big),

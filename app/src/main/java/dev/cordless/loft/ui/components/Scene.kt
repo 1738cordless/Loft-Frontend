@@ -1,8 +1,5 @@
 package dev.cordless.loft.ui.components
 
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.graphics.drawscope.clipRect
-import dev.cordless.loft.core.settings.BarKind
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Box
@@ -25,10 +22,14 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
+import dev.cordless.loft.core.settings.BarKind
 import dev.cordless.loft.core.settings.GroundFill
 import dev.cordless.loft.core.settings.GroundPattern
 import dev.cordless.loft.core.settings.IconKind
@@ -58,14 +59,15 @@ internal val subjectY: Float @Composable @ReadOnlyComposable get() = if (LocalSi
 internal val subjectX: Float @Composable @ReadOnlyComposable get() = if (LocalSingleScreen.current) SUBJECT_X_SINGLE else SUBJECT_X
 
 /**
- * What everything on a screen stands on: the theme's ground and its print, or the player's own picture.
+ * What everything on a screen stands on: the theme's ground with what lives on it and its print, or the player's own
+ * picture or film.
  * [isTop] is the screen above the hinge, where the light comes from below.
  */
 @Composable
 internal fun Ground(isTop: Boolean, modifier: Modifier = Modifier) {
     val colors = Loft.colors
     val recipe = Loft.recipe
-    val picture = if (isTop) recipe.topPicture else recipe.bottomPicture
+    val picture = recipe.pictureOn(isTop)
     Box(
         modifier.fillMaxSize().clipToBounds().drawWithCache {
             val sky = if (isTop) listOf(colors.skyFar, colors.skyNear) else listOf(colors.skyNear, colors.skyFar)
@@ -73,8 +75,11 @@ internal fun Ground(isTop: Boolean, modifier: Modifier = Modifier) {
             onDrawBehind { drawRect(base) }
         },
     ) {
-        if (picture == null) return@Box Printed(recipe, colors.dots)
-        OwnGround(picture, Modifier.fillMaxSize())
+        if (picture == null) {
+            Living(recipe, isTop)
+            return@Box Printed(recipe, colors.dots)
+        }
+        OwnGround(picture, recipe.pictureFit, recipe.blur, Modifier.fillMaxSize())
         val veil = if (colors.isLight) Color.White else Color.Black
         Box(Modifier.fillMaxSize().drawBehind { drawRect(veil, alpha = 0.08f + 0.08f * recipe.dim) })
     }
