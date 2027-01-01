@@ -8,6 +8,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.Dp
 import dev.cordless.loft.core.settings.BarKind
+import dev.cordless.loft.core.settings.SurfaceKind
+import dev.cordless.loft.ui.theme.Optics
 import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Radius
@@ -31,7 +33,14 @@ fun Modifier.edgeBar(edge: ScreenEdge, corner: Dp = Radius.bar): Modifier {
         start = if (edge.side <= 0) away else Size.gap, end = if (edge.side >= 0) away else Size.gap,
         top = if (edge.atTop) away else Size.gap / 2, bottom = if (edge.atTop) Size.gap / 2 else away,
     )
-    return if (Loft.recipe.bars == BarKind.Panel) spaced.piece(corner, Lift.Tile) else spaced.bare()
+    if (Loft.recipe.bars != BarKind.Panel) return spaced.bare()
+    val colors = Loft.colors
+    if (!colors.kind.transmitsLight) return spaced.piece(corner, Lift.Tile)
+    val dock = edge == ScreenEdge.BottomCenter
+    val tint = Optics.bar(Loft.recipe.glassTint, dock) - if (colors.kind == SurfaceKind.Transparent && dock) 0.12f else 0f
+    return spaced.softLift(corner, Lift.Low).frost(corner).drawBehind {
+        drawPiece(corner.toPx().coerceAtMost(size.minDimension / 2), colors, glass = tint)
+    }
 }
 
 /** No bar at all: only a soft breath of the ground behind the words, so they can be read on any picture. */

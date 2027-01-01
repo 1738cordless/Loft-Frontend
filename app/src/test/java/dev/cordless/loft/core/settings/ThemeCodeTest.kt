@@ -8,6 +8,22 @@ import org.junit.Test
 
 class ThemeCodeTest {
     private val random = Random(4)
+
+    @Test fun `transparent is distinct from glass even with identical settings`() {
+        val clear = ThemeRecipe("", surface = SurfaceKind.Transparent)
+        assertEquals(clear, ThemeCode.read(ThemeCode.of(clear)))
+        assertTrue(ThemeCode.of(clear) != ThemeCode.of(clear.copy(surface = SurfaceKind.Glass)))
+    }
+
+    @Test fun `glass steps travel independently of the ground`() {
+        for (blur in 0..10) for (tint in 0..10) {
+            val recipe = ThemeRecipe("", surface = SurfaceKind.Glass, glassBlur = blur, glassTint = tint, blur = 8)
+            assertEquals(recipe, ThemeCode.read(ThemeCode.of(recipe)))
+        }
+        val bounded = KuroRecipe.copy(glassBlur = -1, glassTint = 99).clean()
+        assertEquals(0, bounded.glassBlur)
+        assertEquals(10, bounded.glassTint)
+    }
     private fun <T> any(all: List<T>) = all[random.nextInt(all.size)]
 
     private fun anything() = ThemeRecipe(

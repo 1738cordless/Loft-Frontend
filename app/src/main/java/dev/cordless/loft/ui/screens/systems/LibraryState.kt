@@ -111,7 +111,7 @@ internal class LibraryState(
     /** How a system is dressed: its colour, its mark and, if the player chose one, its picture. */
     fun dressOf(system: SystemDef): SystemDress {
         val saved = prefs.of(system.id)
-        return SystemDress(hueAt(saved.hue ?: lookIndexOf(system.id)), saved.mark ?: system.mark, saved.cover)
+        return SystemDress(hueAt(saved.hue ?: lookIndexOf(system.id)), saved.mark ?: system.mark, saved.cover, prefs.shelf.logoCards)
     }
 
     fun hueOf(systemId: String): Color = hueAt(prefs.of(systemId).hue ?: lookIndexOf(systemId))
@@ -144,6 +144,7 @@ internal class LibraryState(
     private var added by mutableStateOf(AddedGames(), referentialEqualityPolicy())
     private var versions by mutableStateOf(GameVersions(), referentialEqualityPolicy())
     fun syncPlays(history: PlayHistory) = keepingPage { plays = history }
+    fun playOf(gameId: String) = plays.of(gameId)
     fun syncAdded(games: AddedGames) { added = games }
     fun syncVersions(found: GameVersions) = keepingPage { versions = found }
 
@@ -210,7 +211,7 @@ internal class LibraryState(
 
     private val facts = object : ShelfFacts {
         override fun isFavourite(game: Game) = this@LibraryState.isFavourite(game)
-        override fun playOf(gameId: String) = plays.of(gameId)
+        override fun playOf(gameId: String) = this@LibraryState.playOf(gameId)
         override fun addedOrder(gameId: String) = added.orderOf(gameId)
         override fun hasSeveralVersions(gameId: String) = versions.hasSeveral(gameId)
     }
@@ -419,6 +420,11 @@ internal class LibraryState(
     }
 
     fun focusSystem(systemId: String) {
+        // A swipe or tap on the platform strip travels just like Left/Right.
+        if (level == Level.Games && openSystemId != systemId) {
+            stayInCross = gamesView(openSystemId) == LibraryView.Cross
+            hideBadge()
+        }
         focusedSystemId = systemId
         column = null
         if (level != Level.Systems) openSystemId = systemId

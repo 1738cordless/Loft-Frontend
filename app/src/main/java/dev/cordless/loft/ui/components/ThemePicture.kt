@@ -143,26 +143,23 @@ private fun SmallHands(recipe: ThemeRecipe, wide: Dp) = Box(Modifier.fillMaxSize
     }
 }
 
-/** A platform with the corners, the frame and the outline of [recipe] instead of the ones in use. */
+/** A platform with the corners and the outline of [recipe] instead of the ones in use. */
 @Composable
 internal fun SmallCard(id: String, recipe: ThemeRecipe, side: Dp, isHeld: Boolean) {
     val console = consoleOf(id) ?: return
     val colors = Loft.colors
     val hue = colors.accent
-    val rim = rimOf()
-    val corner = (side * 0.2f * recipe.corners.scale).coerceAtMost(side * 0.46f)
-    val frame = side * 0.04f * recipe.frame.scale
+    val corner = side * 0.065f * recipe.corners.scale
     val line = Cut.cursorOf(recipe) * (side / CARD).coerceIn(0.3f, 1f)
     Box(
         Modifier.size(side).drawBehind {
-            drawRoundRect(rim, cornerRadius = CornerRadius(corner.toPx()))
             if (!isHeld) return@drawBehind
             val stroke = line.toPx()
             cursorShape(
                 recipe.cursor, Rect(Offset.Zero, size).inflate(stroke / 2), corner.toPx() + stroke / 2, stroke,
                 Brush.linearGradient(listOf(colors.outlineNear, colors.outlineFar)), colors.focusRing, light = if (colors.isLight) 0.5f else 0.75f,
             )
-        }.padding(frame).clip(RoundedCornerShape(innerRadius(corner, frame))),
+        }.clip(RoundedCornerShape(corner)),
     ) { PlatformCard(console, hue, Modifier.fillMaxSize()) }
 }
 

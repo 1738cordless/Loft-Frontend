@@ -44,6 +44,10 @@
     <string name="systems_gap_close">Close</string>
     <string name="systems_gap_normal">Normal</string>
     <string name="systems_gap_wide">Wide</string>
+    <string name="platform_logo_cards">Logo cards</string>
+    <string name="platform_logo_cards_about">Use a saved logo or icon when there’s no cover. Otherwise show the Loft model.</string>
+    <string name="carousel_playtime">Playtime</string>
+    <string name="carousel_playtime_about">Show minutes and launches with the game artwork.</string>
     <string name="systems_titles">Titles</string>
     <string name="systems_titles_about">Show the name under the cover.</string>
     <string name="systems_sort">Order</string>

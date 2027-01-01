@@ -432,29 +432,59 @@ class HomeGridTest {
         }
     }
 
-    @Test fun `the outline stops where there is only empty Home ahead`() {
-        val wide = Tile("wide", ShelfPin.WIDGET, TileSize.Wide, shelf = ShelfPin("nes", "NES"))
-        grid.load(GridLayout(pins = mapOf(12 to wide)))
-        fun end(isContinuous: Boolean): Int {
+    @Test fun `every cell remains reachable beyond empty and sparse screens`() {
+        for (columns in listOf(4, 8)) for (continuous in listOf(false, true)) for (pins in listOf(emptyMap(), mapOf(0 to a))) {
+            grid.load(GridLayout(pins = pins))
+            grid.flow(continuous)
             grid.focus(0)
-            repeat(40) { if (grid.leadsOn(PadAction.Right, isContinuous)) grid.step(PadAction.Right) }
-            return grid.column
+            var first = 0
+            repeat(HomeGrid.COLUMNS - 1) {
+                assertEquals(true, grid.step(PadAction.Right, columns))
+                first = if (continuous) grid.slideFrom(first, columns) else grid.firstVisible(columns)
+                assertEquals(true, grid.column in first until first + columns)
+            }
+            assertEquals(HomeGrid.COLUMNS - columns, first)
+            assertEquals(false, grid.step(PadAction.Right, columns))
+            assertEquals(grid.cursor, grid.slideTarget(first, columns))
         }
-        assertEquals("one free cell after the last tile", 6, end(isContinuous = true))
-        assertEquals("one free page after the last one", 11, end(isContinuous = false))
-        assertEquals(false, grid.leadsOn(PadAction.NextPage, isContinuous = false))
-        assertEquals(3, grid.lastFirst(4, isContinuous = true))
     }
 
-    @Test fun `the upper screen always has a second page of its own`() {
-        grid.load(GridLayout(pins = mapOf(0 to a)))
-        grid.focus(0)
-        assertEquals(true, grid.leadsOn(PadAction.NextPage, isContinuous = false, columns = 8))
-        assertEquals(true, grid.step(PadAction.NextPage, columns = 8))
+    @Test fun `triggers reach both ends and retain the row on either screen`() {
+        for (columns in listOf(4, 8)) for (continuous in listOf(false, true)) {
+            place(HomeGrid.slot(columns, 0) to a)
+            grid.flow(continuous)
+            grid.focus(HomeGrid.slot(0, 2))
+            val turns = HomeGrid.COLUMNS / columns - 1
+            repeat(turns) { assertEquals(true, grid.step(PadAction.NextPage, columns)) }
+            if (continuous) assertEquals(true, grid.step(PadAction.NextPage, columns))
+            assertEquals(false, grid.step(PadAction.NextPage, columns))
+            assertEquals(2, grid.row)
+            repeat(turns + if (continuous) 1 else 0) { assertEquals(true, grid.step(PadAction.PrevPage, columns)) }
+            assertEquals(HomeGrid.slot(0, 2), grid.cursor)
+        }
+    }
+
+    @Test fun `page swipes keep the screen column and row even from the right half of the upper screen`() {
+        for (columns in listOf(4, 8)) for (column in 0 until columns) {
+            grid.focus(HomeGrid.slot(column, 2))
+            assertEquals(HomeGrid.slot(columns + column, 2), grid.panTarget(columns, columns))
+            assertEquals(grid.cursor, grid.panTarget(-columns, columns))
+            grid.focus(HomeGrid.slot(HomeGrid.COLUMNS - columns + column, 2))
+            assertEquals(grid.cursor, grid.panTarget(HomeGrid.COLUMNS, columns))
+        }
+    }
+
+    @Test fun `a swap in the middle of empty pages keeps the same cursor and can continue`() {
+        place(0 to a)
+        grid.focus(HomeGrid.slot(15, 1))
         assertEquals(8, grid.firstVisible(8))
-        assertEquals(false, grid.leadsOn(PadAction.NextPage, isContinuous = false, columns = 8))
-        assertEquals(true, grid.step(PadAction.PrevPage, columns = 8))
-        assertEquals(0, grid.firstVisible(8))
+        assertEquals(12, grid.firstVisible(4))
+        assertEquals(true, grid.step(PadAction.Right, 4))
+        assertEquals(16, grid.firstVisible(8))
+        assertEquals(true, grid.step(PadAction.NextPage, 8))
+        assertEquals(HomeGrid.slot(24, 1), grid.cursor)
+        assertEquals(true, grid.step(PadAction.PrevPage, 4))
+        assertEquals(HomeGrid.slot(20, 1), grid.cursor)
     }
 
     @Test fun `on continuous Home a tile can stand anywhere, and with pages it moves off the edge`() {

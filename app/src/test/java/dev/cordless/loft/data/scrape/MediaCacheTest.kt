@@ -41,6 +41,38 @@ class MediaCacheTest {
         assertEquals(600 to 900, cache.find("a", MediaKind.Cover)!!.let { it.width to it.height })
     }
 
+    @Test fun `short heroes stay original and only oversized or sensitive files need rewriting`() {
+        val side = MediaKind.Hero.longestSide
+        val banner = MediaShape(MediaFormat.Jpeg, 1920, 620)
+        assertTrue(keepOriginal(banner, byteArrayOf(), side))
+        assertTrue(keepOriginal(banner.copy(format = MediaFormat.WebP), byteArrayOf(), side))
+        assertTrue(keepOriginal(MediaShape(MediaFormat.Png, 3840, 2160), pngOf(3840, 2160), side))
+        assertFalse(keepOriginal(banner, "Exif".encodeToByteArray(), side))
+        assertFalse(keepOriginal(banner.copy(width = 4096), byteArrayOf(), side))
+        assertFalse(keepOriginal(banner.copy(format = MediaFormat.Gif), byteArrayOf(), side))
+    }
+
+    @Test fun `decoder samples before shrinking but never below target`() {
+        assertEquals(1, decodeSample(1920, 3840))
+        assertEquals(1, decodeSample(7679, 3840))
+        assertEquals(2, decodeSample(7680, 3840))
+        assertEquals(16, decodeSample(1240, 64))
+        assertEquals(1, decodeSample(8, 64))
+    }
+
+    @Test fun `stage opacity follows the file version not the framing or game id`() = runBlocking {
+        put("a", MediaKind.Hero)
+        val first = cache.find("a", MediaKind.Hero)!!
+        assertTrue(cache.isSolid(first))
+        cache.frame("a", MediaKind.Hero, Framing(zoom = 2f))
+        assertTrue(cache.isSolid(cache.find("a", MediaKind.Hero)!!))
+        put("a", MediaKind.Hero, pngOf().also { it[25] = 6 })
+        val replacement = cache.find("a", MediaKind.Hero)!!
+        assertEquals(first.path, replacement.path)
+        assertFalse(cache.isSolid(replacement))
+        assertFalse(open().isSolid(replacement))
+    }
+
     @Test fun `a background keeps its kind of file, and the one before it goes`() = runBlocking {
         val keeping = object : PictureConverter {
             override fun convert(content: ByteArray, shape: MediaShape, longestSide: Int) = KeepingConverter.convert(content, shape, longestSide)

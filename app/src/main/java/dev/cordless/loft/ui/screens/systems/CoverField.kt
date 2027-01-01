@@ -44,6 +44,9 @@ import dev.cordless.loft.ui.components.domino
 import dev.cordless.loft.ui.components.focusTarget
 import dev.cordless.loft.ui.components.onTap
 import dev.cordless.loft.ui.components.piece
+import dev.cordless.loft.ui.components.softLift
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import dev.cordless.loft.ui.components.pressScale
 import dev.cordless.loft.ui.shell.LocalHandsActive
 import dev.cordless.loft.ui.theme.Loft
@@ -242,6 +245,7 @@ internal fun CoverTile(
     frame: Dp = Size.frame,
     /** The colour of the frame, for a card that brings its own. */
     rim: Color? = null,
+    edgeToEdge: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val reduced = Loft.reduceMotion
@@ -274,10 +278,10 @@ internal fun CoverTile(
                 scaleY = s
                 this.alpha = alpha
             }
-            .piece(radius)
+            .then(if (edgeToEdge) Modifier.softLift(radius).clip(RoundedCornerShape(radius)) else Modifier.piece(radius))
             .then(if (rim != null) Modifier.drawBehind { drawRoundRect(rim, cornerRadius = CornerRadius(radius.toPx().coerceAtMost(size.minDimension / 2))) } else Modifier)
             .onTap(onLongPress, onTap),
-    ) { Well(radius, frame, content = content) }
+    ) { if (edgeToEdge) content() else Well(radius, frame, content = content) }
 }
 
 /** Files this cover's position under [key] for as long as it is on screen. */

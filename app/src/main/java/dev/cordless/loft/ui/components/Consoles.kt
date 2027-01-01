@@ -152,7 +152,15 @@ internal fun PlatformCard(console: Console, hue: Color, modifier: Modifier = Mod
     // The card has round corners of its own. It is drawn a little larger, so that only the tile's corners count.
     val isPale = Loft.colors.paleCards
     val under = if (isPale) Color.White else ink
-    Box(modifier.background(under).clipToBounds()) { Bundled(if (isPale) console.pale else console.card, Modifier.larger(CARD_ZOOM), filter = filter) }
+    // Leave breathing room at the antennas; match the shield's visual weight to the other marks.
+    val zoom = when (console.card) {
+        R.drawable.card_androidgames, R.drawable.card_androidapps -> 1.045f
+        R.drawable.card_epic -> 1.14f
+        else -> CARD_ZOOM
+    }
+    Box(modifier.background(under).clipToBounds()) {
+        Bundled(if (isPale) console.pale else console.card, Modifier.larger(zoom), filter = filter)
+    }
 }
 
 private const val CARD_ZOOM = 1.1f

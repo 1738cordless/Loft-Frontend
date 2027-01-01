@@ -8,6 +8,7 @@ import dev.cordless.loft.core.settings.CornerKind
 import dev.cordless.loft.core.settings.GroundPattern
 import dev.cordless.loft.core.settings.LoftSettings
 import dev.cordless.loft.core.settings.MoreThemes
+import dev.cordless.loft.core.settings.SurfaceKind
 import dev.cordless.loft.core.settings.ThemeRecipe
 import dev.cordless.loft.core.settings.allThemes
 import dev.cordless.loft.core.settings.isChanged
@@ -24,6 +25,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ThemesModelTest {
+    @Test fun onlyGlassOffersBlurAndBothClearFinishesOfferTint() {
+        for (surface in SurfaceKind.entries) {
+            val rows = rowsOf(MakerTab.Shape, ThemeRecipe("test", surface = surface))
+            val controls = rows.map { it.id }.filter { it.startsWith("glass") }
+            val expected = when (surface) {
+                SurfaceKind.Glass -> listOf("glassBlur", "glassTint")
+                SurfaceKind.Transparent -> listOf("glassTint")
+                else -> emptyList()
+            }
+            assertEquals(expected, controls)
+        }
+    }
+
     private class FakeHost : ThemesHost {
         override var saved = LoftSettings()
         var asked: Pair<String, Boolean>? = null

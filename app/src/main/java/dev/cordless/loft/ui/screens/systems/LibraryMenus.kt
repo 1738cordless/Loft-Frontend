@@ -461,10 +461,18 @@ internal class LibraryMenus(
                 marks = CoverGap.entries.map { OptionMark.Spacing(it.ordinal / CoverGap.entries.lastIndex.toFloat()) },
                 selected = look.gap.ordinal, hue = BoxHues.Look,
             ) { index -> change { it.copy(gap = CoverGap.entries[index]) } },
-            RowItem.Toggle(
+            if (!isShelf) null else RowItem.Toggle(
+                start + "logoCards", text(R.string.platform_logo_cards), text(R.string.platform_logo_cards_about), R.drawable.ic_image,
+                isOn = look.logoCards, hue = BoxHues.Art,
+            ) { on -> change { it.copy(logoCards = on) } },
+            if (isShelf) null else RowItem.Toggle(
                 start + "titles", text(R.string.systems_titles), text(R.string.systems_titles_about), R.drawable.ic_rename,
                 enabled = view != LibraryView.Cross, isOn = look.titles, hue = BoxHues.Look,
             ) { on -> change { it.copy(titles = on) } },
+            if (isShelf || view != LibraryView.Carousel) null else RowItem.Toggle(
+                start + "playtime", text(R.string.carousel_playtime), text(R.string.carousel_playtime_about), R.drawable.ic_clock,
+                isOn = look.showPlaytime, hue = BoxHues.Look,
+            ) { on -> change { it.copy(showPlaytime = on) } },
             RowItem.Toggle(
                 start + "marquee", text(R.string.menu_marquee), text(R.string.control_logo_help), R.drawable.ic_monitor,
                 isOn = look.marquee, hue = BoxHues.Screen,

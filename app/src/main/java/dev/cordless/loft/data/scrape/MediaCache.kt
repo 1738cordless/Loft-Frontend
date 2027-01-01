@@ -14,6 +14,7 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.CoroutineContext
 
@@ -42,10 +43,6 @@ data class CachedMedia(
 ) {
     val isPlayers get() = source == ArtSource.Player
 }
-
-/** A wide background keeps every line it has. One in the shape of a screen needs fewer pixels for that. */
-private fun sideFor(kind: MediaKind, shape: MediaShape) =
-    if (kind == MediaKind.Hero && shape.width < shape.height * 2) minOf(kind.longestSide, 2560) else kind.longestSide
 
 data class MediaKey(val gameId: String, val kind: MediaKind)
 
@@ -91,6 +88,9 @@ class MediaCache(
     private val turn = Mutex()
     private val current = MutableStateFlow<Map<MediaKey, CachedMedia>>(emptyMap())
     private val used = ConcurrentHashMap<MediaKey, Long>()
+    private val opacity = Collections.synchronizedMap(object : LinkedHashMap<Pair<String, Long>, Boolean>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<String, Long>, Boolean>) = size > 64
+    })
     private var unsaved = 0
 
     /** Changes whenever art comes or goes. Empty until [load] is done. */
@@ -100,6 +100,24 @@ class MediaCache(
 
     /** The address of the file, without checking the disk. */
     fun fileOf(media: CachedMedia): File = folder.resolve(media.path)
+
+    /** Both displays can revisit the same hero. Never reopen it on a warm hit or hold the map lock during IO. */
+    internal suspend fun isSolid(media: CachedMedia): Boolean {
+        val version = media.path to media.addedAt
+        opacity[version]?.let { return it }
+        return withContext(io) {
+            opacity[version]?.let { return@withContext it }
+            try {
+                val header = ByteArray(32)
+                fileOf(media).inputStream().use { input ->
+                    if (input.read(header) != header.size) return@withContext false
+                }
+                isSolidPicture(header).also { opacity[version] = it }
+            } catch (_: IOException) {
+                false
+            }
+        }
+    }
 
     /** Call it when a picture is shown, so it is not the first to go when space runs out. */
     fun markUsed(gameId: String, kind: MediaKind) {
@@ -183,7 +201,7 @@ class MediaCache(
         if (isSmall && source in DOWNLOADS) return@change PutResult.TooSmall
 
         val picture = if (!kind.isPicture) null else {
-            val side = sideFor(kind, shape)
+            val side = kind.longestSide
             (if (kind == MediaKind.Hero) converter.keep(content, shape, side) else converter.convert(content, shape, side)) ?: return@change PutResult.NotMedia
         }
         val bytes = picture?.webp ?: content
@@ -200,6 +218,7 @@ class MediaCache(
             gameId, systemId, kind, path, bytes.size.toLong(), picture?.width ?: 0, picture?.height ?: 0, source, time, time,
             isSmall, picture?.colour, picture?.brightness, isFine = true,
         )
+        if (kind == MediaKind.Hero || kind == MediaKind.Screenshot) opacity[path to time] = isSolidPicture(bytes)
         used.remove(key)
         current.value += key to media
         val removed = makeRoom(key)

@@ -108,7 +108,7 @@ internal fun HomeGridView(
     columns: Int,
     isContinuous: Boolean,
     onCell: (slot: Int, hold: Boolean) -> Unit,
-    onPan: (Int) -> Unit,
+    onPan: (slot: Int) -> Unit,
 ) {
     val single = LocalBarsHere.current
     val gap = if (single) Size.gap else Space.x4
@@ -165,19 +165,20 @@ internal fun HomeGridView(
                     },
                     onHorizontalDrag = { change, amount ->
                         change.consume()
-                        pulled = (pulled - amount).coerceIn(0f, (grid.lastFirst(columns, isContinuous) * metrics.stride).toFloat())
+                        pulled = (pulled - amount).coerceIn(0f, (grid.lastFirst(columns) * metrics.stride).toFloat())
                     },
                     onDragEnd = {
                         if (isContinuous) {
-                            slid = (pulled / metrics.stride).roundToInt().coerceIn(0, grid.lastFirst(columns, true))
-                            onPan(slid)
+                            slid = (pulled / metrics.stride).roundToInt().coerceIn(0, grid.lastFirst(columns))
+                            onPan(grid.slideTarget(slid, columns))
                             letGo()
                             return@detectHorizontalDragGestures
                         }
                         val now = grid.firstVisible(columns)
                         val went = (pulled - began) / metrics.stride
                         val nearest = if (abs(went) < TURNS_AFTER) now else if (went > 0) now + columns else now - columns
-                        if (nearest != now) onPan(nearest)
+                        val target = nearest.coerceIn(0, grid.lastFirst(columns))
+                        if (target != now) onPan(grid.panTarget(target, columns))
                         letGo()
                     },
                     onDragCancel = { letGo() },

@@ -79,6 +79,8 @@ data class ShelfLook(
     val marquee: Boolean = true,
     val background: Boolean = true,
     val shape: CoverShape = CoverShape.Box,
+    val showPlaytime: Boolean = false,
+    val logoCards: Boolean = true,
 ) {
     /** 0 to 1, whatever the file says. */
     val sizeFraction: Float get() = size.coerceIn(0, SIZE_STEPS) / SIZE_STEPS.toFloat()

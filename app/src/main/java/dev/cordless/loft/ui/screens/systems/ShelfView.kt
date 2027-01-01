@@ -91,9 +91,9 @@ internal fun ShelfView(
     }
     BoxWithConstraints(Modifier.fillMaxSize().then(if (isGrid && covered.bottom > 0.dp) Modifier.softFoot() else Modifier)) {
         if (isGrid) {
-            GridShelf(items, look, places, active, maxWidth, maxHeight, covered)
+            GridShelf(items, if (items.spotlight) look.copy(titles = false) else look, places, active, maxWidth, maxHeight, covered)
         } else if (items.spotlight) {
-            SpotlightShelf(items, look, places, active, maxWidth, maxHeight, covered)
+            SpotlightShelf(items, look.copy(titles = false), places, active, maxWidth, maxHeight, covered)
         } else {
             CarouselShelf(items, look, places, active, maxWidth, maxHeight, covered)
         }
@@ -225,14 +225,14 @@ private fun BoxScope.ShelfTile(
     val focused = index == items.focus
     // The outline goes around the art itself. In a grid all art stands on one line, like boxes on a shelf.
     val cover = fitted(cell, items.shapeOf(index))
-    val frame = tileFrame(minOf(cover.width, cover.height))
+    val frame = if (items.spotlight) 0.dp else tileFrame(minOf(cover.width, cover.height))
     // A dynamic outline takes the colour of the picture it stands on.
     val art = if (focused && !items.spotlight && LocalDynamicOutline.current) rememberArt(items.idOf(index), GameArt).firstOrNull()?.colour else null
     CoverTile(
         items.group + items.idOf(index), places, current = focused, focused = focused, resting = resting,
         radius = radius ?: if (items.spotlight) cardRadius(minOf(cover.width, cover.height)) else coverRadius(cover), onTap = { items.onTap(index) }, onLongPress = { items.onHold(index) },
         modifier = if (cover == cell) Modifier else Modifier.align(align).size(cover), hue = art?.let { Color(it).copy(alpha = 1f) } ?: items.hueOf(index),
-        frame = frame, rim = items.rimOf(index),
+        frame = frame, rim = if (items.spotlight) null else items.rimOf(index), edgeToEdge = items.spotlight,
     ) { items.cover(this, index, DpSize(cover.width - frame * 2, cover.height - frame * 2)) }
 }
 

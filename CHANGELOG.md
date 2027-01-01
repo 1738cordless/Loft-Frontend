@@ -2,6 +2,14 @@
 
 What changed for players, newest first.
 
+## 0.8.5 — Loft Dev
+
+- Home now lets you reach every empty cell in Continuous and Pages, including after swapping screens.
+- Choose Glass or Transparent under Themes → Shape. Tune tint independently of the wallpaper and adjust Glass blur with a live dock preview.
+- Platform cards have tighter corners and no extra frame or caption. Logo cards use saved logos or icons where there is no cover.
+- Cross uses vertical games with the selected title or marquee beside them. See minutes and launches, with optional stats for the game carousel.
+- Backgrounds preserve more detail. Scrolling reuses image metadata and waits less after fast directional input.
+
 ## 0.8.4 — Loft Dev
 
 ### Sharper backgrounds

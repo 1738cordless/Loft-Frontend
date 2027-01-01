@@ -2,6 +2,15 @@
 
 One short entry per decision that would be expensive to change later.
 
+### Home is an addressable grid, not a list of occupied pages
+All 32 columns remain available. Each window shows four or eight at a time; swiping, stepping and
+turning pages use the same limit, even if the last pin is removed or the two displays swap.
+
+### Glass and Transparent are different finishes
+Glass filters a bounded patch behind a control, not the whole wallpaper. Each window owns its layers.
+Transparent skips the filter entirely. Keep a stronger tint under menu text on Android 11 and when
+blur is disabled. Older theme codes stay valid; only new surface choices need the updated format.
+
 ### Loft itself has no color
 Shiro and Kuro are white, gray and black, so the art of the games is the only color on screen. A recipe with no
 vividness is worked out as true gray, and the outline gets its strength from contrast instead. Saved copies of the older

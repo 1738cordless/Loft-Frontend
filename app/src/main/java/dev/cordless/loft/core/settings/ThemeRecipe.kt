@@ -59,7 +59,11 @@ enum class DockKind { Models, Marks }
 
 /** What pieces are made of: raised porcelain, flat paper, or panes the ground shines through. */
 @Serializable
-enum class SurfaceKind { Solid, Flat, Glass }
+enum class SurfaceKind {
+    Solid, Flat, Glass, Transparent;
+
+    val transmitsLight get() = this == Glass || this == Transparent
+}
 
 @Serializable
 enum class CornerKind(val scale: Float) { Square(0.34f), Soft(1f), Round(1.5f) }
@@ -137,6 +141,9 @@ data class ThemeRecipe(
     val blur: Int = 0,
     /** The theme by Loft that a theme of the player's own started from. */
     val from: String? = null,
+    /** Surface optics, independent of the wallpaper and its dimmer. */
+    val glassBlur: Int = 6,
+    val glassTint: Int = 4,
 ) {
     /** False for Loft's own themes, also for the player's version of one. */
     val isOwn get() = originalOf(id) == null
@@ -163,6 +170,7 @@ data class ThemeRecipe(
     fun clean() = copy(
         near = near.mod(360), far = far.mod(360), vivid = vivid.coerceIn(0, STEPS), tintHue = tintHue.mod(360), tint = tint.coerceIn(0, STEPS),
         pace = pace.coerceIn(0, STEPS), presence = presence.coerceIn(0, STEPS), blur = blur.coerceIn(0, STEPS),
+        glassBlur = glassBlur.coerceIn(0, STEPS), glassTint = glassTint.coerceIn(0, STEPS),
         dim = dim.coerceIn(0, STEPS), shade = shade.coerceIn(0, STEPS), cursorWidth = cursorWidth.coerceIn(0, WIDEST), name = name.take(LONGEST_NAME),
     )
 

@@ -64,7 +64,8 @@ internal class HomeGrid(
     private val owners: Map<Int, Int> by derivedStateOf { ownersOf(shown) }
 
     /** True while Home slides along, where nothing ends at the edge of a page. */
-    private var isOneStrip by mutableStateOf(false)
+    var isOneStrip by mutableStateOf(false)
+        private set
 
     val enabled get() = layout.enabled
     val isSeeded get() = layout.seeded
@@ -176,46 +177,40 @@ internal class HomeGrid(
         val from = columnOf(place)
         val to = from + (focused?.size ?: TileSize.Small).cols - 1
         val beside = if (to - from + 3 <= columns) 1 else 0
-        return first.coerceIn(to + 1 + beside - columns, from - beside).coerceIn(0, COLUMNS - columns)
+        val end = lastFirst(columns)
+        return first.coerceIn(to + 1 + beside - columns, from - beside).coerceIn(0, end)
     }
 
     /** The cell for the outline after a finger has moved Home to [first]: the same one while it is still in sight. */
     fun slideTarget(first: Int, columns: Int): Int {
         val least = if (first == 0) 0 else first + 1
-        val most = if (first + columns >= COLUMNS) COLUMNS - 1 else first + columns - 2
+        val end = lastFirst(columns)
+        val most = first + columns - if (first >= end) 1 else 2
         return slot(column.coerceIn(least, most), row)
     }
 
-    /**
-     * The last column there is a reason to go to: a free one after the last tile when Home slides along, and a free page
-     * when it turns pages. A page is as wide as the screen it is on, which is [columns].
-     */
-    fun lastColumn(isContinuous: Boolean, columns: Int = SECTION): Int {
-        val used = shown.maxOfOrNull { (slot, tile) -> columnOf(slot) + tile.size.cols } ?: 0
-        val last = if (isContinuous) used else maxOf(1, (used + columns - 1) / columns) * columns + columns - 1
-        return last.coerceAtMost(COLUMNS - 1)
-    }
-
-    /** How far a finger can push Home along. */
-    fun lastFirst(columns: Int, isContinuous: Boolean) =
-        (lastColumn(isContinuous, columns) + 1 - columns).coerceIn(0, COLUMNS - columns)
-
-    /** False where there is only empty Home ahead. A tile being carried may go anywhere. */
-    fun leadsOn(action: PadAction, isContinuous: Boolean, columns: Int = SECTION): Boolean = moving || when (action) {
-        PadAction.Right -> columnOf(place) + (focused?.size ?: TileSize.Small).cols <= lastColumn(isContinuous, columns)
-        PadAction.NextPage -> firstVisible(columns) + columns <= lastColumn(isContinuous, columns)
-        else -> true
-    }
+    /** Empty cells are valid destinations. Swipes and button navigation share the same fixed extent. */
+    fun lastFirst(columns: Int) = COLUMNS - columns
 
     /** A horizontal swipe changes the window, never the selected row or saved layout. */
-    fun panTarget(first: Int, columns: Int): Int =
-        (first / SECTION.toFloat()).roundToInt().coerceIn(0, PAGES - 1) * PER_PAGE + cursor % PER_PAGE
+    fun panTarget(first: Int, columns: Int): Int {
+        val screen = (first / columns.toFloat()).roundToInt().coerceIn(0, COLUMNS / columns - 1)
+        return slot(screen * columns + column % columns, row)
+    }
 
     fun step(action: PadAction, columns: Int = SECTION): Boolean = when (action) {
         // What is turned is what fits on the screen: two pages at once where two stand side by side.
-        PadAction.PrevPage -> goTo(page - columns / SECTION)
-        PadAction.NextPage -> goTo(page + columns / SECTION)
+        PadAction.PrevPage -> if (isOneStrip) jump(-columns) else goTo(page - columns / SECTION)
+        PadAction.NextPage -> if (isOneStrip) jump(columns) else goTo(page + columns / SECTION)
         else -> if (moving) carry(action) else walk(action)
+    }
+
+    /** Unlike a whole page turn, a jump along the strip may have less than a screen left. */
+    private fun jump(by: Int): Boolean {
+        val end = COLUMNS - (held?.size?.cols ?: 1)
+        val target = if (by < 0) (column + by).coerceAtLeast(0) else (column + by).coerceAtMost(end)
+        if (by > 0 && target <= column) return false
+        return focus(slot(target, row))
     }
 
     /** From tile to tile. The line the player is on is kept through wide and tall ones. */

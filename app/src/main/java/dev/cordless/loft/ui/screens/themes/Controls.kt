@@ -424,6 +424,10 @@ private fun DrawScope.drawOption(option: Any, recipe: ThemeRecipe, colors: LoftC
                     drawRoundRect(Brush.verticalGradient(listOf(lerp(ink, Color.White, 0.36f), ink), box.top, box.bottom), box.topLeft, box.size, corner)
                 }
                 SurfaceKind.Flat -> plate(ink)
+                SurfaceKind.Transparent -> {
+                    drawRoundRect(ink, box.topLeft, box.size, corner, alpha = 0.14f)
+                    drawRoundRect(ink, box.topLeft, box.size, corner, style = Stroke(line))
+                }
                 SurfaceKind.Glass -> {
                     drawRoundRect(solid, box.topLeft, box.size * 0.7f, CornerRadius(round * 0.8f))
                     val pane = box.size * 0.72f

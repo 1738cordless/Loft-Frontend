@@ -298,8 +298,15 @@ internal class ArtworkLibrary(
                     sawAll = false
                     continue
                 }
-                if (apart(mine, converter.sketch(seen.value) ?: continue) > SAME_PICTURE) continue
-                return@then grid.download(option).then { content ->
+                val sketch = converter.sketch(seen.value)
+                if (sketch == null) {
+                    sawAll = false
+                    continue
+                }
+                if (apart(mine, sketch) > SAME_PICTURE) continue
+                // Without a separate thumbnail we already have the original.
+                val original = if (option.thumbnail == null || option.thumbnail == option.address) seen else grid.download(option)
+                return@then original.then { content ->
                     val put = store.cache.put(media.gameId, media.systemId, MediaKind.Hero, content, media.source)
                     if (put is PutResult.Stored) store.cache.frame(media.gameId, MediaKind.Hero, media.framing)
                     Answer.Found(Unit)

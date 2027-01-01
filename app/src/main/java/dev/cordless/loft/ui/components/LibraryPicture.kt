@@ -54,8 +54,10 @@ internal fun LibraryPicture(
         val choices = remember(cache, keys) { cache.state.map { all -> keys.mapNotNull { all[it] } }.distinctUntilChanged() }
         // Restart state, not just the collector, so the previous game can never flash over the next one.
         androidx.compose.runtime.key(cache, keys) {
-            val images by choices.collectAsState(initial = keys.mapNotNull { cache.state.value[it] })
-            var position by remember(images.map { it.path to it.addedAt }) { mutableIntStateOf(0) }
+            val initial = remember { keys.mapNotNull { cache.state.value[it] } }
+            val images by choices.collectAsState(initial = initial)
+            val versions = remember(images) { images.map { it.path to it.addedAt } }
+            var position by remember(versions) { mutableIntStateOf(0) }
             val image = images.getOrNull(position)
             if (image == null) {
                 plain()

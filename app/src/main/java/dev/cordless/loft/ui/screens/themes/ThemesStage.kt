@@ -33,7 +33,10 @@ import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.data.scrape.platformArtId
 import dev.cordless.loft.ui.components.BoxHues
 import dev.cordless.loft.ui.components.ConsoleScene
+import dev.cordless.loft.ui.components.GlassSample
 import dev.cordless.loft.ui.components.Ground
+import dev.cordless.loft.ui.components.ScreenEdge
+import dev.cordless.loft.ui.components.edgeBar
 import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
@@ -56,7 +59,9 @@ import dev.cordless.loft.ui.screens.home.widgets.StageArea
 import dev.cordless.loft.ui.screens.home.widgets.StageName
 import dev.cordless.loft.ui.screens.home.widgets.lookOf
 import dev.cordless.loft.ui.screens.systems.rememberMediaCache
+import dev.cordless.loft.ui.shell.Dock
 import dev.cordless.loft.ui.shell.LocalSingleScreen
+import dev.cordless.loft.ui.shell.Place
 import dev.cordless.loft.ui.theme.InTheme
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.OnFace
@@ -76,6 +81,21 @@ private fun Making(model: ThemesModel, sample: MarqueeSample?, modifier: Modifie
     val row = model.rows[model.row].id
     val single = LocalSingleScreen.current
     when {
+        row == "glassBlur" || row == "glassTint" -> Box(modifier) {
+            GlassSample(content = {
+                StageArea {
+                    BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
+                        SmallCard("switch2", model.inUse, minOf(maxWidth, maxHeight) * 0.84f, isHeld = false)
+                    }
+                }
+            }) {
+                StageArea {
+                    Box(Modifier.fillMaxSize(), Alignment.BottomCenter) {
+                        Dock(Place.Systems, Modifier.edgeBar(ScreenEdge.BottomCenter))
+                    }
+                }
+            }
+        }
         model.tab == MakerTab.Shape -> OnScene(Loft.colors.accent, modifier) { StageArea { Samples(model.inUse) } }
         model.tab == MakerTab.Layout && row in MarqueeRows && sample != null -> Box(modifier) {
             GameGround(sample.id, sample.look)

@@ -53,6 +53,8 @@ import dev.cordless.loft.ui.components.HidesGround
 import dev.cordless.loft.ui.components.LocalIsLowest
 import dev.cordless.loft.ui.components.LocalSceneFoot
 import dev.cordless.loft.ui.components.LocalTravel
+import dev.cordless.loft.ui.components.ScreenEdge
+import dev.cordless.loft.ui.components.edgeBar
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.PageTurn
 import dev.cordless.loft.ui.components.TakeTurns
@@ -110,7 +112,25 @@ internal fun SystemsStage(state: LibraryState, modifier: Modifier) {
             }
             CompositionLocalProvider(LocalTravel provides travel) { Ground(art, state, reach) }
             Scrim(art, reach)
-            Marquee(art, state, DpSize(maxWidth, maxHeight), travel)
+            // Tie the numbers to the artwork on screen, not a newer selection still loading.
+            val id = art.subject.gameId
+            val view = state.gamesView(state.openSystemId)
+            val stats = id != null && state.level != Level.Systems && when (view) {
+                LibraryView.Cross -> !LocalSingleScreen.current
+                LibraryView.Carousel -> state.prefs.of(state.openSystemId).look.showPlaytime
+                LibraryView.Grid -> false
+            }
+            val reserve = if (stats) Size.hintRow else 0.dp
+            val room = DpSize(maxWidth, (maxHeight - reserve).coerceAtLeast(0.dp))
+            Box(Modifier.fillMaxSize().padding(bottom = reserve)) {
+                Marquee(art, state, room, travel)
+            }
+            if (stats && id != null) {
+                CrossPlayStats(
+                    state.playOf(id), Modifier.align(Alignment.BottomCenter).padding(LocalStageInsets.current)
+                        .edgeBar(ScreenEdge.BottomStart).padding(horizontal = Space.x3, vertical = Space.x2),
+                )
+            }
         }
     }
 }
@@ -172,7 +192,11 @@ private fun rememberStageArt(subject: Subject, look: ShelfLook, size: IntSize, n
         wish.logo?.let { cache.markUsed(it.gameId, it.kind) }
         // Only when the player rests here, so a held direction never reads art it flies past.
         delay(Motion.SLOW.toLong())
-        neighbours().forEach { next -> wish(next, look, cache.state.value).hero?.let { warmArt(context, cache, it, size) } }
+        // Keep preloads inside this effect: a new selection cancels stale decodes.
+        val all = cache.state.value
+        neighbours().mapNotNull { next -> wish(next, look, all).hero }
+            .distinctBy { it.path }.filterNot { it.path == wish.hero?.path }
+            .forEach { warmArt(context, cache, it, size) }
     }
     return art
 }
@@ -372,7 +396,7 @@ private fun <T> rested(value: T): T {
         val now = SystemClock.uptimeMillis()
         val isFast = now - lastMove[0] < Motion.REST
         lastMove[0] = now
-        if (isFast) delay(Motion.REST)
+        if (isFast) delay(Motion.REST / 2)
         shown = value
     }
     return shown

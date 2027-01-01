@@ -106,6 +106,8 @@
     <string name="theme_dim">Dim</string>
     <string name="theme_blur">Blur</string>
     <string name="theme_surface">Surface</string>
+    <string name="theme_glass_blur">Glass blur</string>
+    <string name="theme_glass_tint">Glass tint</string>
     <string name="theme_corners">Corners</string>
     <string name="theme_frame">Frames</string>
     <string name="theme_cursor">Outline</string>
@@ -147,6 +149,7 @@
     <string name="surface_solid">Raised</string>
     <string name="surface_flat">Flat</string>
     <string name="surface_glass">Glass</string>
+    <string name="surface_transparent">Transparent</string>
     <string name="corners_square">Square</string>
     <string name="corners_soft">Soft</string>
     <string name="corners_round">Round</string>

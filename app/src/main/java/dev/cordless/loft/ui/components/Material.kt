@@ -38,6 +38,7 @@ import dev.cordless.loft.ui.screens.home.shelves.Tile
 import dev.cordless.loft.ui.theme.Cut
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.LoftColors
+import dev.cordless.loft.ui.theme.Optics
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 import java.nio.ByteBuffer
@@ -132,7 +133,7 @@ private fun DrawScope.shadowOf(radius: Float, lift: Lift, colors: LoftColors, st
     val drop = lift.drop.toPx()
     val shade = (if (colors.isLight) lift.light else lift.dark) * strength
     // Glass shows what is behind it, so its shadow may only lie around it.
-    if (colors.kind == SurfaceKind.Glass) {
+    if (colors.kind.transmitsLight) {
         softShadow(Rect(0f, 0f, size.width, size.height), radius, lift.blur.toPx(), colors.shade, shade * 0.9f, hollow = true)
         return@with
     }
@@ -163,8 +164,6 @@ fun Modifier.piece(radius: Dp, lift: Lift = Lift.Tile, face: Color? = null): Mod
 /** How much of the ground a pane keeps out. What carries a page of words keeps out more. */
 private const val GLASS_PIECE = 0.7f
 private const val GLASS_PAGE = 0.9f
-private const val GLASS_TRAY = 0.5f
-private const val GLASS_SHEET = 0.96f
 
 internal fun DrawScope.drawPiece(corner: Float, colors: LoftColors, face: Color? = null, glass: Float = GLASS_PAGE) {
     if (face != null) {
@@ -182,7 +181,7 @@ internal fun DrawScope.drawPiece(corner: Float, colors: LoftColors, face: Color?
             drawRoundRect(if (colors.isLight) colors.pieceTop else colors.pieceLow, cornerRadius = CornerRadius(corner))
             drawEdge(corner, SolidColor(colors.line), Size.edge.toPx())
         }
-        SurfaceKind.Glass -> {
+        SurfaceKind.Glass, SurfaceKind.Transparent -> {
             drawRoundRect(Brush.verticalGradient(listOf(colors.pieceTop.copy(alpha = glass), colors.pieceLow.copy(alpha = glass))), cornerRadius = CornerRadius(corner))
             val light = if (colors.isLight) Color.White else colors.glint
             drawEdge(corner, Brush.verticalGradient(listOf(light, light.copy(alpha = 0.25f))), Size.edge.toPx())
@@ -203,25 +202,32 @@ private fun DrawScope.drawRim(corner: Float, lit: Color, shaded: Color, width: F
 
 /**
  * The large shallow tray things lie in. [open] runs it on below the edge of the screen. A [page] lies over
- * others, so it never lets them shine through. At a [strength] of 0 there is only the ground.
+ * others, so it needs denser tint when blur is unavailable. At a [strength] of 0 there is only the ground.
  */
 @Composable
 fun Modifier.tray(radius: Dp, open: Boolean = false, page: Boolean = false, strength: () -> Float = { 1f }): Modifier {
     val colors = Loft.colors
-    return drawBehind {
+    val tint = Loft.recipe.glassTint
+    val glass = when {
+        !page -> Optics.tray(tint)
+        colors.kind == SurfaceKind.Transparent -> Optics.menu(tint, filtered = false) - 0.12f
+        else -> Optics.menu(tint, hasFrost())
+    }
+    val base = if (colors.kind == SurfaceKind.Glass && page) frost(radius, sheet = true, open = open) else this
+    return base.drawBehind {
         val there = strength()
         if (there <= 0f) return@drawBehind
         val corner = radius.toPx()
         val high = size.height + if (open) corner * 2 else 0f
         val whole = DrawSize(size.width, high)
-        val isGlass = colors.kind == SurfaceKind.Glass
+        val isGlass = colors.kind.transmitsLight
         if (colors.kind != SurfaceKind.Flat) with(SoftShadow) {
             softShadow(
                 Rect(0f, Lift.Float.drop.toPx() / 2, size.width, high), corner, Lift.Float.blur.toPx(), colors.shade,
                 (if (colors.isLight) 0.2f else 0.55f) * there, hollow = isGlass,
             )
         }
-        val solid = there * if (isGlass) (if (page) GLASS_SHEET else GLASS_TRAY) else 1f
+        val solid = there * if (isGlass) glass else 1f
         drawRoundRect(
             Brush.verticalGradient(listOf(colors.trayTop.copy(alpha = solid), colors.trayLow.copy(alpha = solid)), endY = size.height),
             size = whole, cornerRadius = CornerRadius(corner),
@@ -283,7 +289,7 @@ fun Modifier.channel(radius: Dp): Modifier {
     return drawBehind {
         val corner = cornerOf(radius)
         val floor = (if (colors.isLight) lerp(colors.trayLow, colors.shade, 0.1f) else lerp(colors.trayLow, Color.Black, 0.22f))
-            .copy(alpha = if (colors.kind == SurfaceKind.Glass) 0.6f else 1f)
+            .copy(alpha = if (colors.kind.transmitsLight) 0.6f else 1f)
         drawRoundRect(floor, cornerRadius = CornerRadius(corner))
         drawRim(corner, colors.shade.copy(alpha = if (colors.isLight) 0.24f else 0.7f), colors.glint.copy(alpha = if (colors.isLight) 1f else 0.4f))
     }

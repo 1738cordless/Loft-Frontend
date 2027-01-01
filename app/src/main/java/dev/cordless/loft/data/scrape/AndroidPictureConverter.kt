@@ -7,98 +7,74 @@ import java.io.ByteArrayOutputStream
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** Android's own decoder and WebP writer. Writing the picture anew also drops any hidden data that came with it. */
+/** The largest power of two that still leaves enough pixels for the final resize. */
+internal fun decodeSample(side: Int, target: Int) = Integer.highestOneBit(max(1, side / target))
+
+/** MediaCache has already checked byte and pixel limits. Never manufacture detail by enlarging a short banner. */
+internal fun keepOriginal(shape: MediaShape, content: ByteArray, longestSide: Int): Boolean =
+    max(shape.width, shape.height) <= longestSide && when (shape.format) {
+        MediaFormat.WebP, MediaFormat.Png -> true
+        MediaFormat.Jpeg -> !String(content, 0, minOf(content.size, 4096), Charsets.ISO_8859_1).contains("Exif")
+        else -> false
+    }
+
+/** Android's own decoder and WebP writer. */
 class AndroidPictureConverter : PictureConverter {
-    override fun convert(content: ByteArray, shape: MediaShape, longestSide: Int): ConvertedPicture? {
-        val longest = max(shape.width, shape.height)
-        val options = BitmapFactory.Options().apply {
-            // Decoding at half or a quarter of the size already saves most of the memory.
-            inSampleSize = generateSequence(1) { it * 2 }.takeWhile { longest / it >= longestSide }.lastOrNull() ?: 1
-        }
-        val decoded = try {
-            BitmapFactory.decodeByteArray(content, 0, content.size, options)
-        } catch (_: OutOfMemoryError) {
-            null
-        } ?: return null
-        val scale = longestSide.toFloat() / max(decoded.width, decoded.height)
-        val fitted = if (scale >= 1f) decoded else decoded.scale(
-            max(1, (decoded.width * scale).roundToInt()), max(1, (decoded.height * scale).roundToInt()), true,
-        )
-        val out = ByteArrayOutputStream()
-        if (!fitted.compress(Bitmap.CompressFormat.WEBP_LOSSY, QUALITY, out)) return null
-        val (colour, brightness) = averageOf(fitted)
-        val result = ConvertedPicture(out.toByteArray(), fitted.width, fitted.height, colour, brightness)
-        if (fitted !== decoded) fitted.recycle()
-        decoded.recycle()
-        return result
-    }
+    override fun convert(content: ByteArray, shape: MediaShape, longestSide: Int) = encode(content, shape, longestSide, QUALITY)
 
-    /** Keeps the file itself where it fits. What has to be written anew gets nearly no loss, and a low one becomes as high as a screen. */
     override fun keep(content: ByteArray, shape: MediaShape, longestSide: Int): ConvertedPicture? {
-        val isLow = shape.width >= shape.height * 1.4f && shape.height in LEAST_ENLARGED until SHARP_BACKGROUND
-        val fits = max(shape.width, shape.height) <= longestSide
-        // Photos can say where they were taken. Those are written anew, which leaves that out.
-        val isPlain = shape.format == MediaFormat.WebP || (shape.format == MediaFormat.Jpeg && !mentionsCamera(content)) ||
-            (shape.format == MediaFormat.Png && content.size <= MOST_KEPT)
-        return try {
-            if (fits && !isLow && isPlain) {
-                val small = BitmapFactory.decodeByteArray(content, 0, content.size, BitmapFactory.Options().apply { inSampleSize = 8 }) ?: return null
-                val (colour, brightness) = averageOf(small)
-                small.recycle()
-                return ConvertedPicture(content, shape.width, shape.height, colour, brightness, shape.format)
-            }
-            val decoded = BitmapFactory.decodeByteArray(content, 0, content.size) ?: return null
-            val fitted = when {
-                isLow && !decoded.hasAlpha() -> larger(decoded)
-                fits -> decoded
-                else -> (longestSide.toFloat() / max(decoded.width, decoded.height)).let { decoded.scale((decoded.width * it).roundToInt(), (decoded.height * it).roundToInt(), true) }
-            }
-            val out = ByteArrayOutputStream()
-            if (!fitted.compress(Bitmap.CompressFormat.WEBP_LOSSY, FINE, out)) return null
-            val (colour, brightness) = averageOf(fitted)
-            ConvertedPicture(out.toByteArray(), fitted.width, fitted.height, colour, brightness).also {
-                if (fitted !== decoded) fitted.recycle()
-                decoded.recycle()
-            }
-        } catch (_: OutOfMemoryError) {
-            convert(content, shape, longestSide)
+        if (keepOriginal(shape, content, longestSide)) {
+            val (colour, brightness) = averageColour(sketch(content, shape) ?: return null)
+            return ConvertedPicture(content, shape.width, shape.height, colour, brightness, shape.format)
         }
+        // Limit the working bitmap for large photos that have to be rewritten.
+        val side = if (shape.width < shape.height * 2) minOf(longestSide, 2560) else longestSide
+        return encode(content, shape, side, FINE)
     }
 
-    private fun larger(small: Bitmap): Bitmap {
-        val scale = (SCREEN_HEIGHT.toFloat() / small.height).coerceIn(1f, MOST_ENLARGED)
-        val width = (small.width * scale).roundToInt()
-        val height = (small.height * scale).roundToInt()
-        val pixels = IntArray(small.width * small.height)
-        small.getPixels(pixels, 0, small.width, 0, 0, small.width, small.height)
-        return Bitmap.createBitmap(enlarged(pixels, small.width, small.height, width, height), width, height, Bitmap.Config.ARGB_8888)
-    }
-
-    private fun mentionsCamera(content: ByteArray): Boolean =
-        String(content, 0, minOf(content.size, 4096), Charsets.ISO_8859_1).contains("Exif")
+    private fun encode(content: ByteArray, shape: MediaShape, side: Int, quality: Int): ConvertedPicture? =
+        decoded(content, decodeSample(max(shape.width, shape.height), side)) { picture ->
+            val scale = side.toFloat() / max(picture.width, picture.height)
+            val fitted = if (scale >= 1f) picture else picture.scale(
+                max(1, (picture.width * scale).roundToInt()), max(1, (picture.height * scale).roundToInt()), true,
+            )
+            try {
+                val out = ByteArrayOutputStream()
+                if (!fitted.compress(Bitmap.CompressFormat.WEBP_LOSSY, quality, out)) return@decoded null
+                val (colour, brightness) = averageColour(pixelsOf(fitted))
+                ConvertedPicture(out.toByteArray(), fitted.width, fitted.height, colour, brightness)
+            } finally {
+                if (fitted !== picture) fitted.recycle()
+            }
+        }
 
     /** A picture in a few pixels, to tell whether two files show the same one. */
-    fun sketch(content: ByteArray): IntArray? {
-        val picture = BitmapFactory.decodeByteArray(content, 0, content.size, BitmapFactory.Options().apply { inSampleSize = 2 }) ?: return null
-        val small = picture.scale(SAMPLE, SAMPLE, true)
-        return IntArray(SAMPLE * SAMPLE).also { small.getPixels(it, 0, SAMPLE, 0, 0, SAMPLE, SAMPLE) }
+    fun sketch(content: ByteArray): IntArray? = shapeOf(content)?.takeIf { it.isPicture }?.let { sketch(content, it) }
+
+    private fun sketch(content: ByteArray, shape: MediaShape): IntArray? =
+        decoded(content, decodeSample(minOf(shape.width, shape.height), SAMPLE * 4), ::pixelsOf)
+
+    private fun <T> decoded(content: ByteArray, sample: Int, use: (Bitmap) -> T?): T? = try {
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        BitmapFactory.decodeByteArray(content, 0, content.size, options)?.let { picture ->
+            try { use(picture) } finally { picture.recycle() }
+        }
+    } catch (_: OutOfMemoryError) {
+        null
     }
 
-    private fun averageOf(picture: Bitmap): Pair<Int?, Float?> {
+    private fun pixelsOf(picture: Bitmap): IntArray {
         val small = picture.scale(SAMPLE, SAMPLE, true)
-        val pixels = IntArray(SAMPLE * SAMPLE)
-        small.getPixels(pixels, 0, SAMPLE, 0, 0, SAMPLE, SAMPLE)
-        if (small !== picture) small.recycle()
-        return averageColour(pixels)
+        return try {
+            IntArray(SAMPLE * SAMPLE).also { small.getPixels(it, 0, SAMPLE, 0, 0, SAMPLE, SAMPLE) }
+        } finally {
+            if (small !== picture) small.recycle()
+        }
     }
 
     private companion object {
         const val QUALITY = 90
         const val FINE = 96
-        const val MOST_KEPT = 6 * 1024 * 1024
-        const val SCREEN_HEIGHT = 1080
-        const val MOST_ENLARGED = 2f
-        const val LEAST_ENLARGED = 400
         const val SAMPLE = 16
     }
 }

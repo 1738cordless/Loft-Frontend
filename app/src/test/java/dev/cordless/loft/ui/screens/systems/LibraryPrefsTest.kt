@@ -11,6 +11,16 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class LibraryPrefsTest {
+    @Test fun `carousel statistics apply to every shelf without changing other options`() {
+        val prefs = read("{}").with("gc") { it.copy(look = it.look.copy(titles = true)) }
+        assertEquals(false, prefs.of("gc").look.showPlaytime)
+        val changed = prefs.withEvery { it.copy(showPlaytime = true) }
+        val back = read(LoftJson.encodeToString(LibraryPrefs.serializer(), changed))
+        assertEquals(true, back.of("gc").look.titles)
+        assertEquals(true, back.of("gc").look.showPlaytime)
+        assertEquals(true, back.of("psx").look.showPlaytime)
+    }
+
     private fun read(text: String) = LoftJson.decodeFromString(LibraryPrefs.serializer(), text)
 
     @Test

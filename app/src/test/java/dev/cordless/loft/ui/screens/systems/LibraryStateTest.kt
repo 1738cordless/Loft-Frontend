@@ -8,6 +8,8 @@ import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.data.catalog.SampleLibrary
 import dev.cordless.loft.data.catalog.SystemDef
 import dev.cordless.loft.data.catalog.SystemMark
+import dev.cordless.loft.data.play.GamePlay
+import dev.cordless.loft.data.play.PlayHistory
 import dev.cordless.loft.ui.theme.SystemHues
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -172,6 +174,50 @@ class LibraryStateTest {
         assertEquals(0, state.gameIndex("b"))
         state.press(PadAction.Left)
         assertEquals(2, state.gameIndex("a"))
+    }
+
+    @Test
+    fun `touch switches platforms without dropping a standalone cross or forgetting the row`() {
+        val state = library(row().with("c") { it.copy(look = it.look.copy(view = LibraryView.Cross)) })
+        state.openSystem()
+        state.press(PadAction.Down)
+        state.focusSystem("a")
+        assertEquals(LibraryView.Cross, state.gamesView("a"))
+        assertEquals(PadResult.Moved, state.press(PadAction.Left))
+        assertEquals(1, state.gameIndex("c"))
+        state.focusSystem("a")
+        state.back()
+        state.openSystem()
+        assertEquals(LibraryView.Carousel, state.gamesView("a"))
+    }
+
+    @Test
+    fun `cross reads minutes and launches only for the selected game`() {
+        val state = library(cross())
+        val id = state.games("c")[1].id
+        state.syncPlays(PlayHistory(games = mapOf(id to GamePlay(times = 17, played = 1_559_999L))))
+        state.press(PadAction.Down, PadAction.Down)
+        val play = state.playOf(state.game!!.id)
+        assertEquals("25 Minutes", crossTime(play))
+        assertEquals(17, play.times)
+        state.press(PadAction.Right)
+        assertEquals("0 Minutes", crossTime(state.playOf(state.game!!.id)))
+        assertEquals(0, state.playOf(state.game!!.id).times)
+        assertEquals("1 Minute", crossTime(GamePlay(played = 60_000)))
+    }
+
+    @Test
+    fun `cross rows stay centered at both edges and snap to the nearest dragged game`() {
+        val plan = CrossPlan(5000, 180f, 48f, 8f, 224f)
+        for (index in listOf(0, 2500, 4999)) {
+            val at = plan.rest(index, 0f)
+            assertEquals(88f, plan.top(index, at), 0.01f)
+            assertTrue(index in plan.window(at))
+            assertTrue(plan.window(at).count() < 10)
+        }
+        assertEquals(2, plan.focusAt(plan.dragged(0f, -100f), 0))
+        assertEquals(0f, plan.dragged(0f, 100f), 0f)
+        assertEquals(4999f, plan.dragged(4999f, -100f), 0f)
     }
 
     @Test

@@ -116,11 +116,15 @@ internal fun rowsOf(tab: MakerTab, r: ThemeRecipe, isChanged: Boolean = false): 
         ) { r.copy(icons = it) },
     ).filter { it.id != "tintHue" || r.tint > 0 }
     MakerTab.Ground -> livingRows(r) + pictureRows(r) + groundRows(r)
-    MakerTab.Shape -> listOf(
+    MakerTab.Shape -> listOfNotNull(
         pick(
             "surface", R.string.theme_surface, SurfaceKind.entries,
-            listOf(R.string.surface_solid, R.string.surface_flat, R.string.surface_glass), r.surface, { a, b -> b.copy(surface = a.surface) },
+            listOf(R.string.surface_solid, R.string.surface_flat, R.string.surface_glass, R.string.surface_transparent), r.surface, { a, b -> b.copy(surface = a.surface) },
         ) { r.copy(surface = it) },
+        steps("glassBlur", R.string.theme_glass_blur, r.glassBlur, take = { a, b -> b.copy(glassBlur = a.glassBlur) }) { r.copy(glassBlur = it) }
+            .takeIf { r.surface == SurfaceKind.Glass },
+        steps("glassTint", R.string.theme_glass_tint, r.glassTint, take = { a, b -> b.copy(glassTint = a.glassTint) }) { r.copy(glassTint = it) }
+            .takeIf { r.surface.transmitsLight },
         pick(
             "corners", R.string.theme_corners, CornerKind.entries,
             listOf(R.string.corners_square, R.string.corners_soft, R.string.corners_round), r.corners, { a, b -> b.copy(corners = a.corners) },

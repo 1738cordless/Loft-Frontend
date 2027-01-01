@@ -33,7 +33,10 @@ import dev.cordless.loft.R
 import dev.cordless.loft.data.catalog.Game
 import dev.cordless.loft.data.catalog.SystemDef
 import dev.cordless.loft.data.catalog.SystemMark
+import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.data.scrape.platformArtId
+import dev.cordless.loft.ui.components.LibraryPicture
+import dev.cordless.loft.ui.theme.lightFor
 import dev.cordless.loft.loft
 import dev.cordless.loft.ui.components.AppPicture
 import dev.cordless.loft.ui.components.RaisedMark
@@ -60,13 +63,13 @@ internal fun hueAt(index: Int): Color = SystemHues[index % SystemHues.size]
 internal fun paperFor(hue: Color, colors: LoftColors) = lerp(colors.skyNear, hue, 0.1f)
 
 /** The corner of a platform's card, always the same share of its side. */
-internal fun cardRadius(side: Dp): Dp = (side * 0.1f * Cut.corners).coerceAtMost(side * 0.3f)
+internal fun cardRadius(side: Dp): Dp = (side * 0.065f * Cut.corners).coerceAtMost(side * 0.3f)
 
 /** Small covers get the small corner, so the rounding never eats the words. */
 internal fun coverRadius(size: DpSize): Dp = if (minOf(size.width, size.height) < 80.dp) Radius.sm else Radius.md
 
 /** Everything about a cover that the player can change. */
-internal data class SystemDress(val hue: Color, val mark: SystemMark, val picture: String? = null)
+internal data class SystemDress(val hue: Color, val mark: SystemMark, val picture: String? = null, val logoCards: Boolean = true)
 
 /** Where the player's own covers are kept. */
 internal val LocalCoverPictures = staticCompositionLocalOf<PictureStore?> { null }
@@ -81,18 +84,29 @@ internal val SystemMark.icon
         SystemMark.Shelf -> R.drawable.ic_shelf
     }
 
+private val CardMarks = listOf(MediaKind.Logo, MediaKind.Icon)
+
 /** A platform, filled to the edge: the player's own picture, else downloaded art, else Loft's drawn face. */
 @Composable
 internal fun SystemCover(system: SystemDef, dress: SystemDress, size: DpSize, modifier: Modifier = Modifier) {
     val pictures = LocalCoverPictures.current
     val art = rememberArt(platformArtId(system.id), PlatformArt)
-    FilledTile(size, modifier, cardRadius(minOf(size.width, size.height))) {
+    Box(modifier.size(size).clip(RoundedCornerShape(cardRadius(minOf(size.width, size.height))))) {
         val waiting = Loft.colors.plateOf(dress.hue).second
         if (dress.picture != null && pictures != null) {
             OwnPicture(pictures, dress.picture, size, waiting)
         } else {
             ArtPicture(art, waiting, Modifier.fillMaxSize()) {
-                PlatformFace(system.shortName, dress.hue, dress.mark.icon, consoleOf(system.id), size)
+                val fallback = @Composable { PlatformFace(system.shortName, dress.hue, dress.mark.icon, consoleOf(system.id), size) }
+                val id = platformArtId(system.id)
+                val mark = if (dress.logoCards) rememberArt(id, CardMarks).firstOrNull() else null
+                if (mark == null) fallback() else {
+                    val light = lightFor(mark.brightness) ?: Loft.colors.paleCards
+                    val paper = lerp(if (light) Color.White else Color.Black, dress.hue, 0.12f)
+                    Box(Modifier.fillMaxSize().background(paper), Alignment.Center) {
+                        LibraryPicture(id, CardMarks, Modifier.fillMaxSize(0.8f), fallback = fallback)
+                    }
+                }
             }
         }
     }

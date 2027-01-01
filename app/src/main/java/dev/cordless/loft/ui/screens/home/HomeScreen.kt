@@ -360,11 +360,11 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
 
     private val gridColumns: Int get() = gridColumns(app.roles, app.screens.all)
 
-    private val isContinuous get() = app.settings.value.homeMoves == HomeMoves.Continuous
+    private val isContinuous get() = grid.isOneStrip
 
     private fun onGrid(event: PadEvent): PadResult = when (event.action) {
         PadAction.Up, PadAction.Down, PadAction.Left, PadAction.Right, PadAction.PrevPage, PadAction.NextPage -> {
-            if (grid.leadsOn(event.action, isContinuous, gridColumns) && grid.step(event.action, gridColumns)) {
+            if (grid.step(event.action, gridColumns)) {
                 moment.refused = null
                 PadResult.Moved
             } else if (grid.moving) edgeInside(event) else PadResult.Edge
@@ -394,11 +394,9 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
     private fun gridActive() = state.isLoaded && grid.enabled && !picker.isOpen &&
         app.session.screen === this && !app.session.menuOpen
 
-    private fun panGrid(first: Int) = browseGrid { grid.focus(if (isContinuous) grid.slideTarget(first, gridColumns) else grid.panTarget(first, gridColumns)) }
-
-    private inline fun browseGrid(move: () -> Boolean) {
+    private fun panGrid(slot: Int) {
         if (!gridActive()) return
-        if (move()) {
+        if (grid.focus(slot)) {
             moment.refused = null
             app.session.finish(PadResult.Moved)
         }

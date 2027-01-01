@@ -88,6 +88,9 @@ import dev.cordless.loft.ui.components.Sheet
 import dev.cordless.loft.ui.components.SoftShadow
 import dev.cordless.loft.ui.components.Uncovered
 import dev.cordless.loft.ui.components.edgeBar
+import dev.cordless.loft.ui.components.GlassContent
+import dev.cordless.loft.ui.components.GlassPage
+import dev.cordless.loft.ui.components.GlassWindow
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.onTap
 import dev.cordless.loft.ui.components.tray
@@ -180,22 +183,29 @@ private fun Panes(app: AppContainer, glyphs: GlyphStyle, here: PaneHere) {
         ProvideTouch(app.focus::onTouch) {
             Box(Modifier.fillMaxSize().background(Loft.colors.bgBase)) {
                 // The ground stays while the two halves trade places over it, so nothing ever flashes.
-                PageTurn(here.isUpper, over = true) { isUpper -> Uncovered(cover) { Backdrop(session.screen.tint, hingeBelow = isUpper) } }
-                val reach = with(LocalDensity.current) { Motion.SwapRise.toPx() }
-                // Each half leaves through the hinge and the other one comes out of it.
-                PageTurn(here, way = { Offset(0f, if (here.isUpper) reach else -reach) }) {
-                    when (it.pane) {
-                        Pane.Stage -> StagePane(app, hasBars = !it.isSwapped, hintsWidth.value)
-                        Pane.Hands -> HandsPane(app, hasBars = it.isSwapped)
-                        Pane.Both -> SinglePane(app)
+                GlassWindow(background = {
+                    PageTurn(here.isUpper, over = true) { isUpper -> Uncovered(cover) { Backdrop(session.screen.tint, hingeBelow = isUpper) } }
+                }) {
+                    val reach = with(LocalDensity.current) { Motion.SwapRise.toPx() }
+                    // Each half leaves through the hinge and the other one comes out of it.
+                    PageTurn(here, way = { Offset(0f, if (here.isUpper) reach else -reach) }) { pane ->
+                        // Never let the outgoing half replace the incoming display list.
+                        val active = if (pane == here) GlassContent.current else null
+                        CompositionLocalProvider(GlassContent provides active) {
+                            when (pane.pane) {
+                                Pane.Stage -> StagePane(app, hasBars = !pane.isSwapped, hintsWidth.value)
+                                Pane.Hands -> HandsPane(app, hasBars = pane.isSwapped)
+                                Pane.Both -> SinglePane(app)
+                            }
+                        }
                     }
+                    // The clock and the hints belong to the upper screen and stay where they are while the halves change under them.
+                    // An open page lies over them, so then the half it is on draws them itself.
+                    if (roles.isDual && here.isUpper && session.menu == null) Bars(
+                        app, short = false, onHands = here.pane == Pane.Hands,
+                        Modifier.onSizeChanged { hintsWidth.value = with(density) { it.width.toDp() } },
+                    )
                 }
-                // The clock and the hints belong to the upper screen and stay where they are while the halves change under them.
-                // An open page lies over them, so then the half it is on draws them itself.
-                if (roles.isDual && here.isUpper && session.menu == null) Bars(
-                    app, short = false, onHands = here.pane == Pane.Hands,
-                    Modifier.onSizeChanged { hintsWidth.value = with(density) { it.width.toDp() } },
-                )
             }
         }
     }
@@ -323,7 +333,9 @@ private fun BoxScope.Bars(app: AppContainer, short: Boolean, onHands: Boolean = 
 @Composable
 private fun PlaceContent(session: LoftSession, modifier: Modifier = Modifier, content: @Composable (Place) -> Unit) {
     val distance = with(LocalDensity.current) { Motion.TabSlide.toPx() }
-    PageTurn(session.place, modifier, way = { Offset(session.slide * distance, 0f) }, content = content)
+    GlassPage { capture ->
+        PageTurn(session.place, capture.then(modifier), way = { Offset(session.slide * distance, 0f) }, content = content)
+    }
 }
 
 @Composable
@@ -421,11 +433,12 @@ private fun BoxScope.DockLayer(app: AppContainer) {
     val isGone by remember { derivedStateOf { up.value <= 0f } }
     if (isGone && !session.dockShown) return
     Dock(
-        app,
+        session.dockPlace,
         Modifier.align(Alignment.BottomCenter).graphicsLayer {
             translationY = (1f - up.value) * size.height * 1.2f
             alpha = (up.value * 3f).coerceIn(0f, 1f)
         }.edgeBar(ScreenEdge.BottomCenter),
+        session::onDockTap,
     )
 }
 
@@ -434,10 +447,10 @@ private fun BoxScope.DockLayer(app: AppContainer) {
  * the shoulder buttons that switch sit on the corners of the bar as the keys they are.
  */
 @Composable
-private fun Dock(app: AppContainer, modifier: Modifier = Modifier) {
-    val session = app.session
+internal fun Dock(selectedPlace: Place, modifier: Modifier, onPick: ((Place) -> Unit)? = null) {
     val colors = Loft.colors
-    val at = Place.dock.indexOf(session.dockPlace).coerceAtLeast(0)
+    val glass = colors.kind.transmitsLight
+    val at = Place.dock.indexOf(selectedPlace).coerceAtLeast(0)
     val isFlat = Loft.recipe.dock == DockKind.Marks
     val plateAt = animateFloatAsState(at.toFloat(), Motion.settle(Loft.reduceMotion), label = "dock plate")
     Box(modifier) {
@@ -447,10 +460,11 @@ private fun Dock(app: AppContainer, modifier: Modifier = Modifier) {
                 val from = Offset(plateAt.value * plate.width, (size.height - plate.height) / 2)
                 val round = CornerRadius(Radius.bar.toPx().coerceAtMost(plate.height / 2))
                 with(SoftShadow) {
-                    softShadow(Rect(from.copy(y = from.y + Space.x1.toPx() / 2), plate), round.x, Space.x2.toPx(), colors.outlineFar, 0.5f)
+                    softShadow(Rect(from.copy(y = from.y + Space.x1.toPx() / 2), plate), round.x, Space.x2.toPx(), colors.outlineFar, if (glass) 0.18f else 0.5f)
                 }
                 drawRoundRect(
                     Brush.linearGradient(listOf(colors.solidNear, colors.solidFar), from, Offset(from.x + plate.width, from.y + plate.height)), from, plate, round,
+                    alpha = if (glass && !isFlat) 0.74f else 1f,
                 )
                 val line = Size.edge.toPx()
                 drawRoundRect(
@@ -461,10 +475,11 @@ private fun Dock(app: AppContainer, modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Place.dock.forEach { place ->
-                val here = session.dockPlace == place
+                val here = selectedPlace == place
+                val target = if (onPick == null) Modifier else Modifier.semantics { selected = here }.onTap { onPick(place) }
                 val lit = animateFloatAsState(if (here) 1f else 0f, Motion.base(), label = "dock icon")
                 Box(
-                    Modifier.size(DockCell, DockPlate).semantics { selected = here }.onTap { session.onDockTap(place) },
+                    Modifier.size(DockCell, DockPlate).then(target),
                     Alignment.Center,
                 ) {
                     val rise = Modifier.size(DockIcon).graphicsLayer { val s = 1f + 0.1f * lit.value; scaleX = s; scaleY = s }
