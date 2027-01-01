@@ -182,8 +182,8 @@
       "coverAspect": 1,
       "playOn": "emulator",
       "emulators": [
+        "seedlessds",
         "watermelonds",
-        "melonds",
         "retroarch:melondsds"
       ]
     },

@@ -2,6 +2,12 @@
 
 What changed for players, newest first.
 
+## 0.8.2 — Loft Dev
+
+- **SeedlessDS and WatermelonDS are the launch options for DS.** melonDS is gone. Add your DS folder in SeedlessDS or
+  WatermelonDS once, then start games from Loft.
+- **Launch options has an icon of its own**, a rocket. The controller only stands for the controller.
+
 ## 0.8.1 — Loft Dev
 
 ### Games open on the right screen

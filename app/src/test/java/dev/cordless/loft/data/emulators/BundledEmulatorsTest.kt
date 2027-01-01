@@ -132,12 +132,11 @@ class BundledEmulatorsTest {
     }
 
     @Test
-    fun `melonDS gets its own action for the build that is installed`() {
-        val option = set.option("melonds")!!
-        val result = planLaunch(option, build("me.magnum.melonds.nightly"), GameToLaunch("g", "nds", "a.nds", URI), 4)
-        val attempt = (result as PlanResult.Ready).plan.attempts.single()
-        assertEquals("me.magnum.melonds.nightly.LAUNCH_ROM", attempt.action)
-        assertEquals(mapOf("uri" to ExtraValue.Text(URI)), attempt.extras)
+    fun `SeedlessDS is opened through its door for frontends, with the address of the game`() {
+        val attempt = first("seedlessds", "a.nds")
+        assertEquals("com.seedlessds.app.LaunchGame", attempt.activity)
+        assertEquals(mapOf("rom_uri" to ExtraValue.Text(URI)), attempt.extras)
+        assertEquals("it may read the game", listOf(URI), attempt.readableUris)
     }
 
     @Test
@@ -151,15 +150,18 @@ class BundledEmulatorsTest {
     }
 
     @Test
-    fun `WatermelonDS gets its own action, and goes before melonDS`() {
+    fun `WatermelonDS gets its own action, and DS opens in it or in SeedlessDS`() {
         val option = set.option("watermelonds")!!
         option.emulator.packages.forEach { packageName ->
             val plan = (planLaunch(option, build(packageName), GameToLaunch("g", "nds", "a.nds", URI), null) as PlanResult.Ready).plan
             assertEquals("$packageName.LAUNCH_ROM", plan.attempts.single().action)
         }
-        val both = listOf("me.magnum.melonds", "me.magnum.melondualds").associateWith(::build)
         val order = systems.first { it.id == "nds" }.emulators
-        assertEquals("watermelonds", (chooseEmulator(set, EmulatorChoices(), "nds", "g", "a.nds", order, both) as ChoiceResult.Chosen).option.ref)
+        fun opensIn(vararg packages: String) =
+            (chooseEmulator(set, EmulatorChoices(), "nds", "g", "a.nds", order, packages.associateWith(::build)) as ChoiceResult.Chosen).option.ref
+        assertEquals("watermelonds", opensIn("me.magnum.melondualds"))
+        assertEquals("seedlessds", opensIn("me.magnum.melondualds", "com.seedlessds.app"))
+        assertEquals("melonDS is not offered", null, set.option("melonds"))
     }
 
     @Test

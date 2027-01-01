@@ -128,7 +128,7 @@ internal class LibraryMenus(
 
     /** Which emulator opens a platform or, with a [gameId], this one game. */
     private fun launchRow(system: SystemDef, gameId: String?) = RowItem.Action(
-        "emulator", text(R.string.gp_launch), text(if (gameId == null) R.string.control_system_emulator else R.string.control_game_emulator), R.drawable.ic_controller,
+        "emulator", text(R.string.gp_launch), text(if (gameId == null) R.string.control_system_emulator else R.string.control_game_emulator), R.drawable.ic_rocket,
         enabled = pages.hasLaunchOptions(system, gameId), value = pages.launchNote(system, gameId), hue = BoxHues.Play,
     ) { deeper { back -> pages.launchWith(system, gameId, back) } }
 
@@ -165,7 +165,7 @@ internal class LibraryMenus(
             addAll(lookRows(Looks.Every))
             val launchers = launchers()
             if (launchers.isNotEmpty()) {
-                add(RowItem.Header("tab launch", text(R.string.launch_tab), R.drawable.ic_controller, isTab = true))
+                add(RowItem.Header("tab launch", text(R.string.launch_tab), R.drawable.ic_rocket, isTab = true))
                 addAll(launchers)
             }
         } else addAll(focusRows())
@@ -261,7 +261,7 @@ internal class LibraryMenus(
                 add(pinRow(game))
                 if (pages.hasLaunchOptions(system, game.id)) {
                     add(RowItem.Action(
-                        "emulator", text(R.string.gp_launch), text(R.string.control_game_emulator), R.drawable.ic_controller, span = BoxSpan.Wide,
+                        "emulator", text(R.string.gp_launch), text(R.string.control_game_emulator), R.drawable.ic_rocket, span = BoxSpan.Wide,
                         value = pages.launchNote(system, game.id), hue = BoxHues.Play,
                     ) {
                         pages.launchWith(system, game.id, ::back)

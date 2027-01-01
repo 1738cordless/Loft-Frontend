@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "2026.12.4",
+  "catalogVersion": "2026.12.5",
   "emulators": [
     {
       "id": "eden",
@@ -272,6 +272,40 @@
       "notes": "Every address in the clip data is taken as a disc, in order, so a playlist is handed over as its discs and never as the playlist. The activity only declares MAIN without data, and Android 13 blocks anything else, so the data address stays empty. Not run on a device yet."
     },
     {
+      "id": "seedlessds",
+      "name": "SeedlessDS",
+      "packages": ["com.seedlessds.app"],
+      "officialSource": "https://github.com/SapphireRhodonite/SeedlessDS",
+      "status": "sourceVerified",
+      "systems": ["nds"],
+      "extensions": ["nds", "dsi", "srl", "ids", "zip", "7z", "rar"],
+      "profiles": [
+        {
+          "id": "launch-game",
+          "activity": "com.seedlessds.app.LaunchGame",
+          "action": "android.intent.action.VIEW",
+          "extras": {
+            "rom_uri": { "type": "string", "value": "{file.uri}" }
+          },
+          "flags": ["NEW_TASK"],
+          "handover": "contentUri",
+          "grantReadUri": true
+        }
+      ],
+      "evidence": {
+        "sources": [
+          "https://github.com/SapphireRhodonite/SeedlessDS/blob/437c7f8b028893535907c45610e06cc54128f2c4/README.md",
+          "https://github.com/SapphireRhodonite/SeedlessDS/blob/437c7f8b028893535907c45610e06cc54128f2c4/app/src/main/AndroidManifest.xml",
+          "https://github.com/SapphireRhodonite/SeedlessDS/blob/437c7f8b028893535907c45610e06cc54128f2c4/app/build.gradle.kts",
+          "https://github.com/SapphireRhodonite/SeedlessDS/blob/437c7f8b028893535907c45610e06cc54128f2c4/app/src/main/java/com/seedlessds/app/emu/FrontendLaunch.kt",
+          "https://github.com/SapphireRhodonite/SeedlessDS/blob/437c7f8b028893535907c45610e06cc54128f2c4/app/src/main/java/com/seedlessds/app/emu/EmulatorActivity.kt"
+        ],
+        "revision": "1.0.4 437c7f8b028893535907c45610e06cc54128f2c4",
+        "checkedOn": "2026-12-31"
+      },
+      "notes": "LaunchGame is the door the project made for frontends. It has no filter, so Android 13 blocks nothing. The project documents a path; its code also reads an address and looks it up in the folders of its own library, so the game folder has to be added there first. The Play Store build has a door with another name and is left out. Not run on a device yet."
+    },
+    {
       "id": "watermelonds",
       "name": "WatermelonDS",
       "packages": ["me.magnum.melondualds", "me.magnum.melondualds.playstore", "me.magnum.melondualds.nightly"],
@@ -302,41 +336,7 @@
         "revision": "5545a7585ea015253fcd68b7c743409f967a5ea2",
         "checkedOn": "2026-12-31"
       },
-      "notes": "A fork of melonDS for devices with two screens, first known as melonDualDS, with package names of its own. Goes before melonDS, because a player who installed it wants it. The project prefers the data address, but its declared filter has no data, and Android 13 blocks a launch outside the filter. The uri extra is marked deprecated there and is still read. It asks for games it has scanned itself; others keep their saves in its own folder. Not run on a device yet."
-    },
-    {
-      "id": "melonds",
-      "name": "melonDS",
-      "packages": ["me.magnum.melonds", "me.magnum.melonds.nightly"],
-      "officialSource": "https://github.com/rafaelvcaetano/melonDS-android",
-      "status": "sourceVerified",
-      "findsForks": true,
-      "systems": ["nds"],
-      "extensions": ["nds", "dsi", "zip", "7z"],
-      "profiles": [
-        {
-          "id": "launch-rom",
-          "activity": "me.magnum.melonds.ui.emulator.EmulatorActivity",
-          "action": "{package}.LAUNCH_ROM",
-          "extras": {
-            "uri": { "type": "string", "value": "{file.uri}" }
-          },
-          "flags": ["NEW_TASK"],
-          "handover": "contentUri",
-          "grantReadUri": true
-        }
-      ],
-      "evidence": {
-        "sources": [
-          "https://github.com/rafaelvcaetano/melonDS-android/blob/909647ba95ce903797e0112fedae570732bfd9cc/README.md",
-          "https://github.com/rafaelvcaetano/melonDS-android/blob/909647ba95ce903797e0112fedae570732bfd9cc/app/src/main/AndroidManifest.xml",
-          "https://github.com/rafaelvcaetano/melonDS-android/blob/909647ba95ce903797e0112fedae570732bfd9cc/app/build.gradle.kts",
-          "https://github.com/rafaelvcaetano/melonDS-android/blob/909647ba95ce903797e0112fedae570732bfd9cc/app/src/main/java/me/magnum/melonds/ui/emulator/model/LaunchArgs.kt"
-        ],
-        "revision": "master 909647ba95ce903797e0112fedae570732bfd9cc",
-        "checkedOn": "2026-12-30"
-      },
-      "notes": "The project prefers the data address, but its declared filter has no data, and Android 13 blocks a launch outside the filter. The uri extra is marked deprecated there and is still read. Games melonDS has not scanned keep their saves in its own folder. Not run on a device yet."
+      "notes": "A fork of melonDS for devices with two screens, first known as melonDualDS, with package names of its own. The project prefers the data address, but its declared filter has no data, and Android 13 blocks a launch outside the filter. The uri extra is marked deprecated there and is still read. It asks for games it has scanned itself; others keep their saves in its own folder. Not run on a device yet."
     },
     {
       "id": "m64plus-fz",

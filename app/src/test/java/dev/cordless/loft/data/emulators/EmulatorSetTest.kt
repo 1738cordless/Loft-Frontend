@@ -39,19 +39,19 @@ class EmulatorSetTest {
     @Test
     fun `a fork under a name of its own opens what its model opens`() {
         val set = EmulatorSet(bundled().emulators)
-        val door = set.option("melonds")!!.emulator.profiles.first().activity
-        assertEquals("melonds", set.doors[door])
-        val found = set.withForks(listOf(FoundFork("melonds", "org.someone.Ds", "Someone's DS"), FoundFork("melonds", "me.magnum.melonds", "melonDS")))
-        val fork = found.option("melonds-org-someone-ds")!!
-        assertEquals("Someone's DS", fork.emulator.name)
-        assertEquals(listOf("org.someone.Ds"), fork.emulator.packages)
+        val door = set.option("dolphin")!!.emulator.profiles.first().activity
+        assertEquals("dolphin", set.doors[door])
+        val found = set.withForks(listOf(FoundFork("dolphin", "org.someone.Cube", "Someone's Cube"), FoundFork("dolphin", "org.dolphinemu.dolphinemu", "Dolphin")))
+        val fork = found.option("dolphin-org-someone-cube")!!
+        assertEquals("Someone's Cube", fork.emulator.name)
+        assertEquals(listOf("org.someone.Cube"), fork.emulator.packages)
         assertTrue(fork.isTrusted)
-        val order = found.optionsFor("nds", listOf("watermelonds", "melonds", "retroarch:melondsds")).map { it.ref }
-        assertEquals(listOf("watermelonds", "melonds", "melonds-org-someone-ds", "retroarch:melondsds"), order.take(4))
+        val order = found.optionsFor("gc", listOf("dolphin", "retroarch:dolphin")).map { it.ref }
+        assertEquals(listOf("dolphin", "dolphin-org-someone-cube", "retroarch:dolphin"), order.take(3))
         assertEquals("a name the list knows is no fork", set.emulators.size + 1, found.emulators.size)
-        val installed = mapOf("org.someone.Ds" to InstalledPackage("org.someone.Ds", "1", 1))
-        val chosen = chooseEmulator(found, EmulatorChoices(), "nds", "g", "Game.nds", listOf("watermelonds", "melonds"), installed)
-        assertEquals("melonds-org-someone-ds", (chosen as ChoiceResult.Chosen).option.ref)
+        val installed = mapOf("org.someone.Cube" to InstalledPackage("org.someone.Cube", "1", 1))
+        val chosen = chooseEmulator(found, EmulatorChoices(), "gc", "g", "Game.rvz", listOf("dolphin"), installed)
+        assertEquals("dolphin-org-someone-cube", (chosen as ChoiceResult.Chosen).option.ref)
         assertEquals("it is gone again with the app", set.emulators, found.withForks(emptyList()).emulators)
     }
 
