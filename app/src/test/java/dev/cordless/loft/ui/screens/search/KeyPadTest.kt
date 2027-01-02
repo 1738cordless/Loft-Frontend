@@ -26,10 +26,12 @@ class KeyPadTest {
     fun `physical left deletes and top submits regardless of printed letters or focus`() {
         val pad = KeyPad(initial = "Ab")
         for (style in listOf(GlyphStyle.Xbox, GlyphStyle.Nintendo)) {
-            assertEquals(PadKey.Delete, pad.keyFor(padActionFor(KeyEvent.KEYCODE_BUTTON_X, style)!!))
-            assertEquals(PadKey.Done, pad.keyFor(padActionFor(KeyEvent.KEYCODE_BUTTON_Y, style)!!))
+            assertEquals(PadKey.Delete, pad.keyFor(padActionFor(KeyEvent.KEYCODE_BUTTON_X, style, nintendoLetters = false)!!))
+            assertEquals(PadKey.Done, pad.keyFor(padActionFor(KeyEvent.KEYCODE_BUTTON_Y, style, nintendoLetters = false)!!))
             assertEquals(PadKey.Letter('q'), pad.keyFor(PadAction.Open))
         }
+        assertEquals(PadKey.Delete, pad.keyFor(padActionFor(KeyEvent.KEYCODE_BUTTON_Y, GlyphStyle.Nintendo)!!))
+        assertEquals(PadKey.Done, pad.keyFor(padActionFor(KeyEvent.KEYCODE_BUTTON_X, GlyphStyle.Nintendo)!!))
     }
 
     @Test

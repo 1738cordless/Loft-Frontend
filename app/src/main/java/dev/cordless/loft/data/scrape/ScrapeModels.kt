@@ -37,6 +37,11 @@ data class GameFacts(
     val publisher: String? = null,
     val genres: List<String> = emptyList(),
     val players: String? = null,
+    /** ISO calendar date, absent for year-only records and older saved matches. */
+    val releaseDate: String? = null,
+    val subgenre: String? = null,
+    /** A gamelist score from zero to one, not the certainty of the artwork match. */
+    val rating: Double? = null,
 ) {
     val isEmpty get() = this == GameFacts()
 
@@ -44,6 +49,8 @@ data class GameFacts(
     fun filledFrom(other: GameFacts) = GameFacts(
         title ?: other.title, description ?: other.description, year ?: other.year, developer ?: other.developer,
         publisher ?: other.publisher, genres.ifEmpty { other.genres }, players ?: other.players,
+        releaseDate ?: other.releaseDate?.takeIf { year == null || year == other.year },
+        subgenre ?: other.subgenre, rating ?: other.rating,
     )
 
     companion object {

@@ -85,6 +85,7 @@ interface LoftScreen : PadHandler {
 
     /** The mood of the focused thing, washed faintly over both backdrops. Null for none. */
     val tint: Color? get() = null
+    val appLight: Color? get() = null
 
     /** True while a long list may scroll faster than the steady pace. */
     val mayGoFast: Boolean get() = false

@@ -91,7 +91,7 @@ fun RestPreview(minutes: Int, time: String) {
 
 /** Three cards and the focus outline. Each change of the setting sends the outline across in the new way. */
 @Composable
-fun MotionPreview(reduced: Boolean) {
+fun MotionPreview(reduced: Boolean, weight: Int) {
     val colors = Loft.colors
     val first = 0f
     val last = TILES - 1f
@@ -113,7 +113,7 @@ fun MotionPreview(reduced: Boolean) {
         Row(horizontalArrangement = Arrangement.spacedBy(gap)) { for (id in listOf("snes", "switch2", "n64")) SmallCard(id, recipe, side, isHeld = false) }
         Canvas(Modifier.size(side * TILES + gap * (TILES - 1), side)) {
             val corner = side.toPx() * 0.2f * recipe.corners.scale
-            val stroke = Size.focusStroke.toPx()
+            val stroke = Size.focusStroke.toPx() * (1f + (weight.coerceIn(0, 2) - 1) * 0.2f)
             fun outline(index: Float, alpha: Float) = drawRoundRect(
                 Brush.linearGradient(listOf(colors.outlineNear, colors.outlineFar)),
                 Offset(index * (side + gap).toPx() - stroke / 2, -stroke / 2), DrawSize(side.toPx() + stroke, side.toPx() + stroke),

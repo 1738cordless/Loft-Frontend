@@ -192,7 +192,8 @@ private fun Panes(app: AppContainer, glyphs: GlyphStyle, here: PaneHere, display
             Box(Modifier.fillMaxSize().background(Loft.colors.bgBase)) {
                 // The ground stays while the two halves trade places over it, so nothing ever flashes.
                 GlassWindow(background = {
-                    PageTurn(here.isUpper, over = true) { isUpper -> Uncovered(cover) { Backdrop(session.screen.tint, hingeBelow = isUpper) } }
+                    val light = if (!session.menuOpen && app.windows.receivesLight(roles, displayId)) session.screen.appLight else null
+                    PageTurn(here.isUpper, over = true) { isUpper -> Uncovered(cover) { Backdrop(light, hingeBelow = isUpper) } }
                 }) {
                     val reach = with(LocalDensity.current) { Motion.SwapRise.toPx() }
                     // Each half leaves through the hinge and the other one comes out of it.
@@ -390,11 +391,13 @@ private fun MenuLayer(session: LoftSession) {
 @Composable
 private fun Backdrop(tint: Color?, hingeBelow: Boolean) {
     val colors = Loft.colors
-    val glow by animateColorAsState((tint?.takeIf { colors.icons == IconKind.Colour } ?: colors.accent).copy(alpha = Loft.artTint), Motion.enter(), label = "tint")
+    val light = tint?.takeIf { colors.icons == IconKind.Colour }?.copy(alpha = Loft.artTint) ?: Color.Transparent
+    val glow by animateColorAsState(light, Motion.enter(), label = "tint")
     Box(Modifier.fillMaxSize()) {
         Ground(isTop = hingeBelow)
         Box(
             Modifier.fillMaxSize().drawBehind {
+                if (glow.alpha <= 0f) return@drawBehind
                 val hinge = Offset(size.width / 2, if (hingeBelow) size.height * 1.15f else size.height * -0.15f)
                 drawRect(Brush.radialGradient(listOf(glow, glow.copy(alpha = 0f)), hinge, size.width * 0.72f))
             },

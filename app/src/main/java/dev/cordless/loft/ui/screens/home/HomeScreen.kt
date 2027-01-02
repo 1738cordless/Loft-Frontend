@@ -289,6 +289,8 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
             else -> null
         }
 
+    override val appLight: Color? get() = (subject as? Subject.OnShelf)?.tile?.app?.let { apps.tintOf(it) }
+
     override val mayGoFast get() = picker.isOpen && picker.section != PickerSection.Widgets
 
     override val openHoldTarget: String?

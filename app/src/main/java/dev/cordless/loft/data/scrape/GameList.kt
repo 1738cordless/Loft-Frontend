@@ -124,6 +124,9 @@ private fun entryOf(fields: Map<String, String>): GameListEntry? {
         publisher = fields["publisher"],
         genres = fields["genre"]?.split(',', '/')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty(),
         players = fields["players"],
+        releaseDate = fields["releasedate"]?.let(::releaseDayOf)?.toString(),
+        subgenre = fields["subgenre"],
+        rating = fields["rating"]?.toDoubleOrNull()?.takeIf { it in 0.0..1.0 },
     )
     return GameListEntry(path, facts, media)
 }

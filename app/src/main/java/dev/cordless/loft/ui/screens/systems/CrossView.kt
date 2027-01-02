@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,7 +42,7 @@ import dev.cordless.loft.ui.components.LocalDynamicOutline
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.TakeTurns
-import dev.cordless.loft.ui.components.frost
+import dev.cordless.loft.ui.components.barSurface
 import dev.cordless.loft.ui.components.tileFrame
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
@@ -146,11 +145,18 @@ private fun VerticalCovers(items: ShelfItems, places: CoverPlaces, look: ShelfLo
     }
 }
 
+internal const val TITLE_PLATE_ALPHA = 0.92f
+
 /** Protect just the lettering over artwork, not the whole screen. */
 @Composable
-private fun Modifier.onCrossPicture(): Modifier = if (!LocalOnPicture.current) this else
-    background(Loft.colors.bgRaised.copy(alpha = 0.92f), RoundedCornerShape(Radius.md))
+internal fun Modifier.onCrossPicture(): Modifier = if (!LocalOnPicture.current) this else
+    background(Loft.colors.bgRaised.copy(alpha = TITLE_PLATE_ALPHA), RoundedCornerShape(Radius.md))
         .padding(horizontal = Space.x3, vertical = Space.x1)
+
+@Composable
+internal fun titleArea(room: DpSize) = if (!LocalOnPicture.current) room else DpSize(
+    (room.width - Space.x3 * 2).coerceAtLeast(0.dp), (room.height - Space.x1 * 2).coerceAtLeast(0.dp),
+)
 
 internal fun crossStats(play: GamePlay?, artId: String, displayed: String?) = play.takeIf { artId == displayed }
 
@@ -173,8 +179,7 @@ private fun CrossInfo(
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.x2)) {
             if (destination == MarqueeScreen.Off) {
-                val area = if (LocalOnPicture.current) DpSize((titleWidth - Space.x3 * 2).coerceAtLeast(0.dp), (room - Space.x1 * 2).coerceAtLeast(0.dp))
-                    else DpSize(titleWidth, room)
+                val area = titleArea(DpSize(titleWidth, room))
                 TakeTurns(name, alignment = Alignment.Center) { title ->
                     val block = fittingBlock(title, area, listOf(Loft.type.title, Loft.type.headline, Loft.type.body), mostLines = 2)
                     LoftText(block.text, block.style, Modifier.onCrossPicture(), maxLines = block.lines)
@@ -199,9 +204,9 @@ internal fun crossTime(play: GamePlay): String {
 internal fun CrossPlayStats(
     play: GamePlay,
     modifier: Modifier = Modifier,
-    color: Color = Color.White,
+    color: Color = Loft.colors.textPrimary,
 ) {
-    val pill = modifier.frost(Size.touch).background(Color.DarkGray.copy(alpha = 0.8f), CircleShape)
+    val pill = modifier.barSurface(Size.touch)
         .padding(horizontal = Space.x3, vertical = Space.x1)
     Row(pill, Arrangement.spacedBy(Space.x1), Alignment.CenterVertically) {
         LoftIcon(R.drawable.ic_clock, Modifier, Size.iconXs, color)

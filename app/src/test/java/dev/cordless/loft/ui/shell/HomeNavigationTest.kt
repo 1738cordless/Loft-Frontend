@@ -53,16 +53,17 @@ class HomeNavigationTest {
         assertEquals(positions, positions.map { it.forProfile(GlyphStyle.Xbox) })
     }
 
-    @Test fun `both profiles use the same Android keys, and the left one trades the screens on every page`() {
+    @Test fun `both profiles support position reports and the left button trades screens`() {
         for (style in GlyphStyle.entries) {
             assertEquals(PadAction.Open, padActionFor(96, style))
             assertEquals(PadAction.Back, padActionFor(97, style))
-            assertEquals(PadAction.Options, padActionFor(100, style))
+            assertEquals(PadAction.Options, padActionFor(100, style, nintendoLetters = false))
             assertEquals(null, padActionFor(KeyEvent.KEYCODE_BACK, style))
             assertEquals(PadAction.Open, padActionFor(KeyEvent.KEYCODE_ENTER, style))
             assertEquals(PadAction.Back, padActionFor(KeyEvent.KEYCODE_ESCAPE, style))
             // Android calls the key on the left X, whatever letter is printed on it.
-            val y = padActionFor(99, style)!!
+            val y = padActionFor(99, style, nintendoLetters = false)!!
+            assertEquals(y, padActionFor(if (style == GlyphStyle.Nintendo) 100 else 99, style))
             assertEquals(PadAction.Swap, routed(y, inMenu = false, isDual = true))
             assertEquals("in a menu it opens Settings", PadAction.Favourite, routed(y, inMenu = true, isDual = true))
             assertEquals("with one screen there is nothing to trade", PadAction.Favourite, routed(y, inMenu = false, isDual = false))

@@ -9,7 +9,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -26,7 +25,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -74,6 +72,7 @@ import dev.cordless.loft.ui.shell.reachBelow
 import dev.cordless.loft.ui.theme.InLight
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
+import dev.cordless.loft.ui.theme.Optics
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 import dev.cordless.loft.ui.theme.lightFor
@@ -382,8 +381,8 @@ internal fun PanelMarquee(id: String, title: String, modifier: Modifier, onReady
             if (shown == null) return@TakeTurns
             val logo = shown.logo
             if (logo == null) {
-                val block = fittingBlock(shown.title, room, listOf(Loft.type.title, Loft.type.headline, Loft.type.body), mostLines = 2)
-                LoftText(block.text, block.style, Modifier.marqueeShade(), Color.White, maxLines = block.lines, align = TextAlign.Center)
+                val block = fittingBlock(shown.title, titleArea(room), listOf(Loft.type.title, Loft.type.headline, Loft.type.body), mostLines = 2)
+                LoftText(block.text, block.style, Modifier.onCrossPicture(), Loft.colors.textPrimary, maxLines = block.lines, align = TextAlign.Center)
             } else {
                 val size = marqueeSize(logo.shape, room, LocalDensity.current.density)
                 LogoFace(logo, size, shown.title)
@@ -395,8 +394,7 @@ internal fun PanelMarquee(id: String, title: String, modifier: Modifier, onReady
 /** A soft black backing tied to the lettering, not to a particular display or backdrop. */
 private fun Modifier.marqueeShade() = drawBehind {
     if (size.minDimension <= 0f) return@drawBehind
-    val extent = size.width * 0.8f
-    val vertical = maxOf(size.height, extent * 0.38f)
+    val (extent, vertical) = Optics.marqueeRadii(size.width, size.height)
     drawContext.canvas.save()
     try {
         drawContext.transform.scale(1f, vertical / extent, center)
@@ -413,11 +411,7 @@ private fun Modifier.marqueeShade() = drawBehind {
 private fun LogoFace(logo: LoadedArt, size: DpSize, description: String?) {
     val context = LocalContext.current
     val painter = remember(logo) { logo.image.asPainter(context) }
-    Image(
-        painter, contentDescription = null, Modifier.size(size).marqueeShade().offset(y = Size.rim), contentScale = ContentScale.Fit,
-        alpha = LOGO_SIDE, colorFilter = ColorFilter.tint(Color.Black),
-    )
-    Image(painter, contentDescription = description, Modifier.size(size), contentScale = ContentScale.Fit)
+    Image(painter, contentDescription = description, Modifier.size(size).marqueeShade(), contentScale = ContentScale.Fit)
 }
 
 @Composable
@@ -499,6 +493,5 @@ private val NameSizes = listOf(2f, 1.7f, 1.4f, 1.15f, 0.9f, 0.7f)
 /** White names are large, so this keeps them readable even on a white background. */
 internal const val NAME_SCRIM = 0.48f
 private const val LOGO_SCRIM = 0.32f
-private const val LOGO_SIDE = 0.5f
 private const val APART = 0.45f
 private const val MIDDLE = 0.5f

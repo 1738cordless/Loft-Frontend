@@ -8,7 +8,9 @@ import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.settings.CornerKind
 import dev.cordless.loft.core.settings.CursorKind
+import dev.cordless.loft.core.settings.GroundFill
 import dev.cordless.loft.core.settings.GroundPattern
+import dev.cordless.loft.core.settings.LivingKind
 import dev.cordless.loft.core.settings.LoftSettings
 import dev.cordless.loft.core.settings.MoreThemes
 import dev.cordless.loft.core.settings.SurfaceKind
@@ -44,28 +46,25 @@ class ThemesModelTest {
 
     private class FakeHost : ThemesHost {
         override var saved by mutableStateOf(LoftSettings())
-        var asked: Pair<String, Boolean>? = null
+        var asked: Pair<Long, PictureTarget>? = null
+        val discarded = mutableListOf<String>()
         var typed = "Harbour"
         private var made = 0
         override fun change(edit: (LoftSettings) -> LoftSettings) { saved = edit(saved) }
         override fun freshId() = "own-${++made}"
         override fun freshName(taken: Set<String>, base: String?) =
             base?.takeIf { it !in taken && MoreThemes.none { more -> more.name == it } } ?: generateSequence(1) { it + 1 }.map { "${base ?: "Theme"} $it" }.first { it !in taken }
-        override fun pickPicture(id: String, isTop: Boolean): PadResult {
-            asked = id to isTop
+        override fun pickPicture(requestId: Long, target: PictureTarget): PadResult {
+            asked = requestId to target
             return PadResult.Opened
         }
+        override fun discardPicture(name: String) { discarded += name }
         override fun askName(theme: ThemeRecipe, onDone: (String) -> Unit): PadResult {
             onDone(typed)
             return PadResult.Opened
         }
-        var pictureTarget: String? = null
         var code = ""
         var codeWorked: Boolean? = null
-        override fun pickStart(id: String): PadResult {
-            pictureTarget = id
-            return PadResult.Opened
-        }
         override fun askCode(onDone: (String) -> Boolean): PadResult {
             codeWorked = onDone(code)
             return PadResult.Opened
@@ -81,6 +80,12 @@ class ThemesModelTest {
     private val model = ThemesModel(host).apply { arrive() }
     private fun press(action: PadAction, isRepeat: Boolean = false) = model.onPad(PadEvent(action, isRepeat))
     private val now get() = host.saved.recipe
+
+    private fun request(target: PictureTarget): Long {
+        assertEquals(PadResult.Opened, press(PadAction.Open))
+        assertEquals(target, host.asked?.second)
+        return host.asked!!.first
+    }
 
     private fun goTo(tab: MakerTab, row: String) {
         while (model.tab != tab) press(if (model.tab < tab) PadAction.NextTab else PadAction.PrevTab)
@@ -101,6 +106,7 @@ class ThemesModelTest {
     fun `one of Loft's own themes is changed in place and keeps its name`() {
         startFrom(Slot.Customize)
         assertEquals(ThemeRecipe.SHIRO, now.id)
+        goTo(MakerTab.Colour, "dark")
         press(PadAction.Right)
         assertTrue(now.dark)
         assertTrue("no copy was made", model.themes.none { it.isOwn })
@@ -114,6 +120,7 @@ class ThemesModelTest {
     @Test
     fun `a single row goes back to how it came and leaves the rest`() {
         startFrom(Slot.Customize)
+        goTo(MakerTab.Colour, "dark")
         press(PadAction.Right)
         goTo(MakerTab.Shape, "corners")
         assertEquals("nothing to take back yet", PadResult.Edge, press(PadAction.Options))
@@ -127,6 +134,7 @@ class ThemesModelTest {
     @Test
     fun `reset takes everything back, and undo brings it again`() {
         startFrom(Slot.Customize)
+        goTo(MakerTab.Colour, "dark")
         press(PadAction.Right)
         goTo(MakerTab.Details, "reset")
         assertEquals(PadResult.WentBack, press(PadAction.Open))
@@ -140,6 +148,7 @@ class ThemesModelTest {
     @Test
     fun `saved under a new name, Loft's own goes back to how it came`() {
         startFrom(Slot.Customize)
+        goTo(MakerTab.Colour, "dark")
         press(PadAction.Right)
         goTo(MakerTab.Details, "new")
         press(PadAction.Open)
@@ -174,7 +183,7 @@ class ThemesModelTest {
             model.arrive()
             assertFalse(model.isMaking)
             startFrom(Slot.Customize)
-            assertEquals(MakerTab.Colour, model.tab)
+            assertEquals(MakerTab.Ground, model.tab)
             press(PadAction.Back)
         }
     }
@@ -219,6 +228,7 @@ class ThemesModelTest {
         assertEquals(emptyList<ThemeRecipe>(), host.saved.themes)
         assertEquals(ThemeRecipe.SHIRO, host.saved.theme)
         startFrom(Slot.New)
+        goTo(MakerTab.Colour, "dark")
         press(PadAction.Right)
         press(PadAction.Back)
         assertEquals(1, host.saved.themes.size)
@@ -275,14 +285,189 @@ class ThemesModelTest {
     }
 
     @Test
+    fun `new and current start with media and browsing never applies a preview`() {
+        val before = host.saved
+        model.slots.indices.forEach { model.focusOn(it) }
+        assertEquals(before, host.saved)
+        for (slot in listOf(Slot.New, Slot.Customize)) {
+            startFrom(slot)
+            val opened = host.saved
+            assertEquals(MakerTab.Ground, model.tab)
+            assertEquals(listOf("picture", "top", "bottom"), model.rows.take(3).map { it.id })
+            assertEquals("picture", model.rows[model.row].id)
+            goTo(MakerTab.Ground, "living")
+            press(PadAction.NextTab)
+            assertEquals(MakerTab.Colour, model.tab)
+            assertFalse(model.rows.any { it.id == "picture" })
+            assertEquals(opened, host.saved)
+            assertNull(host.asked)
+            press(PadAction.Back)
+            assertEquals(before, host.saved)
+        }
+    }
+
+    @Test
+    fun `media on either screen hides stock motion and can be removed from a saved custom theme`() {
+        val base = ThemeRecipe("mine", "Rain", living = LivingKind.Rain, pace = 3, presence = 7, drifts = true)
+        for (top in listOf(true, false)) {
+            val saved = if (top) base.copy(topPicture = "a.mp4") else base.copy(bottomPicture = "b.gif")
+            host.saved = LoftSettings(theme = saved.id, themes = listOf(saved))
+            startFrom(Slot.Customize)
+            val ids = model.rows.map { it.id }
+            assertTrue(ids.containsAll(listOf("fit", "blur", "dim", "colours")))
+            assertFalse(ids.any { it in listOf("living", "livingPlace", "pace", "presence", "drifts") })
+            goTo(MakerTab.Ground, if (top) "top" else "bottom")
+            assertTrue(model.canReset)
+            assertEquals(PadResult.WentBack, press(PadAction.Options))
+            assertEquals(base, now)
+            assertTrue(model.rows.any { it.id == "livingPlace" })
+            press(PadAction.PrevPage)
+            assertEquals(saved, now)
+            press(PadAction.Back)
+        }
+    }
+
+    @Test
+    fun `both backgrounds can return to the original print and animation without resetting the theme`() {
+        val base = MoreThemes.first().copy(pattern = GroundPattern.Grid, drifts = true, dim = 6)
+        host.saved = LoftSettings(theme = base.id, themes = listOf(base))
+        startFrom(Slot.Customize)
+        model.pictureReady(request(PictureTarget.Both), "shared.webp")
+        assertFalse(model.rows.any { it.id == "living" || it.id == "pattern" })
+        goTo(MakerTab.Ground, "clearMedia")
+        press(PadAction.Open)
+        assertEquals(base, now)
+        assertEquals("picture", model.rows[model.row].id)
+    }
+
+    private fun checkLateReplacement(restore: () -> Unit) {
+        startFrom(Slot.Customize)
+        val original = now
+        model.pictureReady(request(PictureTarget.Both), "old.webp")
+        val replacement = request(PictureTarget.Both)
+        restore()
+        assertEquals(original, model.themes.single { it.id == original.id })
+        val restored = host.saved
+        model.pictureReady(replacement, "late.webp", PictureColours(30, 250, 8, isDark = true))
+        assertEquals(restored, host.saved)
+        assertEquals(listOf("late.webp"), host.discarded)
+    }
+
+    @Test
+    fun `reset rejects a late picture replacement`() = checkLateReplacement {
+        assertEquals(PadResult.WentBack, model.reset(now))
+    }
+
+    @Test
+    fun `save as new rejects a late picture replacement on the restored original`() = checkLateReplacement {
+        goTo(MakerTab.Details, "new")
+        assertEquals(PadResult.Opened, press(PadAction.Open))
+        assertEquals("old.webp", now.topPicture)
+    }
+
+    @Test
+    fun `undo rejects a late picture replacement`() = checkLateReplacement {
+        assertEquals(PadResult.WentBack, press(PadAction.PrevPage))
+    }
+
+    @Test
+    fun `clearing media rejects a late shared replacement and its colours`() {
+        val base = ThemeRecipe("mine", "Rain", living = LivingKind.Rain)
+        host.saved = LoftSettings(theme = base.id, themes = listOf(base.copy(topPicture = "old.webp")))
+        startFrom(Slot.Customize)
+        val replacement = request(PictureTarget.Both)
+        goTo(MakerTab.Ground, "clearMedia")
+        assertEquals(PadResult.WentBack, press(PadAction.Open))
+        assertEquals(base, now)
+
+        model.pictureReady(replacement, "late.webp", PictureColours(30, 250, 8, isDark = true))
+        assertEquals(base, now)
+        assertEquals(listOf("late.webp"), host.discarded)
+        assertEquals("picture", model.rows[model.row].id)
+    }
+
+    @Test
+    fun `clear cancels both screen requests but not a later pick or another theme`() {
+        val first = ThemeRecipe("first", "First", topPicture = "keep.webp")
+        val second = ThemeRecipe("second", "Second", bottomPicture = "old.webp")
+        host.saved = LoftSettings(theme = first.id, themes = listOf(first, second))
+        startFrom(Slot.Customize)
+        goTo(MakerTab.Ground, "top")
+        val other = request(PictureTarget.Top)
+        press(PadAction.Back)
+        model.customise(second)
+        goTo(MakerTab.Ground, "top")
+        val top = request(PictureTarget.Top)
+        goTo(MakerTab.Ground, "bottom")
+        val bottom = request(PictureTarget.Bottom)
+        goTo(MakerTab.Ground, "clearMedia")
+        press(PadAction.Open)
+        goTo(MakerTab.Ground, "top")
+        val fresh = request(PictureTarget.Top)
+
+        model.pictureReady(top, "late-top.webp")
+        assertNull(now.topPicture)
+        model.pictureReady(fresh, "new.webp")
+        model.pictureReady(bottom, "late-bottom.webp")
+        model.pictureReady(other, "other.webp")
+        assertEquals(second.copy(topPicture = "new.webp", bottomPicture = null), now)
+        assertEquals("other.webp", host.saved.themes.single { it.id == first.id }.topPicture)
+        assertEquals(listOf("late-top.webp", "late-bottom.webp"), host.discarded)
+    }
+
+    @Test
+    fun `removing one picture cancels only imports that would restore that screen`() {
+        val base = ThemeRecipe("mine", "Rain", topPicture = "old.webp")
+        host.saved = LoftSettings(theme = base.id, themes = listOf(base))
+        startFrom(Slot.Customize)
+        goTo(MakerTab.Ground, "top")
+        val top = request(PictureTarget.Top)
+        goTo(MakerTab.Ground, "bottom")
+        val bottom = request(PictureTarget.Bottom)
+        press(PadAction.Up)
+        assertEquals(PadResult.WentBack, press(PadAction.Options))
+        model.pictureReady(top, "late.webp")
+        model.pictureReady(bottom, "new.webp")
+        assertEquals(base.copy(topPicture = null, bottomPicture = "new.webp"), now)
+        assertEquals(listOf("late.webp"), host.discarded)
+    }
+
+    @Test
+    fun `a completed import never moves animation focus onto the remove action`() {
+        startFrom(Slot.New)
+        val shared = request(PictureTarget.Both)
+        goTo(MakerTab.Ground, "living")
+        model.pictureReady(shared, "shared.mp4", PictureColours(210, 250, 6, isDark = true))
+        assertEquals("picture", model.rows[model.row].id)
+        assertEquals(GroundPattern.Dots, now.pattern)
+        assertEquals("shared.mp4", now.topPicture)
+        assertEquals("shared.mp4", now.bottomPicture)
+    }
+
+    @Test
+    fun `settings opens the scheduled edit directly and Save returns once without changing it`() {
+        val night = ThemeRecipe("loft-fuji", "Blue Hour", dark = true, topPicture = "still.webp", tint = 9)
+        val saved = LoftSettings(nightTheme = night.id, isNight = true, themes = listOf(night))
+        host.saved = saved
+        var returns = 0
+        model.sendToMaker { returns++; model.left() }
+        model.arrive()
+        assertEquals(night, model.inUse)
+        assertEquals("picture", model.rows[model.row].id)
+        assertEquals(PadResult.WentBack, press(PadAction.NextPage))
+        assertEquals(saved, host.saved)
+        assertEquals(1, returns)
+        model.arrive()
+        assertFalse(model.isMaking)
+    }
+
+    @Test
     fun `pictures are asked for, set and taken away again`() {
         startFrom(Slot.Customize)
         goTo(MakerTab.Ground, "top")
         assertNull(model.rows.firstOrNull { it.id == "dim" })
         assertEquals(PadResult.Edge, press(PadAction.Options))
-        press(PadAction.Open)
-        assertEquals(ThemeRecipe.SHIRO to true, host.asked)
-        model.setPicture(ThemeRecipe.SHIRO, isTop = true, "a.webp")
+        model.pictureReady(request(PictureTarget.Top), "a.webp")
         assertEquals("a.webp", now.topPicture)
         assertTrue(model.canReset)
         assertTrue(model.rows.any { it.id == "dim" })
@@ -344,6 +529,7 @@ class ThemesModelTest {
         assertEquals(sora, model.inUse)
         startFrom(Slot.Customize)
         assertTrue(model.isMaking)
+        goTo(MakerTab.Colour, "dark")
         press(PadAction.Open)
         press(PadAction.Back)
         assertEquals(sora.id, model.focused?.id)
@@ -393,9 +579,24 @@ class ThemesModelTest {
         assertEquals(listOf("Vellum", "Atrium", "Desk Lamp", "Blue Hour"), model.themes.drop(2).map { it.name })
         val colours = model.themes.filterNot { it.isGrey }
         assertEquals(3, colours.size)
+        val atrium = colours.single { it.id == "loft-asagi" }
+        val evening = colours.single { it.id == "loft-fuji" }
+        assertFalse(atrium.dark)
+        assertTrue(atrium.near in 185..215)
+        assertEquals(GroundPattern.Grid, atrium.pattern)
+        assertTrue(evening.dark && evening.cursor.hasTwoColours)
+        assertTrue(evening.near in 245..265 && evening.far in 285..310)
+        for (recipe in listOf(atrium, evening)) {
+            assertEquals(SurfaceKind.Glass, recipe.surface)
+            assertEquals(GroundFill.Calm, recipe.fill)
+            assertTrue(recipe.tint <= 2 && !recipe.drifts && recipe.living == LivingKind.None)
+        }
         for (recipe in colours) {
             assertTrue(recipe.name, recipe.tintHue in minOf(recipe.near, recipe.far)..maxOf(recipe.near, recipe.far))
             assertTrue(recipe.name, recipe.vivid in 5..8)
+            val palette = rowsOf(MakerTab.Colour, recipe).single { it.id == "pair" }.control as Control.Pick
+            assertTrue("${recipe.name} should not be labeled as a custom accent", palette.selected >= 0)
+            assertEquals(recipe, palette.set(palette.selected))
             assertEquals(recipe.copy(id = "", name = ""), ThemeCode.read(ThemeCode.of(recipe)))
         }
     }
@@ -489,10 +690,8 @@ class ThemesModelTest {
     fun `picture and save work on the new theme without making a second copy`() {
         startFrom(Slot.New)
         val id = now.id
-        goTo(MakerTab.Colour, "picture")
-        press(PadAction.Open)
-        assertEquals(id, host.pictureTarget)
-        model.setBackground(id, "p.webp", PictureColours(30, 250, 8, isDark = true))
+        goTo(MakerTab.Ground, "picture")
+        model.pictureReady(request(PictureTarget.Both), "p.webp", PictureColours(30, 250, 8, isDark = true))
         assertTrue(now.dark)
         assertEquals(30 to 250, now.near to now.far)
         assertEquals("p.webp", now.topPicture)
@@ -510,12 +709,13 @@ class ThemesModelTest {
     @Test
     fun `late picture result cannot replace the next theme`() {
         startFrom(Slot.New)
-        goTo(MakerTab.Colour, "picture")
-        press(PadAction.Open)
+        goTo(MakerTab.Ground, "picture")
+        val shared = request(PictureTarget.Both)
         press(PadAction.Back)
         startFrom(Slot.New)
-        model.setBackground(host.pictureTarget!!, "late.webp", null)
+        model.pictureReady(shared, "late.webp")
         assertNull(now.topPicture)
+        assertEquals(listOf("late.webp"), host.discarded)
         assertEquals(1, host.saved.themes.size)
     }
 
@@ -537,7 +737,7 @@ class ThemesModelTest {
         val before = now
         assertEquals(PadResult.Moved, press(PadAction.Up))
         assertEquals(PadResult.TabChanged, press(PadAction.Right))
-        assertEquals(MakerTab.Ground, model.tab)
+        assertEquals(MakerTab.Colour, model.tab)
         assertEquals(before, now)
         assertEquals(PadResult.Moved, press(PadAction.Down))
         assertEquals(0, model.row)

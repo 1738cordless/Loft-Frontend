@@ -2,23 +2,23 @@ package dev.cordless.loft.core.settings
 
 /** The light in the loft, from the roof windows down to the workbench. IDs also identify saved edits. */
 internal val CuratedThemes = listOf(
-    // Daylight through green glass. Fine mullions behind the round panes.
+    // Frosted skylight. Keep the cyan on the rim, not across the whole pane.
     ThemeRecipe(
-        "loft-asagi", "Atrium", near = 166, far = 208, vivid = 7, tint = 4, tintHue = 186, fill = GroundFill.Fade,
-        pattern = GroundPattern.Grid, patternSize = PatternSize.Bold, surface = SurfaceKind.Glass,
-        corners = CornerKind.Round, icons = IconKind.Accent, scene = SceneKind.Plain, shelf = ShelfKind.Arc,
+        "loft-asagi", "Atrium", near = 206, far = 234, vivid = 6, tint = 2, tintHue = 218,
+        pattern = GroundPattern.Grid, surface = SurfaceKind.Glass, glassBlur = 7, glassTint = 6,
+        corners = CornerKind.Soft, frame = FrameKind.Slim, icons = IconKind.Accent, scene = SceneKind.Plain, shelf = ShelfKind.Arc,
     ),
     // A pool of brass light with a copper edge on a walnut desk.
     ThemeRecipe(
         "loft-kohaku", "Desk Lamp", dark = true, near = 82, far = 45, vivid = 7, tintHue = 58, tint = 3,
         pattern = GroundPattern.None, surface = SurfaceKind.Flat, corners = CornerKind.Square, frame = FrameKind.Slim,
-        cursor = CursorKind.Corners, icons = IconKind.Accent, dock = DockKind.Marks, scene = SceneKind.Disc,
+        cursor = CursorKind.Glow, icons = IconKind.Accent, dock = DockKind.Marks, scene = SceneKind.Disc,
     ),
-    // The last blue in the roof window shades into violet indoors.
+    // Charcoal after sunset. The last blue and lilac light catches only the corners.
     ThemeRecipe(
-        "loft-fuji", "Blue Hour", dark = true, near = 248, far = 287, vivid = 6, tintHue = 267, tint = 5, fill = GroundFill.Deep,
-        pattern = GroundPattern.None, surface = SurfaceKind.Transparent, glassTint = 6, cursor = CursorKind.Glow,
-        scene = SceneKind.Plain, shelf = ShelfKind.Turn, icons = IconKind.Accent,
+        "loft-fuji", "Blue Hour", dark = true, near = 254, far = 302, vivid = 7, tintHue = 266, tint = 1,
+        pattern = GroundPattern.Dots, patternSize = PatternSize.Fine, surface = SurfaceKind.Glass, glassBlur = 6, glassTint = 5,
+        cursor = CursorKind.Corners, frame = FrameKind.Slim, scene = SceneKind.Plain, shelf = ShelfKind.Turn,
     ),
 )
 

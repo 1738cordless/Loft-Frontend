@@ -79,7 +79,8 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
     private val selected get() = if (atTabs) null else items.getOrNull(index)
     override val openHoldTarget get() = selected?.let { "android:${it.key}" }
     override val mayGoFast get() = !atTabs
-    override val tint get() = selected?.let { apps.tintOf(it.ref) } ?: group.hue
+    override val appLight get() = selected?.let { apps.tintOf(it.ref) }
+    override val tint get() = appLight ?: group.hue
 
     /** The apps themselves are the page, with one display too. What has focus is named in the corner there. */
     override val singleStageShare get() = 0f
@@ -265,25 +266,21 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
         }
     }
 
-    /** Share the Android grid and its grouping rules without changing the dock page's cursor. */
+    /** Separate from the categorized dock. Only the checked handoff below can open another app. */
     internal fun quickMenu(): MenuSpec {
         failure = null
+        val quick = QuickTray(app)
         lateinit var tray: MenuSpec
+        fun accepts(action: PadAction) = tray.acceptsQuickInput(app.session.menu, app.session.menuOpen, launching, action)
         tray = MenuSpec(
-            face = { SheetFace(selected?.let { text(it.title) } ?: text(group.label), failure?.let { text(it) }, group.hue) },
+            face = { quick.face(failure) },
             prefersBottom = true, showsSettingsKey = false,
-            custom = { modifier, _ -> AppGrid(modifier, tray) },
-            hints = { hints.filter { it.button == PadButton.A || it.button == PadButton.B } },
+            custom = { modifier, _ -> quick.Draw(modifier, ::accepts) },
+            hints = { quick.hints(::accepts) },
             onInput = { event ->
-                val action = event.action
-                when {
-                    !tray.acceptsQuickInput(app.session.menu, app.session.menuOpen, launching, action) -> PadResult.Quiet
-                    action.isDirection || action == PadAction.NextPage || action == PadAction.PrevPage -> onPad(event)
-                    event.isRepeat || event.isHold -> PadResult.Quiet
-                    action == PadAction.Open && atTabs -> moveOnTabs(PadAction.Down)
-                    action == PadAction.Open -> selected?.let { start(it, null, tray) } ?: PadResult.Quiet
-                    action == PadAction.Favourite -> PadResult.Quiet
-                    else -> PadResult.Ignored
+                if (!accepts(event.action)) PadResult.Quiet else {
+                    failure = null
+                    quick.onPad(event) { start(it, null, tray) }
                 }
             },
         ) { emptyList() }
@@ -335,27 +332,15 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
     }
 
     @Composable
-    override fun Hands(modifier: Modifier) = AppGrid(if (LocalSingleScreen.current) modifier.padding(top = Size.statusRow) else modifier)
-
-    @Composable
-    private fun AppGrid(modifier: Modifier, tray: MenuSpec? = null) = AndroidHands(
+    override fun Hands(modifier: Modifier) = AndroidHands(
         apps, group, groups, if (atTabs) -1 else index, atTabs,
-        modifier,
-        showCounts = tray == null,
+        if (LocalSingleScreen.current) modifier.padding(top = Size.statusRow) else modifier,
         onGroup = { target ->
-            if (tray == null || tray.acceptsQuickInput(app.session.menu, app.session.menuOpen, launching, PadAction.NextPage)) {
-                onTabs = false
-                if (show(target)) app.session.finish(PadResult.TabChanged)
-            }
+            onTabs = false
+            if (show(target)) app.session.finish(PadResult.TabChanged)
         },
         onFit = { across, _ -> columns = across },
         onTouchRest = ::rememberSlot,
-        onItem = { item, options ->
-            // A closing tray can still be drawn after input has returned to Platforms.
-            val action = if (options) PadAction.Options else PadAction.Open
-            if (tray == null || tray.acceptsQuickInput(app.session.menu, app.session.menuOpen, launching, action)) {
-                touchItem(item, options)
-            }
-        },
+        onItem = ::touchItem,
     )
 }

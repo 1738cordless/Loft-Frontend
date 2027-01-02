@@ -96,7 +96,7 @@ private data class Editing(val tab: MakerTab, val row: String, val recipe: Theme
         row == "glassBlur" || row == "glassTint" -> View.Glass
         tab == MakerTab.Shape -> View.Shape
         tab == MakerTab.Layout && row in MarqueeRows && sample != null -> View.Marquee
-        (tab == MakerTab.Ground || row == "picture") && !single -> View.Ground
+        tab == MakerTab.Ground && !single -> View.Ground
         tab == MakerTab.Layout && row != "scene" && !single -> View.Layout
         row == "code" -> View.Code
         else -> View.Console

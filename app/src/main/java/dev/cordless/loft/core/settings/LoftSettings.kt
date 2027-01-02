@@ -36,6 +36,8 @@ data class LoftSettings(
     val soundVolume: Int = 7,
     val haptics: HapticLevel = HapticLevel.Light,
     val glyphs: GlyphStyle = GlyphStyle.Nintendo,
+    /** Some pads report X/Y by their Nintendo letters rather than Android positions. */
+    val nintendoLetters: Boolean = true,
     val reduceMotion: Boolean = false,
     /** The outline takes the colour of what it stands on, and light runs round it. */
     val dynamicOutline: Boolean = false,

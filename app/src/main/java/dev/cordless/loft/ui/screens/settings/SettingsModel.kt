@@ -19,6 +19,7 @@ import dev.cordless.loft.core.settings.HapticLevel
 import dev.cordless.loft.core.settings.HomeMoves
 import dev.cordless.loft.core.settings.LoftSettings
 import dev.cordless.loft.core.settings.SecondScreen
+import dev.cordless.loft.core.settings.keeping
 import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.ui.components.BoxHues
 import dev.cordless.loft.ui.components.BoxSpan
@@ -102,16 +103,42 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
 
     val focused: RowItem? get() = if (level == Level.Sections) sections.focused else listOf(section).focused
 
+    /** Only the stage reads the tentative option. The controls and input keep the confirmed value. */
+    internal fun previewOption(id: String): Int? {
+        if (level != Level.Rows) return null
+        val list = listOf(section)
+        val row = list.open?.takeIf { it.id == id } ?: return null
+        return list.shownOption(row)
+    }
+
+    internal val stageRow: RowItem?
+        get() {
+            val row = focused
+            if (row !is RowItem.Choice) return row
+            val index = previewOption(row.id) ?: return row
+            return row.copy(selected = index, about = text(R.string.settings_preview, row.options[index]))
+        }
+
+    internal val previewRestMinutes get() = previewOption(Rows.REST)?.let { RestMinutes[it] } ?: host.saved.restAfter
+
+    internal val previewPanels: Panels
+        get() {
+            val panels = host.panels
+            val option = previewOption(Rows.SECOND) ?: return panels
+            if (option == host.saved.secondScreen.ordinal) return panels
+            return panels.copy(usesBoth = panels.bottom != null && option != SecondScreen.Off.ordinal)
+        }
+
     /** The colour the stage takes on: that of the part of the settings in focus. */
     val hue: Color get() = focused?.hue ?: BoxHues.Look
 
     val preview: Preview
         get() = when (focused?.id.takeIf { level != Level.Sections }) {
-            Rows.THEME -> Preview.Themes
-            Rows.MOTION, Rows.OUTLINE -> Preview.Motion
+            Rows.THEME, Rows.CUSTOMIZE -> Preview.Themes
+            Rows.MOTION, Rows.OUTLINE, Rows.WEIGHT -> Preview.Motion
             Rows.INTRO -> Preview.Wordmark
             Rows.REST -> Preview.Rest
-            Rows.BUTTONS -> Preview.Buttons
+            Rows.BUTTONS, Rows.NINTENDO_LETTERS -> Preview.Buttons
             Rows.PRIVACY -> Preview.Privacy
             Rows.DEBUG -> Preview.Debug
             Rows.RESET -> Preview.Reset
@@ -130,7 +157,7 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
             }
         }
 
-    /** The verb for A on the focused row, or null when A does nothing there. */
+    /** The verb for the confirm button on the focused row. */
     @get:StringRes
     val verb: Int?
         get() {
@@ -173,6 +200,8 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
 
     // A controller on the other display must not operate the list behind the secure window.
     override fun onPad(event: PadEvent): PadResult {
+        // Holding the button that opened a picker must not also confirm the highlighted option.
+        if (event.action == PadAction.Open && (event.isRepeat || event.isHold)) return PadResult.Quiet
         if (!editingKey) return navigate(event)
         if (event.action != PadAction.Back) {
             if (!event.isRepeat) editorCommand?.invoke(event.action)
@@ -230,6 +259,7 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
 
     /** Called when the player leaves Settings: the next visit starts with the diagram already at rest. */
     fun onLeave() {
+        listOf(section).settle()
         closeKey()
         settledSwap = null
     }
@@ -257,7 +287,7 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
     private fun plainRowsOf(section: Section): List<RowItem> = when (section) {
         Section.Look -> lookRows()
         Section.Feel -> soundRows() + vibrationRows()
-        Section.Screens -> screenRows()
+        Section.Screens -> screenRows() + statusRows()
         Section.Library -> libraryRows()
         Section.Art -> artRows()
         Section.About -> updateRows() + aboutRows()
@@ -268,11 +298,22 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
             Rows.THEME, text(R.string.place_themes), text(R.string.settings_theme_about), R.drawable.ic_palette,
             value = host.saved.recipe.title, goesDeeper = true,
         ) { visit(Place.Themes) },
+        RowItem.Action(
+            Rows.CUSTOMIZE, text(R.string.hint_customize), text(R.string.theme_customize_about, host.saved.recipe.title),
+            R.drawable.ic_settings, goesDeeper = true,
+        ) {
+            host.customizeTheme()
+            PadResult.Opened
+        },
         RowItem.Choice(
             Rows.BUTTONS, text(R.string.settings_buttons), text(R.string.settings_buttons_about), R.drawable.ic_controller,
             options = listOf(text(R.string.settings_buttons_nintendo), text(R.string.settings_buttons_xbox)),
             selected = host.saved.glyphs.ordinal,
         ) { index -> host.change { it.copy(glyphs = GlyphStyle.entries[index]) } },
+        if (host.saved.glyphs != GlyphStyle.Nintendo) null else RowItem.Toggle(
+            Rows.NINTENDO_LETTERS, text(R.string.settings_nintendo_letters), text(R.string.settings_nintendo_letters_about),
+            R.drawable.ic_controller, isOn = host.saved.nintendoLetters,
+        ) { on -> host.change { it.copy(nintendoLetters = on) } },
         host.homeIsGrid?.let { isGrid ->
             RowItem.Choice(
                 Rows.HOME, text(R.string.settings_home), text(R.string.settings_home_about), R.drawable.ic_home,
@@ -294,7 +335,7 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
             isOn = host.saved.dynamicOutline,
         ) { on -> host.change { it.copy(dynamicOutline = on) } },
         RowItem.Choice(
-            "outline weight", text(R.string.ring_weight), text(R.string.ring_about), R.drawable.ic_palette,
+            Rows.WEIGHT, text(R.string.ring_weight), text(R.string.ring_about), R.drawable.ic_palette,
             options = listOf(text(R.string.ring_fine), text(R.string.ring_normal), text(R.string.ring_bold)),
             selected = host.saved.outlineWeight.coerceIn(0, 2),
         ) { index -> host.change { it.copy(outlineWeight = index) } },
@@ -438,6 +479,22 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
         }
     }
 
+    /** Share the theme editor's values, including a separately scheduled night theme. */
+    private fun statusRows(): List<RowItem> {
+        val recipe = host.saved.recipe
+        return listOfNotNull(
+            // The combined screen always uses the short clock without a date.
+            if (!host.panels.usesBoth) null else RowItem.Toggle(
+                Rows.DATE, text(R.string.settings_date), text(R.string.settings_date_about), R.drawable.ic_clock,
+                isOn = recipe.showsDate,
+            ) { on -> host.change { it.keeping(it.recipe.copy(showsDate = on)) } },
+            RowItem.Toggle(
+                Rows.PERCENT, text(R.string.settings_percent), text(R.string.settings_percent_about), R.drawable.ic_bolt,
+                isOn = recipe.showsPercent,
+            ) { on -> host.change { it.keeping(it.recipe.copy(showsPercent = on)) } },
+        )
+    }
+
     private fun chooseSecondScreen(choice: SecondScreen) {
         // Choosing Auto or Always is also how the player asks Loft to try a screen Android once refused.
         if (choice != SecondScreen.Off) host.allowSecondScreen()
@@ -516,7 +573,7 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
         host.openMenu(
             MenuSpec(text(R.string.settings_reset_ask)) {
                 listOf(
-                    // The safe answer comes first, so a stray A changes nothing.
+                    // The safe answer comes first, so a stray confirm changes nothing.
                     RowItem.Action(Rows.KEEP, text(R.string.settings_keep), text(R.string.settings_keep_about), R.drawable.ic_check) {
                         host.closeMenu()
                         PadResult.Closed
@@ -552,8 +609,10 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
         const val THEME = "theme"
         const val CUSTOMIZE = "customize"
         const val BUTTONS = "buttons"
+        const val NINTENDO_LETTERS = "nintendo_letters"
         const val MOTION = "motion"
         const val OUTLINE = "outline"
+        const val WEIGHT = "outline weight"
         const val INTRO = "intro"
         const val REST = "rest"
         const val HOME = "home"
@@ -570,6 +629,8 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
         const val LAUNCH_SCREEN = "launch_screen"
         const val RETRY = "retry"
         const val ONE_SCREEN = "one_screen"
+        const val DATE = "status_date"
+        const val PERCENT = "status_percent"
         const val FOLDERS = "folders"
         const val PICTURES = "pictures"
         const val KEY = "art_key"

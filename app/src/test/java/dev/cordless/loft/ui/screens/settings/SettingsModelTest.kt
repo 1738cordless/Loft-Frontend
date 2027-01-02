@@ -14,9 +14,11 @@ import dev.cordless.loft.core.settings.HapticLevel
 import dev.cordless.loft.core.settings.LoftSettings
 import dev.cordless.loft.core.settings.SecondScreen
 import dev.cordless.loft.core.settings.ThemeRecipe
+import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.data.scrape.KeyState
 import dev.cordless.loft.data.scrape.KeyStatus
 import dev.cordless.loft.ui.components.MenuSpec
+import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.settings.SettingsModel.Rows
@@ -38,6 +40,8 @@ private class FakeHost : SettingsHost {
     override var panels by mutableStateOf(Panels(PanelShape(16f / 9, 5f), PanelShape(1.15f, 3f), usesBoth = true, stageOnTop = true))
     override var secondScreenRefused by mutableStateOf(false)
     var visited: Place? = null
+    var customized = false
+    var writes = 0
     var menu: MenuSpec? = null
     override var keyState by mutableStateOf(KeyState(KeyStatus.Empty))
     var removed = false
@@ -57,11 +61,11 @@ private class FakeHost : SettingsHost {
         return if (on) PadResult.ToggledOn else PadResult.ToggledOff
     }
 
-    override fun change(edit: (LoftSettings) -> LoftSettings) { saved = edit(saved) }
+    override fun change(edit: (LoftSettings) -> LoftSettings) { writes++; saved = edit(saved) }
     override fun allowSecondScreen() { secondScreenRefused = false }
     override fun swapScreens(): PadResult { swaps++; return PadResult.Swapped }
     override fun go(place: Place) { visited = place }
-    override fun customizeTheme() { visited = Place.Themes }
+    override fun customizeTheme() { customized = true; visited = Place.Themes }
     override fun openMenu(menu: MenuSpec) { this.menu = menu }
     override fun closeMenu() { menu = null }
     override fun playTicks(onTick: () -> Unit) = repeat(2) { ticks++; onTick() }
@@ -87,7 +91,7 @@ class SettingsModelTest {
     }
 
     @Test
-    fun `A opens a section, B returns to it, and B again is left to the shell`() {
+    fun `Open enters a section, Back returns to it, and Back again is left to the shell`() {
         press(PadAction.Right)
         assertEquals(PadResult.Opened, press(PadAction.Open))
         assertEquals(Section.Feel, model.section)
@@ -95,6 +99,88 @@ class SettingsModelTest {
         assertEquals(PadResult.WentBack, press(PadAction.Back))
         assertEquals("Feel", model.focused?.id)
         assertEquals(PadResult.Ignored, press(PadAction.Back))
+    }
+
+    @Test
+    fun `Customize beside Themes opens the active editor without visiting the gallery first`() {
+        enter(Section.Look)
+        assertEquals(Rows.THEME, model.focused?.id)
+        press(PadAction.Open)
+        assertEquals(Place.Themes, host.visited)
+        assertFalse(host.customized)
+        host.visited = null
+        press(PadAction.Right)
+        assertEquals(Rows.CUSTOMIZE, model.focused?.id)
+        assertNull(host.visited)
+        assertEquals(PadResult.Opened, press(PadAction.Open))
+        assertTrue(host.customized)
+        assertEquals(0, host.writes)
+    }
+
+    @Test
+    fun `Nintendo letter mapping sits beside Buttons and follows only confirmed layouts`() {
+        enter(Section.Look, Rows.BUTTONS)
+        press(PadAction.Right)
+        assertEquals(Rows.NINTENDO_LETTERS, model.focused?.id)
+        assertTrue(host.saved.nintendoLetters)
+        press(PadAction.Open)
+        assertFalse(host.saved.nintendoLetters)
+        press(PadAction.Left)
+        press(PadAction.Open)
+        press(PadAction.Right)
+        assertEquals(GlyphStyle.Xbox.ordinal, model.previewOption(Rows.BUTTONS))
+        assertEquals(GlyphStyle.Nintendo, host.saved.glyphs)
+        assertTrue(Rows.NINTENDO_LETTERS in ids(Section.Look))
+        press(PadAction.Open)
+        assertEquals(GlyphStyle.Xbox, host.saved.glyphs)
+        assertFalse(Rows.NINTENDO_LETTERS in ids(Section.Look))
+        choose(-1)
+        assertTrue(Rows.NINTENDO_LETTERS in ids(Section.Look))
+        assertFalse(host.saved.nintendoLetters)
+    }
+
+    @Test
+    fun `browsing each picker only previews and Back leaves no side effects`() {
+        host.homeIsGrid = true
+        host.secondScreenRefused = true
+        val saved = host.saved
+        for (section in Section.entries) {
+            val list = model.listOf(section)
+            for (choice in list.items.filterIsInstance<RowItem.Choice>()) {
+                enter(section, choice.id)
+                press(PadAction.Open)
+                val delta = if (choice.selected == choice.options.lastIndex) -1 else 1
+                press(if (delta < 0) PadAction.Left else PadAction.Right)
+                assertEquals(choice.id, choice.selected + delta, model.previewOption(choice.id))
+                assertEquals(choice.selected + delta, (model.stageRow as RowItem.Choice).selected)
+                assertEquals(choice.selected, (model.focused as RowItem.Choice).selected)
+                assertEquals(PadResult.Quiet, press(PadAction.Open, isRepeat = true))
+                assertEquals(PadResult.Quiet, model.onPad(PadEvent(PadAction.Open, isHold = true)))
+                assertEquals(PadResult.Closed, press(PadAction.Back))
+                assertNull(model.previewOption(choice.id))
+                assertEquals(choice.id, model.focused?.id)
+            }
+        }
+        assertEquals(saved, host.saved)
+        assertEquals(0, host.writes)
+        assertEquals(0, host.ticks)
+        assertEquals(0, model.pulse.count)
+        assertTrue(host.secondScreenRefused)
+        assertEquals(true, host.homeIsGrid)
+    }
+
+    @Test
+    fun `previewing shelves never switches Home and leaving discards the preview`() {
+        host.homeIsGrid = true
+        enter(Section.Look, Rows.HOME)
+        press(PadAction.Open)
+        repeat(2) { press(PadAction.Right) }
+        assertEquals(2, model.previewOption(Rows.HOME))
+        assertEquals(true, host.homeIsGrid)
+        model.onLeave()
+        assertFalse(model.listOf(Section.Look).isBusy)
+        assertNull(model.previewOption(Rows.HOME))
+        assertEquals(0, host.writes)
     }
 
     @Test
@@ -141,7 +227,7 @@ class SettingsModelTest {
         assertEquals(Rows.SOUNDS, model.focused?.id)
         press(PadAction.Back)
         enter(Section.Look)
-        assertEquals(Rows.REST, model.focused?.id)
+        assertEquals(Rows.NINTENDO_LETTERS, model.focused?.id)
     }
 
     @Test
@@ -162,7 +248,7 @@ class SettingsModelTest {
     }
 
     @Test
-    fun `left stays among open choices, and B closes them first and the section after that`() {
+    fun `left stays among open choices, and Back closes them before the section`() {
         enter(Section.Look, Rows.BUTTONS)
         press(PadAction.Open)
         assertEquals(PadResult.Edge, press(PadAction.Left))
@@ -360,7 +446,7 @@ class SettingsModelTest {
         host.saved = LoftSettings(secondScreen = SecondScreen.Off)
         host.secondScreenRefused = true
         host.panels = host.panels.copy(usesBoth = false)
-        assertEquals(listOf(Rows.SECOND, Rows.SWAP, Rows.LAUNCH_SCREEN, Rows.HOME_BUTTON), ids(Section.Screens))
+        assertEquals(listOf(Rows.SECOND, Rows.SWAP, Rows.LAUNCH_SCREEN, Rows.HOME_BUTTON, Rows.PERCENT), ids(Section.Screens))
         enter(Section.Screens)
         assertEquals(PadResult.Edge, press(PadAction.Right))
         choose(-1)
@@ -399,7 +485,45 @@ class SettingsModelTest {
         assertEquals(PadResult.Swapped, press(PadAction.Open))
         assertEquals(1, host.swaps)
         host.panels = host.panels.copy(bottom = null, usesBoth = false)
-        assertEquals(listOf(Rows.HOME_BUTTON, Rows.ONE_SCREEN), ids(Section.Screens))
+        assertEquals(listOf(Rows.HOME_BUTTON, Rows.ONE_SCREEN, Rows.PERCENT), ids(Section.Screens))
+    }
+
+    @Test
+    fun `previewing Off shows a combined panel without switching the actual display`() {
+        enter(Section.Screens, Rows.SECOND)
+        press(PadAction.Open)
+        repeat(2) { press(PadAction.Right) }
+        assertFalse(model.previewPanels.usesBoth)
+        assertTrue(host.panels.usesBoth)
+        assertTrue(Rows.DATE in ids(Section.Screens))
+        press(PadAction.Back)
+        assertEquals(host.panels, model.previewPanels)
+        assertEquals(0, host.writes)
+    }
+
+    @Test
+    fun `idle screen preview and timer return to the saved value on Back`() {
+        enter(Section.Look, Rows.REST)
+        press(PadAction.Open)
+        repeat(2) { press(PadAction.Left) }
+        assertEquals(0, model.previewRestMinutes)
+        assertEquals(5, host.saved.restAfter)
+        press(PadAction.Back)
+        assertEquals(5, model.previewRestMinutes)
+    }
+
+    @Test
+    fun `screen status changes affect only the theme in use even at night`() {
+        val night = ThemeRecipe("own-1", "Night", dark = true)
+        host.saved = LoftSettings(themes = listOf(night), nightTheme = night.id, isNight = true)
+        val day = host.saved.copy(isNight = false).recipe
+        enter(Section.Screens, Rows.DATE)
+        assertEquals(PadResult.ToggledOff, press(PadAction.Open))
+        press(PadAction.Right)
+        assertEquals(Rows.PERCENT, model.focused?.id)
+        assertEquals(PadResult.ToggledOff, press(PadAction.Open))
+        assertEquals(night.clean().copy(showsDate = false, showsPercent = false), host.saved.recipe)
+        assertEquals(day, host.saved.copy(isNight = false).recipe)
     }
 
     @Test
@@ -446,7 +570,7 @@ class SettingsModelTest {
     }
 
     @Test
-    fun `a page opens over its row and B closes it`() {
+    fun `a page opens over its row and Back closes it`() {
         enter(Section.About, Rows.PRIVACY)
         press(PadAction.Open)
         assertEquals(Level.Reading, model.level)
@@ -503,7 +627,7 @@ class SettingsModelTest {
     }
 
     @Test
-    fun `the verb matches what A does`() {
+    fun `the verb matches what Open does`() {
         assertEquals(R.string.hint_open, model.verb)
         enter(Section.Look, Rows.THEME)
         assertEquals(R.string.hint_open, model.verb)

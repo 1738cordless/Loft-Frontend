@@ -5,6 +5,7 @@ import dev.cordless.loft.R
 import dev.cordless.loft.core.settings.BarKind
 import dev.cordless.loft.core.settings.CardKind
 import dev.cordless.loft.core.settings.CornerKind
+import dev.cordless.loft.core.settings.CuratedThemes
 import dev.cordless.loft.core.settings.CursorKind
 import dev.cordless.loft.core.settings.DockKind
 import dev.cordless.loft.core.settings.FrameKind
@@ -26,8 +27,8 @@ import dev.cordless.loft.core.settings.originalOf
 
 /** The pages of the theme maker. */
 enum class MakerTab(@param:StringRes val label: Int) {
-    Colour(R.string.maker_colour),
     Ground(R.string.maker_ground),
+    Colour(R.string.maker_colour),
     Shape(R.string.maker_shape),
     Layout(R.string.maker_layout),
     Details(R.string.maker_details),
@@ -35,6 +36,10 @@ enum class MakerTab(@param:StringRes val label: Int) {
 
 /** Two ends of an accent that go well together, so nobody has to find them on the colour wheel. */
 data class AccentPair(@param:StringRes val label: Int, val near: Int, val far: Int, val vivid: Int = ThemeRecipe.STEPS)
+
+private fun starterAccent(@StringRes label: Int, id: String) = CuratedThemes.single { it.id == id }.let {
+    AccentPair(label, it.near, it.far, it.vivid)
+}
 
 internal val AccentPairs = listOf(
     AccentPair(R.string.accent_loft, ThemeRecipe.NEAR, ThemeRecipe.FAR, 0),
@@ -47,6 +52,9 @@ internal val AccentPairs = listOf(
     AccentPair(R.string.accent_rose, 355, 320),
     AccentPair(R.string.accent_grape, 312, 272),
     AccentPair(R.string.accent_gold, 84, 62, 8),
+    starterAccent(R.string.accent_atrium, "loft-asagi"),
+    starterAccent(R.string.accent_lamp, "loft-kohaku"),
+    starterAccent(R.string.accent_blue_hour, "loft-fuji"),
 )
 
 /** What stands at the right end of a row, and how Left and Right change it. */
@@ -88,15 +96,20 @@ class MakerRow(
 }
 
 /** What a row does when it is pressed, for the few that change no value. */
-enum class Deed { SaveAsNew, Reset, Save, Picture }
+enum class Deed { SaveAsNew, Reset, Save, Picture, ClearMedia }
 
 /** Everything that can be changed on one page of the maker, for the theme as it is now. [isChanged] is about one of Loft's. */
 internal fun rowsOf(
     tab: MakerTab, r: ThemeRecipe, isChanged: Boolean = false, dynamicOutline: Boolean = false, saved: List<ThemeRecipe> = emptyList(),
 ): List<MakerRow> = when (tab) {
+    MakerTab.Ground -> buildList {
+        addAll(pictureRows(r))
+        // Keep the animation in the recipe. Removing the last picture brings its controls back.
+        if (r.pictures.isEmpty()) addAll(livingRows(r))
+        if (r.topPicture == null || r.bottomPicture == null) addAll(groundRows(r))
+    }
     MakerTab.Colour -> listOf(
         pick("dark", R.string.theme_light_dark, listOf(false, true), listOf(R.string.theme_light, R.string.theme_dark), r.dark, { a, b -> b.copy(dark = a.dark) }) { r.copy(dark = it) },
-        MakerRow("picture", R.string.start_picture, Control.Do(Deed.Picture, R.string.start_picture_about)),
         MakerRow(
             "pair", R.string.theme_accent,
             Control.Pick(
@@ -114,7 +127,6 @@ internal fun rowsOf(
             listOf(R.string.icons_mono, R.string.icons_accent, R.string.icons_colour), r.icons, { a, b -> b.copy(icons = a.icons) },
         ) { r.copy(icons = it) },
     ).filter { it.id != "tintHue" || r.tint > 0 }
-    MakerTab.Ground -> livingRows(r) + pictureRows(r) + groundRows(r)
     MakerTab.Shape -> outlineRows(r, dynamicOutline, saved) + listOfNotNull(
         pick(
             "surface", R.string.theme_surface, SurfaceKind.entries,
@@ -222,10 +234,13 @@ private fun livingRows(r: ThemeRecipe): List<MakerRow> {
 
 private fun pictureRows(r: ThemeRecipe): List<MakerRow> {
     val group = R.string.group_own
-    return listOfNotNull(
-        MakerRow("top", R.string.theme_top_picture, Control.Picture(true, r.topPicture), group) { a, b -> b.copy(topPicture = a.topPicture) },
-        MakerRow("bottom", R.string.theme_bottom_picture, Control.Picture(false, r.bottomPicture), group) { a, b -> b.copy(bottomPicture = a.bottomPicture) },
+    return listOf(
+        MakerRow("picture", R.string.start_picture, Control.Do(Deed.Picture, R.string.start_picture_about), group),
+        // Remove must work even on a copy that already had a picture when the maker opened.
+        MakerRow("top", R.string.theme_top_picture, Control.Picture(true, r.topPicture), group) { _, b -> b.copy(topPicture = null) },
+        MakerRow("bottom", R.string.theme_bottom_picture, Control.Picture(false, r.bottomPicture), group) { _, b -> b.copy(bottomPicture = null) },
     ) + if (r.pictures.isEmpty()) emptyList() else listOf(
+        MakerRow("clearMedia", R.string.theme_clear_media, Control.Do(Deed.ClearMedia, R.string.theme_clear_media_about), group),
         pick("fit", R.string.theme_fit, PictureFit.entries, listOf(R.string.fit_fill, R.string.fit_whole), r.pictureFit, { a, b -> b.copy(pictureFit = a.pictureFit) }, group) {
             r.copy(pictureFit = it)
         },
@@ -249,7 +264,7 @@ private fun groundRows(r: ThemeRecipe): List<MakerRow> {
             "patternSize", R.string.theme_pattern_size, PatternSize.entries,
             listOf(R.string.size_small, R.string.size_normal, R.string.size_large), r.patternSize, { a, b -> b.copy(patternSize = a.patternSize) }, group,
         ) { r.copy(patternSize = it) }.takeIf { hasPrint },
-        switch("drifts", R.string.theme_drifts, r.drifts, { a, b -> b.copy(drifts = a.drifts) }, group) { r.copy(drifts = it) }.takeIf { hasPrint },
+        switch("drifts", R.string.theme_drifts, r.drifts, { a, b -> b.copy(drifts = a.drifts) }, group) { r.copy(drifts = it) }.takeIf { hasPrint && r.pictures.isEmpty() },
     )
 }
 

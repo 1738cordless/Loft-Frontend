@@ -74,12 +74,17 @@ private fun Categories(model: SettingsModel, onResult: (PadResult) -> Unit) {
     val rows = (entries.size + columns - 1) / columns
     BoxWithConstraints(Modifier.fillMaxSize().padding(bottom = pageFoot).padding(Size.marginHands), Alignment.Center) {
         val width = (maxWidth - Size.gap * (columns - 1)) / columns
-        val height = minOf(width, (maxHeight - Size.gap * (rows - 1)) / rows)
+        val height = (maxHeight - Size.gap * (rows - 1)) / rows
         val large = height >= Size.iconLg + Size.touch + Space.x6
         val stacked = large || (width < Size.feature * 2 && height >= Size.touch * 2)
-        Column(verticalArrangement = Arrangement.spacedBy(Size.gap)) {
+        val plate = when {
+            large && height >= Size.touch * 3 -> Size.iconLg + Space.x3
+            large -> Size.iconLg
+            else -> Space.x8
+        }
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Size.gap)) {
             repeat(rows) { y ->
-                Row(Modifier.fillMaxWidth().height(height), Arrangement.spacedBy(Size.gap)) {
+                Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(Size.gap)) {
                     repeat(columns) cell@{ x ->
                         val index = y * columns + x
                         if (index >= entries.size) return@cell
@@ -94,7 +99,7 @@ private fun Categories(model: SettingsModel, onResult: (PadResult) -> Unit) {
                                     Modifier.align(Alignment.Center).padding(horizontal = Space.x2),
                                     Arrangement.spacedBy(Space.x2), Alignment.CenterHorizontally,
                                 ) {
-                                    IconPlate(section.icon, section.hue, if (large) Size.iconLg else Space.x8)
+                                    IconPlate(section.icon, section.hue, plate)
                                     CategoryName(section, summary, Alignment.CenterHorizontally)
                                 }
                             } else {
@@ -122,15 +127,15 @@ private fun CategoryName(section: Section, summary: UiText?, alignment: Alignmen
     }
 }
 
-/** Keep the full width for settings. Only Look has enough controls to need a third pair of slots. */
+/** Keep Themes and Customize, and Buttons and Nintendo X/Y, together on either panel. */
 @Composable
 private fun Controls(model: SettingsModel, section: Section, onResult: (PadResult) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().padding(bottom = pageFoot)) {
         val short = maxHeight < Size.touch * 5
-        val roomy = maxWidth >= Size.sheetWidth + Size.feature * 3
-        val columns = if (roomy && section == Section.Look) SettingsModel.COLUMNS + 2 else SettingsModel.COLUMNS
         // On a shallow display, put Back beside the shelf so the picker still fits above the hints.
         val rail = if (short) Size.touch + Space.x2 else 0.dp
+        val twoPairs = maxWidth - rail - Size.marginHands * 2 >= Size.feature * 8 + Size.gap * 3
+        val columns = if (twoPairs && section == Section.Look) SettingsModel.COLUMNS * 2 else SettingsModel.COLUMNS
         val header = if (short) 0.dp else Size.touch + Space.x2
         if (short) {
             Column(

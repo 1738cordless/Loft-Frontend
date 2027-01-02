@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rom_info_hint">Info</string>
+    <string name="rom_info_title">Game info</string>
+    <string name="rom_info_edit">Edit title</string>
+    <string name="rom_info_release">Release date</string>
+    <string name="rom_info_developer">Developer</string>
+    <string name="rom_info_publisher">Publisher</string>
+    <string name="rom_info_genre">Genre</string>
+    <string name="rom_info_subgenre">Subgenre</string>
+    <string name="rom_info_players">Players</string>
+    <string name="rom_info_rating">Rating</string>
+    <string name="rom_info_match">Matched title</string>
+    <string name="rom_info_description_missing">No description saved for this game.</string>
+    <string name="rom_info_missing">Not on file</string>
+    <string name="rom_info_no_history">No plays recorded in Loft.</string>
+    <string name="rom_info_unknown_time">Not recorded</string>
+</resources>

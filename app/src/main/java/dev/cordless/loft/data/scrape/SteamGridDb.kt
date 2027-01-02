@@ -42,8 +42,9 @@ class SteamGridDb(
         val id = item["id"].number ?: return null
         val name = item["name"].text ?: return null
         val seconds = item["release_date"].text?.toLongOrNull()?.takeIf { it > 0 && it < 10_000_000_000 }
-        val year = seconds?.let { Instant.ofEpochSecond(it).atZone(ZoneOffset.UTC).year }
-        return Candidate(source, id.toString(), listOf(name), isSameSystem = null, year = year, facts = GameFacts(title = name, year = year))
+        val date = seconds?.let { Instant.ofEpochSecond(it).atZone(ZoneOffset.UTC).toLocalDate() }
+        val facts = GameFacts(title = name, year = date?.year, releaseDate = date?.toString())
+        return Candidate(source, id.toString(), listOf(name), isSameSystem = null, year = date?.year, facts = facts)
     }
 
     override suspend fun media(candidateId: String, kinds: Set<MediaKind>, square: Boolean): Answer<List<MediaOption>> {

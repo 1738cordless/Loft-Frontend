@@ -22,7 +22,7 @@ lines</desc><releasedate>19950311T000000</releasedate><developer>Dev</developer>
         assertTrue(list.isWhole)
         val game = list.entries.single()
         assertEquals("./Star & Moon.sfc", game.path)
-        assertEquals(GameFacts("Star & Moon", "Two\nlines", 1995, "Dev", "Pub", listOf("Action", "Puzzle"), "1-2"), game.facts)
+        assertEquals(GameFacts("Star & Moon", "Two\nlines", 1995, "Dev", "Pub", listOf("Action", "Puzzle"), "1-2", releaseDate = "1995-03-11"), game.facts)
         assertEquals(
             mapOf(
                 MediaKind.Cover to "./images/b.png", MediaKind.Screenshot to "./images/a.png",
@@ -30,6 +30,26 @@ lines</desc><releasedate>19950311T000000</releasedate><developer>Dev</developer>
             ),
             game.media,
         )
+    }
+
+    @Test fun `only an explicit subgenre and a normalized rating are recorded`() {
+        val facts = parse("""<game><path>./one</path><genre>Action / Adventure</genre>
+            <subgenre>Exploration</subgenre><rating>0.825</rating><releasedate>2000-02-29</releasedate></game>""")!!.entries.single().facts
+        assertEquals(listOf("Action", "Adventure"), facts.genres)
+        assertEquals("Exploration", facts.subgenre)
+        assertEquals(0.825, facts.rating!!, 0.0)
+        assertEquals("2000-02-29", facts.releaseDate)
+    }
+
+    @Test fun `a year is not a day and another genre is not a subgenre`() {
+        for ((date, rating) in listOf("1995" to "NaN", "19950229T000000" to "-1", "19950000" to "8")) {
+            val facts = parse("""<game><path>./two</path><genre>Action, Puzzle</genre>
+                <releasedate>$date</releasedate><rating>$rating</rating></game>""")!!.entries.single().facts
+            assertEquals(1995, facts.year)
+            assertNull(facts.releaseDate)
+            assertNull(facts.subgenre)
+            assertNull(facts.rating)
+        }
     }
 
     @Test fun `two top elements are fine`() {

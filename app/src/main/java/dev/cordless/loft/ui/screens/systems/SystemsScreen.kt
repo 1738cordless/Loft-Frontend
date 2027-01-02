@@ -103,9 +103,8 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
             )
             state.level == Level.Games -> listOf(
                 hint(PadButton.A, R.string.systems_play, PadAction.Open),
-                // The bar holds three. In a long list the way through it is worth more than what the menu says too.
-                if (state.hasLongList) hint(PadButton.R2, R.string.more_jump, PadAction.NextPage)
-                else hint(PadButton.Select, R.string.systems_about_game, PadAction.Sort),
+                if (state.game?.let { app.library.isApp(it.id) } == true) hint(PadButton.Select, R.string.hint_options, PadAction.Sort)
+                else hint(PadButton.Y, R.string.rom_info_hint, PadAction.Options),
                 hint(PadButton.Start, R.string.hint_menu, PadAction.Menu),
             )
             else -> listOf(
@@ -150,7 +149,7 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
                 state.level == Level.Systems -> app.session.openQuickApps()
                 else -> state.back()
             }
-            PadAction.Options -> openOptions()
+            PadAction.Options -> if (event.isRepeat) PadResult.Quiet else openOptions()
             PadAction.Favourite -> state.toggleFavourite()
             PadAction.PrevPage -> if (state.level == Level.Games) state.jump(-1) else stepSystem(-1)
             PadAction.NextPage -> if (state.level == Level.Games) state.jump(1) else stepSystem(1)
@@ -235,7 +234,7 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
     }
 
     private fun openOptions(): PadResult {
-        return if (state.level == Level.Systems) menus.openPlatform() else menus.openGame()
+        return if (state.level == Level.Systems) menus.openPlatform() else menus.openInfo()
     }
 
     override fun subject(): SheetFace? = menus.subject()

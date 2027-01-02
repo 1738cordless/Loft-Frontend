@@ -2,6 +2,12 @@
 
 One short entry per decision that would be expensive to change later.
 
+### Keep app history local and limited to Loft launches
+Quick Apps records launcher components only after Android accepts a launch. Resolve labels and icons against the installed list, omit pinned apps from Recent and leave the Apps dock independent. No device-wide usage access.
+
+### Separate controller reporting from face button labels
+Nintendo keeps bottom B for Open and right A for Back. X/Y can arrive as letters or positions; default to letters with an explicit position fallback. Select keeps individual edits available when X shows a ROM's saved facts.
+
 ### Quick Apps follows visible Loft windows, not focus
 The tray belongs to the lower physical panel unless only the other panel is showing Loft. Recheck that panel after button release and never retry a rejected launch on an unspecified display. The dock Apps page keeps its own selection and launch rules.
 

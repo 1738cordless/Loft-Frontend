@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadAction
+import dev.cordless.loft.core.settings.ThemeRecipe
 import dev.cordless.loft.data.catalog.SystemMark
 import dev.cordless.loft.ui.components.LocalPageEnds
 import dev.cordless.loft.ui.components.LoftText
@@ -38,6 +39,7 @@ import dev.cordless.loft.ui.screens.home.widgets.StageName
 import dev.cordless.loft.ui.shell.LocalBarsHere
 import dev.cordless.loft.ui.shell.LocalHandsActive
 import dev.cordless.loft.ui.shell.LocalSingleScreen
+import dev.cordless.loft.ui.shell.LocalUpperPanel
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Radius
@@ -79,17 +81,21 @@ private fun Failed(modifier: Modifier) = Column(
     LoftText(stringResource(R.string.systems_failed_fix), Loft.type.label, color = Loft.colors.textSecondary, maxLines = 2)
 }
 
+internal fun ThemeRecipe.libraryOnPicture(isUpper: Boolean, hasArt: Boolean, isWords: Boolean) =
+    !isWords && (hasArt || pictureOn(isUpper) != null)
+
 @Composable
 private fun Library(state: LibraryState, actions: LibraryActions, detail: DetailActions, modifier: Modifier) {
     val active = LocalHandsActive.current
     val level = state.level
     val covered = Covered(bottom = pageFoot)
-    var onPicture by remember { mutableStateOf(false) }
+    var hasArt by remember { mutableStateOf(false) }
     // Cross protects its own labels; the reading veil would hide the player's artwork.
     val isWords = level == Level.Detail || level == Level.Games && state.isFilteredEmpty(state.openSystemId)
     Box(modifier) {
-        HandsGround(state, isWords) { onPicture = it }
-        CompositionLocalProvider(LocalOnPicture provides (onPicture && !isWords)) {
+        HandsGround(state, isWords) { hasArt = it }
+        val onPicture = Loft.recipe.libraryOnPicture(LocalUpperPanel.current, hasArt, isWords)
+        CompositionLocalProvider(LocalOnPicture provides onPicture) {
         ExpandingLayers(
             open = level == Level.Detail,
             cover = { state.game?.let { actions.places.find(GAMES + it.id) ?: actions.places.find(CROSS + it.id) } },

@@ -133,7 +133,11 @@ internal class SpotlightPlan(
     override fun height(index: Int) = big
     override fun left(index: Int, at: Float) = centre(index - at) - big / 2
     override fun top(index: Int, at: Float) = middle - big / 2 + if (kind == ShelfKind.Arc) big * HILL * (index - at) * (index - at) else 0f
-    override fun scale(index: Int, at: Float) = 1f + (small / big - 1f) * abs(index - at).coerceAtMost(1f)
+    override fun scale(index: Int, at: Float): Float {
+        // Complementary easing keeps the gap fixed as adjacent covers trade places.
+        val t = abs(index - at).coerceAtMost(1f)
+        return 1f + (small / big - 1f) * t * t * (3f - 2f * t)
+    }
     override fun turn(index: Int, at: Float) = if (kind == ShelfKind.Turn) (index - at).coerceIn(-1f, 1f) * -OPEN else 0f
     override fun lean(index: Int, at: Float) = if (kind == ShelfKind.Arc) (index - at) * LEAN else 0f
 

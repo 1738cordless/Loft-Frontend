@@ -25,6 +25,7 @@ import dev.cordless.loft.core.settings.SecondScreen
 import dev.cordless.loft.core.settings.isNightAt
 import dev.cordless.loft.core.settings.settled
 import dev.cordless.loft.core.update.Updater
+import dev.cordless.loft.data.androidapps.QuickAppStore
 import dev.cordless.loft.data.scrape.ArtAccount
 import dev.cordless.loft.ui.components.BundledArt
 import dev.cordless.loft.ui.components.get
@@ -76,6 +77,7 @@ class AppContainer(val context: Context) {
     internal val library by lazy { LibraryHub(this) }
     internal val extras by lazy { Extras(this) }
     val installedApps by lazy { InstalledApps(context, main) }
+    internal val quickApps by lazy { QuickAppStore(this) }
     val artAccount by lazy { ArtAccount.on(context, main) }
 
     /** False for the few milliseconds it takes to read the saved settings. */
@@ -118,6 +120,7 @@ class AppContainer(val context: Context) {
             mayGoFast = { session.screen.mayGoFast && !session.menuOpen },
             holdTarget = { if (session.menuOpen) null else session.screen.openHoldTarget },
             profile = { settings.value.glyphs },
+            nintendoLetters = { settings.value.nintendoLetters },
             onEvent = session::onPad,
         )
     }

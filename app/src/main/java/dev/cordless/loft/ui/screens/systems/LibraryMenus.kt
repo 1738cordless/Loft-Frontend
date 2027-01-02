@@ -313,6 +313,15 @@ internal class LibraryMenus(
         return PadResult.Opened
     }
 
+    /** Options on a ROM reads its stored facts. Android entries keep their existing controls. */
+    fun openInfo(): PadResult {
+        val game = state.game ?: return PadResult.Edge
+        if (app.library.isApp(game.id)) return openGame()
+        val system = state.entry(game.systemId)?.system ?: return PadResult.Edge
+        app.session.openMenu(romInfoPage(app, game, system.name, state.hueOf(system.id)))
+        return PadResult.Opened
+    }
+
     fun openPlatform(): PadResult {
         app.session.openMenu(platformPage() ?: return PadResult.Edge)
         return PadResult.Opened

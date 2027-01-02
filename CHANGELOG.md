@@ -2,6 +2,15 @@
 
 What changed for players, newest first.
 
+## 0.8.13 — Loft Dev
+
+- Back from Platforms opens four Quick Apps slots, Recent and a scrollable grid of all apps. Choose an empty slot to pin an app, or hold a pinned icon to unpin it.
+- On Nintendo, B confirms and A goes back. X opens Game info on ROMs, Y swaps paired screens and Select keeps the game menu. For controllers that report X/Y by position, change the mapping in Settings.
+- Game info brings together play history, title correction and saved metadata. A gamelist can provide more details than an artwork match.
+- Browsing Settings previews choices without applying them. Look → Customize opens the current theme at Media. Custom backgrounds hide the stock animation choices until removed.
+- Refined Atrium and Blue Hour, widened the glass opacity range and matched the play statistics bar to the theme. Hinge light follows selected app icons on visible paired screens only.
+- Smoothed platform focus changes, bounded the shade behind fading titles and softened repeated navigation sounds.
+
 ## 0.8.12 — Loft Dev
 
 - Press Back on the Platforms shelf for an Apps tray. It prefers the lower panel even after a swap, and stays on Loft when another app covers a display. Back closes it without leaving the shelf.

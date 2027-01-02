@@ -13,6 +13,9 @@ internal class LoftWindows {
         if (owner in visible) started(owner, display)
     }
 
+    fun receivesLight(roles: ScreenRoles, display: Int): Boolean =
+        display == roles.stageId && display in visible.values && roles.handsId?.let { it in visible.values } == true
+
     fun quickDisplay(roles: ScreenRoles, swapped: Boolean): Int? {
         val lower = if (swapped) roles.stageId else roles.handsId ?: roles.stageId
         return lower.takeIf { it in visible.values } ?: roles.otherThan(lower)?.takeIf { it in visible.values }

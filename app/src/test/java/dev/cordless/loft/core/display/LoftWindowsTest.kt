@@ -10,6 +10,18 @@ class LoftWindowsTest {
     private val top = Any()
     private val bottom = Any()
 
+    @Test fun ambientLightNeedsTwoVisiblePanelsAndOnlyReachesTheStage() {
+        windows.started(top, 9)
+        assertEquals(false, windows.receivesLight(pair, 9))
+        windows.started(bottom, 6)
+        assertEquals(true, windows.receivesLight(pair, 9))
+        assertEquals(false, windows.receivesLight(pair, 6))
+        assertEquals(true, windows.receivesLight(ScreenRoles(6, 9), 6))
+        assertEquals(false, windows.receivesLight(ScreenRoles(9, null), 9))
+        windows.stopped(bottom)
+        assertEquals(false, windows.receivesLight(pair, 9))
+    }
+
     @Test fun trayStaysOnLowerPanelAfterSwap() {
         windows.started(top, 9)
         windows.started(bottom, 6)

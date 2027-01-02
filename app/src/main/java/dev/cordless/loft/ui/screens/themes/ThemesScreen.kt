@@ -45,16 +45,20 @@ import kotlinx.coroutines.withContext
 /** Every theme to choose from, and the maker that changes any of them. */
 class ThemesScreen(private val app: AppContainer) : LoftScreen {
     private val photos = PhotoPicker(app, films = true) { ask, uri ->
-        val (side, id) = ask.split(':', limit = 2)
+        val side = ask.substringBefore(':')
+        val requestId = ask.substringAfter(':').toLong()
         app.themePictures.bring(uri, side, PictureRoom.Ground) { name ->
             if (side == START) {
-                app.main.launch { model.setBackground(id, name, coloursIn(name)) }
-            } else model.setPicture(id, isTop = side == TOP, name)
+                app.main.launch { model.pictureReady(requestId, name, coloursIn(name)) }
+            } else model.pictureReady(requestId, name)
         }
     }
 
     /** Call this right before going to [Place.Themes]: it then opens in the maker, on the theme in use, and Back leads back. */
-    fun customize() = model.sendToMaker()
+    fun customize() = if (app.session.place == Place.Settings) customizeCurrent() else model.sendToMaker()
+
+    /** Settings shortcuts return there on Save as well as Back, without visiting the gallery. */
+    internal fun customizeCurrent() = model.sendToMaker { app.session.go(Place.Settings) }
 
     internal fun customizeOutline() = model.sendToMaker(outline = true) { app.session.go(Place.Settings) }
 
@@ -221,8 +225,6 @@ class ThemesScreen(private val app: AppContainer) : LoftScreen {
             return generateSequence(2) { it + 1 }.map { app.context.getString(R.string.theme_numbered, first, it) }.first { it !in taken }
         }
 
-        override fun pickStart(id: String) = ask(START, id)
-
         override fun takeColours(theme: ThemeRecipe, onDone: (PictureColours?) -> Unit): PadResult {
             val picture = theme.topPicture ?: theme.bottomPicture ?: return PadResult.Edge
             app.main.launch { onDone(coloursIn(picture)) }
@@ -254,13 +256,21 @@ class ThemesScreen(private val app: AppContainer) : LoftScreen {
             return PadResult.Opened
         }
 
-        override fun pickPicture(id: String, isTop: Boolean): PadResult = ask(if (isTop) TOP else BOTTOM, id)
-
-        private fun ask(side: String, id: String): PadResult {
+        override fun pickPicture(requestId: Long, target: PictureTarget): PadResult {
+            val side = when (target) {
+                PictureTarget.Top -> TOP
+                PictureTarget.Bottom -> BOTTOM
+                PictureTarget.Both -> START
+            }
             app.themePictures.clearProblem(side)
-            if (photos.open("$side:$id")) return PadResult.Opened
+            if (photos.open("$side:$requestId")) return PadResult.Opened
             app.themePictures.report(side, PictureProblem.NoPicker)
             return PadResult.Failed
+        }
+
+        override fun discardPicture(name: String) {
+            // Only the fresh private copy, never a whole-store sweep while other imports are running.
+            app.io.launch { app.themePictures.file(name).delete() }
         }
 
         override fun askName(theme: ThemeRecipe, onDone: (String) -> Unit): PadResult {

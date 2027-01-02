@@ -95,7 +95,6 @@ internal fun AndroidHands(
     focus: Int,
     onTabs: Boolean,
     modifier: Modifier,
-    showCounts: Boolean,
     onGroup: (AppGroup) -> Unit,
     onFit: (columns: Int, rows: Int) -> Unit,
     onTouchRest: (Int) -> Unit,
@@ -106,7 +105,7 @@ internal fun AndroidHands(
         FocusArea(Modifier.fillMaxWidth(), hands) {
             EdgeTabs(
                 AppGroup.entries.map { tab ->
-                    val count = if (showCounts) groups?.let { it[tab].orEmpty().size } else null
+                    val count = groups?.let { it[tab].orEmpty().size }
                     EdgeTab(tab.name, stringResource(tab.label), tab.icon, tab.hue, count)
                 },
                 group.ordinal, focused = onTabs && hands, before = PadButton.L2, after = PadButton.R2,

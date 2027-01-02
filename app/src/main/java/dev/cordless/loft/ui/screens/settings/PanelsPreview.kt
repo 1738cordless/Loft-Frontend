@@ -69,7 +69,7 @@ private val GLASS = Color(0xFF23252E)
 /** The device's own panels and what each shows. Swapping carries the two parts past each other. */
 @Composable
 fun PanelsPreview(model: SettingsModel, maxWidth: Dp, maxHeight: Dp) {
-    val panels = model.host.panels
+    val panels = model.previewPanels
     val target = if (panels.stageOnTop) 0f else 1f
     val swap = remember { Animatable(model.settledSwap ?: target) }
     val reduced = Loft.reduceMotion

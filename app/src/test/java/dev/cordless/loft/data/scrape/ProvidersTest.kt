@@ -176,6 +176,7 @@ class ProvidersTest {
         val candidate = found(grid.search(query)).single()
         assertEquals("12", candidate.id)
         assertEquals(1991, candidate.year)
+        assertEquals("1991-11-21", candidate.facts.releaseDate)
         assertNull(candidate.isSameSystem)
         val request = request()
         assertEquals("/api/v2/search/autocomplete/The%20Legend%20of%20Zelda:%20A%20Link%20to%20the%20Past", request.target)

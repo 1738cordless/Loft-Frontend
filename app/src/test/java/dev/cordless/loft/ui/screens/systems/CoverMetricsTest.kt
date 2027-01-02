@@ -239,6 +239,15 @@ class SpotlightPlanTest {
     private val plan = SpotlightPlan(count = 20, big = 200f, small = 110f, gap = 20f, anchor = 300f, middle = 200f, viewport = 600f)
     private fun middleOf(index: Int, at: Float) = plan.left(index, at) + plan.width(index) / 2
 
+    @Test fun `passing through the anchor changes size without a sharp peak`() {
+        org.junit.Assert.assertTrue(plan.scale(5, 5.02f) > 0.998f)
+        org.junit.Assert.assertTrue(plan.scale(5, 5.98f) < 0.552f)
+        for (i in 0..100) {
+            val at = 5f + i / 100f
+            org.junit.Assert.assertEquals(1.55f, plan.scale(5, at) + plan.scale(6, at), 0.0001f)
+        }
+    }
+
     @Test
     fun `the one in front is large and in the middle, the others small at even distances`() {
         org.junit.Assert.assertEquals(300f, middleOf(5, 5f), 0.01f)

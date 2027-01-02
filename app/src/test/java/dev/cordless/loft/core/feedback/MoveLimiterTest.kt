@@ -22,6 +22,23 @@ class MoveLimiterTest {
     }
 
     @Test
+    fun `83 ms is still faster than twelve moves per second`() {
+        assertEquals(1f, limiter.gainFor(0)!!, 0f)
+        assertNull(limiter.gainFor(83))
+        assertEquals(0.631f, limiter.gainFor(166)!!, 0.001f)
+        assertEquals(1f, limiter.gainFor(250)!!, 0f)
+    }
+
+    @Test
+    fun `a burst cannot stack ticks or postpone the next audible step`() {
+        assertEquals(1f, limiter.gainFor(0)!!, 0f)
+        for (time in listOf(0L, 5L, 20L, 45L, 70L)) assertNull(limiter.gainFor(time))
+        assertEquals(0.631f, limiter.gainFor(90)!!, 0.001f)
+        assertNull(limiter.gainFor(135))
+        assertEquals(0.631f, limiter.gainFor(180)!!, 0.001f)
+    }
+
+    @Test
     fun `a pause brings back full level`() {
         limiter.gainFor(0)
         limiter.gainFor(45)

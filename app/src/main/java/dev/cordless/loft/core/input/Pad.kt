@@ -30,9 +30,8 @@ fun interface PadHandler {
     fun onPad(event: PadEvent): PadResult
 }
 
-/** Android reports positions, not printed letters. System Back arrives separately. */
-@Suppress("UNUSED_PARAMETER") // Existing callers pass their glyph style; it must never remap input.
-fun padActionFor(keyCode: Int, profile: GlyphStyle = GlyphStyle.Xbox): PadAction? = when (keyCode) {
+/** Only gamepad X/Y reports vary. Confirm, Back and keyboard shortcuts are positional. */
+fun padActionFor(keyCode: Int, profile: GlyphStyle = GlyphStyle.Xbox, nintendoLetters: Boolean = true): PadAction? = when (keyCode) {
     KeyEvent.KEYCODE_DPAD_UP -> PadAction.Up
     KeyEvent.KEYCODE_DPAD_DOWN -> PadAction.Down
     KeyEvent.KEYCODE_DPAD_LEFT -> PadAction.Left
@@ -40,8 +39,10 @@ fun padActionFor(keyCode: Int, profile: GlyphStyle = GlyphStyle.Xbox): PadAction
     KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER,
     KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE -> PadAction.Open
     KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_ESCAPE -> PadAction.Back
-    KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_X -> PadAction.Options
-    KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_Y -> PadAction.Favourite
+    KeyEvent.KEYCODE_BUTTON_Y -> if (nintendoLetters && profile == GlyphStyle.Nintendo) PadAction.Favourite else PadAction.Options
+    KeyEvent.KEYCODE_BUTTON_X -> if (nintendoLetters && profile == GlyphStyle.Nintendo) PadAction.Options else PadAction.Favourite
+    KeyEvent.KEYCODE_X -> PadAction.Options
+    KeyEvent.KEYCODE_Y -> PadAction.Favourite
     KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_Q -> PadAction.PrevTab
     KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_E -> PadAction.NextTab
     KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_PAGE_UP -> PadAction.PrevPage

@@ -2,6 +2,14 @@
 <resources>
     <string name="place_android">Android</string>
     <string name="android_apps">Apps</string>
+    <string name="quick_apps">Quick Apps</string>
+    <string name="quick_apps_recent">Recent</string>
+    <string name="quick_apps_all">All apps</string>
+    <string name="quick_apps_choose">Choose an app</string>
+    <string name="quick_apps_slot">Pin to slot %1$d</string>
+    <string name="quick_apps_pin">Pin</string>
+    <string name="quick_apps_unpin">Unpin</string>
+    <string name="quick_apps_cancel">Cancel</string>
     <string name="android_games">Games</string>
     <string name="android_emulators">Emulators</string>
     <string name="android_options">Options</string>

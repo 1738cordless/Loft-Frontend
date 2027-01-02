@@ -5,6 +5,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OpticsTest {
+    @Test fun `the marquee shade fades out within the fading image layer`() {
+        for ((width, height) in listOf(420f to 80f, 88f to 170f, 200f to 200f)) {
+            val radii = Optics.marqueeRadii(width, height)
+            assertTrue(radii.x > 0f && radii.x <= width / 2)
+            assertTrue(radii.y > 0f && radii.y <= height / 2)
+        }
+    }
+
+    @Test fun `a clear setting visibly opens up the bars and fallback sheet`() {
+        assertTrue(Optics.bar(0, true) <= 0.22f)
+        assertTrue(Optics.bar(10, false) - Optics.bar(0, false) >= 0.48f)
+        assertTrue(Optics.menu(10, false) - Optics.menu(0, false) >= 0.26f)
+        assertTrue(Optics.tray(10) - Optics.tray(0) >= 0.6f)
+    }
+
     @Test fun `the dock stays clear while menus protect the text`() {
         for (step in 0..10) {
             val dock = Optics.bar(step, dock = true)

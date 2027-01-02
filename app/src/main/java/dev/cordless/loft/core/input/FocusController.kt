@@ -19,6 +19,7 @@ class FocusController(
     mayGoFast: () -> Boolean,
     holdTarget: () -> String?,
     private val profile: () -> GlyphStyle,
+    private val nintendoLetters: () -> Boolean,
     private val onEvent: (PadEvent) -> Unit,
 ) {
     /** Focus outlines show only while a controller is in use, not while touching. */
@@ -54,7 +55,7 @@ class FocusController(
         if (event.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBL || event.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBR) {
             return onStickButton(event)
         }
-        val action = padActionFor(event.keyCode, profile()) ?: return false
+        val action = padActionFor(event.keyCode, profile(), nintendoLetters()) ?: return false
         when (event.action) {
             KeyEvent.ACTION_DOWN -> {
                 if (event.repeatCount > 0) {

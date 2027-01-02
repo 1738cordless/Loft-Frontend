@@ -17,11 +17,13 @@ class AppLauncher(private val app: AppContainer) {
             .setComponent(ref.component)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
 
-    fun launch(ref: AppRef, screen: LaunchScreen?): LaunchOutcome = launchIntent(appIntent(ref), screen, ref.packageName)
+    fun launch(ref: AppRef, screen: LaunchScreen?): LaunchOutcome =
+        launchIntent(appIntent(ref), screen, ref.packageName).also { app.quickApps.record(ref, it) }
 
     /** The tray must never retry on an arbitrary screen: another app could be using it. */
     internal fun launchHere(ref: AppRef, displayId: Int): LaunchOutcome =
         launchOn(appIntent(ref), displayId, ref.packageName, allowFallback = false)
+            .also { app.quickApps.record(ref, it) }
 
     fun launchIntent(intent: Intent, screen: LaunchScreen?, label: String = intent.component?.packageName ?: "intent"): LaunchOutcome {
         val displayId = resolveLaunchDisplayId(app.roles, screen, app.settings.value.screensSwapped)

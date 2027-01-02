@@ -1,11 +1,19 @@
 package dev.cordless.loft.core.input
 
 import android.view.KeyEvent
+import dev.cordless.loft.core.settings.GlyphStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PadActionTest {
+    @Test fun `Nintendo letter reports keep Y for swap and X for details`() {
+        assertEquals(PadAction.Favourite, padActionFor(KeyEvent.KEYCODE_BUTTON_Y, GlyphStyle.Nintendo))
+        assertEquals(PadAction.Options, padActionFor(KeyEvent.KEYCODE_BUTTON_X, GlyphStyle.Nintendo))
+        assertEquals(PadAction.Open, padActionFor(KeyEvent.KEYCODE_BUTTON_A, GlyphStyle.Nintendo))
+        assertEquals(PadAction.Back, padActionFor(KeyEvent.KEYCODE_BUTTON_B, GlyphStyle.Nintendo))
+    }
+
     @Test
     fun `controller buttons follow the control map`() {
         val map = mapOf(

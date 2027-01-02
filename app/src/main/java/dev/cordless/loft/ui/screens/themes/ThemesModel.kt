@@ -10,7 +10,6 @@ import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadHandler
 import dev.cordless.loft.core.input.PadResult
-import dev.cordless.loft.core.settings.GroundPattern
 import dev.cordless.loft.core.settings.CuratedThemes
 import dev.cordless.loft.core.settings.IconKind
 import dev.cordless.loft.core.settings.LoftSettings
@@ -30,6 +29,10 @@ import dev.cordless.loft.ui.screens.systems.step
 import dev.cordless.loft.ui.theme.PictureColours
 import kotlin.math.roundToInt
 
+enum class PictureTarget { Top, Bottom, Both }
+
+private val Control.Picture.target get() = if (isTop) PictureTarget.Top else PictureTarget.Bottom
+
 /** What the theme pages need from the app. Kept apart from Android so they can be tested. */
 interface ThemesHost {
     /** Snapshot state, so everything redraws when it changes. */
@@ -39,11 +42,9 @@ interface ThemesHost {
 
     /** [base], or "My theme" without one, with a number behind it when that is taken. */
     fun freshName(taken: Set<String>, base: String? = null): String
-    fun pickPicture(id: String, isTop: Boolean): PadResult
+    fun pickPicture(requestId: Long, target: PictureTarget): PadResult
+    fun discardPicture(name: String)
     fun askName(theme: ThemeRecipe, onDone: (String) -> Unit): PadResult
-
-    /** Requests a shared background for this theme, even if focus moves during import. */
-    fun pickStart(id: String): PadResult
 
     /** Asks for a theme code. [onDone] says false when it is not one. */
     fun askCode(onDone: (String) -> Boolean): PadResult
@@ -124,7 +125,7 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
 
     var isMaking by mutableStateOf(false)
         private set
-    var tab by mutableStateOf(MakerTab.Colour)
+    var tab by mutableStateOf(MakerTab.Ground)
         private set
     internal var tabDirection by mutableIntStateOf(0)
         private set
@@ -258,6 +259,7 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
         val now = inUse
         val own = copyOf(now)
         untouched = null
+        if (!now.isOwn) invalidatePictures(now.id)
         host.change { it.keeping(own).wearing(own.id).asItCame(now.id) }
         focusOn(own.id)
         opened = own.clean()
@@ -269,6 +271,7 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
     /** Undoes everything about one of Loft's themes. In the maker, Undo brings it back. */
     fun reset(theme: ThemeRecipe): PadResult {
         if (!host.saved.isChanged(theme.id)) return PadResult.Edge
+        invalidatePictures(theme.id)
         if (isMaking && theme.id == inUse.id) {
             other = inUse
             line = 0
@@ -281,7 +284,7 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
         focusOn(own.id)
         other = own.clean()
         opened = own.clean()
-        tab = MakerTab.Colour
+        tab = MakerTab.Ground
         tabDirection = 0
         line = 0
         isMaking = true
@@ -307,6 +310,7 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
     /** A theme that is worn makes room for Loft's own light or dark one, whichever is closer to it. */
     fun delete(theme: ThemeRecipe) {
         if (!theme.isOwn) return
+        invalidatePictures(theme.id)
         host.change {
             val instead = if (theme.dark) ThemeRecipe.KURO else ThemeRecipe.SHIRO
             it.copy(
@@ -317,12 +321,45 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
         focusOn(focus.coerceAtMost(slots.lastIndex))
     }
 
-    fun setPicture(id: String, isTop: Boolean, name: String?) =
-        edit(id) { if (isTop) it.copy(topPicture = name) else it.copy(bottomPicture = name) }
+    private data class PictureRequest(val themeId: String, val target: PictureTarget)
+    private val pendingPictures = mutableMapOf<Long, PictureRequest>()
+    private var nextRequest = 0L
 
-    fun setBackground(id: String, name: String, colours: PictureColours?) = edit(id) { theme ->
-        val base = colours?.on(theme) ?: theme.copy(pattern = GroundPattern.None)
-        base.copy(dark = colours?.isDark ?: theme.dark, topPicture = name, bottomPicture = name, icons = IconKind.Accent)
+    private fun requestPicture(target: PictureTarget): PadResult {
+        val id = inUse.id
+        val requestId = ++nextRequest
+        val result = host.pickPicture(requestId, target)
+        if (result == PadResult.Opened) {
+            invalidatePictures(id, target)
+            pendingPictures[requestId] = PictureRequest(id, target)
+        }
+        return result
+    }
+
+    // A shared pick writes both screens and the palette together. Either screen can supersede it.
+    private fun invalidatePictures(id: String, target: PictureTarget = PictureTarget.Both) {
+        pendingPictures.values.removeAll { request ->
+            request.themeId == id && (target == PictureTarget.Both || request.target == PictureTarget.Both || request.target == target)
+        }
+    }
+
+    // Check after both the copy and colour extraction, even when focus has moved to another theme.
+    fun pictureReady(requestId: Long, name: String, colours: PictureColours? = null) {
+        val request = pendingPictures.remove(requestId)
+        if (request == null) {
+            if (host.saved.themes.none { name in it.pictures }) host.discardPicture(name)
+            return
+        }
+        fun applyTo(theme: ThemeRecipe) = when (request.target) {
+            PictureTarget.Top -> theme.copy(topPicture = name)
+            PictureTarget.Bottom -> theme.copy(bottomPicture = name)
+            PictureTarget.Both -> {
+                // Keep the original ground underneath for removal or a one-screen edit.
+                val base = colours?.let { it.on(theme).copy(dark = it.isDark, icons = IconKind.Accent) } ?: theme
+                base.copy(topPicture = name, bottomPicture = name, pattern = theme.pattern, fill = theme.fill)
+            }
+        }
+        if (isMaking && inUse.id == request.themeId) put(applyTo(inUse)) else edit(request.themeId, ::applyTo)
     }
 
     private fun copyOf(theme: ThemeRecipe) =
@@ -370,14 +407,19 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
 
     private fun press(): PadResult = when (val control = rows[row].control) {
         is Control.Steps, is Control.Wheel -> if (row == rows.lastIndex) PadResult.Selected else moveTo(row + 1)
-        is Control.Picture -> host.pickPicture(inUse.id, control.isTop)
+        is Control.Picture -> requestPicture(control.target)
         is Control.Name -> rename(inUse)
         is Control.Code -> host.showCode(inUse)
         is Control.Do -> when (control.deed) {
             Deed.Reset -> reset(inUse)
             Deed.SaveAsNew -> saveAsNew()
             Deed.Save -> save()
-            Deed.Picture -> host.pickStart(inUse.id)
+            Deed.Picture -> requestPicture(PictureTarget.Both)
+            Deed.ClearMedia -> {
+                invalidatePictures(inUse.id)
+                put(inUse.copy(topPicture = null, bottomPicture = null))
+                PadResult.WentBack
+            }
         }
         is Control.FromPicture -> {
             val id = inUse.id
@@ -403,6 +445,7 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
     private fun restoreRow(): PadResult {
         val row = rows[row]
         if (!isChanged(row)) return PadResult.Edge
+        if (row.control is Control.Picture) invalidatePictures(inUse.id, row.control.target)
         put(row.take(original, inUse))
         return PadResult.WentBack
     }
@@ -412,6 +455,7 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
         val back = other ?: return PadResult.Edge
         if (!isChanged) return PadResult.Edge
         val now = inUse
+        invalidatePictures(now.id)
         put(back.copy(name = now.name))
         other = now
         return PadResult.WentBack
@@ -425,6 +469,7 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
             val index = rows.indexOfFirst { it.id == anchor }
             line = when {
                 index >= 0 -> index
+                tab == MakerTab.Ground -> 0
                 anchor.startsWith("outline") || anchor == "savedColours" -> rows.indexOfFirst { it.id == "outlineMode" }.coerceAtLeast(0)
                 else -> row
             }
@@ -443,6 +488,7 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
         isMaking = false
         untouched?.let { (before, copy) ->
             if (inUse == copy.clean()) {
+                invalidatePictures(copy.id)
                 host.change { it.copy(themes = it.themes.filterNot { own -> own.id == copy.id }).wearing(before) }
             }
         }

@@ -155,14 +155,15 @@ private fun DrawScope.cornerOf(radius: Dp) = radius.toPx().coerceAtMost(size.min
 @Composable
 fun Modifier.piece(radius: Dp, lift: Lift = Lift.Tile, face: Color? = null): Modifier {
     val colors = Loft.colors
+    val tint = Loft.recipe.glassTint
+    val glass = if (lift == Lift.Float) Optics.menu(tint, hasFrost()) else Optics.bar(tint, dock = false)
     return drawBehind {
         shadowOf(cornerOf(radius), lift, colors)
-        drawPiece(cornerOf(radius), colors, face, if (lift == Lift.Float) GLASS_PAGE else GLASS_PIECE)
+        drawPiece(cornerOf(radius), colors, face, glass)
     }
 }
 
 /** How much of the ground a pane keeps out. What carries a page of words keeps out more. */
-private const val GLASS_PIECE = 0.7f
 private const val GLASS_PAGE = 0.9f
 
 internal fun DrawScope.drawPiece(corner: Float, colors: LoftColors, face: Color? = null, glass: Float = GLASS_PAGE) {

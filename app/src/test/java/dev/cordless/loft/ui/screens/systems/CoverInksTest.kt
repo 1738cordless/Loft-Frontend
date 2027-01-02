@@ -2,16 +2,60 @@ package dev.cordless.loft.ui.screens.systems
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import dev.cordless.loft.core.settings.ThemeRecipe
+import dev.cordless.loft.ui.shell.Pane
+import dev.cordless.loft.ui.shell.PaneHere
 import dev.cordless.loft.ui.theme.LoftThemeSpec
 import dev.cordless.loft.ui.theme.SampleThemes
 import dev.cordless.loft.ui.theme.SystemHues
 import dev.cordless.loft.ui.theme.asPlate
 import dev.cordless.loft.ui.theme.glaze
 import dev.cordless.loft.ui.theme.wordGlaze
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CoverInksTest {
+    @Test
+    fun `title backing follows the physical wallpaper on single and swapped screens`() {
+        val top = ThemeRecipe("top", topPicture = "sky.webp")
+        val bottom = ThemeRecipe("bottom", bottomPicture = "sea.webp")
+        val single = PaneHere(Pane.Both, isSwapped = false)
+        val hands = PaneHere(Pane.Hands, isSwapped = false)
+        val swapped = PaneHere(Pane.Hands, isSwapped = true)
+        for (panel in listOf(single, swapped)) {
+            assertTrue(top.libraryOnPicture(panel.isUpper, hasArt = false, isWords = false))
+            assertFalse(bottom.libraryOnPicture(panel.isUpper, hasArt = false, isWords = false))
+        }
+        assertTrue(bottom.libraryOnPicture(hands.isUpper, hasArt = false, isWords = false))
+        assertFalse(top.libraryOnPicture(hands.isUpper, hasArt = false, isWords = false))
+    }
+
+    @Test
+    fun `library art still backs titles but plain ground and reading pages do not`() {
+        val plain = ThemeRecipe("plain")
+        val wallpaper = plain.copy(topPicture = "sky.webp")
+        assertFalse(plain.libraryOnPicture(isUpper = true, hasArt = false, isWords = false))
+        assertTrue(plain.libraryOnPicture(isUpper = true, hasArt = true, isWords = false))
+        assertFalse(plain.libraryOnPicture(isUpper = true, hasArt = true, isWords = true))
+        assertFalse(wallpaper.libraryOnPicture(isUpper = true, hasArt = false, isWords = true))
+    }
+
+    @Test
+    fun `fallback names read across the whole panel without a centre shadow`() {
+        for (theme in SampleThemes) {
+            val colors = theme.colors
+            val ink = colors.textPrimary
+            for (ground in listOf(colors.skyNear, colors.skyFar, colors.bgBase)) {
+                assertTrue(theme.id, contrast(ink, ground) >= WORD_CONTRAST)
+            }
+            for (picture in listOf(Color.Black, Color.White)) {
+                val plate = colors.bgRaised.copy(alpha = TITLE_PLATE_ALPHA).compositeOver(picture)
+                assertTrue(theme.id, contrast(ink, plate) >= WORD_CONTRAST)
+            }
+        }
+    }
+
     @Test
     fun `words read on the paper of an open system`() = everyThemeAndHue { theme, hue ->
         contrast(theme.colors.textMuted, paperFor(hue, theme.colors))

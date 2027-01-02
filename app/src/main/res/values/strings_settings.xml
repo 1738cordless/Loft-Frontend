@@ -24,6 +24,7 @@
     <string name="settings_about_about">Version, credits, privacy and starting over.</string>
 
     <!-- Look -->
+    <string name="settings_preview">Preview: %1$s</string>
     <string name="settings_theme_about">Colors, background, shapes and outline. Make your own too.</string>
     <string name="settings_intro">Intro</string>
     <string name="settings_intro_about">The letters of Loft when it starts. Any button skips them.</string>
@@ -37,6 +38,8 @@
     <string name="settings_buttons_about">Match the labels on your controller. The bottom button always opens and the right button goes back.</string>
     <string name="settings_buttons_nintendo">Nintendo</string>
     <string name="settings_buttons_xbox">Xbox</string>
+    <string name="settings_nintendo_letters">Nintendo X/Y</string>
+    <string name="settings_nintendo_letters_about">Turn this off if X and Y are reversed. B confirms and A goes back either way.</string>
     <string name="settings_outline">Dynamic outline</string>
     <string name="settings_outline_about">The outline takes the colors of what it stands on, and light runs around it. It rests after 20 seconds to save battery.</string>
     <string name="settings_motion">Reduce motion</string>
@@ -60,6 +63,10 @@
     <string name="settings_no_motor_about">Android found no vibration motor in this device, so there is nothing to set.</string>
 
     <!-- Screens -->
+    <string name="settings_date">Show date</string>
+    <string name="settings_date_about">Show the date beside the clock in this theme.</string>
+    <string name="settings_percent">Battery level</string>
+    <string name="settings_percent_about">Show the percentage beside the battery in this theme.</string>
     <string name="settings_second">Second screen</string>
     <string name="settings_second_about">Auto pairs two screens. With more, it prefers built-in screens. Always also considers monitors. Off uses one screen.</string>
     <string name="settings_second_auto">Auto</string>

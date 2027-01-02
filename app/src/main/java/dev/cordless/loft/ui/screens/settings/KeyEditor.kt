@@ -41,6 +41,7 @@ import androidx.compose.ui.window.SecureFlagPolicy
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.padActionFor
+import dev.cordless.loft.core.settings.LoftSettings
 import dev.cordless.loft.ui.components.Glyph
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.PadButton
@@ -51,6 +52,14 @@ import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Shapes
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
+
+/** Leave printable keys and Enter to the secure field, not the shell's keyboard shortcuts. */
+internal fun keyEditorAction(keyCode: Int, settings: LoftSettings): PadAction? = when (keyCode) {
+    KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y,
+    KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_DPAD_CENTER ->
+        padActionFor(keyCode, settings.glyphs, settings.nintendoLetters).takeUnless { it == PadAction.Favourite }
+    else -> null
+}
 
 /** Only one secure panel. Never prefill a stored key or save the draft in a Bundle. */
 @Composable
@@ -90,11 +99,10 @@ internal fun KeyEditor(model: SettingsModel, onSave: (String) -> Unit) {
             Modifier.padding(horizontal = Size.sheetMargin).widthIn(max = Size.sheetWidth).fillMaxWidth()
                 .puffyPanel(Radius.lg).padding(Space.x4).onPreviewKeyEvent { event ->
                     val key = event.nativeKeyEvent
-                    val action = when (key.keyCode) {
-                        KeyEvent.KEYCODE_BUTTON_Y -> paste
-                        KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B,
-                        KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_DPAD_CENTER ->
-                            if (padActionFor(key.keyCode) == PadAction.Back) onCancel else save
+                    val action = when (keyEditorAction(key.keyCode, model.host.saved)) {
+                        PadAction.Options -> paste
+                        PadAction.Back -> onCancel
+                        PadAction.Open -> save
                         else -> return@onPreviewKeyEvent false
                     }
                     if (key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) action()

@@ -4,6 +4,8 @@ This is a testing checklist, not a promise that a particular emulator or artwork
 
 ## First handheld pass — highest priority
 
+- [ ] **0.8.13 on a paired handheld.** Try Quick Apps pin, cancel, launch and restart. Verify Recent excludes pins. Check Nintendo X on a ROM, Y swap and Select options. Browse settings and back out without changing them. Reverse through logos on both panels, then check the same transitions with Reduce Motion.
+
 - [ ] **Upgrade and setup.** Upgrade from 0.3.0 without uninstalling. Check existing Home gaps, app pins, shelves, theme and button labels. Try a fresh install separately: skip setup, then select the parent of the platform folders. Check internal and removable artwork storage, low space, card removal, permission loss and a cancelled rescan. Confirm no ROM or other frontend files change.
 - [ ] **Duo relaunch.** From Android and from iiSU, open on each panel, go Home and reopen ten times. Check that only one Loft session remains in Recents and both panels return. Repeat after sleep, swapping displays and an emulator exit. A second rendering window is expected; duplicate launcher tasks are not.
 - [ ] **Controllers.** On both button presets the physical bottom button opens and the right button backs out. Check Options and Swap labels, held directions, Bluetooth disconnect, long press, swipe from a pin, swap while moving, cancel and restart. A hold must never launch. Check single-screen use on Pocket 5 and dual-screen use on Thor.

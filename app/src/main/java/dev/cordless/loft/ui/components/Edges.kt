@@ -34,11 +34,15 @@ fun Modifier.edgeBar(edge: ScreenEdge, corner: Dp = Radius.bar): Modifier {
         top = if (edge.atTop) away else Size.gap / 2, bottom = if (edge.atTop) Size.gap / 2 else away,
     )
     if (Loft.recipe.bars != BarKind.Panel) return spaced.bare()
+    return spaced.barSurface(corner, dock = edge == ScreenEdge.BottomCenter)
+}
+
+@Composable
+internal fun Modifier.barSurface(corner: Dp, dock: Boolean = false): Modifier {
     val colors = Loft.colors
-    if (!colors.kind.transmitsLight) return spaced.piece(corner, Lift.Tile)
-    val dock = edge == ScreenEdge.BottomCenter
+    if (!colors.kind.transmitsLight) return piece(corner, Lift.Tile)
     val tint = Optics.bar(Loft.recipe.glassTint, dock) - if (colors.kind == SurfaceKind.Transparent && dock) 0.12f else 0f
-    return spaced.softLift(corner, Lift.Low).frost(corner).drawBehind {
+    return softLift(corner, Lift.Low).frost(corner).drawBehind {
         drawPiece(corner.toPx().coerceAtMost(size.minDimension / 2), colors, glass = tint)
     }
 }
