@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,7 +33,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import dev.cordless.loft.R
@@ -91,6 +91,8 @@ class MenuSpec(
     /** False for a page that needs the room and says by itself what it is. */
     val showsTitle: Boolean = true,
     columns: Int = PAGE_COLUMNS,
+    /** A typing page uses the physical left button for Delete, not Settings. */
+    val showsSettingsKey: Boolean = true,
     rows: () -> List<RowItem>,
 ) {
     constructor(title: UiText, onClosed: () -> Unit = {}, rows: () -> List<RowItem>) :
@@ -193,6 +195,7 @@ fun Sheet(
         // The tray grows out of the lower edge of its screen, as the bars do.
         if (hasBars) Alignment.Center else Alignment.BottomCenter,
     ) {
+        val widest = maxWidth
         val tallest = maxHeight
         AnimatedContent(
             spec,
@@ -215,9 +218,16 @@ fun Sheet(
             val gear = rail != null && onSettings != null
             val tabs = rail.orEmpty().map { RailTab(it.id, it.label, it.icon ?: R.drawable.ic_grid, it.hue) } +
                 if (gear) listOf(RailTab("gear", text(R.string.place_settings), R.drawable.ic_settings)) else emptyList()
-            val caps = dev.cordless.loft.ui.theme.LocalGuidance.current && RailSize.high(tabs.size) <= tallest
-            val least = if (rail == null) 0.dp else min(RailSize.high(tabs.size), tallest)
-            CursorFollows { CursorLayer(visibility = { rise.value }) { Box(Modifier.fillMaxWidth()) {
+            val face = page.faceNow()
+            val rows = page.list.all
+            val caps = dev.cordless.loft.ui.theme.LocalGuidance.current && RailSize.high(tabs.size, caps = true) <= tallest
+            val railRoom = if (rail == null) 0.dp else RailSize.room
+            val low = tallest < HeaderRoom + Space.x1 + Space.x4 + BoxSize.least * 2 + Size.gap + (if (single) Size.blockBar else 0.dp)
+            val compact = if (page.custom == null) compactSheetColumns(rows, face.tabTitles, low) else null
+            val width = compact?.let { (BoxSize.ideal + Size.gap) * it - Size.gap + Space.x3 * 2 + railRoom } ?: widest
+            // The rail is a sibling: even when its caps are taller it need not stretch a short tray.
+            val least = if (compact != null) 0.dp else min(RailSize.high(tabs.size, caps), tallest)
+            CursorFollows { CursorLayer(visibility = { rise.value }) { Box(Modifier.widthIn(max = width).fillMaxWidth()) {
                 if (rail != null) SideRail(
                     tabs, if (gear && page.gearFocused) tabs.lastIndex else page.list.tab,
                     !closing && page.list.onRail, names = false,
@@ -226,16 +236,17 @@ fun Sheet(
                 ) { index ->
                     if (gear && index == tabs.lastIndex) onSettings?.invoke() else onResult(page.chooseRail(index))
                 }
-                Column(Modifier.padding(start = if (rail == null) 0.dp else RailSize.room).fillMaxWidth().heightIn(least, tallest).tray(Radius.lg, open = !hasBars, page = true).clip(if (hasBars) RoundedCornerShape(Radius.lg) else TrayShape).onTap { }) {
-                    val face = page.faceNow()
+                Column(Modifier.align(if (hasBars) Alignment.Center else Alignment.BottomCenter)
+                    .padding(start = railRoom).fillMaxWidth().heightIn(least, tallest)
+                    .tray(Radius.lg, open = !hasBars, page = true).clip(if (hasBars) RoundedCornerShape(Radius.lg) else TrayShape).onTap { }) {
                     // A page with a card on top has said what it is about already.
-                    val titled = page.showsTitle && page.list.all.none { it is RowItem.Action && it.hero != null }
-                    if (titled) SheetTitle(face, page, if (gear) null else onSettings, onResult)
+                    val titled = page.showsTitle && rows.none { it is RowItem.Action && it.hero != null }
+                    if (titled) SheetTitle(face, page, if (gear || !page.showsSettingsKey) null else onSettings, onResult)
                     val inside = PaddingValues(start = Space.x3, end = Space.x3, top = if (titled) Space.x1 else Space.x3, bottom = Space.x4)
                     if (page.custom != null) {
                         page.custom.invoke(Modifier.weight(1f).padding(inside), onResult)
                     } else {
-                        BoxGrid(page.list, onResult, Modifier.weight(1f, fill = false), !closing, inside, face.hue ?: colors.accent)
+                        BoxGrid(page.list, onResult, Modifier.weight(1f, fill = false), !closing, inside, face.hue ?: colors.accent, fitTab = compact != null)
                     }
                     // With two screens the stage explains the focused box; with one, the page does it itself.
                     if (single && titled && page.custom == null && page.list.items.any { it.about != null }) {
@@ -248,6 +259,24 @@ fun Sheet(
             } } }
         }
     }
+}
+
+/** A short Start page and its shortcut tab share one width. A standalone launch picture takes
+ * two columns across two lines, or just one line on a low display. Leave composed pages alone. */
+internal fun compactSheetColumns(rows: List<RowItem>, tabTitles: Boolean, low: Boolean): Int? {
+    if (tabTitles) {
+        if (rows.firstOrNull() !is RowItem.Header || rows.count { it is RowItem.Header && it.isTab } != 2) return null
+        val next = rows.indexOfLast { it is RowItem.Header }
+        if (next !in 2..5 || rows.size - next - 1 > 8) return null
+        if (rows.any { it is RowItem.Header && !it.isTab || it is RowItem.Gap || it is RowItem.Cards || it is RowItem.Slider }) return null
+        return 4
+    }
+    if (rows.size !in 2..6) return null
+    val launch = rows.first() as? RowItem.Action ?: return null
+    if (!launch.isFeature || launch.art == null || launch.hero != null || launch.span != null) return null
+    if (rows.drop(1).any { it is RowItem.Header || it is RowItem.Gap || it.boxSpan(4) != BoxSpan.One }) return null
+    val beside = rows.size - 1
+    return (2 + if (low) beside else (beside + 1) / 2).coerceAtLeast(3)
 }
 
 private const val SCRIM = 0.6f

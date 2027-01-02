@@ -2,9 +2,15 @@ package dev.cordless.loft.ui.screens.themes
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -19,20 +25,19 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size as DrawSize
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -40,13 +45,10 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
@@ -74,8 +76,13 @@ import dev.cordless.loft.ui.components.LocalDrift
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.OwnGround
 import dev.cordless.loft.ui.components.Print
-import dev.cordless.loft.ui.components.cursorShape
-import dev.cordless.loft.ui.components.innerRadius
+import dev.cordless.loft.ui.components.LocalOnTouch
+import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.SmallCard
+import dev.cordless.loft.ui.components.focusTarget
+import dev.cordless.loft.ui.components.piece
+import dev.cordless.loft.ui.components.titleNow
+import kotlin.math.roundToInt
 import dev.cordless.loft.ui.components.onTap
 import dev.cordless.loft.ui.components.sceneCut
 import dev.cordless.loft.ui.theme.InTheme
@@ -92,9 +99,9 @@ import dev.cordless.loft.ui.theme.paletteOf
 /** What a row is changed with. Everything is drawn as what it does, so nothing has to be read twice. */
 @Composable
 internal fun ControlView(control: Control, recipe: ThemeRecipe, onSet: (ThemeRecipe?) -> Unit) = when (control) {
-    is Control.Wheel -> Wheel(control.value, recipe.dark)
-    is Control.Steps -> Steps(control.value, control.most)
-    is Control.Pick -> Pick(control, recipe, onSet)
+    is Control.Wheel -> Box(Modifier.tapScale(359) { onSet(control.set(it)) }, Alignment.Center) { Wheel(control.value, recipe.dark) }
+    is Control.Steps -> Box(Modifier.tapScale(control.most) { onSet(control.set(it)) }, Alignment.Center) { Steps(control.value, control.most) }
+    is Control.Pick -> PresetShelf(control, recipe, focused = false, onSet = onSet)
     is Control.Switch -> SwitchView(control.isOn)
     is Control.Picture -> Box(
         Modifier.height(OPTION).aspectRatio(if (control.isTop) 1.6f else 1.15f).clip(RoundedCornerShape(Radius.sm)),
@@ -123,62 +130,75 @@ internal fun ControlView(control: Control, recipe: ThemeRecipe, onSet: (ThemeRec
     Control.FromPicture -> LoftIcon(R.drawable.ic_palette, size = Size.iconMd, tint = Loft.colors.textSecondary)
 }
 
-/** Many options on a line of their own, large enough to see what they are. The chosen one stays in sight. */
+/** The cursor moves between alternatives, not around the whole row. The check stays after leaving. */
 @Composable
-internal fun Strip(control: Control.Pick, recipe: ThemeRecipe, onSet: (ThemeRecipe?) -> Unit, modifier: Modifier = Modifier) {
-    val list = rememberLazyListState((control.selected - 2).coerceAtLeast(0))
-    val reduced = Loft.reduceMotion
-    LaunchedEffect(control.selected) {
-        val room = list.layoutInfo.viewportEndOffset
-        val at = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == control.selected }
-        if (at != null && at.offset >= 0 && at.offset + at.size <= room) return@LaunchedEffect
-        val to = (control.selected - 2).coerceAtLeast(0)
-        if (reduced) list.scrollToItem(to) else list.animateScrollToItem(to)
-    }
-    LazyRow(modifier.softEnds(), list, horizontalArrangement = Arrangement.spacedBy(Space.x2)) {
-        itemsIndexed(control.options) { i, option ->
-            val name = stringResource(control.names[i])
-            if (option is LivingKind) LivingOption(option, recipe, i == control.selected, name) { onSet(control.set(i)) } else Option(
-                option, recipe, i == control.selected,
-                Modifier.semantics { contentDescription = name; selected = i == control.selected }.onTap { onSet(control.set(i)) }.size(SWATCH),
-            )
+internal fun PresetShelf(control: Control.Pick, recipe: ThemeRecipe, focused: Boolean, onSet: (ThemeRecipe?) -> Unit) =
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val size = control.options.size
+        val choice = control.selected.coerceAtLeast(0)
+        val gap = Space.x2
+        val minimum = if (control.options.first() is CursorKind) Size.feature + Space.x3 else Size.feature + Space.x6
+        val width = ((maxWidth - gap * (size - 1)) / size).coerceIn(minimum, Size.feature * 2)
+        val list = rememberLazyListState((choice - 1).coerceAtLeast(0))
+        val reduced = Loft.reduceMotion
+        LaunchedEffect(choice, focused, maxWidth) {
+            val info = list.layoutInfo
+            val at = info.visibleItemsInfo.firstOrNull { it.index == choice }
+            if (at != null && at.offset >= 0 && at.offset + at.size <= info.viewportEndOffset) return@LaunchedEffect
+            val target = if (maxWidth >= width * 2 + gap) (choice - 1).coerceAtLeast(0) else choice
+            if (reduced) list.scrollToItem(target) else list.animateScrollToItem(target)
+        }
+        LazyRow(Modifier.fillMaxWidth().focusTarget(focused && control.selected < 0, Radius.md, scale = 1f), list, horizontalArrangement = Arrangement.spacedBy(gap)) {
+            itemsIndexed(control.options) { index, option ->
+                val chosen = index == control.selected
+                val name = if (option is ThemeRecipe) option.titleNow() else stringResource(control.names[index])
+                val hold = focused && chosen
+                Column(
+                    Modifier.width(width).focusTarget(hold, Radius.md, scale = 1f).piece(Radius.md)
+                        .semantics { selected = chosen }.onTap { onSet(control.set(index)) }.padding(Space.x1),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(Modifier.fillMaxWidth().height(Size.row), Alignment.Center) {
+                        when (option) {
+                            is LivingKind -> LivingOption(option, recipe, chosen && focused)
+                            is CursorKind, is OutlineMode, is OutlinePreset, is ThemeRecipe -> OutlinePreview(control.set(index), Size.touch - Space.x3)
+                            is CardKind -> {
+                                val sample = control.set(index)
+                                InTheme(sample) { SmallCard("switch2", sample, Size.option, isHeld = false) }
+                            }
+                            is CornerKind -> SmallCard("switch2", control.set(index), Size.option, isHeld = false)
+                            else -> Option(option, recipe, Modifier.size(Size.touch))
+                        }
+                        if (chosen) LoftIcon(R.drawable.ic_check, Modifier.align(Alignment.TopEnd).background(Loft.colors.bgRaised, CircleShape), Size.iconXs, Loft.colors.focusRing)
+                    }
+                    LoftText(name, Loft.type.label, color = if (chosen) Loft.colors.focusRing else Loft.colors.textPrimary)
+                }
+            }
         }
     }
-}
 
-private val SWATCH = 58.dp
-
-/** A living background in a window of its own, moving while it is the chosen one. */
+/** Only the active preset moves. Pictures are hidden here so motion can be compared directly. */
 @Composable
-private fun LivingOption(kind: LivingKind, recipe: ThemeRecipe, chosen: Boolean, name: String, onTap: () -> Unit) {
-    val colors = Loft.colors
-    val shown by animateFloatAsState(if (chosen) 1f else 0f, Motion.fast(), label = "chosen")
-    val corner = Radius.sm
-    Box(
-        Modifier.semantics { contentDescription = name; selected = chosen }.onTap(onTap = onTap).size(WINDOW, SWATCH).drawBehind {
-            val line = Size.rim.toPx()
-            if (shown > 0f) drawRoundRect(colors.focusRing, Offset(line / 2, line / 2), DrawSize(size.width - line, size.height - line), CornerRadius(corner.toPx()), Stroke(line), shown)
-        }.padding(Size.rim * 1.8f).clip(RoundedCornerShape(innerRadius(corner, Size.rim * 1.8f))),
-        Alignment.Center,
-    ) {
-        CompositionLocalProvider(LocalDrift provides (LocalDrift.current && chosen)) {
-            // At full strength, because a window this small has to say what it is.
+private fun LivingOption(kind: LivingKind, recipe: ThemeRecipe, chosen: Boolean) {
+    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(Radius.sm)), Alignment.Center) {
+        CompositionLocalProvider(LocalDrift provides (LocalDrift.current && chosen && !Loft.reduceMotion)) {
             val sample = recipe.copy(living = kind, livingPlace = LivingPlace.Both, presence = ThemeRecipe.STEPS, pattern = GroundPattern.None, topPicture = null, bottomPicture = null)
             InTheme(sample) { Ground(isTop = true) }
         }
-        if (kind == LivingKind.None) LoftIcon(R.drawable.ic_close, size = Size.iconSm, tint = colors.textSecondary)
+        if (kind == LivingKind.None) LoftIcon(R.drawable.ic_close, size = Size.iconSm, tint = Loft.colors.textSecondary)
     }
 }
 
-private val WINDOW = 92.dp
-
-/** What runs on past the ends of a row fades away there. */
-private fun Modifier.softEnds() = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-    drawContent()
-    val soft = Space.x4.toPx() / size.width
-    drawRect(
-        Brush.horizontalGradient(0f to Color.Black, 1f - soft * 2 to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn,
-    )
+/** Make the full touch target usable, including zero and the last step of a scale. */
+@Composable
+private fun Modifier.tapScale(most: Int, onValue: (Int) -> Unit): Modifier {
+    val touch = LocalOnTouch.current
+    val latest by rememberUpdatedState(onValue)
+    return height(Size.touch).pointerInput(most) {
+        detectTapGestures(onPress = { touch() }) { at ->
+            latest((most * (at.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)).roundToInt())
+        }
+    }
 }
 
 private val OPTION = 38.dp
@@ -244,33 +264,13 @@ private fun SwitchView(isOn: Boolean) {
     }
 }
 
+/** The same compact artwork is used for options without their own live tile. */
 @Composable
-private fun Pick(control: Control.Pick, recipe: ThemeRecipe, onSet: (ThemeRecipe?) -> Unit) {
-    val isPairs = control.options.first() is AccentPair
-    Row(horizontalArrangement = Arrangement.spacedBy(if (isPairs) Space.x1 else Size.dot)) {
-        control.options.forEachIndexed { i, option ->
-            val name = stringResource(control.names[i])
-            val chosen = i == control.selected
-            Option(
-                option, recipe, chosen,
-                Modifier.semantics { contentDescription = name; selected = chosen }.onTap { onSet(control.set(i)) }.size(if (isPairs) 27.dp else OPTION),
-            )
-        }
-    }
-}
-
-/** One option, drawn. The chosen one has a ring in the accent around it. */
-@Composable
-private fun Option(option: Any, recipe: ThemeRecipe, chosen: Boolean, modifier: Modifier) {
+private fun Option(option: Any, recipe: ThemeRecipe, modifier: Modifier) {
     val colors = Loft.colors
-    val shown by animateFloatAsState(if (chosen) 1f else 0f, Motion.fast(), label = "chosen")
     Canvas(modifier) {
-        val line = Size.rim.toPx()
-        val gap = line * 1.8f
+        val gap = Space.x1.toPx()
         val round = if (option is AccentPair) size.minDimension / 2 else size.minDimension * 0.28f
-        if (shown > 0f) {
-            drawRoundRect(colors.focusRing, Offset(line / 2, line / 2), DrawSize(size.width - line, size.height - line), CornerRadius(round - line / 2), Stroke(line), shown)
-        }
         val box = Rect(gap, gap, size.width - gap, size.height - gap)
         drawOption(option, recipe, colors, box, (round - gap).coerceAtLeast(0f))
     }
@@ -445,36 +445,11 @@ private fun DrawScope.drawOption(option: Any, recipe: ThemeRecipe, colors: LoftC
                 }
             }
         }
-        is CornerKind -> {
-            val shape = square(0.8f)
-            drawRoundRect(ink, shape.topLeft, shape.size, CornerRadius((shape.width * 0.24f * option.scale)))
-        }
-        is CardKind -> {
-            // One card of each set, or both halves for the one that follows the theme.
-            val shape = square(0.86f)
-            val corner = CornerRadius(shape.width * 0.26f)
-            val dark = colors.cardInk
-            val line = shape.width * 0.13f
-            fun face(ground: Color, rim: Color) {
-                drawRoundRect(ground, shape.topLeft, shape.size, corner)
-                drawRoundRect(rim, shape.topLeft + Offset(line / 2, line / 2), DrawSize(shape.width - line, shape.height - line), CornerRadius(corner.x - line / 2), Stroke(line))
-            }
-            if (option != CardKind.Black) face(Color.White, dark) else face(dark, Color.White)
-            if (option == CardKind.Match) clipRect(left = shape.center.x) { face(dark, Color.White) }
-        }
         is FrameKind -> {
             val shape = square(0.86f)
             val line = shape.width * 0.1f * option.scale
             drawRoundRect(ink, shape.topLeft, shape.size, CornerRadius(shape.width * 0.26f), alpha = 0.28f)
             drawRoundRect(ink, shape.topLeft + Offset(line / 2, line / 2), DrawSize(shape.width - line, shape.height - line), CornerRadius(shape.width * 0.26f - line / 2), Stroke(line))
-        }
-        is CursorKind -> {
-            val shape = square(0.74f)
-            drawRoundRect(ink, square(0.46f).topLeft, square(0.46f).size, CornerRadius(round * 0.4f), alpha = 0.28f)
-            cursorShape(
-                option, shape, shape.width * 0.28f, Size.rim.toPx() * 1.5f,
-                Brush.linearGradient(listOf(colors.outlineNear, colors.outlineFar), shape.topLeft, shape.bottomRight), colors.focusRing,
-            )
         }
     }
 }

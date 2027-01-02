@@ -1,6 +1,9 @@
 package dev.cordless.loft.ui.screens.search
 
+import android.view.KeyEvent
 import dev.cordless.loft.core.input.PadAction
+import dev.cordless.loft.core.input.padActionFor
+import dev.cordless.loft.core.settings.GlyphStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -10,8 +13,23 @@ class KeyPadTest {
     private fun KeyPad.write(words: String) = words.forEach { type(if (it == ' ') PadKey.Space(1) else PadKey.Letter(it)) }
 
     @Test
-    fun `every row is ten columns wide`() {
-        listOf(true, false).forEach { done -> keyRows(done).forEach { row -> assertEquals(10, row.sumOf { it.span }) } }
+    fun `the command row separates a broad space bar from both shortcuts`() {
+        val rows = KeyPad().rows
+        assertEquals(listOf(10, 10, 9, 10, 6), rows.map { row -> row.sumOf { it.span } })
+        assertEquals(listOf(PadKey.Space(6)), rows.last())
+        assertEquals(PadKey.Delete, rows[3].first())
+        assertEquals(PadKey.Done, rows[3].last())
+        assertEquals("1234567890qwertyuiopasdfghjklzxcvbnm", rows.flatten().filterIsInstance<PadKey.Letter>().joinToString("") { it.char.toString() })
+    }
+
+    @Test
+    fun `physical left deletes and top submits regardless of printed letters or focus`() {
+        val pad = KeyPad(initial = "Ab")
+        for (style in listOf(GlyphStyle.Xbox, GlyphStyle.Nintendo)) {
+            assertEquals(PadKey.Delete, pad.keyFor(padActionFor(KeyEvent.KEYCODE_BUTTON_X, style)!!))
+            assertEquals(PadKey.Done, pad.keyFor(padActionFor(KeyEvent.KEYCODE_BUTTON_Y, style)!!))
+            assertEquals(PadKey.Letter('q'), pad.keyFor(PadAction.Open))
+        }
     }
 
     @Test
@@ -55,12 +73,35 @@ class KeyPadTest {
     }
 
     @Test
-    fun `passing over the wide space key keeps the column`() {
+    fun `up after entering the space bar returns to the same letter`() {
         val pad = KeyPad()
-        pad.focus(2, 8)
+        for (letter in 1..7) {
+            pad.focus(3, letter)
+            pad.move(PadAction.Down)
+            assertEquals(PadKey.Space(6), pad.focused)
+            assertFalse(pad.move(PadAction.Down))
+            pad.move(PadAction.Up)
+            assertEquals(letter, pad.key)
+        }
+    }
+
+    @Test
+    fun `outer columns reach both actions and left and right move one key at a time`() {
+        val pad = KeyPad()
+        repeat(2) { pad.move(PadAction.Down) }
+        assertEquals(PadKey.Delete, pad.focused)
+        pad.move(PadAction.Right)
+        assertEquals(PadKey.Letter('z'), pad.focused)
+        repeat(7) { pad.move(PadAction.Right) }
+        assertEquals(PadKey.Done, pad.focused)
+        pad.move(PadAction.Right)
+        assertEquals(PadKey.Delete, pad.focused)
+        pad.focus(1, 9)
+        repeat(2) { pad.move(PadAction.Down) }
+        assertEquals(PadKey.Done, pad.focused)
         pad.move(PadAction.Down)
-        assertEquals(PadKey.Space(3), pad.focused)
-        pad.move(PadAction.Up)
-        assertEquals(PadKey.Letter('l'), pad.focused)
+        assertFalse(pad.move(PadAction.Right))
+        repeat(3) { pad.move(PadAction.Up) }
+        assertEquals(PadKey.Letter('p'), pad.focused)
     }
 }

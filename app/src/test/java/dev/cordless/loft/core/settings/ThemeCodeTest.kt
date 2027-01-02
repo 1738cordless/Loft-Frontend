@@ -9,6 +9,17 @@ import org.junit.Test
 class ThemeCodeTest {
     private val random = Random(4)
 
+    @Test fun `saved outline colours travel even while using automatic colours`() {
+        for (kind in CursorKind.entries) for (custom in listOf(false, true)) {
+            val recipe = ThemeRecipe("", surface = SurfaceKind.Transparent, cursor = kind, customOutline = custom, outlineNear = 359, outlineFar = 0)
+            val code = ThemeCode.of(recipe)
+            assertTrue(code, code.length <= 40)
+            assertEquals(recipe, ThemeCode.read(code))
+        }
+        // A v3 transparent theme must not silently switch formats when nothing new is set.
+        assertTrue(ThemeCode.of(ThemeRecipe("", surface = SurfaceKind.Transparent)).first() == '8')
+    }
+
     @Test fun `transparent is distinct from glass even with identical settings`() {
         val clear = ThemeRecipe("", surface = SurfaceKind.Transparent)
         assertEquals(clear, ThemeCode.read(ThemeCode.of(clear)))

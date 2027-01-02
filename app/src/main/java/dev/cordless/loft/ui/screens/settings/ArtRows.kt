@@ -3,7 +3,6 @@ package dev.cordless.loft.ui.screens.settings
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.data.scrape.KeyStatus
-import dev.cordless.loft.ui.components.BoxSpan
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.text
@@ -31,7 +30,7 @@ internal fun SettingsModel.artRows(): List<RowItem> = buildList {
     }
     add(RowItem.Action(
         Rows.KEY, text(R.string.art_key), text(about), R.drawable.ic_shield,
-        value = text(label), span = BoxSpan(3, 1),
+        value = text(label),
     ) { if (state.editable) editKey() else PadResult.Quiet })
     if (state.saved) {
         add(RowItem.Action(
@@ -45,7 +44,6 @@ internal fun SettingsModel.artRows(): List<RowItem> = buildList {
     }
     add(RowItem.Action(
         Rows.GET_KEY, text(R.string.art_get), text(R.string.art_get_about), R.drawable.ic_external,
-        span = if (state.saved) BoxSpan.One else BoxSpan(3, 1),
     ) { host.getKey() })
     if (state.saved) {
         add(RowItem.Action(

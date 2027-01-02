@@ -2,6 +2,7 @@ package dev.cordless.loft.ui.screens.systems
 
 import android.content.Context
 import androidx.compose.ui.unit.IntSize
+import coil3.BitmapImage
 import coil3.Image
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
@@ -12,6 +13,10 @@ import dev.cordless.loft.data.scrape.CachedMedia
 import dev.cordless.loft.data.scrape.Framing
 import dev.cordless.loft.data.scrape.MediaCache
 import kotlin.math.ceil
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** With [isSolid] nothing behind it can be seen through it. */
 internal class LoadedArt(val media: CachedMedia, val image: Image, val isSolid: Boolean) {
@@ -19,16 +24,50 @@ internal class LoadedArt(val media: CachedMedia, val image: Image, val isSolid: 
     val shape: IntSize get() = if (media.width > 0 && media.height > 0) IntSize(media.width, media.height) else IntSize(image.width, image.height)
 }
 
+/**
+ * Coil caches completed images. During a cold read, let the other panel wait for those same pixels.
+ * No independent jobs or retained cache: if the reader leaves, the next live caller takes its turn.
+ */
+internal class StageReads<T : Any>(private val shareable: (T) -> Boolean) {
+    private class Slot<T> {
+        val turn = Mutex()
+        var readers = 0
+        var result: T? = null
+    }
+
+    private val active = mutableMapOf<String, Slot<T>>()
+
+    suspend fun read(key: String, load: suspend () -> T?): T? {
+        val slot = synchronized(active) { active.getOrPut(key) { Slot() }.also { it.readers++ } }
+        try {
+            return slot.turn.withLock {
+                currentCoroutineContext().ensureActive()
+                slot.result ?: load()?.also { if (shareable(it)) slot.result = it }
+            }
+        } finally {
+            synchronized(active) { if (--slot.readers == 0) active.remove(key) }
+        }
+    }
+}
+
+// Share bitmap pixels only, never a painter, mutable drawable or another selection's framing.
+private class StagePixels(val image: Image, val solid: Boolean)
+private val stageReads = StageReads<StagePixels> { it.image is BitmapImage }
+
 /** Reads one picture at the size it is shown, away from the main thread. Null when the file can't be read. */
 internal suspend fun readArt(context: Context, cache: MediaCache, media: CachedMedia, size: IntSize, fill: Boolean): LoadedArt? {
-    val result = SingletonImageLoader.get(context).execute(requestFor(context, cache, media, size, fill))
-    val image = (result as? SuccessResult)?.image ?: return null
-    return LoadedArt(media, image, isSolid = fill && cache.isSolid(media))
+    val request = requestFor(context, cache, media, size, fill)
+    val pixels = stageReads.read(checkNotNull(request.memoryCacheKey)) {
+        val result = SingletonImageLoader.get(context).execute(request)
+        val image = (result as? SuccessResult)?.image ?: return@read null
+        StagePixels(image, fill && cache.isSolid(media))
+    } ?: return null
+    return LoadedArt(media, pixels.image, pixels.solid)
 }
 
 /** Puts a background in memory, for the case that the player goes there next. */
 internal suspend fun warmArt(context: Context, cache: MediaCache, media: CachedMedia, size: IntSize) {
-    SingletonImageLoader.get(context).execute(requestFor(context, cache, media, size, fill = true))
+    if (cache.find(media.gameId, media.kind) == media) readArt(context, cache, media, size, fill = true)
 }
 
 /** Decode the whole strip needed for Crop, not a Fit-sized thumbnail stretched to panel height. */

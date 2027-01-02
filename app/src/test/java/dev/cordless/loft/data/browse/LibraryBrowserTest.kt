@@ -76,6 +76,11 @@ class LibraryBrowserTest {
         query.value = "anv"
         runCurrent()
         assertEquals(listOf(emptyList(), listOf("a")), found.map { it.ids() })
+        val tagged = record(browser().searchWithQuery(query, 10))
+        query.value = "anvi"
+        runCurrent()
+        assertEquals(listOf("anv", "anvi"), tagged.map { it.first })
+        assertEquals(listOf("a"), tagged.last().second.ids())
     }
 
     @Test

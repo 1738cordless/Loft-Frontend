@@ -1,17 +1,14 @@
 package dev.cordless.loft.ui.screens.search
 
-import dev.cordless.loft.ui.theme.Size
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.min
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,6 +16,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadAction
@@ -29,6 +28,7 @@ import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.shell.LocalSingleScreen
+import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 
 /**
@@ -39,7 +39,8 @@ internal fun typePage(
     app: AppContainer, initial: String, longest: Int, face: (String) -> SheetFace, @StringRes hint: Int, @DrawableRes icon: Int,
     @StringRes refusal: Int?, back: () -> Unit, sample: @Composable (String) -> Unit, save: (String) -> Boolean,
 ): MenuSpec {
-    val pad = KeyPad(hasDone = true, initial = initial, longest = longest)
+    val pad = KeyPad(initial = initial, longest = longest)
+    val submit = if (icon == R.drawable.ic_search) R.string.search else R.string.key_done
     var refused by mutableStateOf(false)
     fun finish(): PadResult {
         if (!save(pad.text)) {
@@ -58,16 +59,17 @@ internal fun typePage(
         face = { face(pad.text) },
         onClosed = back,
         custom = { modifier, answer ->
-            Column(modifier.fillMaxSize(), Arrangement.spacedBy(Space.x4)) {
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
+            Column(modifier.fillMaxSize()) {
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(bottom = Space.x3), Alignment.Center) {
                     val side = min(maxHeight, Size.feature)
                     if (LocalSingleScreen.current && side >= SmallestSample) Box(Modifier.size(side), Alignment.Center) { sample(pad.text) }
                 }
                 TypedLine(
                     pad.text, stringResource(hint), icon,
                     aside = if (refused && refusal != null && pad.text.isNotBlank()) stringResource(refusal) else null,
+                    modifier = Modifier.padding(bottom = Space.x2),
                 )
-                KeyPadView(pad, active = true, onTap = { row, key ->
+                KeyPadView(pad, active = true, submit = submit, onTap = { row, key ->
                     pad.focus(row, key)
                     answer(press(pad.focused))
                 })
@@ -76,20 +78,19 @@ internal fun typePage(
         onInput = { event ->
             when {
                 event.action.isDirection -> if (pad.move(event.action)) PadResult.Moved else PadResult.Edge
-                event.action == PadAction.Open -> press(pad.focused)
-                event.action == PadAction.Options -> press(PadKey.Delete)
-                event.action == PadAction.Favourite -> press(PadKey.Space(1))
+                event.isRepeat -> PadResult.Quiet
                 event.action == PadAction.Menu -> finish()
-                else -> PadResult.Ignored
+                else -> pad.keyFor(event.action)?.let(::press) ?: PadResult.Ignored
             }
         },
         hints = {
             listOf(
+                Hint(PadButton.X, text(R.string.key_delete)) { app.focus.press(PadAction.Favourite) },
+                Hint(PadButton.Y, text(submit)) { app.focus.press(PadAction.Options) },
                 Hint(PadButton.A, text(R.string.hint_type)) { app.focus.press(PadAction.Open) },
-                Hint(PadButton.Y, text(R.string.key_delete)) { app.focus.press(PadAction.Options) },
-                Hint(PadButton.Start, text(R.string.key_done)) { app.focus.press(PadAction.Menu) },
             )
         },
+        showsSettingsKey = false,
     ) { emptyList() }
 }
 

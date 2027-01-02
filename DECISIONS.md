@@ -2,6 +2,12 @@
 
 One short entry per decision that would be expensive to change later.
 
+### Outline colours belong to a theme
+Custom colours take priority over sampled artwork without changing the global Dynamic outline preference. Default returns to the existing preference. Older theme codes still open without a custom override.
+
+### The active surface owns the outline
+The browsing cursor paints below the dock. A tile about to intersect the moving dock yields its complete outline to the selected dock destination. A sheet gets its own cursor until its exit finishes, without a second input model. Resolve a D-pad step against one set of rows, then discard that snapshot so new library data and settings take effect on the next read.
+
 ### Platform choices propagate, while game layouts stay independent
 Changing the platform marquee screen sets that screen for every shelf, including future ones. Players can override it afterwards. A missing logo gets one name on the chosen display. Start edits a page; Select edits one item. Recenter saves when leaving and checks image identity under the cache lock. Display names never rename files.
 

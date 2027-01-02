@@ -28,7 +28,7 @@ internal class PinChooser(
         val pin = widgets.newTile(GamePin(game.id, game.systemId, game.title))
         if (!here) return pinFromLibrary(pin)
         if (!grid.enabled || grid.moving || grid.focused != null) return PadResult.Edge
-        grid.pin(pin)
+        if (!grid.pin(pin)) return PadResult.Edge
         session.dismissPages()
         return PadResult.Selected
     }

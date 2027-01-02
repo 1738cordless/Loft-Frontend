@@ -51,6 +51,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.coerceIn
@@ -209,8 +210,9 @@ private fun Panes(app: AppContainer, glyphs: GlyphStyle, here: PaneHere) {
                     // The clock and the hints belong to the upper screen and stay where they are while the halves change under them.
                     // An open page lies over them, so then the half it is on draws them itself.
                     if (roles.isDual && here.isUpper && session.menu == null) Bars(
-                        app, short = false, onHands = here.pane == Pane.Hands,
-                        Modifier.onSizeChanged { hintsWidth.value = with(density) { it.width.toDp() } },
+                        app, short = false,
+                        modifier = Modifier.onSizeChanged { hintsWidth.value = with(density) { it.width.toDp() } },
+                        onHands = here.pane == Pane.Hands,
                     )
                 }
             }
@@ -243,7 +245,9 @@ private fun HandsPane(app: AppContainer, hasBars: Boolean) {
     val session = app.session
     // An open page covers the tray and has a title of its own, so the name over it leaves.
     val titles = animateFloatAsState(if (session.menuOpen) 0f else 1f, Motion.fast(), label = "titles")
-    CursorHost(Modifier.fillMaxSize()) {
+    BrowsingSurface(app, hasBars, chrome = {
+        if (hasBars && session.menu != null) Bars(app, short = false)
+    }) {
         // Lists run on under the hints and end above them.
         val ends = PaddingValues(bottom = if (hasBars) Size.hintRow else 0.dp)
         CompositionLocalProvider(LocalHandsActive provides !session.menuOpen, LocalPageEnds provides ends, LocalBarsHere provides hasBars) {
@@ -273,9 +277,6 @@ private fun HandsPane(app: AppContainer, hasBars: Boolean) {
                 }
             }
         }
-        if (hasBars && session.menu != null) Bars(app, short = false)
-        DockLayer(app)
-        CompositionLocalProvider(LocalBarsHere provides hasBars) { MenuLayer(session) }
     }
 }
 
@@ -297,7 +298,12 @@ private val TrayTop get() = RoundedCornerShape(topStart = Radius.lg, topEnd = Ra
 @Composable
 private fun SinglePane(app: AppContainer) {
     val session = app.session
-    CursorHost(Modifier.fillMaxSize()) {
+    BrowsingSurface(app, hasBars = true, chrome = {
+        // The stage already names the item; only its fact is needed over the dock pages.
+        val plate = session.screen.nameplate?.let { if (session.place.inDock && session.screen.singleStageShare > 0f) it.fact?.let { fact -> Nameplate(fact, onTap = it.onTap) } else it }
+        TitleBar(plate, Modifier.align(Alignment.TopStart).edgeBar(ScreenEdge.TopStart))
+        Bars(app, short = true)
+    }) {
         CompositionLocalProvider(LocalBarsHere provides true) { PlaceContent(session, Modifier.fillMaxSize()) { place ->
             val screen = session.screenAt(place)
             val stageShare = screen.singleStageShare
@@ -317,20 +323,19 @@ private fun SinglePane(app: AppContainer) {
                 }
             }
         } }
-        // The stage right below already says the name in the places of the dock, so only the fact is left to say.
-        val plate = session.screen.nameplate?.let { if (session.place.inDock && session.screen.singleStageShare > 0f) it.fact?.let { fact -> Nameplate(fact, onTap = it.onTap) } else it }
-        TitleBar(plate, Modifier.align(Alignment.TopStart).edgeBar(ScreenEdge.TopStart))
-        Bars(app, short = true)
-        DockLayer(app)
-        CompositionLocalProvider(LocalBarsHere provides true) { MenuLayer(session) }
     }
 }
 
 /** The clock and the hints over a page with things to choose. */
 @Composable
-private fun BoxScope.Bars(app: AppContainer, short: Boolean, onHands: Boolean = true, hints: Modifier = Modifier) {
-    val session = app.session
+private fun BoxScope.Bars(app: AppContainer, short: Boolean, modifier: Modifier = Modifier, onHands: Boolean = true) {
     StatusStrip(app.status, Modifier.align(Alignment.TopEnd), short)
+    if (!onHands || app.session.menu == null) ActionHints(app, onHands, modifier)
+}
+
+@Composable
+private fun BoxScope.ActionHints(app: AppContainer, onHands: Boolean, modifier: Modifier = Modifier) {
+    val session = app.session
     val prefs by app.settings.state.collectAsState()
     val actions = when {
         prefs.uiHints -> session.hints
@@ -339,7 +344,7 @@ private fun BoxScope.Bars(app: AppContainer, short: Boolean, onHands: Boolean = 
     }
     // The bar of places comes up where the hints are, so they step aside for it.
     val shown = animateFloatAsState(if (onHands && session.place.inDock && session.dockShown && !session.menuOpen) 0f else 1f, Motion.fast(), label = "hints")
-    BoxWithConstraints(Modifier.align(Alignment.BottomEnd).graphicsLayer { alpha = shown.value }) { HintRow(actions, hints, isTight = maxWidth < RoomForThree) }
+    BoxWithConstraints(Modifier.align(Alignment.BottomEnd).graphicsLayer { alpha = shown.value }) { HintRow(actions, modifier, isTight = maxWidth < RoomForThree) }
 }
 
 /** Both screens change place with the same slide, so the device moves as one surface. */
@@ -413,24 +418,48 @@ private fun TitleBar(plate: Nameplate?, modifier: Modifier) {
 
 private val LongestTitle = 320.dp
 
-/** The bar comes up from the lower edge for L and R, over whatever is there, and sinks away again without a trace. */
+/** The sheet owns focus until its last frame, not just until Back was pressed. */
 @Composable
-private fun BoxScope.DockLayer(app: AppContainer) {
+private fun BrowsingSurface(
+    app: AppContainer,
+    hasBars: Boolean,
+    chrome: @Composable BoxScope.() -> Unit,
+    page: @Composable BoxScope.() -> Unit,
+) = Box(Modifier.fillMaxSize()) {
     val session = app.session
-    val isThere = session.place.inDock && !session.menuOpen
+    val browsing = session.menu == null
+    val isThere = session.place.inDock && browsing
     val up = animateFloatAsState(
         if (isThere && session.dockShown) 1f else 0f, if (session.dockShown) Motion.settle(Loft.reduceMotion) else Motion.base(), label = "dock",
     )
-    val isGone by remember { derivedStateOf { up.value <= 0f } }
-    if (isGone && !session.dockShown) return
-    Dock(
-        session.dockPlace,
-        Modifier.align(Alignment.BottomCenter).graphicsLayer {
-            translationY = (1f - up.value) * size.height * 1.2f
-            alpha = (up.value * 3f).coerceIn(0f, 1f)
-        }.edgeBar(ScreenEdge.BottomCenter),
-        session::onDockTap,
-    )
+    val isGone by remember(up) { derivedStateOf { up.value <= 0f } }
+    var measured by remember { mutableStateOf(IntSize.Zero) }
+    fun shift(height: Float) = (1f - up.value) * height * 1.2f
+    CursorHost(Modifier.fillMaxSize(), active = browsing, obstacle = {
+        if (up.value <= 0f || measured == IntSize.Zero) null else {
+            val left = (size.width - measured.width) / 2f
+            val bottom = size.height + shift(measured.height.toFloat())
+            Rect(left, bottom - measured.height, left + measured.width, bottom)
+        }
+    }, content = page)
+    chrome()
+    if (!isGone || session.dockShown) {
+        Dock(
+            session.dockPlace,
+            Modifier.align(Alignment.BottomCenter).onSizeChanged { measured = it }.graphicsLayer {
+                translationY = shift(size.height)
+                alpha = (up.value * 3f).coerceIn(0f, 1f)
+            }.edgeBar(ScreenEdge.BottomCenter),
+            session::onDockTap,
+        )
+    }
+    if (!browsing) {
+        CursorHost(Modifier.fillMaxSize()) {
+            CompositionLocalProvider(LocalBarsHere provides hasBars) { MenuLayer(session) }
+        }
+        // The sheet reserves this strip. Dim the old page, not the sheet's own shortcuts.
+        if (hasBars) ActionHints(app, onHands = true)
+    }
 }
 
 /**

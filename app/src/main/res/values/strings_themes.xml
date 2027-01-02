@@ -32,6 +32,9 @@
     <string name="starter_kin">Gold</string>
     <string name="starter_ramune">Soda</string>
     <string name="starter_momiji">Maple leaf</string>
+    <string name="starter_asagi">Sea glass</string>
+    <string name="starter_kohaku">Amber</string>
+    <string name="starter_fuji">Wisteria</string>
     <string name="theme_by_loft">By Loft</string>
     <string name="theme_by_you">Made by you</string>
     <string name="theme_in_use">In use</string>
@@ -115,6 +118,17 @@
     <string name="theme_corners">Corners</string>
     <string name="theme_frame">Frames</string>
     <string name="theme_cursor">Outline</string>
+    <string name="theme_outline_source">Outline colors</string>
+    <string name="theme_outline_default">Default</string>
+    <string name="theme_outline_dynamic">Dynamic</string>
+    <string name="theme_outline_custom">Custom</string>
+    <string name="theme_outline_palette">Color presets</string>
+    <string name="theme_cycle">Next option</string>
+    <string name="theme_outline_first">First color</string>
+    <string name="theme_outline_second">Second color</string>
+    <string name="theme_outline_single">Color</string>
+    <string name="theme_saved_colours">Saved colors</string>
+    <string name="theme_hue_degrees">%1$d°</string>
     <string name="theme_cursor_width">Outline width</string>
     <string name="theme_name">Name</string>
     <string name="theme_date">Date in the status bar</string>

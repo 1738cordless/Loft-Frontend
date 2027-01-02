@@ -73,8 +73,13 @@ class ThemesScreen(private val app: AppContainer) : LoftScreen {
 
     override val hints: List<Hint>
         get() = if (model.isMaking) {
+            val action = if (model.onCategories) R.string.hint_select else when (model.rows[model.row].control) {
+                is Control.Pick -> R.string.theme_cycle
+                is Control.Wheel, is Control.Steps -> R.string.hint_next
+                else -> R.string.hint_select
+            }
             listOfNotNull(
-                hint(PadButton.A, R.string.hint_select, PadAction.Open),
+                hint(PadButton.A, action, PadAction.Open),
                 hint(PadButton.Y, if (model.isOnPicture) R.string.theme_remove else R.string.theme_restore, PadAction.Options).takeIf { model.canReset },
                 hint(PadButton.L2, R.string.theme_undo, PadAction.PrevPage).takeIf { model.isChanged },
             )

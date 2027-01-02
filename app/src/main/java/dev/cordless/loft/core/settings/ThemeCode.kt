@@ -14,14 +14,15 @@ object ThemeCode {
 
     /** The first version knows nothing that moves. Codes that need no more than it are still written in it. */
     private const val FIRST = 1
-    private const val VERSION = 3
+    private const val VERSION = 4
     private const val GROUP = 5
 
     fun of(theme: ThemeRecipe): String {
         val bits = Writer()
         val whole = theme.clean()
         val portable = whole.copy(name = "", topPicture = null, bottomPicture = null, from = null)
-        val version = if (whole.surface == SurfaceKind.Transparent) VERSION else (FIRST..VERSION).first { Fields(it) { value, _ -> value }.run(whole) == portable }
+        val earliest = if (whole.surface == SurfaceKind.Transparent) 3 else FIRST
+        val version = (earliest..VERSION).first { Fields(it) { value, _ -> value }.run(whole) == portable }
         bits.put(version, 4)
         Fields(version, bits::through).run(whole)
         val body = bits.values
@@ -75,6 +76,7 @@ object ThemeCode {
             showsDate = flag(t.showsDate), showsPercent = flag(t.showsPercent),
         ).let { if (version == FIRST) it else it.moving(t) }
             .let { if (version < 3) it else it.copy(glassBlur = through(t.glassBlur, 4), glassTint = through(t.glassTint, 4)) }
+            .let { if (version < 4) it else it.copy(customOutline = flag(t.customOutline), outlineNear = through(t.outlineNear, 9), outlineFar = through(t.outlineFar, 9)) }
 
         private fun ThemeRecipe.moving(t: ThemeRecipe) = copy(
             living = one(t.living, LivingKind.entries, 5), livingPlace = one(t.livingPlace, LivingPlace.entries, 2),

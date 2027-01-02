@@ -1,12 +1,10 @@
 package dev.cordless.loft.ui.screens.settings
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -16,21 +14,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.Dp
-import dev.cordless.loft.core.settings.ThemeRecipe
 import dev.cordless.loft.ui.components.Lift
-import dev.cordless.loft.ui.components.ThemePicture
 import dev.cordless.loft.ui.components.piece
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Radius
-import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 
 /** The two ways Home can look, drawn small: one grid of tiles, or shelves one above the other. */
 @Composable
 internal fun HomePreview(isGrid: Boolean, wide: Dp, high: Dp) {
     val colors = Loft.colors
-    val turn by animateFloatAsState(if (isGrid) 0f else 1f, Motion.settle(Loft.reduceMotion), label = "home preview")
+    val turn by animateFloatAsState(if (isGrid) 0f else 1f, if (Loft.reduceMotion) snap() else Motion.settle(), label = "home preview")
     val tall = minOf(high, wide / SHAPE)
     Box(Modifier.size(tall * SHAPE, tall).piece(Radius.lg, Lift.Float).padding(Space.x4).drawBehind {
         val gap = size.width * 0.035f
@@ -69,10 +64,3 @@ private val Tiles = listOf(
 )
 
 private fun tile(left: Float, top: Float, wide: Float, high: Float) = Rect(Offset(left, top), androidx.compose.ui.geometry.Size(wide, high))
-
-/** The theme in use on its own box, above the name: its screens one over the other, or side by side where the box is low. */
-@Composable
-internal fun ThemeInBox(recipe: ThemeRecipe) = BoxWithConstraints(Modifier.fillMaxSize()) {
-    val isLow = maxWidth > maxHeight * 1.4f
-    ThemePicture(recipe, Modifier.fillMaxSize().padding(start = Space.x2, end = Space.x2, top = Space.x2, bottom = Space.x12), isWide = isLow)
-}

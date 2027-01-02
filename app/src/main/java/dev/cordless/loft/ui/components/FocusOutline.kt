@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.core.settings.CursorKind
 import dev.cordless.loft.core.settings.recipe
+import dev.cordless.loft.ui.screens.themes.outlinePair
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Size
@@ -81,9 +82,7 @@ internal fun CursorLayer(visibility: () -> Float, content: @Composable () -> Uni
     CompositionLocalProvider(LocalCursorLayer provides visible, content = content)
 }
 
-/**
- * One cursor per display. Travel within a page; hand off in place between unrelated layers.
- */
+/** Travel within a surface. A modal surface never inherits a page's coordinates or momentum. */
 private class Cursor {
     var host by mutableStateOf<LayoutCoordinates?>(null)
     var reduced = false
@@ -147,6 +146,7 @@ private class Cursor {
 
     /** The two colours running round a point. It is made once for a pair of colours and only turned after that. */
     private var sweep = SweepGradient(0f, 0f, intArrayOf(0, 0), null)
+    private var brush = brushFor(sweep)
     private var sweepOf: Pair<Color, Color>? = null
     private val turn = Matrix()
 
@@ -223,8 +223,11 @@ private class Cursor {
         alpha = if (reduced) {
             if (shows) 1f else 0f
         } else (alpha + (if (shows) 1 else -1) * seconds / fade).coerceIn(0f, 1f)
-        val change = 1 - exp(-seconds * COLOUR_SPEED)
-        ring = lerp(ring.first, wantedRing.first, change) to lerp(ring.second, wantedRing.second, change)
+        if (ring != wantedRing) {
+            val change = 1 - exp(-seconds * COLOUR_SPEED)
+            val next = lerp(ring.first, wantedRing.first, change) to lerp(ring.second, wantedRing.second, change)
+            ring = if (next == ring) wantedRing else next
+        }
         spin *= exp(-seconds * SPIN_FADES)
         drift = (drift - seconds).coerceAtLeast(0f)
         if (!reduced) {
@@ -241,13 +244,16 @@ private class Cursor {
         }
     }
 
-    fun DrawScope.draw() {
+    fun DrawScope.draw(obstacle: DrawScope.() -> Rect?) {
         picture
-        val alpha = this@Cursor.alpha * (layer?.invoke() ?: 1f)
-        if (alpha <= 0f || target.isEmpty) return
+        val visible = this@Cursor.alpha * (layer?.invoke() ?: 1f)
+        if (visible <= 0f || target.isEmpty) return
         val stroke = Size.focusStroke.toPx() * lineScale
         val gap = stroke / 2 - Size.focusBite.toPx()
         val bounds = motion.rectFor(target)
+        val dock = obstacle()
+        val alpha = if (dock == null) visible else visible * cursorClearance(bounds.inflate(stroke), dock, GLOW.toPx())
+        if (alpha <= 0f) return
         val rounding = motion.radiusFor(radius * scale)
         fill?.invoke(this, bounds, rounding, alpha * cursorFillAlpha(bounds, target, fromFilled))
         val rect = bounds.inflate(gap)
@@ -265,14 +271,17 @@ private class Cursor {
                 val light = lerp(ring.first, Color.White, 0.78f).toArgb()
                 SweepGradient(0f, 0f, intArrayOf(near, far, far, near, light, near), floatArrayOf(0f, 0.3f, 0.52f, 0.78f, 0.93f, 1f))
             } else SweepGradient(0f, 0f, intArrayOf(near, far, near), null)
+            brush = brushFor(sweep)
         }
         val shader = sweep
         turn.setRotate(angle)
         turn.postTranslate(rect.center.x, rect.center.y)
         shader.setLocalMatrix(turn)
-        return object : ShaderBrush() {
-            override fun createShader(size: androidx.compose.ui.geometry.Size) = shader
-        }
+        return brush
+    }
+
+    private fun brushFor(shader: SweepGradient) = object : ShaderBrush() {
+        override fun createShader(size: androidx.compose.ui.geometry.Size) = shader
     }
 
     private companion object {
@@ -293,16 +302,21 @@ private class Cursor {
     }
 }
 
-/** Gives everything inside one shared cursor, drawn above all of it. */
+/** Paint only over this surface; the dock, bars and the next surface are siblings above it. */
 @Composable
-fun CursorHost(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+fun CursorHost(
+    modifier: Modifier = Modifier,
+    active: Boolean = true,
+    obstacle: DrawScope.() -> Rect? = { null },
+    content: @Composable BoxScope.() -> Unit,
+) {
     val cursor = remember { Cursor() }
     val reduced = Loft.reduceMotion
-    val padInUse = LocalPadInUse.current
+    val padInUse = active && LocalPadInUse.current
     val kind = Loft.recipe.cursor
     val glow = if (Loft.colors.isLight) 0.5f else 0.75f
     val lineScale = 1f + (dev.cordless.loft.ui.theme.LocalOutlineWeight.current.coerceIn(0, 2) - 1) * 0.2f
-    val isDynamic = LocalDynamicOutline.current
+    val isDynamic = Loft.recipe.usesDynamicOutline(LocalDynamicOutline.current)
     SideEffect {
         cursor.reduced = reduced
         cursor.lineScale = lineScale
@@ -324,12 +338,12 @@ fun CursorHost(modifier: Modifier = Modifier, content: @Composable BoxScope.() -
     }
     Box(modifier) {
         // An outer swap already fades this entire host, including its overlay.
-        CompositionLocalProvider(LocalCursor provides cursor, LocalCursorLayer provides null) { content() }
+        CompositionLocalProvider(LocalCursor provides cursor, LocalCursorLayer provides null, LocalMayHold provides (active && LocalMayHold.current)) { content() }
         Box(
             Modifier.fillMaxSize()
                 .onGloballyPositioned { cursor.host = it }
                 .graphicsLayer {}
-                .drawBehind { with(cursor) { draw() } },
+                .drawBehind { if (active) with(cursor) { draw(obstacle) } },
         )
     }
 }
@@ -366,31 +380,32 @@ fun AnimatedVisibilityScope.CursorFollows(content: @Composable () -> Unit) {
 @Composable
 fun Modifier.focusTarget(focused: Boolean, radius: Dp, scale: Float = Motion.FOCUS_SCALE, hue: Color? = null, snug: Boolean = false): Modifier {
     val cursor = LocalCursor.current ?: return this
+    val holds = focused && LocalMayHold.current
+    // Unfocused neighbours do not need colour conversion, layout callbacks or an effect.
+    if (!holds) return this
     val insetPx = if (snug) with(LocalDensity.current) { Size.focusReach.toPx() } else 0f
     val radiusPx = with(LocalDensity.current) { radius.toPx() } - insetPx
     val colors = Loft.colors
-    val isDynamic = LocalDynamicOutline.current
-    val color = when {
-        hue == colors.danger -> colors.danger to colors.danger
-        isDynamic && hue != null -> remember(hue, colors) { livelyPair(hue, colors) }
-        else -> colors.outlineNear to colors.outlineFar
+    val recipe = Loft.recipe
+    val isDynamic = recipe.usesDynamicOutline(LocalDynamicOutline.current)
+    val color = remember(recipe, colors, isDynamic, hue) {
+        recipe.outlinePair(colors, isDynamic, hue)
     }
     val grow = if (Loft.reduceMotion) 1f else scale
-    val holds = focused && LocalMayHold.current
     val fill = LocalCursorFill.current
     val anchor = LocalCursorAnchor.current
     val layer = LocalCursorLayer.current
     val key = remember { Any() }
     val coords = remember { arrayOfNulls<LayoutCoordinates>(1) }
 
-    DisposableEffect(cursor, holds) { onDispose { if (holds) cursor.letGo(key) } }
+    DisposableEffect(cursor) { onDispose { cursor.letGo(key) } }
     // A static first tile can be positioned before the overlay. Claim it once the host exists.
-    DisposableEffect(cursor, holds, radiusPx, grow, insetPx, color, fill, anchor, layer, cursor.host != null) {
-        if (holds) coords[0]?.let { cursor.hold(key, it, radiusPx, grow, insetPx, color, fill, anchor, layer) }
+    DisposableEffect(cursor, radiusPx, grow, insetPx, color, fill, anchor, layer, cursor.host != null) {
+        coords[0]?.let { cursor.hold(key, it, radiusPx, grow, insetPx, color, fill, anchor, layer) }
         onDispose { }
     }
     return onGloballyPositioned {
         coords[0] = it
-        if (holds) cursor.hold(key, it, radiusPx, grow, insetPx, color, fill, anchor, layer)
+        cursor.hold(key, it, radiusPx, grow, insetPx, color, fill, anchor, layer)
     }
 }

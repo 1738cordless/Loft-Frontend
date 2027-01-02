@@ -57,6 +57,7 @@ import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.arrive
+import dev.cordless.loft.ui.components.counted
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.leave
 import dev.cordless.loft.ui.components.startPage
@@ -101,6 +102,7 @@ import dev.cordless.loft.ui.screens.home.widgets.choosePlaying
 import dev.cordless.loft.ui.screens.home.widgets.firstLayout
 import dev.cordless.loft.ui.screens.home.widgets.lookOf
 import dev.cordless.loft.ui.screens.home.widgets.screenRow
+import dev.cordless.loft.ui.screens.systems.ProvideArt
 import dev.cordless.loft.ui.screens.systems.step
 import dev.cordless.loft.ui.screens.systems.versionWords
 import dev.cordless.loft.ui.shell.LocalBarsHere
@@ -236,12 +238,17 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
 
     private fun subjectNow(): Subject? = when {
         !state.isLoaded -> null
-        picker.isOpen && picker.section == PickerSection.Apps -> picker.focusedApp?.let(Subject::NewApp) ?: Subject.NoApps
+        picker.isOpen && picker.section == PickerSection.Apps -> picker.focusedApp?.let {
+            Subject.OnShelf(Tile("app ${it.key}", AppWidget.ID, app = it.ref))
+        } ?: Subject.NoApps
         picker.isOpen && picker.section == PickerSection.Games -> picker.focusedGame?.let(::newGame)
         picker.isOpen && picker.section == PickerSection.Shelves -> picker.focusedShelf?.let { Subject.OnShelf(newShelf(it, "new ${it.system.id}")) }
-        picker.isOpen -> picker.focusedWidget?.let(Subject::NewWidget)
-        grid.enabled -> grid.focused?.let(Subject::OnShelf) ?: Subject.EmptySpace
-        else -> state.focusedTile?.let(Subject::OnShelf)
+        picker.isOpen -> picker.focusedWidget?.let { widget ->
+            val tile = Tile("preview ${widget.id}", widget.id, widget.firstSize)
+            Subject.NewWidget(widget, if (grid.enabled) tile.copy(size = grid.previewSize(tile)) else tile)
+        }
+        grid.enabled -> grid.focused?.let { Subject.OnShelf(it, moveDetail(it)) } ?: Subject.EmptySpace
+        else -> state.focusedTile?.let { Subject.OnShelf(it) }
             ?: state.focusedShelf?.let { Subject.AddTo(it.id, it.name.label) }
     }
 
@@ -262,13 +269,20 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
     override val handsPlate: Nameplate? get() = null
 
     override val nameplate: Nameplate?
-        get() = if (grid.enabled && !picker.isOpen) grid.focused?.let { Nameplate(widgets.of(it).name(it)) } else null
+        get() = if (grid.enabled && !picker.isOpen) grid.focused?.let { Nameplate(widgets.of(it).name(it), moveDetail(it)) } else null
+
+    /** The same placement feedback on a single screen's nameplate and the second screen's stage. */
+    private fun moveDetail(tile: Tile) = when {
+        !grid.moving -> null
+        grid.directSwap -> grid.displaced.single().let { text(R.string.home_grid_swap_with, widgets.of(it).name(it)) }
+        grid.swapping -> counted(R.plurals.home_grid_shift, grid.displaced.size)
+        else -> text(R.string.home_grid_dimensions, tile.size.cols, tile.size.rows)
+    }
 
     override val tint: Color?
         get() = when (val now = subject) {
             is Subject.OnShelf -> widgets.of(now.tile).tint(now.tile)
             is Subject.NewWidget -> now.widget.hue
-            is Subject.NewApp -> apps.tintOf(now.app.ref)
             is Subject.NewGame -> now.look.hue
             else -> null
         }
@@ -296,14 +310,18 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
 
     private fun gridHints(): List<Hint> = buildList {
         val verb = when {
-            grid.swapping -> R.string.home_grid_swap
+            grid.directSwap -> R.string.home_grid_swap
+            grid.swapping -> R.string.home_grid_make_room
             grid.moving -> R.string.home_place_here
             grid.focused == null -> R.string.home_add
             else -> R.string.home_grid_open
         }
         add(Hint(PadButton.A, text(verb)) { press(PadAction.Open) })
         if (grid.moving) {
-            add(Hint(PadButton.R1, text(R.string.home_size)) { press(PadAction.NextTab) })
+            val tile = grid.focused
+            if (tile != null && tile.size == widgets.sizesOf(tile).last()) {
+                add(Hint(PadButton.L1, text(R.string.home_size)) { press(PadAction.PrevTab) })
+            } else add(Hint(PadButton.R1, text(R.string.home_size)) { press(PadAction.NextTab) })
             add(Hint(PadButton.B, text(R.string.home_cancel)) { press(PadAction.Back) })
         } else {
             addNavigationHints()
@@ -387,6 +405,11 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
 
     private fun touchGrid(slot: Int, hold: Boolean) {
         if (!gridActive() || (hold && grid.moving)) return
+        if (grid.moving) {
+            isScrollingFast = false
+            app.session.finish(if (grid.dropAt(slot)) PadResult.EditOff else PadResult.Edge)
+            return
+        }
         if (grid.focus(slot)) moment.refused = null
         app.session.finish(onPad(PadEvent(PadAction.Open, isHold = hold)))
     }
@@ -520,7 +543,8 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
                 if (pinned == PadResult.Selected) landed()
                 return pinned
             }
-            grid.pin(app?.let { widgets.newTile(it.ref) } ?: picker.focusedShelf?.let(::newShelf) ?: picker.focusedWidget?.let(widgets::newTile) ?: return PadResult.Edge)
+            val tile = app?.let { widgets.newTile(it.ref) } ?: picker.focusedShelf?.let(::newShelf) ?: picker.focusedWidget?.let(widgets::newTile) ?: return PadResult.Edge
+            if (!grid.pin(tile)) return PadResult.Edge
             landed()
             return PadResult.Selected
         }
@@ -746,10 +770,13 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
     }
 
     @Composable
-    override fun Stage(modifier: Modifier) = HomeStage(subject, arriving, widgets, apps, app.status, mayAnimate(), modifier)
+    override fun Stage(modifier: Modifier) = HomeStage(subject, arriving, widgets, app.status, mayAnimate(), modifier)
 
     @Composable
-    override fun Hands(modifier: Modifier) {
+    override fun Hands(modifier: Modifier) = ProvideArt { HomeHands(modifier) }
+
+    @Composable
+    private fun HomeHands(modifier: Modifier) {
         photoPicker.Register()
         if (state.isLoaded) {
             val tiles = if (grid.enabled) grid.tiles else state.layout.shelves.flatMap { it.tiles }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
@@ -27,6 +28,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
@@ -105,8 +108,8 @@ internal class SearchPage(private val app: AppContainer) {
             )
         } else {
             listOf(
+                hint(PadButton.X, R.string.key_delete, PadAction.Favourite), hint(PadButton.Y, R.string.search, PadAction.Options),
                 hint(PadButton.A, R.string.hint_type, PadAction.Open), hint(PadButton.B, R.string.hint_close, PadAction.Back),
-                hint(PadButton.Y, R.string.key_delete, PadAction.Options),
             )
         }
     }
@@ -127,24 +130,31 @@ private fun Search(model: SearchModel, modifier: Modifier, finish: (PadResult) -
     LaunchedEffect(browser, model) {
         val typed = snapshotFlow { model.pad.text }
         typed.map { it.isBlank() }.distinctUntilChanged()
-            .flatMapLatest { if (it) browser.recentlyPlayed(MOST) else browser.search(typed, MOST) }
-            .collect { games -> model.show(games.map(LibraryGame::toGame)) }
+            .flatMapLatest { blank ->
+                if (blank) browser.recentlyPlayed(MOST).map { "" to it } else browser.searchWithQuery(typed, MOST)
+            }
+            .collect { (query, games) -> model.show(games.map(LibraryGame::toGame), query) }
     }
     val typed = model.pad.text
     val count = model.found.size
     val focused = model.focused
-    Column(modifier.fillMaxSize(), Arrangement.spacedBy(Space.x3)) {
-        TypedLine(
-            typed, stringResource(R.string.search_hint), R.drawable.ic_search,
-            aside = when {
-                model.onGames && focused != null -> focused.title
-                typed.isBlank() -> if (count > 0) stringResource(R.string.group_recent) else null
-                count >= MOST -> "$MOST+"
-                else -> pluralStringResource(R.plurals.search_found, count, count)
-            },
-        )
-        Results(model, Modifier.weight(1f).fillMaxWidth(), finish)
-        KeyPadView(model.pad, !model.onGames, { row, key -> finish(model.tapKey(row, key)) })
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        // Reserve a visible results strip even when the keyboard must fit a single short panel.
+        val keys = (maxHeight - Size.option * 2 - Space.x2 * 2).coerceAtLeast(0.dp)
+        Column(Modifier.fillMaxSize(), Arrangement.spacedBy(Space.x2)) {
+            TypedLine(
+                typed, stringResource(R.string.search_hint), R.drawable.ic_search,
+                aside = when {
+                    model.pending -> null
+                    model.onGames && focused != null -> focused.title
+                    typed.isBlank() -> if (count > 0) stringResource(R.string.group_recent) else null
+                    count >= MOST -> "$MOST+"
+                    else -> pluralStringResource(R.plurals.search_found, count, count)
+                },
+            )
+            Results(model, Modifier.weight(1f).fillMaxWidth(), finish)
+            KeyPadView(model.pad, !model.onGames, { row, key -> finish(model.tapKey(row, key)) }, Modifier.heightIn(max = keys))
+        }
     }
 }
 
@@ -152,7 +162,7 @@ private fun Search(model: SearchModel, modifier: Modifier, finish: (PadResult) -
 private fun Results(model: SearchModel, modifier: Modifier, finish: (PadResult) -> Unit) = BoxWithConstraints(modifier, Alignment.Center) {
     val games = model.found
     if (games.isEmpty()) {
-        if (model.pad.text.isNotBlank()) LoftText(stringResource(R.string.search_none), Loft.type.body, color = Loft.colors.textSecondary)
+        if (!model.pending && model.pad.text.isNotBlank()) LoftText(stringResource(R.string.search_none), Loft.type.body, color = Loft.colors.textSecondary)
         return@BoxWithConstraints
     }
     val side = min(maxHeight - Space.x2, LargestResult)
@@ -165,7 +175,7 @@ private fun Results(model: SearchModel, modifier: Modifier, finish: (PadResult) 
             horizontalArrangement = Arrangement.spacedBy(Size.gap),
         ) {
             itemsIndexed(games, key = { _, game -> game.id }) { at, game ->
-                Result(game, at == model.index && model.onGames, side) { finish(model.tapGame(at)) }
+                Result(game, at == model.index && model.onGames, side) { finish(model.tapGame(at, game.id)) }
             }
         }
     }

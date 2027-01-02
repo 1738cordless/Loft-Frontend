@@ -299,7 +299,14 @@ class LoftSession(private val app: AppContainer) {
         val subject = screen.subjectRows()
         // What stands on the card of its own is not in the line.
         val beside = subject.takeWhile { it !is RowItem.Header }.sumOf { if (it is RowItem.Action && it.isFeature) 0 else it.span?.cols ?: 1 }
-        startRows(subject, if (subject.any { it is RowItem.Header && it.isTab }) emptyList() else settingsRow(beside), loftRows(isTight = subject.any { it is RowItem.Header }), screen.subject()?.let(::heroOf))
+        val tabbed = subject.any { it is RowItem.Header && it.isTab }
+        val shortcuts = tabbed && (place == Place.Home || place == Place.Android)
+        startRows(
+            subject,
+            if (tabbed) emptyList() else settingsRow(beside),
+            loftRows(isTight = subject.any { it is RowItem.Header }, shortcuts = shortcuts),
+            if (tabbed) null else screen.subject()?.let(::heroOf),
+        )
     })
 
     /** The card on top of the page. Its picture and words are those of the page itself. */
@@ -313,9 +320,10 @@ class LoftSession(private val app: AppContainer) {
     )
 
     /** Loft itself: everything that is wanted often, in low pieces under what has focus. With tabs beside the page the rest is on them. */
-    private fun loftRows(isTight: Boolean): List<RowItem> = buildList {
+    private fun loftRows(isTight: Boolean, shortcuts: Boolean): List<RowItem> = buildList {
         val settings = app.settings.value
         val hasGames = app.library.index.value?.games?.isNotEmpty() == true
+        val primary = if (shortcuts) BoxSpan.One else BoxSpan.Pill
         fun leadsTo(open: (back: () -> Unit) -> Unit): PadResult {
             val parent = menu
             open { parent?.let(::openMenu) }
@@ -329,12 +337,16 @@ class LoftSession(private val app: AppContainer) {
             )
         }
         if (hasGames) {
-            add(RowItem.Action("search", text(R.string.search), text(R.string.search_about), R.drawable.ic_search, hue = BoxHues.Screen, span = BoxSpan.Pill) {
+            add(RowItem.Action("search", text(R.string.search), text(R.string.search_about), R.drawable.ic_search, hue = BoxHues.Screen, span = primary) {
                 leadsTo { back -> search.open { back() } }
             })
         }
         if (place != Place.Themes) {
-            add(RowItem.Action("theme", text(R.string.place_themes), text(R.string.settings_theme_about), R.drawable.ic_palette, hue = BoxHues.Look, span = BoxSpan.Pill) { openFromMenu(Place.Themes) })
+            add(RowItem.Action("theme", text(R.string.place_themes), text(R.string.settings_theme_about), R.drawable.ic_palette, hue = BoxHues.Look, span = primary) { openFromMenu(Place.Themes) })
+        }
+        if (shortcuts) {
+            if (hasGames) add(app.extras.groupsRow())
+            add(app.extras.foldersRow())
         }
         add(
             RowItem.Toggle(
@@ -351,8 +363,8 @@ class LoftSession(private val app: AppContainer) {
                 },
             )
         }
-        if (hasGames && !isTight) {
-            add(app.extras.groupsRow().copy(span = BoxSpan.Pill))
+        if (hasGames && (!isTight || shortcuts)) {
+            if (!shortcuts) add(app.extras.groupsRow().copy(span = BoxSpan.Pill))
             add(app.extras.playTimeRow().copy(span = BoxSpan.Pill))
         }
         if (hasGames) {

@@ -9,6 +9,19 @@ import org.junit.Test
 class ThemeRecipeTest {
     private fun read(text: String) = LoftJson.decodeFromString(LoftSettings.serializer(), text)
 
+    @Test fun `legacy outline inherits the global choice until this theme supplies its own colours`() {
+        val old = read("""{"theme":"x","dynamicOutline":true,"themes":[{"id":"x","cursor":"Corners"}]}""")
+        assertTrue(old.recipe.usesDynamicOutline(old.dynamicOutline))
+        assertFalse(old.recipe.usesDynamicOutline(false))
+        val saved = old.keeping(old.recipe.copy(customOutline = true, outlineNear = -1, outlineFar = 367))
+        val back = read(LoftJson.encodeToString(LoftSettings.serializer(), saved))
+        assertEquals(359 to 7, back.recipe.outlineNear to back.recipe.outlineFar)
+        assertFalse(back.recipe.usesDynamicOutline(back.dynamicOutline))
+        assertTrue(back.dynamicOutline)
+        assertEquals(old.recipe.near, back.recipe.near)
+        assertEquals(old.recipe.far, back.recipe.far)
+    }
+
     @Test
     fun `settings saved before there were own themes still open with the theme that was chosen`() {
         assertEquals(KuroRecipe, read("""{"theme":"Kuro","reduceMotion":true}""").recipe)

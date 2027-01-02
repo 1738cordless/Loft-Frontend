@@ -7,6 +7,7 @@ import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.settings.CornerKind
+import dev.cordless.loft.core.settings.CursorKind
 import dev.cordless.loft.core.settings.GroundPattern
 import dev.cordless.loft.core.settings.LoftSettings
 import dev.cordless.loft.core.settings.MoreThemes
@@ -101,7 +102,7 @@ class ThemesModelTest {
         assertEquals(ThemeRecipe.SHIRO, now.id)
         press(PadAction.Right)
         assertTrue(now.dark)
-        assertEquals("no copy was made", 3, model.themes.size)
+        assertTrue("no copy was made", model.themes.none { it.isOwn })
         assertEquals(LoftSettings().allThemes.first().name, model.themes.single { it.id == ThemeRecipe.SHIRO }.name)
         assertTrue(model.isChanged(model.themes.single { it.id == ThemeRecipe.SHIRO }))
         press(PadAction.Left)
@@ -162,6 +163,8 @@ class ThemesModelTest {
             assertEquals(before, host.saved)
             press(PadAction.Open)
             assertTrue(now.cursor != theme.cursor)
+            press(PadAction.Down)
+            assertEquals("outlineMode", model.rows[model.row].id)
             press(PadAction.Down)
             assertEquals("width", model.rows[model.row].id)
             assertFalse(host.saved.dynamicOutline)
@@ -300,14 +303,14 @@ class ThemesModelTest {
     fun `deleting the theme in use leaves the closest one of Loft's`() {
         host.saved = LoftSettings(theme = "x", themes = listOf(ThemeRecipe("x", "Night", dark = true), ThemeRecipe("y", "Day")))
         model.arrive()
-        model.focusOn(6)
+        model.focusOn(model.slots.indexOfFirst { it.id == "x" })
         assertEquals("x", model.focused?.id)
         model.delete(model.focused!!)
         assertEquals(ThemeRecipe.KURO, host.saved.theme)
         assertEquals(listOf("y"), host.saved.themes.map { it.id })
         model.delete(model.themes.single { it.id == ThemeRecipe.SHIRO })
         model.delete(MoreThemes.first())
-        assertEquals("Loft's own themes cannot be deleted", 4, model.themes.size)
+        assertEquals("Loft's own themes cannot be deleted", 7, model.themes.size)
     }
 
     @Test
@@ -331,7 +334,9 @@ class ThemesModelTest {
     @Test
     fun `gallery keeps saved edits and can customize a hidden legacy theme`() {
         assertEquals(listOf(Slot.New, Slot.Code, Slot.Customize), model.slots.take(3))
-        assertEquals(listOf(ThemeRecipe.KURO, ThemeRecipe.SHIRO, "sumi"), model.themes.map { it.id })
+        assertEquals(listOf(ThemeRecipe.KURO, ThemeRecipe.SHIRO, "sumi"), model.themes.take(3).map { it.id })
+        assertEquals(6, model.themes.size)
+        assertEquals(CursorKind.entries.toSet(), model.themes.map { it.cursor }.toSet())
         val sora = MoreThemes.first()
         host.saved = LoftSettings(theme = sora.id)
         model.arrive()
@@ -343,7 +348,94 @@ class ThemesModelTest {
         assertEquals(sora.id, model.focused?.id)
         model.reset(now)
         assertEquals(sora, now)
-        assertEquals(3, model.themes.size)
+        assertEquals(sora, model.focused)
+        assertEquals(7, model.themes.size)
+    }
+
+    @Test fun `each outline keeps the saved pair through single colour styles and automatic mode`() {
+        host.saved = LoftSettings(dynamicOutline = true)
+        model.sendToMaker(outline = true)
+        model.arrive()
+        val original = now
+        press(PadAction.Down)
+        assertEquals("outlineMode", model.rows[model.row].id)
+        press(PadAction.Right)
+        assertTrue(now.customOutline)
+        goTo(MakerTab.Shape, "outlineNear")
+        press(PadAction.Left)
+        goTo(MakerTab.Shape, "outlineFar")
+        press(PadAction.Right)
+        val pair = now.outlineNear to now.outlineFar
+        assertTrue(pair.first != original.outlineNear && pair.second != original.outlineFar)
+        assertEquals(original.near to original.far, now.near to now.far)
+        while (model.rows[model.row].id != "cursor") assertEquals(PadResult.Moved, press(PadAction.Up))
+        for (kind in CursorKind.entries) {
+            assertEquals(kind, now.cursor)
+            assertEquals(kind == CursorKind.Ring || kind == CursorKind.Corners, model.rows.any { it.id == "outlineFar" })
+            press(PadAction.Open)
+        }
+        press(PadAction.Down)
+        press(PadAction.Left)
+        assertFalse(now.customOutline)
+        assertTrue(host.saved.dynamicOutline)
+        assertFalse(model.rows.any { it.id == "outlineNear" })
+        press(PadAction.Right)
+        assertEquals(pair, now.outlineNear to now.outlineFar)
+        press(PadAction.PrevPage)
+        assertEquals(original, now)
+        press(PadAction.PrevPage)
+        assertEquals(pair, now.outlineNear to now.outlineFar)
+    }
+
+    @Test fun `action shelf and grid keep the same column through short rows`() {
+        model.columns = 5
+        model.focusOn(6)
+        val id = model.focused!!.id
+        press(PadAction.Up)
+        assertEquals(Slot.Customize, model.slot)
+        press(PadAction.Down)
+        assertEquals(id, model.focused?.id)
+        press(PadAction.Down)
+        assertEquals(model.slots.lastIndex, model.focus)
+        press(PadAction.Up)
+        assertEquals(id, model.focused?.id)
+        press(PadAction.Options)
+        press(PadAction.Back)
+        assertEquals(id, model.focused?.id)
+    }
+
+    @Test fun `a saved colour pair can be reused without changing its source or the theme accent`() {
+        val source = ThemeRecipe("own-5", "Lagoon", customOutline = true, outlineNear = 17, outlineFar = 183)
+        host.saved = LoftSettings(themes = listOf(source))
+        startFrom(Slot.Customize)
+        goTo(MakerTab.Shape, "outlineMode")
+        press(PadAction.Right)
+        goTo(MakerTab.Shape, "savedColours")
+        press(PadAction.Open)
+        assertEquals(17 to 183, now.outlineNear to now.outlineFar)
+        assertTrue(now.isGrey)
+        assertEquals(source, host.saved.themes.first { it.id == source.id })
+        press(PadAction.Options)
+        assertEquals(ThemeRecipe.NEAR to ThemeRecipe.FAR, now.outlineNear to now.outlineFar)
+        assertTrue(now.customOutline)
+    }
+
+    @Test fun `plain preset leaves the second colour alone and undo returns to colour mode`() {
+        startFrom(Slot.Customize)
+        goTo(MakerTab.Shape, "cursor")
+        press(PadAction.Right)
+        assertEquals(CursorKind.Plain, now.cursor)
+        press(PadAction.Down)
+        press(PadAction.Right)
+        press(PadAction.Down)
+        assertEquals("outlinePalette", model.rows[model.row].id)
+        press(PadAction.Right)
+        assertEquals(AccentPairs[2].near, now.outlineNear)
+        assertEquals(ThemeRecipe.FAR, now.outlineFar)
+        assertTrue(now.isGrey)
+        press(PadAction.PrevPage)
+        assertEquals("outlineMode", model.rows[model.row].id)
+        assertFalse(now.customOutline)
     }
 
     @Test

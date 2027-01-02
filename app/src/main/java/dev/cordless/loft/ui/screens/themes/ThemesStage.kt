@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.LibraryHub
@@ -153,6 +154,7 @@ private val Meanings = mapOf(
     "sora" to R.string.starter_sora, "umi" to R.string.starter_umi, "sakura" to R.string.starter_sakura, "matcha" to R.string.starter_matcha,
     "yuhi" to R.string.starter_yuhi, "budo" to R.string.starter_budo, "sumi" to R.string.starter_sumi, "kin" to R.string.starter_kin,
     "ramune" to R.string.starter_ramune, "momiji" to R.string.starter_momiji,
+    "loft-asagi" to R.string.starter_asagi, "loft-kohaku" to R.string.starter_kohaku, "loft-fuji" to R.string.starter_fuji,
 )
 
 /** The theme dresses the whole stage, so it can be judged before it is worn. */
@@ -170,7 +172,11 @@ private fun Shown(now: Presented, modifier: Modifier) {
                         Row(Modifier.fillMaxSize(), Arrangement.spacedBy(Space.x8), Alignment.CenterVertically) {
                             // On one screen the same picture is right below, on the card that has focus.
                             if (!single) Box(Modifier.width(pictureRoom).fillMaxHeight().padding(vertical = Space.x2), Alignment.Center) {
-                                if (shown.theme != null) ThemePicture(shown.theme, Modifier.fillMaxSize()) else MarkTile(shown.icon, shown.hue, StartMark)
+                                when {
+                                    shown.theme == null -> MarkTile(shown.icon, shown.hue, StartMark)
+                                    shown.theme.customOutline -> Samples(shown.theme)
+                                    else -> ThemePicture(shown.theme, Modifier.fillMaxSize())
+                                }
                             }
                             // There the line also stands beside the name, because the stage is only as high as one of them.
                             if (single) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.x4)) {
@@ -205,9 +211,9 @@ private val StartMark = 176.dp
 @Composable
 private fun Samples(recipe: ThemeRecipe) = BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
     val side = minOf(maxHeight * 0.72f, maxWidth * 0.3f)
-    val small = (side - Space.x4) / 2
+    val small = ((side - Space.x4) / 2).coerceAtLeast(0.dp)
     Row(horizontalArrangement = Arrangement.spacedBy(Space.x8), verticalAlignment = Alignment.CenterVertically) {
-        SmallCard("switch2", recipe, side, isHeld = true)
+        OutlinePreview(recipe, side)
         Column(verticalArrangement = Arrangement.spacedBy(Space.x4)) {
             val colors = Loft.colors
             Box(
@@ -248,7 +254,7 @@ internal fun CodePoster(theme: ThemeRecipe, code: String) = InTheme(theme) {
         // The code keeps clear of the caption below it.
         Column(Modifier.padding(bottom = Space.x8), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.x4)) {
             if (!single) ThemePicture(theme, Modifier.weight(1f).fillMaxWidth(0.8f), isWide = true)
-            LoftText(code, if (single) Loft.type.headline else Loft.type.display, color = Loft.colors.textPrimary)
+            LoftText(code, if (single) Loft.type.label else Loft.type.headline, color = Loft.colors.textPrimary, maxLines = 2, align = TextAlign.Center)
         }
     }
 }

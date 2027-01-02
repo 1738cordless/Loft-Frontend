@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.coerceIn
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
+import dev.cordless.loft.data.catalog.Game
 import dev.cordless.loft.data.library.LibraryGame
 import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.ui.components.LoftIcon
@@ -36,6 +37,7 @@ import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.home.label
 import dev.cordless.loft.ui.screens.home.shelves.Tile
 import dev.cordless.loft.ui.screens.home.shelves.TileSize
+import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
@@ -172,7 +174,7 @@ internal abstract class PlayWidget(
     @Composable
     override fun Ground(tile: Tile) {
         val first = shownGame()
-        if (first == null || !ready) Scene(hue) else GameGround(first.id, lookOf(first))
+        if (first == null || !ready || showsShelf()) Scene(hue) else GameGround(first.id, lookOf(first))
     }
 
     @Composable
@@ -188,8 +190,14 @@ internal abstract class PlayWidget(
     protected open fun shownGame(): LibraryGame? = games?.firstOrNull()
 
     @Composable
+    private fun showsShelf() = !direct && !LocalSingleScreen.current && games.orEmpty().size > 1
+
+    @Composable
     protected open fun ReadyPoster() {
-        shownGame()?.let { GamePoster(it.id, it.title) }
+        if (showsShelf()) {
+            val sample = games.orEmpty().take(PREVIEW_LIMIT).map { Game(it.id, it.systemId, it.title) }
+            PreviewShelf(stringResource(title), null, sample, activity.app.library::lookOf)
+        } else shownGame()?.let { GamePoster(it.id, it.title) }
     }
 
     /** For the page that lists several games: the page says the name, so this is the picture alone. */

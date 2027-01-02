@@ -15,7 +15,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.core.settings.recipe
@@ -31,8 +30,6 @@ import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.piece
 import dev.cordless.loft.ui.components.text
-import dev.cordless.loft.ui.components.title
-import dev.cordless.loft.ui.screens.home.label
 import dev.cordless.loft.ui.screens.home.widgets.MarkTile
 import dev.cordless.loft.ui.screens.library.Measure
 import dev.cordless.loft.ui.screens.library.MeasureBoard
@@ -40,6 +37,7 @@ import dev.cordless.loft.ui.shell.CaptionRoom
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.shell.LocalStageInsets
 import dev.cordless.loft.ui.shell.StageCaption
+import dev.cordless.loft.ui.theme.LocalGuidance
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Radius
@@ -51,12 +49,14 @@ import dev.cordless.loft.ui.theme.Space
 fun SettingsStage(model: SettingsModel, modifier: Modifier) = OnScene(model.hue, modifier) {
     val single = LocalSingleScreen.current
     if (!single) {
+        val insets = LocalStageInsets.current
+        val bottom = if (LocalGuidance.current) CaptionRoom else insets.calculateBottomPadding()
         Box(Modifier.fillMaxSize()) {
             TakeTurns(
                 model.preview,
-                Modifier.fillMaxSize().padding(top = Size.statusRow, bottom = CaptionRoom)
+                Modifier.fillMaxSize().padding(top = insets.calculateTopPadding(), bottom = bottom)
                     .padding(horizontal = Size.marginStage * 2, vertical = Space.x4),
-                Alignment.Center, grow = 0.94f,
+                Alignment.Center, grow = Motion.DOMINO_FROM,
             ) { Drawing(it, model, compact = false) }
             model.focused?.let { row -> StageCaption(row) }
         }
@@ -67,33 +67,26 @@ fun SettingsStage(model: SettingsModel, modifier: Modifier) = OnScene(model.hue,
         Arrangement.spacedBy(Space.x6),
         Alignment.CenterVertically,
     ) {
-        TakeTurns(model.focused?.id, Modifier.weight(WORDS), Alignment.CenterStart) { id ->
-            // The leaving words belong to a row that may be on another level, so look it up by its own id.
-            model.rowById(id)?.let { Words(it, compact = single) }
+        // Keep the outgoing row itself. Looking up an old id would build every intervening page.
+        TakeTurns(model.focused, Modifier.weight(WORDS), Alignment.CenterStart, contentKey = { it?.id }) { row ->
+            if (row != null) Words(row)
         }
         TakeTurns(
             model.preview,
-            Modifier.weight(1f - WORDS).fillMaxHeight().padding(vertical = if (single) Space.x2 else Space.x6),
-            Alignment.Center, grow = 0.94f,
-        ) { Drawing(it, model, compact = single) }
+            Modifier.weight(1f - WORDS).fillMaxHeight().padding(vertical = Space.x2),
+            Alignment.Center, grow = Motion.DOMINO_FROM,
+        ) { Drawing(it, model, compact = true) }
     }
 }
 
 private const val WORDS = 0.44f
 
 @Composable
-private fun Words(row: RowItem, compact: Boolean) {
-    val type = Loft.type
-    val colors = Loft.colors
-    Column(verticalArrangement = Arrangement.spacedBy(if (compact) Space.x1 else Space.x2)) {
-        LoftText(row.label.get(), if (compact) type.headline else type.title, maxLines = if (compact) 1 else 2)
-        if (!compact) valueOf(row)?.let { LoftText(it.get(), type.headline, color = colors.textSecondary) }
-        row.about?.let {
-            LoftText(
-                it.get(), if (compact) type.label else type.body,
-                color = colors.textSecondary, maxLines = if (compact) 4 else 7,
-            )
-        }
+private fun Words(row: RowItem) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.x1)) {
+        LoftText(row.label.get(), Loft.type.headline)
+        val detail = if (LocalGuidance.current) row.about else valueOf(row)
+        detail?.let { LoftText(it.get(), Loft.type.label, color = Loft.colors.textSecondary, maxLines = 4) }
     }
 }
 
@@ -108,15 +101,14 @@ private fun valueOf(row: RowItem): UiText? = when (row) {
 
 @Composable
 private fun Drawing(preview: Preview, model: SettingsModel, compact: Boolean) {
-    val saved = model.host.saved
     BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
         when (preview) {
-            Preview.Themes -> ThemePicture(saved.recipe, Modifier.fillMaxSize(), isWide = !compact)
-            Preview.Buttons -> ButtonsPreview(saved.glyphs, maxWidth, maxHeight)
-            Preview.Motion -> MotionPreview(saved.reduceMotion)
-            Preview.Rest -> RestPreview(saved.restAfter, LocalContext.current.loft.status.time.substringBefore(' '))
-            Preview.Level -> LevelPreview(saved.soundVolume, saved.soundsOn)
-            Preview.Pulse -> PulsePreview(saved.haptics, model.host.canVibrate, model.pulse)
+            Preview.Themes -> ThemePicture(model.host.saved.recipe, Modifier.fillMaxSize(), isWide = !compact)
+            Preview.Buttons -> ButtonsPreview(model.host.saved.glyphs, maxWidth, maxHeight)
+            Preview.Motion -> MotionPreview(model.host.saved.reduceMotion)
+            Preview.Rest -> RestPreview(model.host.saved.restAfter, LocalContext.current.loft.status.time.substringBefore(' '))
+            Preview.Level -> LevelPreview(model.host.saved.soundVolume, model.host.saved.soundsOn)
+            Preview.Pulse -> PulsePreview(model.host.saved.haptics, model.host.canVibrate, model.pulse)
             Preview.Panels -> PanelsPreview(model, maxWidth, maxHeight)
             Preview.Folders -> Lines((model.host as? AppSettingsHost)?.folderLines.orEmpty(), R.drawable.ic_folder, compact)
             Preview.Pictures -> Lines((model.host as? AppSettingsHost)?.pictureLines.orEmpty(), R.drawable.ic_image, compact)

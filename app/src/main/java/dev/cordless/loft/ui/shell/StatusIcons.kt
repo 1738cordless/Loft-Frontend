@@ -16,8 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size as DrawSize
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -25,13 +23,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -45,7 +41,6 @@ import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
-import dev.cordless.loft.ui.theme.contrastOf
 
 /** One edge bar, with a stable clock slot so 9:59 → 10:00 never pushes the icons. */
 @Composable
@@ -57,16 +52,17 @@ internal fun StatusStrip(status: DeviceStatus, modifier: Modifier = Modifier, sh
     val time = status.time
     val style = Loft.type.body
     val measurer = rememberTextMeasurer(cacheSize = 2)
-    val slot = measurer.measure(time.replaceBefore(':', "00"), style, maxLines = 1).size.width
+    val sample = time.replaceBefore(':', "00")
+    val slot = remember(measurer, sample, style) { measurer.measure(sample, style, maxLines = 1).size.width }
     val clockWidth = with(LocalDensity.current) { slot.toDp() }
     Row(
-        modifier.edgeBar(ScreenEdge.TopEnd).height(Size.bar).padding(horizontal = Space.x3),
+        modifier.edgeBar(ScreenEdge.TopEnd).height(Size.bar - Space.x1).padding(horizontal = Space.x4),
         Arrangement.spacedBy(Space.x2), Alignment.CenterVertically,
     ) {
         if (!short && recipe.showsDate) LoftText(status.date, Loft.type.label, color = Loft.colors.textSecondary)
-        WifiIcon(signal, stringResource(if (signal > 0) R.string.wifi_on else R.string.wifi_none))
-        BatteryPill(level, charging, recipe.showsPercent, stringResource(if (charging) R.string.battery_charging else R.string.battery_level, level))
         LoftText(time, style, Modifier.widthIn(min = clockWidth), align = TextAlign.End)
+        WifiIcon(signal, stringResource(if (signal > 0) R.string.wifi_on else R.string.wifi_none), Modifier.padding(start = Space.x1), height = Size.iconXs - Size.rim)
+        BatteryReading(level, charging, recipe.showsPercent, stringResource(if (charging) R.string.battery_charging else R.string.battery_level, level))
     }
 }
 
@@ -107,13 +103,13 @@ private const val ARC = 88f
 internal fun BatteryIcon(level: Int, isCharging: Boolean, said: String, modifier: Modifier = Modifier, height: Dp = Size.iconXs, ink: Color, behind: Color) {
     val full by animateFloatAsState(level / 100f, if (Loft.reduceMotion) snap() else Motion.base(), label = "battery")
     Canvas(modifier.size(height * 1.95f, height).semantics { contentDescription = said }) {
-        val line = size.height * 0.145f
+        val line = Size.edge.toPx().coerceAtMost(size.height * 0.145f)
         val cap = size.height * 0.2f
         val body = DrawSize(size.width - cap - line * 0.4f, size.height)
-        val round = size.height * 0.32f
+        val round = size.height * 0.25f
         drawRoundRect(ink, Offset(line / 2, line / 2), DrawSize(body.width - line, body.height - line), CornerRadius(round - line / 2), Stroke(line))
         drawRoundRect(ink, Offset(body.width + line * 0.4f, size.height * 0.31f), DrawSize(cap, size.height * 0.38f), CornerRadius(cap * 0.45f))
-        val inset = line * 1.75f
+        val inset = line * 1.6f
         val room = DrawSize(body.width - inset * 2, body.height - inset * 2)
         val soft = CornerRadius((round - inset).coerceAtLeast(room.height * 0.18f))
         drawRoundRect(ink, Offset(inset, inset), room, soft, alpha = UNLIT)
@@ -122,60 +118,26 @@ internal fun BatteryIcon(level: Int, isCharging: Boolean, said: String, modifier
     }
 }
 
-/**
- * The battery as one solid pill that empties from the right, with the number cut out of it. So the picture and the
- * number are one thing. Almost empty, it turns to the warning colour.
- */
+/** Use the same gauge in every theme. The number sits on the bar, never split by the fill. */
 @Composable
-internal fun BatteryPill(level: Int, isCharging: Boolean, showsNumber: Boolean, said: String, modifier: Modifier = Modifier) {
+private fun BatteryReading(level: Int, charging: Boolean, numbered: Boolean, said: String) {
     val colors = Loft.colors
-    val fill = if (level <= LOW_BATTERY && !isCharging) colors.danger else colors.textPrimary
-    if (!showsNumber) {
-        BatteryIcon(level, isCharging, said, modifier, ink = fill, behind = colors.bgRaised)
-        return
-    }
-    val full by animateFloatAsState(level / 100f, if (Loft.reduceMotion) snap() else Motion.base(), label = "battery")
-    val cut = if (contrastOf(fill, Color.White) >= contrastOf(fill, Color.Black)) Color.White else Color.Black
-    val style = Loft.type.label
-    val measurer = rememberTextMeasurer(cacheSize = 4)
-    val number = remember(level, style, measurer) { measurer.measure(level.toString(), style, maxLines = 1) }
-    val sample = measurer.measure("100", style, maxLines = 1).size
-    val height = with(LocalDensity.current) { maxOf(Size.iconSm, sample.height.toDp() + Size.lip * 2) }
-    val width = with(LocalDensity.current) { sample.width.toDp() + Space.x2 + height * (if (isCharging) 0.72f else 0.22f) }
-    Canvas(modifier.size(width, height).semantics { contentDescription = said }) {
-        val nub = size.height * 0.13f
-        val body = DrawSize(size.width - nub * 1.7f, size.height)
-        val round = CornerRadius(size.height * 0.36f)
-        val shell = Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, body), round)) }
-        drawPath(shell, fill, alpha = EMPTY)
-        drawRoundRect(fill, Offset(body.width + nub * 0.7f, size.height * 0.32f), DrawSize(nub, size.height * 0.36f), CornerRadius(nub / 2), alpha = if (full > 0.97f) 1f else 0.5f)
-        val edge = body.width * full
-        clipPath(shell) { drawRect(fill, size = DrawSize(edge, body.height)) }
-        fun face(ink: Color) {
-            val bolt = if (isCharging) size.height * 0.34f else 0f
-            val gap = if (isCharging) size.height * 0.16f else 0f
-            val wide = number.size.width + bolt + gap
-            val left = (body.width - wide) / 2
-            drawText(number, ink, Offset(left, (body.height - number.size.height) / 2))
-            if (isCharging) {
-                val at = Offset(body.width - left - bolt / 2, body.height / 2)
-                val reach = size.height * 0.34f
-                drawPath(
-                    Path().apply {
-                        BOLT.forEachIndexed { i, (x, y) -> if (i == 0) moveTo(at.x + x * reach, at.y + y * reach) else lineTo(at.x + x * reach, at.y + y * reach) }
-                        close()
-                    },
-                    ink,
-                )
-            }
+    val ink = if (level <= LOW_BATTERY && !charging) colors.danger else colors.textPrimary
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.x1), verticalAlignment = Alignment.CenterVertically) {
+        BatteryIcon(level, charging, said, height = Space.x3, ink = ink, behind = colors.bgRaised)
+        if (numbered) {
+            val style = Loft.type.label
+            val sample = stringResource(R.string.home_percent, 100)
+            val measurer = rememberTextMeasurer(cacheSize = 1)
+            val slot = remember(measurer, sample, style) { measurer.measure(sample, style, maxLines = 1).size.width }
+            val width = with(LocalDensity.current) { slot.toDp() }
+            // The gauge already announces the charge and level as one accessible label.
+            LoftText(stringResource(R.string.home_percent, level), style, Modifier.widthIn(min = width).clearAndSetSemantics { }, ink, align = TextAlign.End)
         }
-        clipRect(right = edge) { face(cut) }
-        clipRect(left = edge) { face(fill) }
     }
 }
 
 private const val LOW_BATTERY = 15
-private const val EMPTY = 0.22f
 
 /** A bolt with an edge in the colour of what it lies on, so it is clear in front of a full battery and an empty one. */
 private fun DrawScope.bolt(at: Offset, reach: Float, ink: Color, edge: Color) {

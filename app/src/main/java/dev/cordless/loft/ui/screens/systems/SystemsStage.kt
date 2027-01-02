@@ -81,6 +81,7 @@ import kotlin.math.abs
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 
 /** What the stage is about: a platform, or one of its games. */
 internal data class Subject(val systemId: String, val gameId: String?) {
@@ -94,15 +95,14 @@ internal data class Subject(val systemId: String, val gameId: String?) {
 @Composable
 internal fun SystemsStage(state: LibraryState, modifier: Modifier) {
     if (state.loading != Loading.Ready) return Box(modifier)
-    val now = subjectOf(state) ?: return EmptyStage(modifier, state.hiddenPlatforms.isNotEmpty())
-    val subject = rested(now)
+    val subject = subjectOf(state) ?: return EmptyStage(modifier, state.hiddenPlatforms.isNotEmpty())
     BoxWithConstraints(modifier) {
         val reach = LocalStageReach.current
         val size = with(LocalDensity.current) { IntSize(maxWidth.roundToPx(), (maxHeight + reach).roundToPx()) }
         val look = state.lookOf(subject)
         val enabled = look.destination != MarqueeScreen.Off
         val here = look.destination.shows(LocalUpperPanel.current, LocalSingleScreen.current, stage = true)
-        val art = rememberStageArt(subject, look.copy(marquee = here), size) { neighboursOf(state) }
+        val art = rememberStageArt(state, subject, look.copy(marquee = here), size, warmNeighbours = true)
         // Everything travels the way the player does: to the right, and the next one comes in from the right.
         val places = remember { intArrayOf(0, 0) }
         val travel = remember { { if (places[1] < places[0]) -1 else 1 } }
@@ -159,7 +159,7 @@ private fun neighboursOf(state: LibraryState): List<Subject> {
 }
 
 /** The pictures of one subject. They are swapped together, and only once both have been read. */
-private class StageArt(val subject: Subject, val hero: LoadedArt?, val logo: LoadedArt?) {
+private class StageArt(val subject: Subject, val hero: LoadedArt?, val logo: LoadedArt?, val size: IntSize) {
     /** Equal for two subjects that look the same from behind, so nothing fades between them. */
     val ground: Any get() = hero?.let { it.media.path to it.media.addedAt } ?: (subject.systemId to light)
 
@@ -167,9 +167,9 @@ private class StageArt(val subject: Subject, val hero: LoadedArt?, val logo: Loa
     val light: Boolean? get() = if (hero != null) null else lightFor(logo?.media?.brightness)
 }
 
-private data class StageWish(val subject: Subject, val hero: CachedMedia?, val logo: CachedMedia?)
+internal data class StageWish(val subject: Subject, val hero: CachedMedia?, val logo: CachedMedia?)
 
-private fun wish(subject: Subject, look: ShelfLook, all: Map<MediaKey, CachedMedia>) = StageWish(
+internal fun wish(subject: Subject, look: ShelfLook, all: Map<MediaKey, CachedMedia>) = StageWish(
     subject,
     if (look.background) {
         all[MediaKey(subject.artId, MediaKind.Hero)] ?: all[MediaKey(subject.artId, MediaKind.Screenshot)]
@@ -182,33 +182,54 @@ private fun wish(subject: Subject, look: ShelfLook, all: Map<MediaKey, CachedMed
 )
 
 @Composable
-private fun rememberStageArt(subject: Subject, look: ShelfLook, size: IntSize, neighbours: () -> List<Subject>): StageArt? {
+private fun rememberStageArt(state: LibraryState, subject: Subject, look: ShelfLook, size: IntSize, warmNeighbours: Boolean = false): StageArt? {
     val context = LocalContext.current
     val cache = rememberMediaCache()
-    val wish = rememberFromArt(subject, look.background, look.marquee, nothing = StageWish(subject, null, null)) { wish(subject, look, it) }
-    var art by remember { mutableStateOf<StageArt?>(null) }
-    LaunchedEffect(wish, size, cache) {
-        art = if (cache == null) StageArt(subject, null, null) else readBoth(context, cache, wish, size)
-        if (cache == null) return@LaunchedEffect
-        wish.hero?.let { cache.markUsed(it.gameId, it.kind) }
-        wish.logo?.let { cache.markUsed(it.gameId, it.kind) }
+    val target = rememberFromArt(subject, look.background, look.marquee, nothing = StageWish(subject, null, null)) { wish(subject, look, it) }
+    val pace = remember { ArtPace(SystemClock::uptimeMillis) }
+    var art by remember(cache) { mutableStateOf<StageArt?>(null) }
+    LaunchedEffect(target, size, cache, look.background) {
+        if (size.width <= 0 || size.height <= 0) return@LaunchedEffect
+        pace.await(subject.artId)
+        awaitStageSelection { subjectOf(state) == subject }
+        if (cache == null) {
+            art = StageArt(subject, null, null, size)
+            return@LaunchedEffect
+        }
+        if (wish(subject, look, cache.state.value) != target) return@LaunchedEffect
+        val next = readBoth(context, cache, target, size, art)
+        ensureActive()
+        // Input or a new crop can reach the model before Compose has cancelled this effect.
+        awaitStageSelection { subjectOf(state) == subject }
+        if (wish(subject, look, cache.state.value) != target) return@LaunchedEffect
+        art = next
+        next.hero?.media?.let { cache.markUsed(it.gameId, it.kind) }
+        next.logo?.media?.let { cache.markUsed(it.gameId, it.kind) }
+        if (!warmNeighbours || !look.background) return@LaunchedEffect
         // Only when the player rests here, so a held direction never reads art it flies past.
         delay(Motion.SLOW.toLong())
         // Keep preloads inside this effect: a new selection cancels stale decodes.
         val all = cache.state.value
-        neighbours().mapNotNull { next -> wish(next, look, all).hero }
-            .distinctBy { it.path }.filterNot { it.path == wish.hero?.path }
+        if (subjectOf(state) != subject) return@LaunchedEffect
+        neighboursOf(state).mapNotNull { neighbour -> wish(neighbour, look, all).hero }
+            .distinctBy { it.path }.filterNot { it.path == target.hero?.path }
             .forEach { warmArt(context, cache, it, size) }
     }
     return art
 }
 
-private suspend fun readBoth(context: Context, cache: MediaCache, wish: StageWish, size: IntSize): StageArt {
+private suspend fun readBoth(context: Context, cache: MediaCache, wish: StageWish, size: IntSize, previous: StageArt?): StageArt {
     val logoSize = IntSize((size.width * MARQUEE_WIDTH).toInt(), (size.height * MARQUEE_HEIGHT).toInt())
+    // Several games can stand on the same platform background. Don't ask Coil to fetch it again.
+    val current = previous?.takeIf { it.size == size }
     return coroutineScope {
-        val hero = async { wish.hero?.let { readArt(context, cache, it, size, fill = true) } }
-        val logo = async { wish.logo?.let { readArt(context, cache, it, logoSize, fill = false) } }
-        StageArt(wish.subject, hero.await(), logo.await())
+        val logo = wish.logo?.let { media -> async {
+            current?.logo?.takeIf { it.media == media } ?: readArt(context, cache, media, logoSize, fill = false)
+        } }
+        val hero = wish.hero?.let { media ->
+            current?.hero?.takeIf { it.media == media } ?: readArt(context, cache, media, size, fill = true)
+        }
+        StageArt(wish.subject, hero, logo?.await(), size)
     }
 }
 
@@ -239,17 +260,22 @@ private fun Ground(art: StageArt, state: LibraryState, reach: Dp) {
  */
 @Composable
 internal fun HandsGround(state: LibraryState, isCalm: Boolean, onPicture: (Boolean) -> Unit) {
-    val now = subjectOf(state) ?: return
-    val subject = rested(now)
+    val subject = subjectOf(state) ?: return
     val look = state.lookOf(subject).copy(marquee = false)
     if (LocalSingleScreen.current) {
-        val has = rememberFromArt(subject, look.background, nothing = false) { wish(subject, look, it).hero != null }
-        LaunchedEffect(has) { onPicture(has) }
+        val available = rememberFromArt(subject, look.background, nothing = false) { wish(subject, look, it).hero != null }
+        val pace = remember { ArtPace(SystemClock::uptimeMillis) }
+        var has by remember { mutableStateOf(available) }
+        LaunchedEffect(subject, available) {
+            pace.await(subject.artId)
+            has = available
+            onPicture(available)
+        }
         return Calm(has && isCalm)
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val size = with(LocalDensity.current) { IntSize(maxWidth.roundToPx(), maxHeight.roundToPx()) }
-        val art = rememberStageArt(subject, look, size) { emptyList() }
+        val art = rememberStageArt(state, subject, look, size)
         val hero = art?.hero
         // Told only once it is there, so titles never wait on a picture that is still being read.
         LaunchedEffect(hero != null) { onPicture(hero != null) }
@@ -323,6 +349,7 @@ internal fun PanelMarquee(id: String, title: String, modifier: Modifier) {
     val media = rememberArt(id, listOf(MediaKind.Logo)).firstOrNull()
     val cache = rememberMediaCache()
     val context = LocalContext.current
+    val pace = remember { ArtPace(SystemClock::uptimeMillis) }
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val pixels = IntSize(constraints.maxWidth, constraints.maxHeight)
         var loaded by remember(cache, media, pixels) { mutableStateOf<LoadedArt?>(null) }
@@ -333,6 +360,8 @@ internal fun PanelMarquee(id: String, title: String, modifier: Modifier) {
             return@BoxWithConstraints
         }
         LaunchedEffect(cache, media, pixels) {
+            if (pixels.width <= 0 || pixels.height <= 0) return@LaunchedEffect
+            pace.await(id)
             loaded = readArt(context, cache, media, pixels, fill = false)
             unavailable = loaded == null
             if (!unavailable) cache.markUsed(id, MediaKind.Logo)
@@ -431,24 +460,6 @@ private fun nameOf(subject: Subject, state: LibraryState): String {
 @Composable
 private fun EmptyStage(modifier: Modifier, hidden: Boolean) = Box(modifier.padding(LocalStageInsets.current), Alignment.Center) {
     LoftText(stringResource(if (hidden) R.string.platforms_hidden_title else R.string.platforms_none), Loft.type.display)
-}
-
-/**
- * Follows [value] at once after a single move, but while moves come quickly it waits until they
- * rest, so the stage never flashes through everything a held direction passes.
- */
-@Composable
-private fun <T> rested(value: T): T {
-    var shown by remember { mutableStateOf(value) }
-    val lastMove = remember { longArrayOf(0) }
-    LaunchedEffect(value) {
-        val now = SystemClock.uptimeMillis()
-        val isFast = now - lastMove[0] < Motion.REST
-        lastMove[0] = now
-        if (isFast) delay(Motion.REST / 2)
-        shown = value
-    }
-    return shown
 }
 
 /** A background comes to rest from a little larger than the screen. */

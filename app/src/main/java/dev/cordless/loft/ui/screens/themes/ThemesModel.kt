@@ -6,14 +6,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.unit.coerceAtLeast
-import androidx.compose.ui.unit.coerceAtMost
-import androidx.compose.ui.unit.coerceIn
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadHandler
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.settings.GroundPattern
+import dev.cordless.loft.core.settings.CuratedThemes
 import dev.cordless.loft.core.settings.IconKind
 import dev.cordless.loft.core.settings.LoftSettings
 import dev.cordless.loft.core.settings.ThemeCode
@@ -30,6 +28,7 @@ import dev.cordless.loft.ui.screens.systems.Cursor
 import dev.cordless.loft.ui.screens.systems.LibraryView
 import dev.cordless.loft.ui.screens.systems.step
 import dev.cordless.loft.ui.theme.PictureColours
+import kotlin.math.roundToInt
 
 /** What the theme pages need from the app. Kept apart from Android so they can be tested. */
 interface ThemesHost {
@@ -66,6 +65,27 @@ sealed interface Slot {
     data object Code : Slot { override val id = "code" }
 }
 
+internal val GalleryActions = listOf(Slot.New, Slot.Code, Slot.Customize)
+
+/** The action shelf always has three places. Project onto the nearest grid column and remember
+ * the old column for the trip back, including a short last row or a change of display. */
+private fun galleryStep(from: Cursor, count: Int, columns: Int, action: PadAction): Cursor? {
+    val actions = GalleryActions.size
+    val across = columns.coerceAtLeast(1)
+    val grid = from.index - actions
+    if (grid < 0) {
+        if (action != PadAction.Down) return step(LibraryView.Grid, from, actions, actions, action)
+        val column = (from.column ?: (from.index * (across - 1f) / (actions - 1)).roundToInt()).coerceIn(0, across - 1)
+        return Cursor((actions + column).coerceAtMost(count - 1), column)
+    }
+    if (action == PadAction.Up && grid < across) {
+        val target = (grid * (actions - 1f) / (across - 1).coerceAtLeast(1)).roundToInt()
+        return Cursor(target, grid)
+    }
+    val next = step(LibraryView.Grid, Cursor(grid, from.column), count - actions, across, action) ?: return null
+    return Cursor(actions + next.index, next.column)
+}
+
 /**
  * The gallery of themes and the maker behind it. The maker changes the theme it is opened on, also one of Loft's: what
  * the player changes about that is kept as their version of it, and any part of it, or all, can go back to how it came.
@@ -78,8 +98,9 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
     val themes: List<ThemeRecipe> by derivedStateOf {
         val saved = host.saved
         val all = saved.allThemes.associateBy { it.id }
-        val starters = listOf(ThemeRecipe.KURO, ThemeRecipe.SHIRO, "sumi")
-        starters.mapNotNull(all::get) + saved.themes.filterNot { it.id in starters }.mapNotNull { all[it.id] }
+        val starters = listOf(ThemeRecipe.KURO, ThemeRecipe.SHIRO, "sumi") + CuratedThemes.map { it.id }
+        val ids = starters + saved.themes.map { it.id } + listOfNotNull(saved.theme, saved.nightTheme)
+        ids.distinct().mapNotNull(all::get).map { it.clean() }
     }
     val inUse: ThemeRecipe by derivedStateOf { host.saved.recipe }
 
@@ -90,7 +111,7 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
 
     private var cursor by mutableStateOf(Cursor(0))
     val slots: List<Slot> by derivedStateOf {
-        listOf(Slot.New, Slot.Code, Slot.Customize) + themes.map(Slot::Wear)
+        GalleryActions + themes.map(Slot::Wear)
     }
     val focus: Int get() = cursor.index.coerceIn(0, slots.lastIndex)
     val slot: Slot get() = slots[focus]
@@ -108,7 +129,7 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
     private var line by mutableIntStateOf(0)
     // The category strip sits one step above the first setting. Keep its preview while browsing.
     val onCategories: Boolean get() = line < 0
-    val rows: List<MakerRow> by derivedStateOf { rowsOf(tab, inUse, isChangedNow) }
+    val rows: List<MakerRow> by derivedStateOf { rowsOf(tab, inUse, isChangedNow, host.saved.dynamicOutline, host.saved.themes) }
     val row: Int get() = line.coerceIn(0, rows.lastIndex)
 
     /** True for one of Loft's themes that the player made different. */
@@ -177,6 +198,7 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
     fun open(): PadResult = when (val here = slot) {
         is Slot.Wear -> if (here.id == inUse.id) customise(here.theme) else {
             host.change { it.wearing(here.id) }
+            focusOn(here.id)
             PadResult.Selected
         }
         Slot.New -> customise(inUse, copy = true)
@@ -201,7 +223,7 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
 
     private fun browse(event: PadEvent): PadResult = when (event.action) {
         PadAction.Up, PadAction.Down, PadAction.Left, PadAction.Right -> {
-            val next = step(LibraryView.Grid, Cursor(focus, cursor.column), slots.size, columns, event.action)
+            val next = galleryStep(Cursor(focus, cursor.column), slots.size, columns, event.action)
             if (next == null) PadResult.Edge else {
                 cursor = next
                 PadResult.Moved
@@ -310,7 +332,7 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
         PadAction.Down -> moveTo(if (onCategories) 0 else row + 1)
         PadAction.Left -> if (onCategories) show(tab.ordinal - 1) else turn(-1, event.isRepeat)
         PadAction.Right -> if (onCategories) show(tab.ordinal + 1) else turn(1, event.isRepeat)
-        PadAction.Open -> if (onCategories) moveTo(0) else press()
+        PadAction.Open -> if (event.isRepeat) PadResult.Quiet else if (onCategories) moveTo(0) else press()
         PadAction.Options -> if (onCategories) PadResult.Edge else restoreRow()
         PadAction.PrevPage -> undo()
         PadAction.NextPage -> if (event.isRepeat) PadResult.Quiet else save()
@@ -340,6 +362,7 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
     }
 
     private fun press(): PadResult = when (val control = rows[row].control) {
+        is Control.Steps, is Control.Wheel -> if (row == rows.lastIndex) PadResult.Selected else moveTo(row + 1)
         is Control.Picture -> host.pickPicture(inUse.id, control.isTop)
         is Control.Name -> rename(inUse)
         is Control.Code -> host.showCode(inUse)
@@ -387,7 +410,19 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
         return PadResult.WentBack
     }
 
-    private fun put(next: ThemeRecipe) = edit(inUse.id) { next }
+    private fun put(next: ThemeRecipe) {
+        // Conditional controls can appear above the one being edited (reset, tint, glass, colours).
+        val anchor = if (onCategories) null else rows[row].id
+        edit(inUse.id) { next }
+        if (anchor != null) {
+            val index = rows.indexOfFirst { it.id == anchor }
+            line = when {
+                index >= 0 -> index
+                anchor.startsWith("outline") || anchor == "savedColours" -> rows.indexOfFirst { it.id == "outlineMode" }.coerceAtLeast(0)
+                else -> row
+            }
+        }
+    }
 
     /** Edits are live. Explicit Save also keeps an unmodified copy. */
     private fun save(): PadResult {

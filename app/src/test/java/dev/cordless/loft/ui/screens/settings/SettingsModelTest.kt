@@ -1,5 +1,8 @@
 package dev.cordless.loft.ui.screens.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadEvent
@@ -26,27 +29,27 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private class FakeHost : SettingsHost {
-    override var saved = LoftSettings()
+    override var saved by mutableStateOf(LoftSettings())
     override val version = "0.1.0 (3)"
     override val lastChecked: UiText = text("never")
-    override var newVersion: String? = null
-    override var showsDebug = true
-    override var canVibrate = true
-    override var panels = Panels(PanelShape(16f / 9, 5f), PanelShape(1.15f, 3f), usesBoth = true, stageOnTop = true)
-    override var secondScreenRefused = false
+    override var newVersion by mutableStateOf<String?>(null)
+    override var showsDebug by mutableStateOf(true)
+    override var canVibrate by mutableStateOf(true)
+    override var panels by mutableStateOf(Panels(PanelShape(16f / 9, 5f), PanelShape(1.15f, 3f), usesBoth = true, stageOnTop = true))
+    override var secondScreenRefused by mutableStateOf(false)
     var visited: Place? = null
     var menu: MenuSpec? = null
-    override var keyState = KeyState(KeyStatus.Empty)
+    override var keyState by mutableStateOf(KeyState(KeyStatus.Empty))
     var removed = false
     override fun checkKey() = Unit
     override fun removeKey() { removed = true }
     override fun getKey() = PadResult.Opened
     var ticks = 0
     var swaps = 0
-    override var homeIsGrid: Boolean? = null
+    override var homeIsGrid by mutableStateOf<Boolean?>(null)
     override fun switchHome() { homeIsGrid = homeIsGrid?.not() }
 
-    override var offersHome = false
+    override var offersHome by mutableStateOf(false)
     var hasHomePage = true
     override fun offerHome(on: Boolean): PadResult {
         if (on && !hasHomePage) return PadResult.Failed
@@ -85,7 +88,7 @@ class SettingsModelTest {
 
     @Test
     fun `A opens a section, B returns to it, and B again is left to the shell`() {
-        press(PadAction.Down)
+        press(PadAction.Right)
         assertEquals(PadResult.Opened, press(PadAction.Open))
         assertEquals(Section.Feel, model.section)
         assertEquals(Level.Rows, model.level)
@@ -129,6 +132,7 @@ class SettingsModelTest {
 
     @Test
     fun `each section remembers its own row`() {
+        host.homeIsGrid = true
         enter(Section.Look)
         press(PadAction.Right)
         press(PadAction.Down)
@@ -169,28 +173,95 @@ class SettingsModelTest {
     }
 
     @Test
-    fun `sections stand in a column, and right or A goes in`() {
+    fun `two shelves of three categories have spatial edges and only Open enters`() {
         assertEquals(PadResult.Edge, press(PadAction.Up))
-        assertEquals(PadResult.Moved, press(PadAction.Down))
-        assertEquals(PadResult.Moved, press(PadAction.Down))
+        assertEquals(PadResult.Edge, press(PadAction.Left))
+        assertEquals(PadResult.Moved, press(PadAction.Right))
+        assertEquals(Section.Feel, model.shown)
+        assertEquals(PadResult.Moved, press(PadAction.Right, isRepeat = true))
         assertEquals(Section.Screens, model.shown)
-        assertEquals(PadResult.Opened, press(PadAction.Right))
-        assertEquals(Section.Screens, model.section)
-        assertEquals(PadResult.WentBack, press(PadAction.Left))
-        assertEquals(Section.Screens, model.shown)
+        assertEquals(PadResult.Edge, press(PadAction.Right))
+        assertEquals(PadResult.Moved, press(PadAction.Down))
+        assertEquals(Section.About, model.shown)
+        assertEquals(PadResult.Edge, press(PadAction.Down))
+        assertEquals(PadResult.Moved, press(PadAction.Left))
+        assertEquals(Section.Art, model.shown)
+        assertEquals(PadResult.Moved, press(PadAction.Left))
+        assertEquals(Section.Library, model.shown)
+        assertEquals(Level.Sections, model.level)
         assertEquals(PadResult.Opened, press(PadAction.Open))
+        assertEquals(Section.Library, model.section)
+        assertEquals(PadResult.WentBack, press(PadAction.Back))
+        assertEquals(Section.Library, model.shown)
+        assertEquals(PadResult.Moved, press(PadAction.Up))
+        assertEquals(Section.Look, model.shown)
     }
 
     @Test
-    fun `above a low page the sections stand in a line, and down goes in`() {
-        model.isAcross = true
-        assertEquals(PadResult.Edge, press(PadAction.Left))
-        assertEquals(PadResult.TabChanged, press(PadAction.Right))
+    fun `tapping a category and switching shelves restores the exact control`() {
+        assertEquals(PadResult.Opened, model.sections.activate(Section.Feel.ordinal))
+        assertEquals(PadResult.Moved, press(PadAction.Right))
+        assertEquals(Rows.VOLUME, model.focused?.id)
+        press(PadAction.Open)
+        assertEquals(R.string.hint_done, model.verb)
+        assertEquals(R.string.hint_close, model.backVerb)
+        assertEquals(PadResult.TabChanged, press(PadAction.NextTab))
+        assertFalse(model.listOf(Section.Feel).isBusy)
+        assertEquals(PadResult.TabChanged, press(PadAction.PrevTab))
+        assertEquals(Rows.VOLUME, model.focused?.id)
+        assertEquals(R.string.hint_change, model.verb)
+        assertEquals(R.string.hint_back, model.backVerb)
+        assertEquals(PadResult.WentBack, press(PadAction.Back))
         assertEquals(Section.Feel, model.shown)
-        assertEquals(PadResult.Opened, press(PadAction.Down))
-        assertEquals(PadResult.Edge, press(PadAction.Left))
-        assertEquals(PadResult.WentBack, press(PadAction.Up))
-        assertEquals(Level.Sections, model.level)
+    }
+
+    @Test
+    fun `redrawing does not reconstruct unchanged rows and a changed preference is live`() {
+        val list = model.listOf(Section.Feel)
+        val initial = list.focused
+        press(PadAction.Right)
+        press(PadAction.Open)
+        assertTrue(initial === model.focused)
+        press(PadAction.Open)
+        assertFalse(initial === list.focused)
+        assertFalse(list.items.first { it.id == Rows.VOLUME }.enabled)
+    }
+
+    @Test
+    fun `artwork never advertises an unavailable editor and key checking says what it does`() {
+        host.keyState = KeyState(KeyStatus.Checking, true)
+        enter(Section.Art, Rows.KEY)
+        assertNull(model.verb)
+        assertEquals(PadResult.Quiet, press(PadAction.Open))
+        host.keyState = KeyState(KeyStatus.Saved, true)
+        assertEquals(R.string.hint_open, model.verb)
+        enter(Section.Art, Rows.CHECK_KEY)
+        assertEquals(R.string.art_check, model.verb)
+    }
+
+    @Test
+    fun `touch Back dismisses choices before returning to the grid`() {
+        enter(Section.Look, Rows.BUTTONS)
+        press(PadAction.Open)
+        assertEquals(R.string.hint_choose, model.verb)
+        assertEquals(R.string.hint_close, model.backVerb)
+        assertEquals(PadResult.Closed, model.goBack())
+        assertEquals(Rows.BUTTONS, model.focused?.id)
+        assertEquals(PadResult.WentBack, model.goBack())
+        assertEquals(Section.Look, model.shown)
+    }
+
+    @Test
+    fun `live category summaries follow host changes without moving focus`() {
+        press(PadAction.Down)
+        host.panels = host.panels.copy(usesBoth = false)
+        host.newVersion = "0.9"
+        fun summary(section: Section) = model.categories[section.ordinal].value
+        assertEquals(text(R.string.settings_single), summary(Section.Screens))
+        assertEquals(text(R.string.settings_update_ready), summary(Section.About))
+        host.newVersion = null
+        assertEquals(text(host.version), summary(Section.About))
+        assertEquals(Section.Library, model.shown)
     }
 
     @Test

@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -29,13 +30,14 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import dev.cordless.loft.R
 import dev.cordless.loft.data.catalog.Game
 import dev.cordless.loft.data.catalog.SystemDef
 import dev.cordless.loft.data.catalog.SystemMark
 import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.data.scrape.platformArtId
-import dev.cordless.loft.ui.components.LibraryPicture
+import dev.cordless.loft.ui.components.PictureContent
 import dev.cordless.loft.ui.theme.lightFor
 import dev.cordless.loft.loft
 import dev.cordless.loft.ui.components.AppPicture
@@ -84,27 +86,33 @@ internal val SystemMark.icon
         SystemMark.Shelf -> R.drawable.ic_shelf
     }
 
-private val CardMarks = listOf(MediaKind.Logo, MediaKind.Icon)
+internal val CardMarks = listOf(MediaKind.Logo, MediaKind.Icon)
 
 /** A platform, filled to the edge: the player's own picture, else downloaded art, else Loft's drawn face. */
 @Composable
 internal fun SystemCover(system: SystemDef, dress: SystemDress, size: DpSize, modifier: Modifier = Modifier) {
     val pictures = LocalCoverPictures.current
-    val art = rememberArt(platformArtId(system.id), PlatformArt)
     Box(modifier.size(size).clip(RoundedCornerShape(cardRadius(minOf(size.width, size.height))))) {
         val waiting = Loft.colors.plateOf(dress.hue).second
         if (dress.picture != null && pictures != null) {
             OwnPicture(pictures, dress.picture, size, waiting)
         } else {
-            ArtPicture(art, waiting, Modifier.fillMaxSize()) {
+            val id = platformArtId(system.id)
+            ArtPicture(rememberArt(id, PlatformArt), waiting, Modifier.fillMaxSize()) {
                 val fallback = @Composable { PlatformFace(system.shortName, dress.hue, dress.mark.icon, consoleOf(system.id), size) }
-                val id = platformArtId(system.id)
-                val mark = if (dress.logoCards) rememberArt(id, CardMarks).firstOrNull() else null
+                val marks = if (dress.logoCards) rememberArt(id, CardMarks) else emptyList()
+                val mark = marks.firstOrNull()
                 if (mark == null) fallback() else {
                     val light = lightFor(mark.brightness) ?: Loft.colors.paleCards
                     val paper = lerp(if (light) Color.White else Color.Black, dress.hue, 0.12f)
                     Box(Modifier.fillMaxSize().background(paper), Alignment.Center) {
-                        LibraryPicture(id, CardMarks, Modifier.fillMaxSize(0.8f), fallback = fallback)
+                        // Reuse the shelf's index instead of collecting the whole cache again for each card.
+                        Box(Modifier.fillMaxSize(0.8f), Alignment.Center) {
+                            PictureContent(rememberMediaCache(), marks, face = fallback) { _, request, failed ->
+                                AsyncImage(request, contentDescription = null, modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Fit, onError = { failed() })
+                            }
+                        }
                     }
                 }
             }

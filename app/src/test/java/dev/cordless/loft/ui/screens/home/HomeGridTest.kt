@@ -237,6 +237,86 @@ class HomeGridTest {
 
     private fun game(id: String, size: TileSize = TileSize.Small) = Tile(id, "game", size, game = GamePin(id, "gba", id))
     private fun place(vararg pins: Pair<Int, Tile>) = grid.load(GridLayout(pins = mapOf(*pins)))
+
+    @Test fun `widget preview and placement agree even if only a narrow gap remains`() {
+        val home = HomeGrid(isWidget = { it == "clock" }) { saves.add(it) }
+        home.load(GridLayout(pins = mapOf(0 to a, 2 to b)))
+        home.focus(1)
+        val tile = Tile("time", "clock", TileSize.Large)
+        assertEquals(TileSize.Tall, home.previewSize(tile))
+        assertEquals(0, saves.size)
+        home.pin(tile)
+        assertEquals(tile.copy(size = TileSize.Tall), saves.single().pins[1])
+    }
+
+    @Test fun `moving a saved large pin from Add covers the selected corner without losing its settings`() {
+        val pin = a.copy(size = TileSize.Large, opensOn = LaunchPreference.Bottom)
+        place(0 to pin, 18 to b)
+        grid.focus(23)
+        grid.pin(a.copy(id = "replacement"))
+        assertEquals(pin, grid.focused)
+        assertEquals(18, grid.place)
+        assertEquals(b, saves.single().pins[0])
+    }
+
+    @Test fun `a touch drop fits the tapped edge and an invalid target never confirms a stale position`() {
+        val big = game("big", TileSize.Large)
+        place(0 to big, 11 to a)
+        grid.lift()
+        grid.focus(1)
+        assertEquals(false, grid.dropAt(-1))
+        assertEquals(true, grid.moving)
+        assertEquals(1, grid.cursor)
+        assertEquals(0, saves.size)
+        assertEquals(true, grid.dropAt(11))
+        assertEquals(mapOf(6 to big, 0 to a), saves.single().pins)
+        assertEquals(false, grid.moving)
+    }
+
+    @Test fun `move preview counts other pins not cells and distinguishes a direct swap from making room`() {
+        place(0 to game("big", TileSize.Large), 2 to a, 3 to b)
+        grid.lift()
+        grid.focus(1)
+        assertEquals(listOf(a), grid.displaced)
+        assertEquals(true, grid.directSwap)
+        grid.focus(2)
+        assertEquals(listOf(a, b), grid.displaced)
+        assertEquals(false, grid.directSwap)
+        grid.cancel()
+        assertEquals(emptyList<Tile>(), grid.displaced)
+        assertEquals(0, saves.size)
+    }
+
+    @Test fun `a blocked touch drop on a full grid keeps the previous preview cancellable`() {
+        val pins = (0 until HomeGrid.PAGES * HomeGrid.PER_PAGE).associateWith { game("g$it") }.toMutableMap()
+        pins[6] = game("large", TileSize.Large)
+        listOf(7, 10, 11).forEach { pins.remove(it) }
+        grid.load(GridLayout(pins = pins))
+        grid.lift()
+        grid.focus(1)
+        assertEquals(false, grid.dropAt(6))
+        assertEquals(1, grid.cursor)
+        assertEquals(true, grid.moving)
+        grid.cancel()
+        assertEquals(pins, grid.shown)
+        assertEquals(0, saves.size)
+    }
+
+    @Test fun `resizing into a free space beside the pin leaves occupied neighbours alone`() {
+        place(1 to a, 2 to b)
+        grid.focus(1)
+        assertEquals(true, grid.resize(TileSize.Wide))
+        assertEquals(mapOf(0 to a.copy(size = TileSize.Wide), 2 to b), saves.single().pins)
+    }
+
+    @Test fun `a new pin from the library stays near the current tile instead of jumping to page one`() {
+        place(53 to a)
+        grid.focus(53)
+        assertEquals(true, grid.pinAvailable(b))
+        assertEquals(52, grid.cursor)
+        assertEquals(mapOf(53 to a, 52 to b), saves.single().pins)
+    }
+
     private fun board(page: Int = 0) = (0..2).joinToString("/") { row ->
         (0..3).joinToString("") { column ->
             val cell = page * 12 + row * 4 + column

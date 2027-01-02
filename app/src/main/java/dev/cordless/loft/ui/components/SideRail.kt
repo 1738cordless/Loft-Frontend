@@ -26,7 +26,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
@@ -112,6 +111,10 @@ internal object RailSize {
     /** What the tabs take from the side of a page. */
     val room = 52.dp
 
-    /** How high a page has to be to stand beside [tabs]. */
-    fun high(tabs: Int): Dp = (tab + Space.x2) * tabs + (Size.iconSm + Space.x2) * 2
+    /** Only visible pieces have gaps between them. A bare rail reserves no shoulder keys. */
+    fun high(tabs: Int, caps: Boolean): Dp {
+        if (tabs == 0) return 0.dp
+        val bare = tab * tabs + Space.x2 * (tabs - 1)
+        return if (caps) bare + (Size.iconSm + Space.x2) * 2 else bare
+    }
 }

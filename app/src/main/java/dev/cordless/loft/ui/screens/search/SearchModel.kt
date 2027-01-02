@@ -12,8 +12,10 @@ import dev.cordless.loft.data.catalog.Game
 /** The keys below and the games that were found above them. The outline is on one of the two. */
 internal class SearchModel(private val onPlay: (Game) -> PadResult, private val onAbout: (Game) -> PadResult) {
     val pad = KeyPad()
-    var found by mutableStateOf(emptyList<Game>())
-        private set
+    private var resultQuery by mutableStateOf<String?>(null)
+    private var matches by mutableStateOf(emptyList<Game>())
+    val pending: Boolean get() = resultQuery != pad.text
+    val found: List<Game> get() = if (pending) emptyList() else matches
     var index by mutableIntStateOf(0)
         private set
     var onGames by mutableStateOf(false)
@@ -21,9 +23,10 @@ internal class SearchModel(private val onPlay: (Game) -> PadResult, private val 
     val focused: Game? get() = found.getOrNull(index)
 
     /** New results start again at the best one. */
-    fun show(games: List<Game>) {
-        if (games == found) return
-        found = games
+    fun show(games: List<Game>, query: String = pad.text) {
+        if (query != pad.text || (query == resultQuery && games == matches)) return
+        resultQuery = query
+        matches = games
         index = 0
         if (games.isEmpty()) onGames = false
     }
@@ -34,17 +37,11 @@ internal class SearchModel(private val onPlay: (Game) -> PadResult, private val 
         PadAction.Up, PadAction.Down, PadAction.Left, PadAction.Right -> when {
             pad.move(event.action) -> PadResult.Moved
             // A held direction stops at the keys, so it never slips off them by accident.
-            event.action == PadAction.Up && found.isNotEmpty() && !event.isRepeat -> {
-                onGames = true
-                PadResult.Moved
-            }
+            event.action == PadAction.Up && !event.isRepeat -> press(PadKey.Done)
             else -> PadResult.Edge
         }
-        PadAction.Open -> press(pad.focused)
-        PadAction.Options -> press(PadKey.Delete)
-        PadAction.Favourite -> press(PadKey.Space(1))
         PadAction.Sort -> PadResult.Quiet
-        else -> PadResult.Ignored
+        else -> pad.keyFor(event.action)?.let { if (event.isRepeat) PadResult.Quiet else press(it) } ?: PadResult.Ignored
     }
 
     private fun inGames(event: PadEvent): PadResult = when (event.action) {
@@ -71,7 +68,12 @@ internal class SearchModel(private val onPlay: (Game) -> PadResult, private val 
         else -> PadResult.Ignored
     }
 
-    private fun press(key: PadKey) = if (pad.type(key)) PadResult.Selected else PadResult.Edge
+    private fun press(key: PadKey): PadResult {
+        if (key != PadKey.Done) return if (pad.type(key)) PadResult.Selected else PadResult.Edge
+        if (found.isEmpty()) return PadResult.Edge
+        onGames = true
+        return PadResult.Moved
+    }
 
     fun tapKey(row: Int, key: Int): PadResult {
         onGames = false
@@ -79,8 +81,9 @@ internal class SearchModel(private val onPlay: (Game) -> PadResult, private val 
         return press(pad.focused)
     }
 
-    fun tapGame(at: Int): PadResult {
-        index = at.coerceIn(0, found.lastIndex.coerceAtLeast(0))
-        return focused?.let(onPlay) ?: PadResult.Edge
+    fun tapGame(at: Int, id: String): PadResult {
+        val game = found.getOrNull(at)?.takeIf { it.id == id } ?: return PadResult.Edge
+        index = at
+        return onPlay(game)
     }
 }

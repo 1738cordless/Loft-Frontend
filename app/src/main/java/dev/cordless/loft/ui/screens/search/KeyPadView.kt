@@ -1,6 +1,7 @@
 package dev.cordless.loft.ui.screens.search
 
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -10,6 +11,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.ui.components.BoxBlock
 import dev.cordless.loft.ui.components.BoxHues
@@ -35,41 +37,49 @@ import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 
-private val KeyHeight = 40.dp
+private val KeyGap = Space.x1 + Size.rim
 
 /** Loft's own keyboard, because Android's one opens over the game list and does not listen to a controller. */
 @Composable
-internal fun KeyPadView(pad: KeyPad, active: Boolean, onTap: (row: Int, key: Int) -> Unit, modifier: Modifier = Modifier) =
-    FocusArea(modifier.fillMaxWidth(), active) {
-        Column(verticalArrangement = Arrangement.spacedBy(Space.x1 + Size.rim)) {
+internal fun KeyPadView(
+    pad: KeyPad, active: Boolean, onTap: (row: Int, key: Int) -> Unit, modifier: Modifier = Modifier,
+    @StringRes submit: Int = R.string.search,
+) {
+    // Share a short display equally between rows instead of clipping the command row.
+    val height = Size.blockBar * pad.rows.size + KeyGap * pad.rows.lastIndex
+    FocusArea(modifier.fillMaxWidth().height(height), active) {
+        Column(verticalArrangement = Arrangement.spacedBy(KeyGap)) {
             pad.rows.forEachIndexed { row, keys ->
-                Row(Modifier.fillMaxWidth().height(KeyHeight), Arrangement.spacedBy(Space.x1 + Size.rim)) {
+                val inset = (KEY_COLUMNS - keys.sumOf { it.span }) / 2f
+                Row(Modifier.fillMaxWidth().weight(1f)) {
+                    if (inset > 0) Spacer(Modifier.weight(inset))
                     keys.forEachIndexed { place, key ->
-                        // A wide key also covers the gaps between the ones it stands for.
-                        Key(key, active && row == pad.row && place == pad.key, Modifier.weight(key.span.toFloat())) { onTap(row, place) }
+                        Key(key, submit, active && row == pad.row && place == pad.key,
+                            Modifier.weight(key.span.toFloat()).padding(horizontal = KeyGap / 2).fillMaxHeight(),
+                        ) { onTap(row, place) }
                     }
+                    if (inset > 0) Spacer(Modifier.weight(inset))
                 }
             }
         }
     }
+}
 
 @Composable
-private fun Key(key: PadKey, focused: Boolean, modifier: Modifier, onTap: () -> Unit) {
+private fun Key(key: PadKey, @StringRes submit: Int, focused: Boolean, modifier: Modifier, onTap: () -> Unit) {
     val hue = when (key) {
         is PadKey.Letter, is PadKey.Space -> BoxHues.Quiet
         PadKey.Delete -> BoxHues.Files
         PadKey.Done -> BoxHues.Play
     }
-    BoxBlock(focused, hue, onTap, modifier.height(KeyHeight), solid = key == PadKey.Done, radius = Radius.sm, lift = Lift.Low) {
+    BoxBlock(focused, hue, onTap, modifier, solid = key == PadKey.Done, radius = Radius.sm, lift = Lift.Low, grow = 1f) {
         when (key) {
             is PadKey.Letter -> LoftText(key.char.uppercase(), Loft.type.headline, Modifier.align(Alignment.Center))
             is PadKey.Space -> LoftText(stringResource(R.string.key_space), Loft.type.label, Modifier.align(Alignment.Center))
             PadKey.Delete -> LoftIcon(
                 R.drawable.ic_backspace, Modifier.align(Alignment.Center), Size.iconMd, Loft.colors.ringFor(hue), stringResource(R.string.key_delete),
             )
-            PadKey.Done -> LoftIcon(
-                R.drawable.ic_check, Modifier.align(Alignment.Center), Size.iconSm, Loft.colors.textPrimary, stringResource(R.string.key_done),
-            )
+            PadKey.Done -> LoftText(stringResource(submit), Loft.type.label, Modifier.align(Alignment.Center))
         }
     }
 }

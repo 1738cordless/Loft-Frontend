@@ -50,7 +50,7 @@ import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 
-/** The measures of one page of boxes, worked out once for all of its tabs so turning them changes no size. */
+/** Most pages share measures across tabs. Short pop-ups fit the tab on show. */
 private class BoxMetrics(val columns: Int, val pills: Int, val isFlat: Boolean, val width: Dp, val cellHeight: Dp, val hero: Dp) {
     val cellWidth get() = (width - Size.gap * (columns - 1)) / columns
 }
@@ -92,20 +92,31 @@ private fun boxHeight(plan: BoxPlan, height: Dp, hero: Dp): Dp {
     return (height - LabelRoom * plan.labels.size - Size.gap * (plan.rows - 1).coerceAtLeast(0) - taken) / boxes.coerceAtLeast(1)
 }
 
-private fun metricsFor(state: RowListState, width: Dp, height: Dp, fixed: Int?): BoxMetrics {
-    val tabs = 0 until state.tabs.size.coerceAtLeast(1)
+private fun metricsFor(state: RowListState, width: Dp, height: Dp, fixed: Int?, tabs: IntRange, fitTab: Boolean): BoxMetrics {
     val low = height < LowPage
     val hero = if (low) BoxSize.heroLow else BoxSize.hero
     val pills = pillsInLine(width.value, BoxSize.pillWidth.value, Size.gap.value)
+    val natural = boxColumns(width.value, BoxSize.ideal.value, Size.gap.value)
+    // A featured picture with only a couple of neighbours can stand beside them in one line.
+    val line = if (!fitTab) 0 else state.items.sumOf { row ->
+        val span = row.boxSpan(natural)
+        if (span.kind == BoxKind.Box) span.cols else 0
+    }
+    val oneRow = height < BoxSize.least * 2 + Size.gap
+    val together = line > 0 && (line <= natural || oneRow && fitsInLine(width.value, line, BoxSize.least.value, Size.gap.value))
     // A composed page needs all of its rows, three at most. Without room for them its boxes stand in a single line instead.
     val flat = if (fixed != null) {
         val needed = tabs.maxOf { state.planOf(it, fixed, false, pills).rows }.coerceIn(1, COMPOSED_ROWS)
         ((height + Size.gap) / (BoxSize.least + Size.gap)).toInt() < needed &&
             fitsInLine(width.value, state.cellsInLine(), BoxSize.least.value, Size.gap.value)
     } else {
-        height < BoxSize.least * 2 + Size.gap
+        together || oneRow
     }
-    val columns = if (fixed != null) { if (flat) state.cellsInLine() else fixed } else boxColumns(width.value, BoxSize.ideal.value, Size.gap.value)
+    val columns = when {
+        fixed != null -> if (flat) state.cellsInLine() else fixed
+        together -> maxOf(natural, line)
+        else -> natural
+    }
     val cell = (width - Size.gap * (columns - 1)) / columns
     val plans = tabs.map { state.planOf(it, columns, flat, pills) }
     // A tab with more rows than fit well scrolls, instead of making the boxes of every other tab small.
@@ -131,19 +142,27 @@ fun BoxGrid(
     hue: Color = Loft.colors.accent,
     /** Set for pages composed for a certain number of columns; otherwise the room decides. */
     columns: Int? = null,
+    /** Keep a short sheet from inheriting the height of an unrelated tab. */
+    fitTab: Boolean = false,
 ) {
     BoxWithConstraints(modifier) {
         val side = padding.calculateStartPadding(LayoutDirection.Ltr) + padding.calculateEndPadding(LayoutDirection.Ltr)
         val ends = padding.calculateTopPadding() + padding.calculateBottomPadding()
-        val metrics = metricsFor(state, maxWidth - side, maxHeight - ends, columns)
+        val tabs = if (fitTab) state.tab..state.tab else 0 until state.tabs.size.coerceAtLeast(1)
+        val metrics = metricsFor(state, maxWidth - side, maxHeight - ends, columns, tabs, fitTab)
         SideEffect {
             state.columns = metrics.columns
             state.isFlat = metrics.isFlat
             state.pills = metrics.pills
         }
-        val high = (0 until state.tabs.size.coerceAtLeast(1)).maxOf { PageRows(state.planOf(it, metrics.columns, metrics.isFlat, metrics.pills), metrics).whole.value }.dp + ends
-        val room = min(high, maxHeight)
+        val high = tabs.maxOf { PageRows(state.planOf(it, metrics.columns, metrics.isFlat, metrics.pills), metrics).whole.value }.dp + ends
         val open = state.open
+        // A one-line page can be shorter than its picker. Grow only while it is needed.
+        val picker = if (fitTab && open != null) {
+            val lines = state.optionPlan(open).rows
+            Space.x4 + TitleRoom + Space.x3 + OptionLeast * lines + Size.gap * (lines - 1)
+        } else 0.dp
+        val room = min(maxOf(high, picker), maxHeight)
         val stepsBack = animateFloatAsState(if (open != null) 1f else 0f, Motion.base(), label = "page steps back")
         Box(Modifier.fillMaxWidth().height(room)) {
             FocusArea(Modifier.graphicsLayer { alpha = 1f - STEPS_BACK * stepsBack.value }, active && open == null) {

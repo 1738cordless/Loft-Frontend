@@ -2,17 +2,21 @@ package dev.cordless.loft.ui.screens.home.widgets
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import dev.cordless.loft.AppContainer
 import dev.cordless.loft.R
@@ -23,6 +27,7 @@ import dev.cordless.loft.data.browse.collectionOf
 import dev.cordless.loft.data.browse.isGroup
 import dev.cordless.loft.data.catalog.Game
 import dev.cordless.loft.data.catalog.SystemEntry
+import dev.cordless.loft.ui.components.LibraryPicture
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.PlatformCard
 import dev.cordless.loft.ui.components.Scene
@@ -32,12 +37,13 @@ import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.home.shelves.ShelfPin
 import dev.cordless.loft.ui.screens.home.shelves.Tile
 import dev.cordless.loft.ui.screens.home.shelves.TileSize
+import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 import dev.cordless.loft.ui.theme.SystemHues
 
-/** A collection or a platform on Home. It shows the first of its games, and opens its shelf. */
+/** A collection or a platform on Home. The tile opens the shelf; its preview never takes focus. */
 internal class ShelfWidget(private val app: AppContainer) : LoftWidget {
     override val id = ShelfPin.WIDGET
     override val title = R.string.group_kind
@@ -96,20 +102,20 @@ internal class ShelfWidget(private val app: AppContainer) : LoftWidget {
         follow()
         when (state(tile)) {
             WidgetState.Loading -> Skeleton(blockRadius(minOf(box.width, box.height)), Modifier.fillMaxSize())
-            WidgetState.Ready -> Covers(tile, box.size.cols, box.size.rows)
+            WidgetState.Ready -> Covers(tile, box.size)
             else -> Invitation(look(tile).icon, tint(tile), name(tile).get(), text(R.string.more_shelf_gone).get(), box)
         }
     }
 
-    /** A platform has a picture of its own. A collection is what is in it, never fewer than four when it has them. */
+    /** A platform has a picture of its own. A collection shows the games in it. */
     @Composable
-    private fun Covers(tile: Tile, cols: Int, rows: Int) {
+    private fun Covers(tile: Tile, size: TileSize) {
         val entry = entry(tile) ?: return
         val look = library.lookOf(entry.system.id)
         val console = look.console
         if (console != null) return PlatformCard(console, look.hue, Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize()) {
-            Mosaic(mosaic(maxOf(cols, 2), if (cols == 1) 2 else rows, entry.games.size)) { index, _ -> Covering(entry.games[index], library::lookOf) }
+            Mosaic(folderMosaic(size, entry.games.size)) { index, side -> Covering(entry.games[index], side, library::lookOf) }
             CornerMark(look.icon, Alignment.TopStart, look.hue, Size.iconSm)
         }
     }
@@ -118,13 +124,13 @@ internal class ShelfWidget(private val app: AppContainer) : LoftWidget {
     override fun Art(tile: Tile, size: Dp) {
         follow()
         if (state(tile) != WidgetState.Ready) return MarkTile(look(tile).icon, tint(tile), size)
-        FramedArt(size) { Covers(tile, 1, 1) }
+        FramedArt(size) { Covers(tile, TileSize.Small) }
     }
 
     @Composable
     override fun BoxArt(tile: Tile) {
         follow()
-        if (state(tile) == WidgetState.Ready) Covers(tile, 2, 2) else PictureInMark(tile)
+        if (state(tile) == WidgetState.Ready) Covers(tile, TileSize.Large) else PictureInMark(tile)
     }
 
     @Composable
@@ -136,9 +142,49 @@ internal class ShelfWidget(private val app: AppContainer) : LoftWidget {
     @Composable
     override fun Poster(tile: Tile, live: Boolean) {
         follow()
-        val games = entry(tile)?.games.orEmpty().size
-        val line = if (games > 0) counted(R.plurals.systems_games, games) else (state(tile) as? WidgetState.Error)?.let { text(R.string.more_shelf_gone) }
-        Poster(name(tile).get(), line?.get(), tint(tile), framed = false) { size -> Art(tile, size) }
+        val games = entry(tile)?.games.orEmpty()
+        val line = if (games.isNotEmpty()) counted(R.plurals.systems_games, games.size) else (state(tile) as? WidgetState.Error)?.problem
+        if (games.isNotEmpty() && !LocalSingleScreen.current) {
+            PreviewShelf(name(tile).get(), line?.get(), games.take(PREVIEW_LIMIT), library::lookOf)
+        } else Poster(name(tile).get(), line?.get(), tint(tile), framed = false) { size -> Art(tile, size) }
+    }
+}
+
+internal const val PREVIEW_LIMIT = 4
+
+/** Keep two covers side by side on a wide tile and stacked on a tall one. */
+internal fun folderMosaic(size: TileSize, count: Int) = when (size) {
+    TileSize.Wide -> mosaic(2, 1, count)
+    TileSize.Tall -> if (count >= PREVIEW_LIMIT) mosaic(2, 2, count) else mosaic(1, 2, count)
+    else -> mosaic(2, 2, count)
+}
+
+/** The stage has room for the names that don't fit inside a folder or a recent-games tile. */
+@Composable
+internal fun PreviewShelf(title: String, detail: String?, games: List<Game>, lookOf: (String) -> GameLook) {
+    if (games.isEmpty()) return
+    StageArea {
+        Column(Modifier.fillMaxSize(), Arrangement.spacedBy(Space.x3, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+            LoftText(title, Loft.type.title)
+            if (detail != null) LoftText(detail, Loft.type.body, color = Loft.colors.textSecondary)
+            BoxWithConstraints(Modifier.weight(1f, fill = false)) {
+                val gap = Size.gap
+                val side = minOf(StageMark, (maxWidth - gap * (games.size - 1)) / games.size, maxHeight - Size.touch)
+                if (side < Size.iconMd) return@BoxWithConstraints
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    games.forEach { game ->
+                        Column(Modifier.width(side), Arrangement.spacedBy(Space.x1), Alignment.CenterHorizontally) {
+                            FramedArt(side) { inside ->
+                                LibraryPicture(game.id, TallArt, Modifier.fillMaxSize()) {
+                                    GamePaper(game.title, lookOf(game.systemId), inside, titled = false)
+                                }
+                            }
+                            LoftText(game.title, Loft.type.label, maxLines = 2, align = TextAlign.Center)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -147,13 +193,13 @@ internal class ShelfWidget(private val app: AppContainer) : LoftWidget {
 internal fun ShelfChoice(entry: SystemEntry, look: GameLook, height: Dp, lookOf: (String) -> GameLook) = PaperBlock(look.icon, look.hue, height * 1.15f) {
     Row(Modifier.fillMaxSize(), Arrangement.spacedBy(Space.x3), Alignment.CenterVertically) {
         Box(Modifier.fillMaxHeight().aspectRatio(1f)) {
-            Mosaic(mosaic(2, 2, entry.games.size)) { index, _ -> Covering(entry.games[index], lookOf) }
+            Mosaic(folderMosaic(TileSize.Small, entry.games.size)) { index, side -> Covering(entry.games[index], side, lookOf) }
         }
         LoftText(entry.system.name, Loft.type.body, Modifier.weight(1f).padding(end = Space.x2), maxLines = 2)
     }
 }
 
-/** A game as one of several, so small that only its picture says which. */
+/** The fallback title appears only when the actual mosaic cell is large enough. */
 @Composable
-private fun Covering(game: Game, lookOf: (String) -> GameLook) =
-    GameBlock(game.id, game.title, lookOf(game.systemId), SquareArt, Size.touch, Modifier.fillMaxSize())
+private fun Covering(game: Game, side: Dp, lookOf: (String) -> GameLook) =
+    GameBlock(game.id, game.title, lookOf(game.systemId), SquareArt, side, Modifier.fillMaxSize())

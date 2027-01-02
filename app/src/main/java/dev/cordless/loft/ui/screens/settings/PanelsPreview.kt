@@ -73,7 +73,7 @@ fun PanelsPreview(model: SettingsModel, maxWidth: Dp, maxHeight: Dp) {
     val target = if (panels.stageOnTop) 0f else 1f
     val swap = remember { Animatable(model.settledSwap ?: target) }
     val reduced = Loft.reduceMotion
-    LaunchedEffect(target) {
+    LaunchedEffect(target, reduced) {
         if (swap.value != target) {
             // The screens themselves are still fading; start once this drawing can be seen.
             delay(Motion.FAST.toLong())
@@ -97,6 +97,8 @@ fun PanelsPreview(model: SettingsModel, maxWidth: Dp, maxHeight: Dp) {
     fun stageAt(t: Float) = if (split) lerp(top, bottom!!, t) else stageHome
     fun handsAt(t: Float) = if (split) lerp(bottom!!, top, t) else handsHome
 
+    // Labels switch anchors at the midpoint of the fade instead of traversing the panel.
+    fun anchor(t: Float) = if (!reduced) t else if (t < 0.5f) 0f else 1f
     Box(Modifier.size(drawingWidth + Space.x4 + LabelWidth, height)) {
         Canvas(Modifier.size(drawingWidth, height)) {
             panel(top, colors)
@@ -112,8 +114,8 @@ fun PanelsPreview(model: SettingsModel, maxWidth: Dp, maxHeight: Dp) {
                 stagePart(stageAt(t), colors, 1f)
             }
         }
-        PanelLabel(stringResource(R.string.settings_shows_stage), drawingWidth, { swap.value }) { stageAt(it).center.y }
-        PanelLabel(stringResource(R.string.settings_shows_hands), drawingWidth, { swap.value }) { handsAt(it).center.y }
+        PanelLabel(stringResource(R.string.settings_shows_stage), drawingWidth, { swap.value }) { stageAt(anchor(it)).center.y }
+        PanelLabel(stringResource(R.string.settings_shows_hands), drawingWidth, { swap.value }) { handsAt(anchor(it)).center.y }
         if (bottom != null && !split) {
             PanelLabel(stringResource(R.string.value_off), drawingWidth, { 0f }) { bottom.center.y }
         }

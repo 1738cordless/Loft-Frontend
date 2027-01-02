@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -24,6 +25,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size as DrawSize
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -36,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import dev.cordless.loft.core.settings.BarKind
 import dev.cordless.loft.core.settings.ShelfKind
 import dev.cordless.loft.core.settings.ThemeRecipe
+import dev.cordless.loft.ui.screens.themes.outlinePair
 import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.ui.theme.Cut
 import dev.cordless.loft.ui.theme.InTheme
@@ -151,13 +154,16 @@ internal fun SmallCard(id: String, recipe: ThemeRecipe, side: Dp, isHeld: Boolea
     val hue = colors.accent
     val corner = side * 0.065f * recipe.corners.scale
     val line = Cut.cursorOf(recipe) * (side / CARD).coerceIn(0.3f, 1f)
+    val dynamic = recipe.usesDynamicOutline(LocalDynamicOutline.current)
+    val pair = if (isHeld) remember(recipe, colors, dynamic) { recipe.outlinePair(colors, dynamic, hue) } else null
     Box(
         Modifier.size(side).drawBehind {
-            if (!isHeld) return@drawBehind
+            if (pair == null) return@drawBehind
             val stroke = line.toPx()
             cursorShape(
                 recipe.cursor, Rect(Offset.Zero, size).inflate(stroke / 2), corner.toPx() + stroke / 2, stroke,
-                Brush.linearGradient(listOf(colors.outlineNear, colors.outlineFar)), colors.focusRing, light = if (colors.isLight) 0.5f else 0.75f,
+                Brush.sweepGradient(listOf(pair.first, pair.second, pair.first), center), lerp(pair.first, pair.second, 0.5f),
+                light = if (colors.isLight) 0.5f else 0.75f, isDynamic = dynamic,
             )
         }.clip(RoundedCornerShape(corner)),
     ) { PlatformCard(console, hue, Modifier.fillMaxSize()) }

@@ -17,7 +17,6 @@ import dev.cordless.loft.ui.components.Hint
 import dev.cordless.loft.ui.components.HintRow
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.PadButton
-import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.themes.ThemesScreen
 import dev.cordless.loft.ui.shell.LoftScreen
@@ -48,7 +47,7 @@ class SettingsScreen(private val app: AppContainer) : LoftScreen {
         model.open(Section.Art)
     }
 
-    // Two rows of boxes and the sections need more room than a stage with one drawing on it.
+    // Leave room below the live preview for two shelves and the controller hints.
     override val singleStageShare = 0.36f
 
     override val nameplate = Nameplate(text(R.string.place_settings))
@@ -57,7 +56,7 @@ class SettingsScreen(private val app: AppContainer) : LoftScreen {
         get() = if (model.editingKey) emptyList() else listOfNotNull(
             model.verb?.let { Hint(PadButton.A, text(it)) { app.focus.press(PadAction.Open) } },
             if (model.outlineFocused) Hint(PadButton.Y, text(R.string.maker_shape)) { app.focus.press(PadAction.Options) } else null,
-            Hint(PadButton.B, text(R.string.hint_back)) { app.focus.press(PadAction.Back) },
+            Hint(PadButton.B, text(model.backVerb)) { app.focus.press(PadAction.Back) },
         )
 
     override fun onPad(event: PadEvent) = model.settingsPad(event) {

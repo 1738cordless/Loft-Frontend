@@ -73,7 +73,11 @@ enum class FrameKind(val scale: Float) { Slim(0.5f), Normal(1f), Wide(1.6f) }
 
 /** The outline around what has focus: two colours running round it, one plain line, four corners, or a thin line with a strong light. */
 @Serializable
-enum class CursorKind { Ring, Plain, Corners, Glow }
+enum class CursorKind {
+    Ring, Plain, Corners, Glow;
+
+    val hasTwoColours get() = this == Ring || this == Corners
+}
 
 /** What marks and plates are coloured with: black and white, the accent, or a colour of their own each. */
 @Serializable
@@ -144,7 +148,13 @@ data class ThemeRecipe(
     /** Surface optics, independent of the wallpaper and its dimmer. */
     val glassBlur: Int = 6,
     val glassTint: Int = 4,
+    /** The last hand-picked colours stay with the theme even while following the global setting. */
+    val customOutline: Boolean = false,
+    val outlineNear: Int = NEAR,
+    val outlineFar: Int = FAR,
 ) {
+    fun usesDynamicOutline(enabled: Boolean) = enabled && !customOutline
+
     /** False for Loft's own themes, also for the player's version of one. */
     val isOwn get() = originalOf(id) == null
 
@@ -171,6 +181,7 @@ data class ThemeRecipe(
         near = near.mod(360), far = far.mod(360), vivid = vivid.coerceIn(0, STEPS), tintHue = tintHue.mod(360), tint = tint.coerceIn(0, STEPS),
         pace = pace.coerceIn(0, STEPS), presence = presence.coerceIn(0, STEPS), blur = blur.coerceIn(0, STEPS),
         glassBlur = glassBlur.coerceIn(0, STEPS), glassTint = glassTint.coerceIn(0, STEPS),
+        outlineNear = outlineNear.mod(360), outlineFar = outlineFar.mod(360),
         dim = dim.coerceIn(0, STEPS), shade = shade.coerceIn(0, STEPS), cursorWidth = cursorWidth.coerceIn(0, WIDEST), name = name.take(LONGEST_NAME),
     )
 

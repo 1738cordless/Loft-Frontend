@@ -193,11 +193,18 @@ class RowListState(columns: Int = 0, private val rows: () -> List<RowItem>) : Pa
     val tabs: List<RowItem.Header> get() = all.filterIsInstance<RowItem.Header>().filter { it.isTab }
     val tab: Int get() = tabs.indexOfFirst { it.id == tabId }.coerceAtLeast(0)
 
-    val items: List<RowItem> get() = itemsOf(tab)
+    val items: List<RowItem> get() = currentItems(all)
+
+    private fun currentItems(rows: List<RowItem>): List<RowItem> {
+        val id = tabId ?: return itemsOf(0, rows)
+        val at = rows.filterIsInstance<RowItem.Header>().filter { it.isTab }.indexOfFirst { it.id == id }
+        return itemsOf(at.coerceAtLeast(0), rows)
+    }
 
     /** The rows of one tab, without the heading that starts it. */
-    fun itemsOf(tab: Int): List<RowItem> {
-        val all = all
+    fun itemsOf(tab: Int): List<RowItem> = itemsOf(tab, all)
+
+    private fun itemsOf(tab: Int, all: List<RowItem>): List<RowItem> {
         val starts = all.indices.filter { (all[it] as? RowItem.Header)?.isTab == true }
         if (starts.isEmpty()) return all
         val from = starts[tab.coerceIn(starts.indices)]
@@ -206,20 +213,20 @@ class RowListState(columns: Int = 0, private val rows: () -> List<RowItem>) : Pa
     }
 
     /** Always lands on something that can be used, even after the list has changed. */
-    val focus: Int
-        get() {
-            val list = items
-            val same = wantedId?.let { id -> list.indexOfFirst { it.id == id } } ?: -1
-            val at = if (same >= 0) same else wanted
-            if (list.getOrNull(at)?.enabled == true) return at
-            val after = (at.coerceAtLeast(0) until list.size).firstOrNull { list[it].enabled }
-            return after ?: list.indices.lastOrNull { list[it].enabled } ?: -1
-        }
-    val focused: RowItem? get() = if (onRail) null else items.getOrNull(focus)
+    val focus: Int get() = focusIn(items)
+
+    private fun focusIn(list: List<RowItem>): Int {
+        val same = wantedId?.let { id -> list.indexOfFirst { it.id == id } } ?: -1
+        val at = if (same >= 0) same else wanted
+        if (list.getOrNull(at)?.enabled == true) return at
+        val after = (at.coerceAtLeast(0) until list.size).firstOrNull { list[it].enabled }
+        return after ?: list.indices.lastOrNull { list[it].enabled } ?: -1
+    }
+    val focused: RowItem? get() = if (onRail) null else items.let { it.getOrNull(focusIn(it)) }
 
     /** The open drop-down, if there is one. */
-    val open: RowItem.Choice? get() = (focused as? RowItem.Choice)?.takeIf { it.id == busyId }
-    val held: RowItem.Slider? get() = (focused as? RowItem.Slider)?.takeIf { it.id == busyId }
+    val open: RowItem.Choice? get() = if (busyId == null) null else (focused as? RowItem.Choice)?.takeIf { it.id == busyId }
+    val held: RowItem.Slider? get() = if (busyId == null) null else (focused as? RowItem.Slider)?.takeIf { it.id == busyId }
     val isBusy get() = open != null || held != null
 
     /** The option to show for [row]: the one being looked at while its list is open, else the chosen one. */
@@ -234,9 +241,9 @@ class RowListState(columns: Int = 0, private val rows: () -> List<RowItem>) : Pa
         want(items.indexOfFirst { it.id == id })
     }
 
-    private fun want(index: Int) {
+    private fun want(index: Int, list: List<RowItem> = items) {
         wanted = index
-        wantedId = items.getOrNull(index)?.id
+        wantedId = list.getOrNull(index)?.id
     }
 
     /** Turns to the next tab or back. Each one remembers where the player was. */
@@ -256,8 +263,11 @@ class RowListState(columns: Int = 0, private val rows: () -> List<RowItem>) : Pa
     }
 
     /** Where the boxes of a tab lie in a grid of [columns]. */
-    fun planOf(tab: Int, columns: Int, flat: Boolean = isFlat, pills: Int = this.pills): BoxPlan {
-        val wishes = itemsOf(tab).mapIndexedNotNull { index, row ->
+    fun planOf(tab: Int, columns: Int, flat: Boolean = isFlat, pills: Int = this.pills): BoxPlan =
+        planFor(itemsOf(tab), columns, flat, pills)
+
+    private fun planFor(list: List<RowItem>, columns: Int, flat: Boolean, pills: Int): BoxPlan {
+        val wishes = list.mapIndexedNotNull { index, row ->
             if (row is RowItem.Gap) null else BoxWish(index, row.boxSpan(columns).let { if (flat) it.flat() else it }, row.enabled, isLabel = row is RowItem.Header)
         }
         return planBoxes(wishes, columns, pills)
@@ -302,17 +312,22 @@ class RowListState(columns: Int = 0, private val rows: () -> List<RowItem>) : Pa
     }
 
     private fun stepBox(way: PadAction): PadResult {
-        if (focused is RowItem.Cards && (way == PadAction.Left || way == PadAction.Right)) return across(if (way == PadAction.Left) -1 else 1)
-        val plan = planOf(tab, columns)
-        val at = plan.cursorOn(focus, cursor) ?: return PadResult.Edge
+        // A single input must not rebuild the page for every property or mix two library updates.
+        val rows = all
+        val list = currentItems(rows)
+        val index = focusIn(list)
+        val row = list.getOrNull(index)
+        if (row is RowItem.Cards && (way == PadAction.Left || way == PadAction.Right)) return across(if (way == PadAction.Left) -1 else 1, row)
+        val plan = planFor(list, columns, isFlat, pills)
+        val at = plan.cursorOn(index, cursor) ?: return PadResult.Edge
         val next = plan.move(at, way)
         if (next == null) {
-            if (way != PadAction.Left || tabs.size < 2) return PadResult.Edge
+            if (way != PadAction.Left || rows.count { it is RowItem.Header && it.isTab } < 2) return PadResult.Edge
             onRail = true
             return PadResult.Moved
         }
         cursor = next
-        want(next.index)
+        want(next.index, list)
         return PadResult.Moved
     }
 
@@ -399,15 +414,15 @@ class RowListState(columns: Int = 0, private val rows: () -> List<RowItem>) : Pa
 
     private fun step(by: Int): PadResult {
         val list = items
-        var i = focus + by
+        var i = focusIn(list) + by
         while (i in list.indices && !list[i].enabled) i += by
         if (i !in list.indices) return PadResult.Edge
-        want(i)
+        want(i, list)
         return PadResult.Moved
     }
 
-    private fun across(by: Int): PadResult {
-        val row = focused as? RowItem.Cards ?: return PadResult.Ignored
+    private fun across(by: Int, item: RowItem? = focused): PadResult {
+        val row = item as? RowItem.Cards ?: return PadResult.Ignored
         val next = row.selected + by
         if (next !in row.options.indices) return PadResult.Edge
         row.onSelect(next)

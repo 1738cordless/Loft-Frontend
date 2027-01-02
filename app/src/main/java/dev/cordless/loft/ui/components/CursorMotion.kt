@@ -6,6 +6,14 @@ import androidx.compose.ui.util.lerp
 import dev.cordless.loft.ui.theme.Motion
 import kotlin.math.abs
 
+/** Fade the complete ring before it touches the floating dock, not just the part under it. */
+internal fun cursorClearance(outline: Rect, dock: Rect?, fade: Float): Float {
+    if (dock == null || dock.isEmpty) return 1f
+    val horizontal = maxOf(dock.left - outline.right, outline.left - dock.right)
+    val vertical = maxOf(dock.top - outline.bottom, outline.top - dock.bottom)
+    return (maxOf(horizontal, vertical) / fade.coerceAtLeast(1f)).coerceIn(0f, 1f)
+}
+
 /** Carry the fill a cell and its gutter. On longer jumps only the outline crosses the intervening UI. */
 internal fun cursorFillAlpha(bounds: Rect, target: Rect, fromFilled: Boolean = true): Float {
     if (bounds.isEmpty || target.isEmpty) return 0f

@@ -24,6 +24,7 @@ import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.OptionMark
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.SheetFace
+import dev.cordless.loft.ui.components.appArtworkRow
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.home.shelves.ADD_TILE
 import dev.cordless.loft.ui.screens.home.shelves.HomeLayout
@@ -158,6 +159,7 @@ class HomeMenus(
         add(sizeCards(wanted, { take(wanted != now) { state.resize(tile.id, wanted) } }, inUse = now) { size -> trial.look(tile, size) })
         // A photo picker covers Loft, so the page steps aside for it. Anything else stays on the page.
         addAll(widget.options(tile).map { row -> if (row is RowItem.Action) row.copy(onOpen = { closing(row.onOpen) }) else row })
+        tile.app?.let { add(appArtworkRow(app, it)) }
         add(moveRow(tile))
     }
 

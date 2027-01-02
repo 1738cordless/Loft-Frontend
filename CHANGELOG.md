@@ -2,6 +2,16 @@
 
 What changed for players, newest first.
 
+## 0.8.11 — Loft Dev
+
+- Kept page outlines behind the dock and separate from popup focus. Reduced repeated menu construction on D-pad steps.
+- Gave the Home and Apps quick menu a shelf of shortcuts and separated the battery level from the charge gauge.
+- Browse six built-in themes, including Asagi, Kohaku and Fuji. Preview Two colour, Plain, Corners or Glow and choose default or saved custom colours.
+- Settings opens on a category grid and remembers focus per section. Short menus fit the available actions.
+- Preview folders, recent games and widgets on Home, choose custom app artwork and see which pins a move will affect.
+- Both screens share artwork reads. Fast scrolling skips intermediate backgrounds without changing the final image size.
+- Space has its own keyboard row. Xbox X / Switch Y deletes; Xbox Y / Switch X submits.
+
 ## 0.8.10 — Loft Dev
 
 - Platforms passes the selected marquee screen to games. If a logo is missing, its name appears there instead. Recent games can be hidden and restored separately.

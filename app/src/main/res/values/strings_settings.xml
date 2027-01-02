@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Sections -->
+    <string name="settings_sound_level">Volume %1$d</string>
+    <string name="settings_quiet">Sound off</string>
+    <string name="settings_single">One screen</string>
+    <string name="settings_dual">Two screens</string>
     <string name="settings_look">Look</string>
     <string name="settings_look_about">Light or dark, button layout and how things move.</string>
     <string name="settings_home_button">Home button</string>

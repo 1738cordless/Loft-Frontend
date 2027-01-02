@@ -1,5 +1,26 @@
 package dev.cordless.loft.core.settings
 
+/** A second shelf alongside the three neutrals. Older originals below keep their exact recipes. */
+internal val CuratedThemes = listOf(
+    // Sea glass: cool, translucent panels over a still blue-green print.
+    ThemeRecipe(
+        "loft-asagi", "Asagi", near = 191, far = 245, tint = 4, tintHue = 205, fill = GroundFill.Fade,
+        pattern = GroundPattern.Waves, patternSize = PatternSize.Bold, surface = SurfaceKind.Glass,
+        corners = CornerKind.Round, icons = IconKind.Accent, scene = SceneKind.Wave, shelf = ShelfKind.Arc,
+    ),
+    // Amber: fine, warm brackets against a dark grid.
+    ThemeRecipe(
+        "loft-kohaku", "Kohaku", dark = true, near = 80, far = 42, tintHue = 56, tint = 4,
+        pattern = GroundPattern.Grid, surface = SurfaceKind.Flat, corners = CornerKind.Square, frame = FrameKind.Slim,
+        cursor = CursorKind.Corners, icons = IconKind.Accent, dock = DockKind.Marks, scene = SceneKind.Disc,
+    ),
+    // Wisteria: a violet glow with deep, unprinted space around the artwork.
+    ThemeRecipe(
+        "loft-fuji", "Fuji", dark = true, near = 298, far = 334, tintHue = 290, tint = 5, fill = GroundFill.Deep,
+        pattern = GroundPattern.None, surface = SurfaceKind.Transparent, glassTint = 6, cursor = CursorKind.Glow,
+        scene = SceneKind.Plain, shelf = ShelfKind.Turn, icons = IconKind.Accent,
+    ),
+)
 
 
 /**
@@ -58,4 +79,4 @@ val MoreThemes = listOf(
         "momiji", "Momiji", near = 42, far = 24, vivid = 9, tint = 6, tintHue = 62, pattern = GroundPattern.None,
         living = LivingKind.Blocks, pace = 3, presence = 4, frame = FrameKind.Wide, shelf = ShelfKind.Turn, icons = IconKind.Accent,
     ),
-)
+) + CuratedThemes

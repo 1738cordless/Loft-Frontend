@@ -1,8 +1,6 @@
 package dev.cordless.loft.ui.screens.themes
 
 import androidx.annotation.StringRes
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.layout.Layout
 import dev.cordless.loft.R
 import dev.cordless.loft.core.settings.BarKind
 import dev.cordless.loft.core.settings.CardKind
@@ -24,8 +22,6 @@ import dev.cordless.loft.core.settings.ShelfKind
 import dev.cordless.loft.core.settings.SurfaceKind
 import dev.cordless.loft.core.settings.ThemeCode
 import dev.cordless.loft.core.settings.ThemeRecipe
-import dev.cordless.loft.ui.components.Ground
-import dev.cordless.loft.ui.components.get
 
 /** The pages of the theme maker. */
 enum class MakerTab(@param:StringRes val label: Int) {
@@ -60,10 +56,7 @@ sealed interface Control {
     data class Steps(val value: Int, val most: Int, val set: (Int) -> ThemeRecipe) : Control
 
     /** Every option drawn as what it does. [names] says the same in words. */
-    data class Pick(val options: List<Any>, val names: List<Int>, val selected: Int, val set: (Int) -> ThemeRecipe) : Control {
-        /** So many that they get a line of their own under the words. */
-        val isLong: Boolean get() = options.size > MOST_BESIDE && options.first() !is AccentPair
-    }
+    data class Pick(val options: List<Any>, val names: List<Int>, val selected: Int, val set: (Int) -> ThemeRecipe) : Control
 
     data class Switch(val isOn: Boolean, val set: (Boolean) -> ThemeRecipe) : Control
 
@@ -78,7 +71,9 @@ sealed interface Control {
     data class Do(val deed: Deed, @param:StringRes val about: Int) : Control
 }
 
-private const val MOST_BESIDE = 4
+internal enum class OutlineMode { Automatic, Custom }
+
+internal data class OutlinePreset(val near: Int, val far: Int)
 
 /**
  * One thing to change. [group] is the heading it stands under, if its page has any. [take] copies what the row changes,
@@ -95,7 +90,9 @@ class MakerRow(
 enum class Deed { SaveAsNew, Reset, Save, Picture }
 
 /** Everything that can be changed on one page of the maker, for the theme as it is now. [isChanged] is about one of Loft's. */
-internal fun rowsOf(tab: MakerTab, r: ThemeRecipe, isChanged: Boolean = false): List<MakerRow> = when (tab) {
+internal fun rowsOf(
+    tab: MakerTab, r: ThemeRecipe, isChanged: Boolean = false, dynamicOutline: Boolean = false, saved: List<ThemeRecipe> = emptyList(),
+): List<MakerRow> = when (tab) {
     MakerTab.Colour -> listOf(
         pick("dark", R.string.theme_light_dark, listOf(false, true), listOf(R.string.theme_light, R.string.theme_dark), r.dark, { a, b -> b.copy(dark = a.dark) }) { r.copy(dark = it) },
         MakerRow("picture", R.string.start_picture, Control.Do(Deed.Picture, R.string.start_picture_about)),
@@ -117,7 +114,7 @@ internal fun rowsOf(tab: MakerTab, r: ThemeRecipe, isChanged: Boolean = false): 
         ) { r.copy(icons = it) },
     ).filter { it.id != "tintHue" || r.tint > 0 }
     MakerTab.Ground -> livingRows(r) + pictureRows(r) + groundRows(r)
-    MakerTab.Shape -> listOfNotNull(
+    MakerTab.Shape -> outlineRows(r, dynamicOutline, saved) + listOfNotNull(
         pick(
             "surface", R.string.theme_surface, SurfaceKind.entries,
             listOf(R.string.surface_solid, R.string.surface_flat, R.string.surface_glass, R.string.surface_transparent), r.surface, { a, b -> b.copy(surface = a.surface) },
@@ -134,11 +131,6 @@ internal fun rowsOf(tab: MakerTab, r: ThemeRecipe, isChanged: Boolean = false): 
             "frame", R.string.theme_frame, FrameKind.entries,
             listOf(R.string.frame_slim, R.string.frame_normal, R.string.frame_wide), r.frame, { a, b -> b.copy(frame = a.frame) },
         ) { r.copy(frame = it) },
-        pick(
-            "cursor", R.string.theme_cursor, CursorKind.entries,
-            listOf(R.string.cursor_ring, R.string.cursor_plain, R.string.cursor_corners, R.string.cursor_glow), r.cursor, { a, b -> b.copy(cursor = a.cursor) },
-        ) { r.copy(cursor = it) },
-        steps("width", R.string.theme_cursor_width, r.cursorWidth, ThemeRecipe.WIDEST, take = { a, b -> b.copy(cursorWidth = a.cursorWidth) }) { r.copy(cursorWidth = it) },
     )
     MakerTab.Layout -> listOf(
         pick(
@@ -175,6 +167,41 @@ internal fun rowsOf(tab: MakerTab, r: ThemeRecipe, isChanged: Boolean = false): 
         switch("percent", R.string.theme_percent, r.showsPercent, { a, b -> b.copy(showsPercent = a.showsPercent) }) { r.copy(showsPercent = it) },
         MakerRow("code", R.string.theme_code, Control.Code(ThemeCode.of(r))),
     )
+}
+
+private fun outlineRows(r: ThemeRecipe, dynamic: Boolean, saved: List<ThemeRecipe>) = buildList {
+    add(pick(
+        "cursor", R.string.theme_cursor, CursorKind.entries,
+        listOf(R.string.cursor_ring, R.string.cursor_plain, R.string.cursor_corners, R.string.cursor_glow), r.cursor, { a, b -> b.copy(cursor = a.cursor) },
+    ) { r.copy(cursor = it) })
+    add(pick(
+        "outlineMode", R.string.theme_outline_source, OutlineMode.entries,
+        listOf(if (dynamic) R.string.theme_outline_dynamic else R.string.theme_outline_default, R.string.theme_outline_custom),
+        if (r.customOutline) OutlineMode.Custom else OutlineMode.Automatic, { a, b -> b.copy(customOutline = a.customOutline) },
+    ) { r.copy(customOutline = it == OutlineMode.Custom) })
+    if (r.customOutline) {
+        val two = r.cursor.hasTwoColours
+        fun transfer(from: ThemeRecipe, to: ThemeRecipe) = to.copy(outlineNear = from.outlineNear, outlineFar = if (two) from.outlineFar else to.outlineFar)
+        val presets = AccentPairs.drop(1)
+        add(pick(
+            "outlinePalette", R.string.theme_outline_palette,
+            presets.map { OutlinePreset(it.near, if (two) it.far else r.outlineFar) }, presets.map { it.label },
+            OutlinePreset(r.outlineNear, r.outlineFar), ::transfer,
+        ) { r.copy(outlineNear = it.near, outlineFar = it.far) })
+        add(MakerRow("outlineNear", if (two) R.string.theme_outline_first else R.string.theme_outline_single,
+            Control.Wheel(r.outlineNear) { r.copy(outlineNear = it) }) { a, b -> b.copy(outlineNear = a.outlineNear) })
+        if (two) add(MakerRow("outlineFar", R.string.theme_outline_second,
+            Control.Wheel(r.outlineFar) { r.copy(outlineFar = it) }) { a, b -> b.copy(outlineFar = a.outlineFar) })
+        // Other saved themes are the swatch library. Never change its order as this theme is edited.
+        val pairs = saved.filter { it.id != r.id && (it.customOutline || it.outlineNear != ThemeRecipe.NEAR || it.outlineFar != ThemeRecipe.FAR) }
+            .map { it.clean() }.distinctBy { it.outlineNear to if (two) it.outlineFar else it.outlineNear }
+        if (pairs.isNotEmpty()) {
+            val selected = pairs.indexOfFirst { transfer(it, r) == r }
+            add(MakerRow("savedColours", R.string.theme_saved_colours,
+                Control.Pick(pairs, pairs.map { R.string.theme_saved_colours }, selected) { transfer(pairs[it], r) }, take = ::transfer))
+        }
+    }
+    add(steps("width", R.string.theme_cursor_width, r.cursorWidth, ThemeRecipe.WIDEST, take = { a, b -> b.copy(cursorWidth = a.cursorWidth) }) { r.copy(cursorWidth = it) })
 }
 
 private fun livingRows(r: ThemeRecipe): List<MakerRow> {

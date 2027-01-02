@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +32,7 @@ import dev.cordless.loft.core.launch.LaunchPreference
 import dev.cordless.loft.data.scrape.MediaKind
 import dev.cordless.loft.ui.components.LibraryPicture
 import dev.cordless.loft.ui.components.pinArtwork
+import dev.cordless.loft.ui.screens.systems.ArtPicture
 import dev.cordless.loft.ui.screens.systems.ArtScene
 import dev.cordless.loft.ui.screens.systems.rememberArt
 import dev.cordless.loft.ui.components.LoftText
@@ -52,7 +54,15 @@ import dev.cordless.loft.ui.theme.SystemHues
 import dev.cordless.loft.ui.theme.asAccent
 
 private val PinKinds = listOf(MediaKind.Icon, MediaKind.Cover)
+private val WideKinds = listOf(MediaKind.Hero) + PinKinds
+private val TallKinds = listOf(MediaKind.Cover, MediaKind.Icon)
 private val StageKinds = listOf(MediaKind.Hero, MediaKind.Logo)
+
+internal fun appTileArt(size: TileSize) = when (size) {
+    TileSize.Wide -> WideKinds
+    TileSize.Tall -> TallKinds
+    else -> PinKinds
+}
 
 /** An installed app. */
 class AppWidget(
@@ -91,12 +101,28 @@ class AppWidget(
     @Composable
     override fun Art(tile: Tile, size: Dp) = Art(tile, state(tile), size)
 
-    /** Square pins keep the full icon. Wide and tall pins share one icon between the mark and its wash. */
+    /** A chosen banner or cover can fill its matching tile. Otherwise keep the labelled app icon. */
     @Composable
     override fun Content(tile: Tile, box: TileBox, live: Boolean) {
         val state = state(tile)
+        if (box.size.cols == box.size.rows) return Art(tile, state, minOf(box.width, box.height), 0.dp)
+        val ref = tile.app
+        if (state == WidgetState.Ready && ref != null) {
+            val id = remember(ref) { ref.pinArtwork().id }
+            val kinds = appTileArt(box.size)
+            val art = rememberArt(id, kinds)
+            if (art.firstOrNull()?.kind == kinds.first()) {
+                return ArtPicture(art.take(1), Loft.colors.bgRaised, Modifier.fillMaxSize(), card = box.width / box.height) {
+                    LabelledIcon(tile, box, state)
+                }
+            }
+        }
+        LabelledIcon(tile, box, state)
+    }
+
+    @Composable
+    private fun LabelledIcon(tile: Tile, box: TileBox, state: WidgetState) {
         val square = minOf(box.width, box.height)
-        if (box.size.cols == box.size.rows) return Art(tile, state, square, 0.dp)
         val hue = tint(tile) ?: SystemHues.last()
         val side = (square - Space.x2 * 2).coerceAtLeast(0.dp)
         val radius = blockRadius(side)
@@ -140,7 +166,7 @@ class AppWidget(
     @Composable
     override fun Poster(tile: Tile, live: Boolean) {
         val ref = tile.app
-        val id = androidx.compose.runtime.remember(ref) { ref?.pinArtwork()?.id }
+        val id = remember(ref) { ref?.pinArtwork()?.id }
         if (id != null && state(tile) == WidgetState.Ready && rememberArt(id, StageKinds).isNotEmpty()) {
             ArtScene(id, labelOf(tile), "")
         } else Poster(
@@ -163,9 +189,10 @@ class AppWidget(
             val ref = tile.app
             if (ref == null || (state is WidgetState.Error && !isHere(ref))) GlazeBlock(SystemHues.last()) { RaisedMark(icon, size * 0.5f, Modifier.align(Alignment.Center)) }
             else {
-                val id = androidx.compose.runtime.remember(ref) { ref.pinArtwork().id }
-                if (rememberArt(id, PinKinds).isEmpty()) appIcon(ref)
-                else LibraryPicture(id, PinKinds, Modifier.fillMaxSize()) { appIcon(ref) }
+                val id = remember(ref) { ref.pinArtwork().id }
+                val kinds = appTileArt(TileSize.Small)
+                if (rememberArt(id, kinds).isEmpty()) appIcon(ref)
+                else LibraryPicture(id, kinds, Modifier.fillMaxSize()) { appIcon(ref) }
             }
         }
     }

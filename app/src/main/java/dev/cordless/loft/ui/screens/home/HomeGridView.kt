@@ -319,7 +319,8 @@ private fun PinnedTile(
                 widget.Content(tile, box, live = look.live && (tile.picture == null || tile.id in look.playing))
             }
         }
-        if (held) CornerMark(if (grid.swapping) R.drawable.ic_swap else R.drawable.ic_move, Alignment.BottomEnd)
+        if (held) CornerMark(if (grid.directSwap) R.drawable.ic_swap else R.drawable.ic_move, Alignment.BottomEnd)
+        else if (grid.moving && tile in grid.displaced) CornerMark(R.drawable.ic_move, Alignment.BottomEnd, size = Size.iconSm)
     }
 }
 

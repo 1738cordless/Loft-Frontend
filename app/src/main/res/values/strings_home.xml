@@ -2,12 +2,19 @@
 <resources>
     <string name="home_grid">Home grid</string>
     <string name="home_grid_free">A free space</string>
-    <string name="home_grid_add">Add a game or app</string>
+    <string name="home_grid_add">Add to Home</string>
     <string name="home_hold">Hold to move</string>
     <string name="home_hold_hint">%1$s · Hold to move</string>
     <string name="home_grid_open">Open · Hold to move</string>
     <string name="home_grid_cell">Empty space %1$d</string>
     <string name="home_grid_swap">Swap</string>
+    <string name="home_grid_swap_with">Swap with %1$s</string>
+    <string name="home_grid_make_room">Make room</string>
+    <plurals name="home_grid_shift">
+        <item quantity="one">Moves %1$d other tile</item>
+        <item quantity="other">Moves %1$d other tiles</item>
+    </plurals>
+    <string name="home_grid_dimensions">%1$d × %2$d</string>
     <string name="home_grid_here">Move here</string>
     <string name="home_grid_move">Choose a space or swap places with another shortcut.</string>
     <string name="home_grid_remove_about">Your games and apps stay where they are.</string>

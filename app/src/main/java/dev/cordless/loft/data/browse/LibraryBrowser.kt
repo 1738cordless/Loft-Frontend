@@ -73,9 +73,12 @@ class LibraryBrowser(
     fun collection(id: String): Flow<List<LibraryGame>> = listed { games, facts -> playerCollection(id, games, facts) }
 
     /** Results for whatever is typed. When typing is faster than searching, the letters in between are skipped. */
-    fun search(query: Flow<String>, limit: Int = 50): Flow<List<LibraryGame>> {
+    fun search(query: Flow<String>, limit: Int = 50): Flow<List<LibraryGame>> =
+        searchWithQuery(query, limit).map { it.second }.distinctUntilChanged()
+
+    internal fun searchWithQuery(query: Flow<String>, limit: Int): Flow<Pair<String, List<LibraryGame>>> {
         val titles = index.map { TitleIndex(it?.games.orEmpty(), LibraryGame::title) }.conflate()
-        return combine(titles, marks, query) { all, marks, text -> all.find(text, limit) { it.id !in marks.hidden } }.ready()
+        return combine(titles, marks, query) { all, marks, text -> text to all.find(text, limit) { it.id !in marks.hidden } }.ready()
     }
 
     private fun listed(list: (List<LibraryGame>, GameFacts) -> List<LibraryGame>) =

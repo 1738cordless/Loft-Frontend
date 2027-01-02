@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,12 +29,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import dev.cordless.loft.R
 import dev.cordless.loft.core.device.DeviceStatus
-import dev.cordless.loft.core.launch.InstalledApp
-import dev.cordless.loft.core.launch.InstalledApps
 import dev.cordless.loft.data.catalog.Game
 import dev.cordless.loft.ui.components.Ground
 import dev.cordless.loft.ui.components.Lift
@@ -42,13 +42,13 @@ import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.PageTurn
 import dev.cordless.loft.ui.components.Scene
 import dev.cordless.loft.ui.components.TakeTurns
+import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.Well
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.piece
 import dev.cordless.loft.ui.components.title
 import dev.cordless.loft.ui.screens.home.shelves.Tile
 import dev.cordless.loft.ui.screens.home.shelves.TileSize
-import dev.cordless.loft.ui.screens.home.widgets.AppIcon
 import dev.cordless.loft.ui.screens.home.widgets.ClockPoster
 import dev.cordless.loft.ui.screens.home.widgets.GameGround
 import dev.cordless.loft.ui.screens.home.widgets.GameLook
@@ -56,10 +56,8 @@ import dev.cordless.loft.ui.screens.home.widgets.GamePoster
 import dev.cordless.loft.ui.screens.home.widgets.HomeWidgets
 import dev.cordless.loft.ui.screens.home.widgets.IconPoster
 import dev.cordless.loft.ui.screens.home.widgets.LoftWidget
-import dev.cordless.loft.ui.screens.home.widgets.Poster
 import dev.cordless.loft.ui.screens.home.widgets.StageArea
 import dev.cordless.loft.ui.screens.home.widgets.TileBox
-import dev.cordless.loft.ui.screens.home.widgets.hueOf
 import dev.cordless.loft.ui.screens.systems.icon
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.theme.Loft
@@ -77,20 +75,16 @@ internal sealed interface Subject {
         override val key = "empty space"
     }
 
-    data class OnShelf(val tile: Tile) : Subject {
-        override val key get() = tile.id
+    data class OnShelf(val tile: Tile, val move: UiText? = null) : Subject {
+        override val key get() = if (move == null) tile.id else "moving ${tile.id}"
     }
 
     data class AddTo(val shelfId: String, val shelfName: Int) : Subject {
         override val key get() = "add $shelfId"
     }
 
-    data class NewWidget(val widget: LoftWidget) : Subject {
+    data class NewWidget(val widget: LoftWidget, val tile: Tile) : Subject {
         override val key get() = "widget ${widget.id}"
-    }
-
-    data class NewApp(val app: InstalledApp) : Subject {
-        override val key get() = "app ${app.key}"
     }
 
     /** [note] is the name of the file, for two games with the same title. */
@@ -141,16 +135,18 @@ internal fun <T> rested(value: T): T {
  * thing here, and its poster follows once it has landed.
  */
 @Composable
-internal fun HomeStage(subject: Subject?, arriving: Tile?, widgets: HomeWidgets, apps: InstalledApps, status: DeviceStatus, live: Boolean, modifier: Modifier) {
+internal fun HomeStage(subject: Subject?, arriving: Tile?, widgets: HomeWidgets, status: DeviceStatus, live: Boolean, modifier: Modifier) {
     // On one screen the shelf is right below, so the tile itself is all there is to see.
     arriving?.takeUnless { LocalSingleScreen.current }?.let { tile -> key(tile.id) { FallingArt { size -> widgets.of(tile).Art(tile, size) } } }
     StageLayers(
         if (arriving == null) subject else null, { it.key }, modifier,
         ground = { shown ->
             when (shown) {
-                is Subject.OnShelf -> widgets.of(shown.tile).Ground(shown.tile)
+                is Subject.OnShelf -> {
+                    val widget = widgets.of(shown.tile)
+                    if (shown.move == null) widget.Ground(shown.tile) else Scene(widget.tint(shown.tile) ?: widget.hue, band = false)
+                }
                 is Subject.NewWidget -> Scene(shown.widget.hue, band = false)
-                is Subject.NewApp -> Scene(apps.hueOf(shown.app.ref))
                 is Subject.NewGame -> GameGround(shown.game.id, shown.look)
                 Subject.EmptySpace -> Scene(Loft.colors.accent, band = false)
                 is Subject.AddTo, Subject.NoApps -> Scene(Loft.colors.accent)
@@ -159,13 +155,15 @@ internal fun HomeStage(subject: Subject?, arriving: Tile?, widgets: HomeWidgets,
         poster = { shown ->
             when (shown) {
                 Subject.EmptySpace -> ClockPoster(status)
-                is Subject.OnShelf -> widgets.of(shown.tile).Poster(shown.tile, live)
+                is Subject.OnShelf -> {
+                    val widget = widgets.of(shown.tile)
+                    if (shown.move == null) widget.Poster(shown.tile, live) else WidgetPreview(widget, shown.tile, shown.move.get())
+                }
                 is Subject.AddTo -> IconPoster(
                     R.drawable.ic_shelf, stringResource(R.string.home_add_to, stringResource(shown.shelfName)),
                     stringResource(R.string.home_add_about),
                 )
-                is Subject.NewWidget -> WidgetPreview(shown.widget)
-                is Subject.NewApp -> Poster(shown.app.ref.label, null, apps.hueOf(shown.app.ref)) { size -> AppIcon(apps, shown.app.ref, size) }
+                is Subject.NewWidget -> WidgetPreview(shown.widget, shown.tile, stringResource(shown.widget.about))
                 is Subject.NewGame -> GamePoster(shown.game.id, shown.game.title, note = shown.note)
                 Subject.NoApps -> IconPoster(R.drawable.ic_app, stringResource(R.string.home_apps), stringResource(R.string.home_apps_about))
             }
@@ -197,13 +195,21 @@ private fun FallingArt(art: @Composable (Dp) -> Unit) {
 
 /** The real widget at the size it will arrive in, so what you see is what lands on the shelf. */
 @Composable
-private fun WidgetPreview(widget: LoftWidget) {
-    val name = stringResource(widget.title)
-    val about = stringResource(widget.about)
-    if (LocalSingleScreen.current) return IconPoster(widget.icon, name, about, widget.hue)
+private fun WidgetPreview(widget: LoftWidget, tile: Tile, about: String) {
+    val name = widget.name(tile).get()
     StageArea {
+        if (LocalSingleScreen.current) {
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    LoftText(name, Loft.type.headline)
+                    LoftText(about, Loft.type.body, color = Loft.colors.textSecondary, maxLines = 2)
+                }
+                Box(Modifier.weight(1f)) { LiveTile(widget, tile, tile.size) }
+            }
+            return@StageArea
+        }
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.weight(1f)) { LiveTile(widget, previewTile(widget, widget.firstSize), widget.firstSize) }
+            Box(Modifier.weight(1f)) { LiveTile(widget, tile, tile.size) }
             LoftText(name, Loft.type.display, Modifier.padding(top = Space.x3))
             LoftText(
                 about, Loft.type.body, Modifier.padding(top = Space.x1).widthIn(max = 420.dp),
@@ -224,18 +230,22 @@ fun TilePoster(widget: LoftWidget, tile: Tile, size: TileSize, showsTile: Boolea
 /** A working tile, as large as the stage allows. It stretches from one size to the next. */
 @Composable
 private fun LiveTile(widget: LoftWidget, tile: Tile, size: TileSize) = BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
-    val cell = min(LargestCell, (maxHeight - Size.gap - Space.x4) / 2)
+    // A short, shared stage still gets a working miniature, not an icon or a negative-sized cell.
+    val cell = min(LargestCell, (min(maxWidth, maxHeight) - Size.gap - Space.x4) / 2).coerceAtLeast(Size.feature)
     fun span(cells: Int) = cell * cells + Size.gap * (cells - 1)
     val reduced = Loft.reduceMotion
     val width by animateDpAsState(span(size.cols), Motion.settle(reduced), label = "tile width")
     val height by animateDpAsState(span(size.rows), Motion.settle(reduced), label = "tile height")
+    val scale = minOf(1f, maxWidth / width, maxHeight / height)
     Box(
         Modifier
+            .wrapContentSize(Alignment.Center, unbounded = true)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .size(width, height)
             .piece(Radius.lg, Lift.Float),
     ) {
         val inside: @Composable BoxScope.() -> Unit = { TakeTurns(size, Modifier.fillMaxSize()) { now ->
-            val box = TileBox(now, span(now.cols) - Size.frame * 2, span(now.rows) - Size.frame * 2, isCompact = false)
+            val box = TileBox(now, span(now.cols) - Size.frame * 2, span(now.rows) - Size.frame * 2, isCompact = cell <= Size.feature)
             Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).size(box.width, box.height)) {
                 widget.Content(tile.copy(size = now), box, live = false)
             }
@@ -248,5 +258,3 @@ private val LargestCell = 120.dp
 
 /** A mark standing alone on the stage. */
 val PosterMark = 128.dp
-
-private fun previewTile(widget: LoftWidget, size: TileSize) = Tile("preview ${widget.id}", widget.id, size)

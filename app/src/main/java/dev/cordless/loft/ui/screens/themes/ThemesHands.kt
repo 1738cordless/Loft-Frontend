@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -32,29 +31,26 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.coerceAtLeast
-import androidx.compose.ui.unit.coerceAtMost
-import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.settings.ThemeRecipe
-import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.ui.components.BoxHues
 import dev.cordless.loft.ui.components.CursorFollows
 import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.Glyph
-import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.LocalDrift
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.PadButton
-import dev.cordless.loft.ui.components.ThemePicture
+import dev.cordless.loft.ui.components.Ground
+import dev.cordless.loft.ui.components.SmallCard
 import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.focusTarget
 import dev.cordless.loft.ui.components.get
@@ -65,42 +61,77 @@ import dev.cordless.loft.ui.components.takeTurns
 import dev.cordless.loft.ui.components.titleNow
 import dev.cordless.loft.ui.screens.home.EdgeTab
 import dev.cordless.loft.ui.screens.home.EdgeTabs
-import dev.cordless.loft.ui.screens.home.label
 import dev.cordless.loft.ui.screens.home.widgets.isFilm
 import dev.cordless.loft.ui.shell.LocalHandsActive
+import dev.cordless.loft.ui.theme.InTheme
 import dev.cordless.loft.ui.theme.Loft
+import dev.cordless.loft.ui.theme.Shapes
 import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 
 @Composable
 internal fun ThemesHands(model: ThemesModel, finish: (PadResult) -> Unit, press: (PadAction) -> Unit, noteOn: (Control) -> UiText?, modifier: Modifier) =
-    FocusArea(modifier, LocalHandsActive.current) {
+    // Keep scrolling controls out of the hint strip, including rows partway through a scroll.
+    FocusArea(modifier.padding(bottom = pageFoot), LocalHandsActive.current) {
         AnimatedContent(model.isMaking, transitionSpec = { takeTurns() }, label = "theme page") {
             CursorFollows { if (it) Maker(model, finish, press, noteOn) else Gallery(model, finish) }
         }
     }
 
 @Composable
-private fun Gallery(model: ThemesModel, finish: (PadResult) -> Unit) {
-    val slots = model.slots
-    Shelf(model, slots.size, model.focus, { if (slots[it] is Slot.Wear) "wear:${slots[it].id}" else slots[it].id }) { index ->
-        val slot = slots[index]
-        val mark = when ((slot as? Slot.Wear)?.id) {
-            model.inUse.id -> R.drawable.ic_check
-            null -> null
-            model.waiting -> R.drawable.ic_clock
-            else -> null
-        }
-        val isChanged = slot is Slot.Wear && model.isChanged(slot.theme)
-        Card(slot.title(), index == model.focus, mark, isChanged, { model.focusOn(index); finish(model.open()) }) {
-            when (slot) {
-                // Only the one in focus moves, so a page of themes costs no more than one of them.
-                is Slot.Wear -> CompositionLocalProvider(LocalDrift provides (LocalDrift.current && index == model.focus)) { ThemePicture(slot.theme, Modifier.fillMaxSize()) }
-                Slot.New -> IconPlate(R.drawable.ic_plus, BoxHues.Play, Size.iconLg)
-                Slot.Customize -> IconPlate(R.drawable.ic_palette, BoxHues.Look, Size.iconLg)
-                Slot.Code -> IconPlate(R.drawable.ic_external, BoxHues.Look, Size.iconLg)
+private fun Gallery(model: ThemesModel, finish: (PadResult) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    val themes = model.themes
+    val columns = ((maxWidth - Size.marginHands * 2 + Space.x3) / (Size.feature + Space.x8 + Space.x3)).toInt().coerceIn(2, 6)
+    SideEffect { model.columns = columns }
+    val focus = model.focus
+    val target = (focus - GalleryActions.size + 1).coerceAtLeast(0)
+    val grid = rememberLazyGridState(initialFirstVisibleItemIndex = if (target > columns) target else 0)
+    val reduced = Loft.reduceMotion
+    LaunchedEffect(focus, columns, maxHeight) {
+        val info = grid.layoutInfo
+        val at = info.visibleItemsInfo.firstOrNull { it.index == target }
+        val room = info.viewportEndOffset - info.afterContentPadding
+        if (at != null && at.offset.y >= 0 && at.offset.y + at.size.height <= room) return@LaunchedEffect
+        val offset = if (at != null && at.offset.y > 0) (at.size.height - room).coerceAtMost(0) else 0
+        if (reduced) grid.scrollToItem(target, offset) else grid.animateScrollToItem(target, offset)
+    }
+    fun open(index: Int) {
+        model.focusOn(index)
+        finish(model.open())
+    }
+    LazyVerticalGrid(
+        GridCells.Fixed(columns), Modifier.fillMaxSize(), grid, PaddingValues(Size.marginHands, Space.x3, Size.marginHands, Space.x4),
+        verticalArrangement = Arrangement.spacedBy(Space.x3), horizontalArrangement = Arrangement.spacedBy(Space.x3),
+    ) {
+        item(key = "actions", span = { GridItemSpan(maxLineSpan) }) {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Space.x3)) {
+                GalleryActions.forEachIndexed { index, slot ->
+                    val icon = when (slot) {
+                        Slot.New -> R.drawable.ic_plus
+                        Slot.Code -> R.drawable.ic_external
+                        else -> R.drawable.ic_palette
+                    }
+                    Row(
+                        Modifier.weight(1f).height(Size.touch).focusTarget(index == focus, Radius.md, scale = 1f)
+                            .piece(Radius.md).onTap { open(index) }.padding(horizontal = Space.x1),
+                        Arrangement.spacedBy(Space.x1, Alignment.CenterHorizontally), Alignment.CenterVertically,
+                    ) {
+                        LoftIcon(icon, size = Size.iconSm, tint = Loft.colors.focusRing)
+                        LoftText(slot.title(), Loft.type.label)
+                    }
+                }
             }
+        }
+        items(themes.size, key = { "wear:${themes[it].id}" }) { index ->
+            val theme = themes[index]
+            val place = index + GalleryActions.size
+            val mark = when (theme.id) {
+                model.inUse.id -> R.drawable.ic_check
+                model.waiting -> R.drawable.ic_clock
+                else -> null
+            }
+            Card(theme, place == focus, mark, model.isChanged(theme)) { open(place) }
         }
     }
 }
@@ -113,46 +144,29 @@ internal fun Slot.title(): String = when (this) {
     Slot.Code -> stringResource(R.string.start_code)
 }
 
-/** Cards side by side, as many as fit, with the focused one always in sight. */
+/** A strip of the platform shelf on the actual ground, not a generic palette chip. */
 @Composable
-private fun Shelf(model: ThemesModel, count: Int, focus: Int, keyOf: (Int) -> String, card: @Composable (Int) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
-    val columns = ((maxWidth - Size.marginHands * 2 + Space.x3) / (CARD + Space.x3)).toInt().coerceIn(2, 6)
-    SideEffect { model.columns = columns }
-    val grid = rememberLazyGridState(initialFirstVisibleItemIndex = (focus - columns).coerceAtLeast(0) / columns * columns)
-    val reduced = Loft.reduceMotion
-    LaunchedEffect(focus, columns) {
-        val info = grid.layoutInfo
-        val at = info.visibleItemsInfo.firstOrNull { it.index == focus }
-        val room = info.viewportEndOffset - info.afterContentPadding
-        if (at != null && at.offset.y >= 0 && at.offset.y + at.size.height <= room) return@LaunchedEffect
-        // Upwards the card comes in at the top, and downwards all of it just above the lower edge.
-        val isBelow = if (at != null) at.offset.y >= 0 else focus > grid.firstVisibleItemIndex
-        val high = info.visibleItemsInfo.firstOrNull()?.size?.height ?: 0
-        val offset = if (isBelow && high > 0) (high - room).coerceAtMost(0) else 0
-        if (reduced) grid.scrollToItem(focus, offset) else grid.animateScrollToItem(focus, offset)
-    }
-    LazyVerticalGrid(
-        GridCells.Fixed(columns), Modifier.fillMaxSize(), grid, PaddingValues(Size.marginHands, Space.x4, Size.marginHands, maxOf(Space.x8, Space.x4 + pageFoot)),
-        verticalArrangement = Arrangement.spacedBy(Space.x4), horizontalArrangement = Arrangement.spacedBy(Space.x3),
-    ) { items(count, key = keyOf) { card(it) } }
-}
-
-private val CARD = 112.dp
-
-/** Low enough for two rows with their names on the lower screen. */
-private const val CARD_SHAPE = 1.12f
-
-/** A picture on a piece with its name under it. [mark] stands in front of the name of a theme that is in use. */
-@Composable
-private fun Card(name: String, focused: Boolean, @DrawableRes mark: Int?, isChanged: Boolean, onTap: () -> Unit, picture: @Composable () -> Unit) = Column(
-    Modifier.fillMaxWidth().focusTarget(focused, Radius.md, scale = 1f).piece(Radius.md).onTap(onTap = onTap).semantics { selected = mark != null }
-        .padding(Space.x2),
+private fun Card(theme: ThemeRecipe, focused: Boolean, @DrawableRes mark: Int?, isChanged: Boolean, onTap: () -> Unit) = Column(
+    Modifier.fillMaxWidth().focusTarget(focused, Radius.md, scale = 1f).piece(Radius.md).onTap(onTap = onTap)
+        .semantics { selected = mark == R.drawable.ic_check }.padding(Space.x1),
     Arrangement.spacedBy(Space.x1), Alignment.CenterHorizontally,
 ) {
-    Box(Modifier.fillMaxWidth().aspectRatio(CARD_SHAPE), Alignment.Center) { picture() }
-    Row(Modifier.height(Space.x6), Arrangement.spacedBy(Space.x1), Alignment.CenterVertically) {
+    CompositionLocalProvider(LocalDrift provides (LocalDrift.current && focused && !Loft.reduceMotion)) {
+        InTheme(theme) {
+            BoxWithConstraints(Modifier.fillMaxWidth().height(Size.feature).clip(Shapes.sm), Alignment.Center) {
+                Ground(isTop = false)
+                val side = minOf(maxWidth * 0.4f, maxHeight * 0.68f)
+                Row(horizontalArrangement = Arrangement.spacedBy(side * 0.18f), verticalAlignment = Alignment.CenterVertically) {
+                    SmallCard("ps2", theme, side * 0.56f, isHeld = false)
+                    OutlinePreview(theme, side)
+                    SmallCard("n64", theme, side * 0.56f, isHeld = false)
+                }
+            }
+        }
+    }
+    Row(Modifier.height(Space.x6).padding(horizontal = Space.x1), Arrangement.spacedBy(Space.x1), Alignment.CenterVertically) {
         if (mark != null) LoftIcon(mark, size = Size.iconXs, tint = Loft.colors.focusRing)
-        LoftText(name, Loft.type.label)
+        LoftText(theme.titleNow(), Loft.type.label, Modifier.weight(1f, fill = false))
         if (isChanged) LoftIcon(R.drawable.ic_rename, size = Size.iconXs, tint = Loft.colors.textSecondary, description = stringResource(R.string.theme_changed))
     }
 }
@@ -162,12 +176,12 @@ private fun Maker(model: ThemesModel, finish: (PadResult) -> Unit, press: (PadAc
     MakerBar(model, press) { finish(model.show(it, keepCategories = false)) }
     val list = rememberLazyListState(initialFirstVisibleItemIndex = model.row)
     val reduced = Loft.reduceMotion
-    LaunchedEffect(model.tab, model.row, model.onCategories) {
+    LaunchedEffect(model.tab, model.row, model.onCategories, model.rows.size, pageFoot) {
         if (model.row == 0) list.scrollToItem(0) else list.reveal(model.row, reduced)
     }
     val rows = model.rows
     LazyColumn(
-        Modifier.fillMaxSize(), list, PaddingValues(Size.marginHands, Space.x2, Size.marginHands, maxOf(Space.x6, Space.x3 + pageFoot)),
+        Modifier.fillMaxSize(), list, PaddingValues(Size.marginHands, Space.x2, Size.marginHands, Space.x3),
         verticalArrangement = Arrangement.spacedBy(Space.x2),
     ) {
         itemsIndexed(rows, key = { _, row -> model.tab.name + row.id }) { index, row ->
@@ -249,29 +263,31 @@ private suspend fun LazyListState.reveal(row: Int, reduced: Boolean) {
     if (reduced) scrollBy(delta) else animateScrollBy(delta)
 }
 
-/** What is changed on the left, with its value in words, and the thing to change it with on the right, or under it. */
+/** Each choice is a shelf of live presets. Continuous adjustments and actions stay compact. */
 @Composable
 private fun Line(row: MakerRow, recipe: ThemeRecipe, focused: Boolean, isChanged: Boolean, note: String?, onSet: (ThemeRecipe?) -> Unit) {
     val control = row.control
-    val isLong = control is Control.Pick && control.isLong
-    val value = note ?: valueOf(control)
-    Column(
-        Modifier.fillMaxWidth().focusTarget(focused, Radius.md, scale = 1f).piece(Radius.md).onTap { onSet(control.pressed()) }
-            .padding(start = Space.x4, end = Space.x3),
-    ) {
-        Row(Modifier.fillMaxWidth().height(if (isLong) SHORT_ROW else ROW), Arrangement.spacedBy(Space.x3), Alignment.CenterVertically) {
-            if (isLong) {
+    if (control is Control.Pick) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().height(Space.x8).padding(horizontal = Space.x1), verticalAlignment = Alignment.CenterVertically) {
                 RowName(row, isChanged, Modifier.weight(1f))
-                if (value != null) LoftText(value, Loft.type.label, Modifier.padding(end = Space.x1), Loft.colors.textSecondary)
-            } else {
-                Column(Modifier.weight(1f)) {
-                    RowName(row, isChanged)
-                    if (value != null) LoftText(value, Loft.type.label, color = Loft.colors.textSecondary)
-                }
-                Box(Modifier.fillMaxHeight(), Alignment.CenterEnd) { ControlView(control, recipe, onSet) }
+                if (control.selected < 0) LoftText(stringResource(R.string.theme_accent_own), Loft.type.label, color = Loft.colors.textSecondary)
             }
+            PresetShelf(control, recipe, focused, onSet)
         }
-        if (isLong) Strip(control as Control.Pick, recipe, onSet, Modifier.padding(bottom = Space.x3))
+        return
+    }
+    val value = note ?: valueOf(control)
+    Row(
+        Modifier.fillMaxWidth().height(Size.row + Space.x2).focusTarget(focused, Radius.md, scale = 1f)
+            .piece(Radius.md).onTap { onSet(control.pressed()) }.padding(start = Space.x4, end = Space.x3),
+        Arrangement.spacedBy(Space.x3), Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            RowName(row, isChanged)
+            if (value != null) LoftText(value, Loft.type.label, color = Loft.colors.textSecondary)
+        }
+        ControlView(control, recipe, onSet)
     }
 }
 
@@ -283,9 +299,6 @@ private fun RowName(row: MakerRow, isChanged: Boolean, modifier: Modifier = Modi
     if (isChanged) Box(Modifier.size(Size.dot).semantics { contentDescription = changed }.background(Loft.colors.focusRing, CircleShape))
 }
 
-private val ROW = 58.dp
-private val SHORT_ROW = 44.dp
-
 @Composable
 private fun valueOf(control: Control): String? = when (control) {
     is Control.Pick -> stringResource(control.names.getOrNull(control.selected) ?: R.string.theme_accent_own)
@@ -294,5 +307,6 @@ private fun valueOf(control: Control): String? = when (control) {
     is Control.Do -> stringResource(control.about)
     is Control.Name -> control.name
     is Control.Code -> control.code
-    is Control.Wheel, is Control.Switch, Control.FromPicture -> null
+    is Control.Wheel -> stringResource(R.string.theme_hue_degrees, control.value)
+    is Control.Switch, Control.FromPicture -> null
 }

@@ -73,11 +73,19 @@ internal class HomeGrid(
     val moving get() = source != null
     val heldId get() = held?.id
 
-    /** True while putting it down here makes something else move. */
-    val swapping get() = held?.let { tile ->
-        val taken = ownersOf(layout.pins - source!!)
-        cellsOf(cursor, tile.size, true).orEmpty().any { it in taken }
-    } == true
+    /** Compare anchors, not covered cells: even a large neighbour moves only once. */
+    val displaced: List<Tile> by derivedStateOf {
+        val from = source ?: return@derivedStateOf emptyList<Tile>()
+        val preview = shown
+        layout.pins.mapNotNull { (at, tile) -> tile.takeIf { at != from && preview[at]?.id != tile.id } }
+    }
+    val swapping get() = displaced.isNotEmpty()
+    val directSwap: Boolean
+        get() {
+            val from = source ?: return false
+            val other = displaced.singleOrNull() ?: return false
+            return shown[from]?.id == other.id
+        }
 
     /** The slot of the tile under the cursor, or the empty cell itself. */
     val place get() = owners[cursor] ?: cursor
@@ -240,7 +248,7 @@ internal class HomeGrid(
             val row = row + down * far
             if (column !in 0 until COLUMNS || row !in 0 until ROWS) return false
             val slot = slot(column, row)
-            if (canCarryTo(slot)) return focus(slot)
+            if (focus(slot)) return true
         }
         return false
     }
@@ -269,11 +277,10 @@ internal class HomeGrid(
     fun pinAvailable(tile: Tile): Boolean {
         if (moving || !tile.isPin) return false
         val old = slotOf(tile)
-        val here = old ?: cursor.takeIf { focused == null } ?: SLOTS.firstOrNull { isFree(it) } ?: return false
+        val here = old ?: cursor.takeIf { focused == null } ?: freeFor(TileSize.Small, cursor, owners, isOneStrip) ?: return false
         focus(here)
         if (!enabled) toggleLayout()
-        if (old == null) pin(tile)
-        return true
+        return old != null || pin(tile)
     }
 
     fun migrate(moves: Map<String, String>) {
@@ -285,21 +292,28 @@ internal class HomeGrid(
         if (next != layout.pins) update(layout.copy(pins = next))
     }
 
-    /** Puts [tile] on the empty cell in focus, as large as it asks to be if there is room and small if there is none. */
-    fun pin(tile: Tile) {
-        if (moving || focused != null) return
-        if (!tile.isPin && !isWidget(tile.widget)) return
+    /** Both the live gallery and the actual insertion fit around the selected cell, never over a neighbour. */
+    private fun fit(tile: Tile): Pair<Int, TileSize>? {
+        val sizes = listOf(tile.size) + sizesOf(tile).filter { it.cells < tile.size.cells }.sortedByDescending { it.cells } + TileSize.Small
+        return sizes.firstNotNullOfOrNull { size -> vacantAnchor(cursor, size)?.let { it to size } }
+    }
+
+    private fun vacantAnchor(cell: Int, size: TileSize, except: Int? = null): Int? =
+        anchorsOver(cell, size, isOneStrip).firstOrNull { at ->
+            cellsOf(at, size, isOneStrip)?.all { owners[it] == null || owners[it] == except } == true
+        }
+
+    fun previewSize(tile: Tile): TileSize = fit(tile)?.second ?: tile.size
+
+    fun pin(tile: Tile): Boolean {
+        if (moving || focused != null || (!tile.isPin && !isWidget(tile.widget))) return false
         val old = slotOf(tile)
         if (old != null) return move(old)
-        val owners = owners
-        val sizes = listOf(tile.size) + sizesOf(tile).filter { it.cells < tile.size.cells }.sortedByDescending { it.cells } + TileSize.Small
-        for (size in sizes) {
-            val at = anchorsOver(cursor, size, isOneStrip).firstOrNull { slot -> cellsOf(slot, size, isOneStrip)?.none { it in owners } == true } ?: continue
-            added = tile.id
-            cursor = at
-            edit(layout.pins + (at to tile.copy(size = size)))
-            return
-        }
+        val (at, size) = fit(tile) ?: return false
+        added = tile.id
+        cursor = at
+        edit(layout.pins + (at to tile.copy(size = size)))
+        return true
     }
 
     fun lift() {
@@ -315,10 +329,27 @@ internal class HomeGrid(
         edit(pins)
     }
 
-    private fun move(from: Int) {
-        if (from == cursor) return
-        val held = layout.pins[from] ?: return
-        edit(arranged(layout.pins - from, held, cursor, from, isOneStrip) ?: return)
+    /** A tap names a cell inside the footprint, not necessarily its top left. Never drop at a stale cursor. */
+    fun dropAt(cell: Int): Boolean {
+        val tile = held ?: return false
+        if (cell !in SLOTS) return false
+        if (cell != cursor && !anchorsOver(cell, tile.size, isOneStrip).any(::focus)) return false
+        drop()
+        return true
+    }
+
+    private fun move(from: Int): Boolean {
+        val tile = layout.pins[from] ?: return false
+        val vacant = vacantAnchor(cursor, tile.size, except = from)
+        val anchors = vacant?.let { listOf(it) } ?: anchorsOver(cursor, tile.size, isOneStrip)
+        val others = layout.pins - from
+        for (at in anchors) {
+            val pins = arranged(others, tile, at, from, isOneStrip) ?: continue
+            cursor = at
+            edit(pins)
+            return true
+        }
+        return false
     }
 
     fun cancel() {
@@ -330,7 +361,7 @@ internal class HomeGrid(
     fun resize(size: TileSize): Boolean {
         val from = place
         val tile = layout.pins[from]?.takeIf { !moving && size in sizesOf(it) } ?: return false
-        val at = pulledIn(from, size)
+        val at = vacantAnchor(from, size, except = from) ?: pulledIn(from, size)
         val next = arranged(layout.pins - from, tile.copy(size = size), at, null, isOneStrip) ?: return false
         cursor = at
         edit(next)

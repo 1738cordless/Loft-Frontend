@@ -83,7 +83,12 @@ internal fun <T> rememberFromArt(vararg about: Any?, nothing: T, read: (Map<Medi
 /** The art there is for [id], best first. */
 @Composable
 internal fun rememberArt(id: String, kinds: List<MediaKind>): List<CachedMedia> =
-    rememberFromArt(id, kinds, nothing = emptyList()) { all -> kinds.mapNotNull { all[MediaKey(id, it)] } }
+    rememberFromArt(id, kinds, nothing = emptyList()) { all -> indexedArt(all, id, kinds) }
+
+internal fun indexedArt(all: Map<MediaKey, CachedMedia>, id: String, kinds: List<MediaKind>): List<CachedMedia> =
+    kinds.mapNotNull { all[MediaKey(id, it)] }
+
+internal fun needsCoverFade(source: DataSource?) = source != null && source != DataSource.MEMORY_CACHE
 
 /**
  * Art that fills its tile from edge to edge. While it is read only [waiting] shows, never the drawn
@@ -101,11 +106,15 @@ internal fun ArtPicture(
         PictureContent(
             cache, art, waiting = { Box(Modifier.fillMaxSize().background(waiting)) }, face = face,
         ) { media, request, failed ->
-            val shown = remember { Animatable(0f) }
             var source by remember { mutableStateOf<DataSource?>(null) }
-            LaunchedEffect(source) { if (source != null) shown.animateTo(1f, Motion.fast()) }
+            // Warm covers are already opaque. Don't run an invisible animation for every tile on a return trip.
+            val shown = if (needsCoverFade(source)) {
+                val entrance = remember { Animatable(0f) }
+                LaunchedEffect(entrance) { entrance.animateTo(1f, Motion.fast()) }
+                entrance
+            } else null
             val isWhole = card != null && media.framing.isPlain && media.aspect?.let { !fills(it, card) } == true
-            val fade = Modifier.fillMaxSize().graphicsLayer { alpha = if (source == DataSource.MEMORY_CACHE) 1f else shown.value }
+            val fade = Modifier.fillMaxSize().graphicsLayer { alpha = if (source == DataSource.MEMORY_CACHE) 1f else shown?.value ?: 0f }
             if (isWhole) {
                 // Read at a handful of pixels and stretched over the card: as soft as a blur, and it costs nothing.
                 val soft = remember(request) { request.newBuilder().memoryCacheKey("${request.memoryCacheKey}:soft").size(SOFT_SIDE).precision(Precision.EXACT).build() }
