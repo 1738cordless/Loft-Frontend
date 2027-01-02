@@ -421,7 +421,7 @@ private fun Marquee(art: StageArt?, area: DpSize, travel: () -> Int) {
     val scale = Loft.recipe.marqueeSize.scale
     val drift = with(LocalDensity.current) { Motion.MarqueeSlide.toPx() }
     TakeTurns(
-        art, Modifier.fillMaxSize().padding(LocalStageInsets.current), Alignment.Center, grow = 0.96f,
+        art, Modifier.fillMaxSize().padding(LocalStageInsets.current), Alignment.Center, grow = 0.99f,
         way = { Offset(drift * travel(), 0f) }, contentKey = { page ->
             page?.let { marqueeKey(it.subject.artId, it.logo?.media) to (it.hero == null) }
         },
@@ -473,7 +473,7 @@ private fun EmptyStage(modifier: Modifier, hidden: Boolean) = Box(modifier.paddi
 }
 
 /** A background comes to rest from a little larger than the screen. */
-private const val SETTLES_FROM = 1.04f
+private const val SETTLES_FROM = 1.012f
 
 /** Shares of the screen. */
 private const val MARQUEE_WIDTH = 0.6f

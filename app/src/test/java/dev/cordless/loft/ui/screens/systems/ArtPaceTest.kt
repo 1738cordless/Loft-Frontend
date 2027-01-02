@@ -15,25 +15,35 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ArtPaceTest {
-    @Test fun `a quick reversal never waits behind the step it just cancelled`() = runTest {
+    @Test fun `a reversal to the last displayed selection needs no new wait`() = runTest {
         val pace = ArtPace { currentTime }
         pace.await("A")
-        pace.await("B")
         val skipped = launch { pace.await("C") }
         advanceTimeBy(Motion.REST / 2)
         skipped.cancelAndJoin()
-        pace.await("B")
+        pace.await("A")
         assertEquals(Motion.REST / 2, currentTime)
+    }
+
+    @Test fun `reversing to a tile passed over does not flash its marquee`() = runTest {
+        val pace = ArtPace { currentTime }
+        val seen = mutableListOf<String>()
+        pace.await("A")
+        for (id in listOf("B", "C", "B", "C")) {
+            val step = launch { pace.await(id); seen += id }
+            advanceTimeBy(95)
+            step.cancelAndJoin()
+        }
+        assertEquals(emptyList<String>(), seen)
+        pace.await("D")
+        assertEquals(380L + Motion.BASE, currentTime)
     }
 
     @Test fun `opening and backing out reset the held direction on both shelves`() = runTest {
         val pace = ArtPace { currentTime }
         pace.await("platform-a")
-        pace.await("platform-b")
         pace.await("first", games = true)
-        pace.await("next", games = true)
         pace.await("platform-b")
-        pace.await("platform-c")
         assertEquals(0L, currentTime)
     }
 
@@ -53,14 +63,14 @@ class ArtPaceTest {
         assertEquals(listOf("A"), shown)
     }
 
-    @Test fun `one step loads immediately but held steps only load the landing`() = runTest {
+    @Test fun `one step settles before loading and held steps only load the landing`() = runTest {
         val pace = ArtPace { currentTime }
         val reads = mutableListOf<String>()
         fun select(id: String) = launch { pace.await(id); reads += id }
 
         select("initial").join()
         select("tap").join()
-        assertEquals(0L, currentTime)
+        assertEquals(Motion.BASE.toLong(), currentTime)
         val repeat = RepeatTimings()
         advanceTimeBy(repeat.first)
         var pending = select("first repeat")
@@ -69,10 +79,10 @@ class ArtPaceTest {
             pending.cancelAndJoin()
             pending = select(id)
         }
-        advanceTimeBy(Motion.REST)
-        assertEquals(listOf("initial", "tap", "first repeat"), reads)
+        advanceTimeBy(Motion.BASE.toLong())
+        assertEquals(listOf("initial", "tap"), reads)
         runCurrent()
-        assertEquals("last", reads.last())
+        assertEquals(listOf("initial", "tap", "last"), reads)
     }
 
     @Test fun `a new selection cancels an old read before waiting for rest`() = runTest {
@@ -83,6 +93,7 @@ class ArtPaceTest {
             pace.await("B")
             try { awaitCancellation() } finally { events += "cancel B" }
         }
+        advanceTimeBy(Motion.BASE.toLong())
         runCurrent()
         previous.cancelAndJoin()
         val next = launch { pace.await("C"); events += "read C" }
@@ -91,8 +102,8 @@ class ArtPaceTest {
         // A new file version or a resize shouldn't bypass or restart the remaining rest.
         next.cancelAndJoin()
         pace.await("C")
-        assertEquals(Motion.REST, currentTime)
+        assertEquals(Motion.BASE * 2L, currentTime)
         pace.await("C")
-        assertEquals(Motion.REST, currentTime)
+        assertEquals(Motion.BASE * 2L, currentTime)
     }
 }

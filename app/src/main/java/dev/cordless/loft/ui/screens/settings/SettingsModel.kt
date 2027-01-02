@@ -35,7 +35,7 @@ enum class Section(@param:StringRes val label: Int, @param:StringRes val about: 
     Feel(R.string.settings_feel, R.string.settings_feel_about, R.drawable.ic_haptics, BoxHues.Love),
     Screens(R.string.settings_screens, R.string.settings_screens_about, R.drawable.ic_monitor, BoxHues.Screen),
     Library(R.string.more_library, R.string.more_library_about, R.drawable.ic_folder, BoxHues.Files),
-    Art(R.string.settings_art, R.string.art_about, R.drawable.ic_art, BoxHues.Art),
+    Art(R.string.settings_art, R.string.settings_art_about, R.drawable.ic_art, BoxHues.Art),
     About(R.string.settings_about, R.string.settings_about_about, R.drawable.ic_info, BoxHues.Quiet),
 }
 
@@ -76,7 +76,7 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
                     } else text(R.string.settings_quiet)
                     Section.Screens -> text(if (host.panels.usesBoth) R.string.settings_dual else R.string.settings_single)
                     Section.Library -> host.library.folders ?: text(R.string.folders_title)
-                    Section.Art -> text(R.string.art_key)
+                    Section.Art -> text(R.string.settings_art_sources)
                     Section.About -> if (host.updateReady) text(R.string.settings_update_ready) else text(host.version)
                 },
             ) { open(section) }
@@ -183,9 +183,10 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
                     Rows.SWAP -> R.string.settings_verb_swap
                     Rows.RETRY -> R.string.settings_verb_retry
                     Rows.RESET -> R.string.settings_verb_reset
-                    Rows.KEY -> if (host.keyState.editable) R.string.hint_open else null
-                    Rows.CHECK_KEY -> R.string.art_check
-                    Rows.REMOVE_KEY -> R.string.art_remove
+                    Rows.KEY -> if (host.keyState(KeyProvider.SteamGridDb).editable) R.string.hint_open else null
+                    Rows.IIDB_KEY -> if (host.keyState(KeyProvider.IiDb).editable) R.string.hint_open else null
+                    Rows.CHECK_KEY, Rows.IIDB_CHECK -> R.string.art_check
+                    Rows.REMOVE_KEY, Rows.IIDB_REMOVE -> R.string.art_remove
                     Rows.SCAN -> R.string.setup_again
                     Rows.NO_MOTOR, Rows.ONE_SCREEN -> null
                     else -> R.string.hint_open
@@ -198,13 +199,23 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
     val backVerb: Int
         get() = if (level == Level.Rows && listOf(section).isBusy) R.string.hint_close else R.string.hint_back
 
-    var editingKey by mutableStateOf(false)
+    // The session identifies a single dialog, even when the same provider is reopened.
+    // Only the secure field holds its draft; a late IME event cannot save it to a new session.
+    internal class KeyEdit(val provider: KeyProvider)
+    internal var keyEditor by mutableStateOf<KeyEdit?>(null)
         private set
+    val editingKey get() = keyEditor != null
 
     var editorCommand: ((PadAction) -> Unit)? = null
 
+    internal fun saveKey(editor: KeyEdit, input: String) {
+        if (keyEditor !== editor || input.isBlank()) return
+        closeKey()
+        host.saveKey(editor.provider, input)
+    }
+
     fun closeKey() {
-        editingKey = false
+        keyEditor = null
         editorCommand = null
     }
 
@@ -515,8 +526,9 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
         host.change { it.copy(secondScreen = choice) }
     }
 
-    internal fun editKey(): PadResult {
-        editingKey = true
+    internal fun editKey(provider: KeyProvider): PadResult {
+        if (editingKey || !host.keyState(provider).editable) return PadResult.Quiet
+        keyEditor = KeyEdit(provider)
         return PadResult.Opened
     }
 
@@ -652,6 +664,12 @@ class SettingsModel(val host: SettingsHost) : PadHandler {
         const val REMOVE_KEY = "art_remove"
         const val CHECK_KEY = "art_check"
         const val GET_KEY = "art_get"
+        const val IIDB_KEY = "iidb_key"
+        const val IIDB_CHECK = "iidb_check"
+        const val IIDB_REMOVE = "iidb_remove"
+        const val IIDB_SOURCE = "iidb_source"
+        const val IIDB_GET = "iidb_get"
+        const val IIDB_LICENSE = "iidb_license"
         const val UPDATE = "update"
         const val AUTO_CHECK = "auto_check"
         const val CREDITS = "credits"

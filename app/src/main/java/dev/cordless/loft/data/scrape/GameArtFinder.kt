@@ -2,6 +2,11 @@ package dev.cordless.loft.data.scrape
 
 import dev.cordless.loft.data.library.LibraryGame
 
+private const val LEAST_SQUARE = 0.85f
+
+internal fun fitsSquare(width: Int, height: Int) =
+    width > 0 && height > 0 && minOf(width, height) >= maxOf(width, height) * LEAST_SQUARE
+
 /** What came of looking for one game. */
 sealed interface GameOutcome {
     /** [stored] is 0 when nothing was missing or nothing was found. */
@@ -19,7 +24,18 @@ class GameArtFinder(
     private val now: () -> Long = System::currentTimeMillis,
     /** True for a platform whose cards are nearer to a square than to a poster. */
     private val isSquare: (systemId: String) -> Boolean = { false },
+    private val detailsEnabled: () -> Boolean = { providers.any { it.source == ArtSource.IiDb } },
 ) {
+    /** A player can add iiDB after completing a collection's pictures with another source. */
+    internal fun needsDetails(game: LibraryGame, isAsked: Boolean = false): Boolean {
+        if (!detailsEnabled()) return false
+        val notes = memory.state.value
+        val known = notes.match(game.id, ArtSource.IiDb)
+        if (known != null && !known.retryable(isAsked)) return false
+        val facts = notes.facts[game.id] ?: return true
+        return facts.year == null || facts.developer.isNullOrBlank() || facts.publisher.isNullOrBlank()
+    }
+
     /** The providers that could work now, or why none can. */
     suspend fun ready(): Answer<List<ArtProvider>> {
         if (!settings().isOn) return Answer.Failed(ScrapeProblem.Off)
@@ -66,10 +82,33 @@ class GameArtFinder(
         val wanted = kinds.filter { kind -> cache.find(game.id, kind).let { it == null || (!onlyMissing && !it.isPlayers) || isMisfit(game, it) } }.toMutableSet()
         var stored = 0
         var failure: GameOutcome.Failed? = null
-        for (provider in ready) {
-            val here = wanted.intersect(provider.kinds)
-            if (here.isEmpty()) continue
-            when (val answer = offers(provider, game, here, isAsked)) {
+        val square = MediaKind.Cover in wanted && isSquare(game.systemId)
+        var offeredSquare = false
+        val posters = mutableMapOf<ArtProvider, String>()
+        // Try every source for a square before falling back to a poster. Reuse the match, not a second search.
+        for (index in 0 until ready.size * (if (square) 2 else 1)) {
+            val fallback = index >= ready.size
+            val provider = ready[index % ready.size]
+            val answer = if (fallback) {
+                if (MediaKind.Cover !in wanted || posters.isEmpty()) break
+                // A failed lookup or download is not evidence of an empty catalog. Allow an immediate retry.
+                if (index == ready.size && failure == null && !offeredSquare) memory.rememberNoSquare(game.id, now())
+                if (cache.find(game.id, MediaKind.Cover) != null) break
+                val id = posters[provider] ?: continue
+                val cover = setOf(MediaKind.Cover)
+                provider.media(id, cover).then { Answer.Found(bestMedia(it, cover, cleanName(game.title).regions)) }
+            } else {
+                val here = wanted.intersect(provider.kinds)
+                if (here.isEmpty() && (provider.source != ArtSource.IiDb || !needsDetails(game, isAsked))) continue
+                val result = offers(provider, game, here, isAsked)
+                if (square && MediaKind.Cover in here && result is Answer.Found) {
+                    if (MediaKind.Cover in result.value) offeredSquare = true
+                    val match = memory.state.value.match(game.id, provider.source)
+                    if (match?.candidateId != null && match.certainty != Certainty.Unmatched) posters[provider] = match.candidateId
+                }
+                result
+            }
+            when (answer) {
                 is Answer.Failed -> {
                     val failed = GameOutcome.Failed(provider.source, answer.problem)
                     if (answer.problem.stopsRun) return failed
@@ -85,7 +124,7 @@ class GameArtFinder(
                             continue
                         }
                     }
-                    when (val result = fetch(provider, game, option, onlyMissing)) {
+                    when (val result = fetch(provider, game, option, onlyMissing, square && !fallback)) {
                         is Answer.Found -> {
                             if (kind == MediaKind.Hero && cropLines(result.value.media.width, result.value.media.height) < SHARP_BACKGROUND) {
                                 memory.rememberNoSharp(game.id, now())
@@ -112,8 +151,7 @@ class GameArtFinder(
     ): Answer<Map<MediaKind, MediaOption>> {
         val known = memory.state.value.match(game.id, provider.source)
         val regions = cleanName(game.title).regions
-        val isStale = known?.certainty == Certainty.Unmatched && (isAsked || now() - known.at > LOOK_AGAIN_AFTER)
-        if (known != null && !isStale) {
+        if (known != null && !known.retryable(isAsked)) {
             val id = known.candidateId?.takeIf { known.certainty != Certainty.Unmatched } ?: return Answer.Found(emptyMap())
             return media(provider, id, game, kinds).then { Answer.Found(bestMedia(it, kinds, regions)) }
         }
@@ -126,21 +164,16 @@ class GameArtFinder(
         if (chosen == null) return Answer.Found(emptyMap())
         // What an uncertain match says about a game would be presented as fact, so it waits for the player.
         if (verdict.certainty == Certainty.Sure) memory.addFacts(game.id, chosen.facts)
+        if (kinds.isEmpty()) return Answer.Found(emptyMap())
         val media = chosen.media?.let { Answer.Found(it) } ?: media(provider, chosen.id, game, kinds)
         return media.then { Answer.Found(bestMedia(it, kinds, regions)) }
     }
 
-    /** Covers in the shape of the platform's cards. Where there are none a poster is better than nothing. */
-    private suspend fun media(provider: ArtProvider, id: String, game: LibraryGame, kinds: Set<MediaKind>): Answer<List<MediaOption>> {
-        if (MediaKind.Cover !in kinds || !isSquare(game.systemId)) return provider.media(id, kinds)
-        return provider.media(id, kinds, square = true).then { found ->
-            if (found.any { it.kind == MediaKind.Cover }) return@then Answer.Found(found)
-            memory.rememberNoSquare(game.id, now())
-            // A poster that is there already is as good as another one.
-            if (cache.find(game.id, MediaKind.Cover) != null) Answer.Found(found)
-            else provider.media(id, setOf(MediaKind.Cover)).then { Answer.Found(found + it) }
-        }
-    }
+    private fun SavedMatch.retryable(isAsked: Boolean) =
+        certainty == Certainty.Unmatched && (isAsked || now() - at > LOOK_AGAIN_AFTER)
+
+    private suspend fun media(provider: ArtProvider, id: String, game: LibraryGame, kinds: Set<MediaKind>) =
+        provider.media(id, kinds, square = MediaKind.Cover in kinds && isSquare(game.systemId))
 
     private suspend fun judged(provider: ArtProvider, game: LibraryGame): Answer<Verdict> {
         val allowed = settings()
@@ -149,8 +182,12 @@ class GameArtFinder(
         return provider.search(query).then { Answer.Found(judge(query, it)) }
     }
 
-    private suspend fun fetch(provider: ArtProvider, game: LibraryGame, option: MediaOption, onlyMissing: Boolean): Answer<PutResult.Stored> =
+    private suspend fun fetch(provider: ArtProvider, game: LibraryGame, option: MediaOption, onlyMissing: Boolean, square: Boolean): Answer<PutResult.Stored> =
         provider.download(option).then { content ->
+            if (square && option.kind == MediaKind.Cover && provider.source == ArtSource.IiDb) {
+                val shape = shapeOf(content) ?: return@then Answer.Failed(ScrapeProblem.BadAnswer)
+                if (!fitsSquare(shape.width, shape.height)) return@then Answer.Failed(ScrapeProblem.BadAnswer)
+            }
             when (val result = cache.put(game.id, game.systemId, option.kind, content, provider.source, upgradeOnly = onlyMissing)) {
                 is PutResult.Stored -> Answer.Found(result)
                 PutResult.NoSpace -> Answer.Failed(ScrapeProblem.NoSpace)
@@ -178,8 +215,6 @@ class GameArtFinder(
 
     private companion object {
         /** Asking again and again for games a provider does not know uses up a separate, small allowance. */
-        private const val LEAST_SQUARE = 0.85f
-
         const val LOOK_AGAIN_AFTER = 30L * 24 * 60 * 60 * 1000
     }
 }

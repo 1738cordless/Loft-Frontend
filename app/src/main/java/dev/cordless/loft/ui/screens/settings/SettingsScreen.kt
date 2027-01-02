@@ -68,7 +68,7 @@ class SettingsScreen(private val app: AppContainer) : LoftScreen {
     @Composable
     override fun Stage(modifier: Modifier) {
         SettingsStage(model, modifier)
-        if (model.editingKey && app.roles.isDual && editorPanel() == app.roles.stageId) Editor()
+        if (model.editingKey && app.roles.isDual && editorPanel() == app.roles.stageId) KeyEditor(model)
     }
 
     private fun editorPanel() = keyPanel(
@@ -85,23 +85,13 @@ class SettingsScreen(private val app: AppContainer) : LoftScreen {
         val panel = editorPanel()
         if (panel != null && panel == (app.roles.handsId ?: app.roles.stageId)) {
             SettingsHands(model, app.session::finish, ::back, modifier)
-            Editor()
+            KeyEditor(model)
         } else {
             Column(
                 modifier.padding(Space.x4), Arrangement.spacedBy(Space.x4, Alignment.CenterVertically), Alignment.CenterHorizontally,
             ) {
                 LoftText(stringResource(if (panel == null) R.string.art_no_panel else R.string.art_other), Loft.type.body, maxLines = 3)
                 HintRow(listOf(Hint(PadButton.B, text(R.string.art_cancel), model::closeKey)))
-            }
-        }
-    }
-
-    @Composable
-    private fun Editor() {
-        KeyEditor(model) { key ->
-            if (model.editingKey) {
-                model.closeKey()
-                app.artAccount.save(key)
             }
         }
     }

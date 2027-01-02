@@ -22,6 +22,7 @@ import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.data.scrape.Answer
+import dev.cordless.loft.data.scrape.ArtSource
 import dev.cordless.loft.data.scrape.ArtworkTarget
 import dev.cordless.loft.data.scrape.Candidate
 import dev.cordless.loft.data.scrape.MediaKey
@@ -77,13 +78,43 @@ internal val MediaKind.symbol: Int get() = when (this) {
 }
 
 internal val ScrapeProblem.messageId: Int get() = when (this) {
-    ScrapeProblem.NeedsAccount, ScrapeProblem.AccountRefused, ScrapeProblem.Off -> R.string.find_key
+    ScrapeProblem.NeedsAccount, ScrapeProblem.Off -> R.string.find_key
+    ScrapeProblem.AccountRefused -> R.string.find_refused
     ScrapeProblem.Offline, ScrapeProblem.TimedOut -> R.string.find_offline
     ScrapeProblem.NoSpace, ScrapeProblem.CacheFull -> R.string.find_full
     ScrapeProblem.NotFound, ScrapeProblem.NotAvailable -> R.string.find_none
     ScrapeProblem.TooLarge -> R.string.find_size
     ScrapeProblem.Busy, ScrapeProblem.QuotaReached -> R.string.find_wait
     else -> R.string.find_failed
+}
+
+// Both providers can return the same ID. Scope focus and retained gallery painters to the match.
+private val Candidate.matchId get() = "${source.name}:$id"
+internal fun Candidate.galleryTileId(index: Int) = "$matchId:$index"
+
+internal fun Candidate.galleryChoices(kind: MediaKind, options: List<MediaOption>) =
+    options.filter { it.source == source && it.kind == kind }.distinctBy { it.address }
+
+// Don't request pictures until the player picks a provider or resolves an uncertain match.
+internal fun List<Candidate>.initialGalleryMatch(automatic: Boolean): Candidate? = firstOrNull()?.takeIf { first ->
+    automatic && first.isSameSystem != false && all { it.source == first.source }
+}
+
+private fun Candidate.matchDetails(): UiText {
+    val provider = text(when (source) {
+        ArtSource.SteamGridDb -> R.string.art_key
+        ArtSource.IiDb -> R.string.iidb_name
+        else -> R.string.systems_artwork
+    })
+    return year?.let { text(R.string.find_match_year, provider, it) } ?: provider
+}
+
+internal fun Candidate.matchRow(fallback: String, open: (Candidate) -> Unit) = RowItem.Action(
+    matchId, text(titles.firstOrNull() ?: fallback), text(R.string.find_title_help),
+    value = matchDetails(), hue = BoxHues.Art, span = BoxSpan.Wide,
+) {
+    open(this)
+    PadResult.Opened
 }
 
 /** One shared page stack for online choices and offline files. No network request is made by rendering it. */
@@ -154,18 +185,15 @@ internal class ArtworkPages(private val app: AppContainer) {
                     ) { kind(target, kind, ::reload); PadResult.Opened })
                 }
                 if (!target.platform) {
-                    add(go("batch", text(R.string.menu_all_art), R.drawable.ic_download, text(R.string.find_bulk_help)) {
+                    val help = if (queue.canScrape) R.string.find_bulk_help else R.string.find_key
+                    add(go("batch", text(R.string.menu_all_art), R.drawable.ic_download, text(help)) {
                         queue.game(target, ::reload)
                     })
                 }
-                add(accountRow())
+                add(queue.accountRow())
             }
         }
         show(page)
-    }
-
-    private fun accountRow() = go("account", text(R.string.find_account), R.drawable.ic_shield, text(R.string.find_account_help)) {
-        session.openArtSettings()
     }
 
     private fun kind(target: ArtworkTarget, slot: MediaKind, back: () -> Unit) {
@@ -176,11 +204,11 @@ internal class ArtworkPages(private val app: AppContainer) {
             slotFace(target, text(slot.displayName), text(target.title), slot)
         }, onClosed = back) {
             buildList {
-                if (app.artAccount.canScrape) {
+                if (queue.canScrape) {
                     add(go("search", text(R.string.find_search), R.drawable.ic_download, text(R.string.find_search_help, target.title)) {
                         search(target, slot, target.title, ::returnHere, back)
                     })
-                } else add(accountRow())
+                } else add(queue.accountRow())
                 add(go("local", text(R.string.find_local), R.drawable.ic_image, text(R.string.find_local_help)) {
                     pick(false, ::returnHere) { uri ->
                         busy(text(R.string.find_saving), ::returnHere, { library.local(target, slot, uri) }) { back() }
@@ -217,9 +245,9 @@ internal class ArtworkPages(private val app: AppContainer) {
             fun list() { show(results) }
             fun open(game: Candidate, previous: () -> Unit) {
                 busy(searching, ::list, { library.options(target, game, setOf(kind)) }, waitingFace = loading) { options ->
-                    val choices = options.filter { it.kind == kind }.distinctBy { it.address }
+                    val choices = game.galleryChoices(kind, options)
                     if (choices.isEmpty()) message(text(R.string.find_none), ::list)
-                    else gallery(target, game, choices, previous, ::list, done)
+                    else gallery(target, game, choices, candidates.any { it.source != game.source }, previous, ::list, done)
                 }
             }
             val heading = if (candidates.isEmpty()) R.string.find_none else R.string.find_pick_match
@@ -242,28 +270,33 @@ internal class ArtworkPages(private val app: AppContainer) {
                         })
                     })
                     for (game in candidates) {
-                        add(RowItem.Action(game.id, text(game.titles.firstOrNull() ?: name), text(R.string.find_title_help),
-                            value = game.year?.let { text(it.toString()) }, hue = BoxHues.Art, span = BoxSpan.Wide) {
-                            open(game, ::list)
-                            PadResult.Opened
+                        add(game.matchRow(name) { selected ->
+                            if (!current(results)) return@matchRow
+                            open(selected, ::list)
                         })
                     }
                 }
             }
-            if (automatic && candidates.isNotEmpty()) open(candidates.first(), back) else list()
+            val initial = candidates.initialGalleryMatch(automatic)
+            if (initial == null) list() else open(initial, back)
         }
     }
 
     private fun gallery(
-        target: ArtworkTarget, match: Candidate, options: List<MediaOption>, back: () -> Unit, matches: () -> Unit, done: () -> Unit,
+        target: ArtworkTarget, match: Candidate, options: List<MediaOption>, multipleSources: Boolean,
+        back: () -> Unit, matches: () -> Unit, done: () -> Unit,
     ) {
         val slot = options.first().kind
         val state = GalleryState(galleryColumns(slot))
         val previews = GalleryPreviews(app.main, library::original)
         var saving by mutableStateOf<Job?>(null)
         val title = match.titles.firstOrNull() ?: target.title
-        val alternatives = if (target.platform) R.string.find_edit_search else R.string.find_wrong_game
-        val matched = match.year?.let { text(R.string.find_match_year, title, it) } ?: text(title)
+        val alternatives = when {
+            multipleSources -> R.string.find_matches
+            target.platform -> R.string.find_edit_search
+            else -> R.string.find_wrong_game
+        }
+        val details = match.matchDetails()
         lateinit var page: MenuSpec
         fun refresh() {
             state.update(options.mapIndexed { i, option ->
@@ -274,7 +307,7 @@ internal class ArtworkPages(private val app: AppContainer) {
                         app.context.getString(R.string.find_short_banner, option.width, option.height)
                     else -> app.context.getString(R.string.find_dimensions, option.width, option.height)
                 }
-                ArtTile(i.toString(), caption, null, if (option.height > 0 && option.width > 0) option.width.toFloat() / option.height else 1f)
+                ArtTile(match.galleryTileId(i), caption, null, if (option.height > 0 && option.width > 0) option.width.toFloat() / option.height else 1f)
             })
         }
         fun clear() {
@@ -320,7 +353,8 @@ internal class ArtworkPages(private val app: AppContainer) {
         }
         fun choose(tile: ArtTile?): PadResult {
             if (!current(page) || saving != null || tile == null) return PadResult.Quiet
-            val option = options.getOrNull(tile.id.toInt()) ?: return PadResult.Edge
+            if (tile.id != match.galleryTileId(state.index)) return PadResult.Quiet
+            val option = options.getOrNull(state.index) ?: return PadResult.Edge
             if (tile.file == null && previews.image(option) == null) return PadResult.Quiet
             // Keep both renderers mounted. Swapping in the generic busy sheet discards their painters.
             val job = app.main.launch(start = CoroutineStart.LAZY) {
@@ -361,7 +395,7 @@ internal class ArtworkPages(private val app: AppContainer) {
                 val busy = saving != null
                 ArtGallery(
                     state, slot, previews.preview(options[state.index]),
-                    if (busy) text(R.string.find_saving).get() else matched.get(), busy,
+                    if (busy) text(R.string.find_saving).get() else title, details.get(), busy,
                     alternatives = alternatives,
                     secondary = { if (current(page)) finish(if (saving != null) cancelSave() else wrongGame()) },
                     onChoose = { tile ->

@@ -348,6 +348,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         isScrollingFast = event.isRepeat
         if (!state.isLoaded) return if (event.action.isDirection) PadResult.Quiet else PadResult.Ignored
         return when {
+            event.action == PadAction.Back -> homeBack(event, picker, grid, state, app.session.menuClosing, app.session::openQuickApps)
             picker.isOpen -> onPicker(event)
             grid.enabled -> onGrid(event)
             state.heldId != null -> onMoving(event)
@@ -378,7 +379,6 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
             else -> grid.focused?.let { tile -> widgets.of(tile).open(tile) } ?: openPicker()
         }
         PadAction.Options -> app.session.openDetails()
-        PadAction.Back -> if (grid.moving) { grid.cancel(); PadResult.EditOff } else PadResult.Ignored
         PadAction.Menu -> PadResult.Ignored
         PadAction.PrevTab, PadAction.NextTab -> when {
             !grid.moving -> PadResult.Ignored
@@ -427,7 +427,6 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         PadAction.PrevTab -> if (state.cycleSize(-1)) PadResult.Moved else PadResult.Edge
         PadAction.NextTab -> if (state.cycleSize(1)) PadResult.Moved else PadResult.Edge
         PadAction.Open -> { state.drop(); PadResult.EditOff }
-        PadAction.Back -> { state.cancel(); PadResult.EditOff }
         PadAction.Menu -> PadResult.Ignored
         else -> PadResult.Quiet
     }
@@ -441,7 +440,6 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         PadAction.NextTab -> if (picker.stepTab(1)) PadResult.TabChanged else PadResult.Edge
         PadAction.Open -> if (picker.onTabs) enterPicker() else chooseFocused()
         PadAction.Options -> if (picker.onTabs) PadResult.Quiet else if (grid.enabled) chooseFocused() else addQuickly()
-        PadAction.Back -> { picker.close(); PadResult.WentBack }
         PadAction.Menu -> PadResult.Ignored
         else -> PadResult.Quiet
     }

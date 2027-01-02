@@ -2,6 +2,12 @@
 
 One short entry per decision that would be expensive to change later.
 
+### Separate cover focus from artwork loading
+The cursor moves immediately. Give selection 200 ms to settle before opening large artwork, except when entering a shelf or reversing to its settled item. Cancel intermediate reads. Quick Apps uses the existing screen chooser only when both Loft windows are visible; recheck the destination after button release and never retry on a different panel.
+
+### A second optional artwork source
+Keep iiDB and SteamGridDB accounts, request gates and match IDs separate. Only send a title for a requested search. A missing-art pass can fill missing facts even without downloading pictures. Preserve local facts on automatic matches and never let an uncertain result supply details as fact.
+
 ### Check the second window after the launcher handoff
 A started activity can be covered after its first frame. Watch only the initial launcher transition for a matching partner stop. The first input on either panel disarms recovery; a timeout never takes focus. Cancel on stop or superseding launches, respect display refusal, and skip recovery after Loft hands off to a game or app.
 

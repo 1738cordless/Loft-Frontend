@@ -6,6 +6,20 @@ import dev.cordless.loft.data.androidapps.QuickApps
 internal enum class QuickSection { Pins, Recent, All }
 internal data class QuickCell(val section: QuickSection = QuickSection.Pins, val index: Int = 0)
 
+/** Only the current tray can restore its viewport after the screen question. */
+internal class QuickScroll {
+    private var owner: QuickGrid? = null
+    private var position = 0 to 0
+
+    fun save(grid: QuickGrid, index: Int, offset: Int) {
+        if (grid.picking) return
+        owner = grid
+        position = index to offset
+    }
+
+    fun start(grid: QuickGrid, target: Int) = if (grid === owner) position else target to 0
+}
+
 internal data class QuickRow(val section: QuickSection, val first: Int, val count: Int, val columns: Int) {
     val hasHeading get() = first == 0 && section != QuickSection.Pins
     fun cell(column: Int) = QuickCell(section, first + column.coerceIn(0, count - 1))

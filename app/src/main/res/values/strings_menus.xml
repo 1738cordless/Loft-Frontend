@@ -43,7 +43,7 @@
     <string name="menu_sheet_name">Name</string>
     <string name="menu_sheet_played">Played</string>
     <string name="menu_sheet_never">Not yet</string>
-    <string name="menu_all_art">Get all four</string>
+    <string name="menu_all_art">Choose artwork</string>
     <string name="menu_home_shelf">Shelf</string>
     <string name="menu_home_tile">Tile</string>
     <string name="menu_use">Use it</string>

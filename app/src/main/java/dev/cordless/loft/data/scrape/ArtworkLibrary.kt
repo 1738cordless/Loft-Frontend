@@ -18,6 +18,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,7 +46,17 @@ internal fun artworkMatches(query: GameQuery, candidates: List<Candidate>, platf
         val names = platform.artworkNames()
         candidates.filter { it.titles.firstOrNull()?.platformKey() in names }
     }
-    return judge(query, eligible).ranked.map { it.candidate }.distinctBy { it.id }
+    return judge(query, eligible).ranked.map { it.candidate }.distinctBy { it.source to it.id }
+}
+
+internal fun combinedMatches(
+    query: GameQuery, replies: List<Answer<List<Candidate>>>, platform: SystemDef?,
+): Answer<List<Candidate>> {
+    if (replies.isEmpty()) return Answer.Failed(ScrapeProblem.NeedsAccount)
+    val found = replies.filterIsInstance<Answer.Found<List<Candidate>>>().flatMap { it.value }
+    val matches = artworkMatches(query, found, platform)
+    if (matches.isEmpty()) replies.filterIsInstance<Answer.Failed>().firstOrNull()?.let { return it }
+    return Answer.Found(matches)
 }
 
 /** The cache lives on the selected volume. Account, matches, queue and ROM index stay private. */
@@ -63,6 +74,21 @@ internal class ArtworkLibrary(
         isUnmetered = { activeConnection(context) == Connection.Free },
     )
     private val grid = SteamGridDb(http, rules, account.artAccess)
+    private val iiAccount = app.iiDbAccount
+    private val iiRules = HostRules("iisu.network")
+    private val iiHttp = ScrapeHttp(
+        iiRules, Dispatchers.IO, Pace(1000),
+        isOn = { iiAccount.canScrape },
+        isUnmetered = { activeConnection(context) == Connection.Free },
+    )
+    private val iiDb = IiDb(iiHttp, iiRules, iiAccount.artAccess) { id -> app.library.systems.firstOrNull { it.id == id } }
+    private val providers = listOf<ArtProvider>(iiDb, grid)
+
+    private fun provider(source: ArtSource): ArtProvider? = when (source) {
+        ArtSource.IiDb -> iiDb.takeIf { iiAccount.canScrape }
+        ArtSource.SteamGridDb -> grid.takeIf { account.canScrape }
+        else -> null
+    }
     private val root = context.noBackupFilesDir.resolve("art")
     val memory = ScrapeMemory(root.resolve("matches.json"), Dispatchers.IO)
     private val active = MutableStateFlow<ArtVolume?>(null)
@@ -88,6 +114,7 @@ internal class ArtworkLibrary(
                 }
             }
         }
+        iiAccount.beforeKeyChange = account.beforeKeyChange
         app.io.launch {
             loaded.await()
             previews.listFiles()?.filter { it.isFile && it.extension == "webp" }?.forEach { it.delete() }
@@ -103,7 +130,7 @@ internal class ArtworkLibrary(
                         if (running) volume.runner.pause()
                         volume.cache.moved(current.moves)
                         memory.moved(current.moves)
-                        if (running && account.canScrape) volume.runner.resume()
+                        if (running && app.canScrape) volume.runner.resume()
                     } ?: memory.moved(current.moves)
                 }
             }
@@ -140,7 +167,8 @@ internal class ArtworkLibrary(
             cache.load()
             index.value?.moves?.takeIf { it.isNotEmpty() }?.let { cache.moved(it) }
             val policy = MutableStateFlow(ScrapeSettings(isOn = false))
-            val finder = GameArtFinder(listOf(grid), cache, memory, { policy.value }, isSquare = app.library::prefersSquareArt)
+            val finder = GameArtFinder(providers, cache, memory, { policy.value }, isSquare = app.library::prefersSquareArt,
+                detailsEnabled = { iiAccount.canScrape })
             val runner = ScrapeRunner(
                 app.io, root.resolve("queue-$id"), Dispatchers.IO, finder, cache, memory,
                 library = {
@@ -166,7 +194,7 @@ internal class ArtworkLibrary(
         lock.withLock {
             val store = active.value ?: return@withLock false
             val kinds = requestedArt(selection)
-            if (!account.canScrape || kinds.isEmpty() || index.value == null || store.runner.progress.value.state in runningStates) {
+            if (!app.canScrape || kinds.isEmpty() || index.value == null || store.runner.progress.value.state in runningStates) {
                 return@withLock false
             }
             store.settings.value = ScrapeSettings(isOn = true, kinds = kinds)
@@ -178,7 +206,7 @@ internal class ArtworkLibrary(
     suspend fun resume() = withContext(Dispatchers.IO) {
         lock.withLock {
             val store = active.value ?: return@withLock
-            if (!account.canScrape || index.value == null) return@withLock
+            if (!app.canScrape || index.value == null) return@withLock
             store.settings.value = store.settings.value.copy(isOn = true)
             store.runner.resume()
         }
@@ -202,7 +230,7 @@ internal class ArtworkLibrary(
     /** Manual requests have two owners: leaving a page or changing the key cancels the transfer. */
     private suspend fun <T> request(block: suspend (ArtVolume) -> Answer<T>): Answer<T> {
         val work = lock.withLock {
-            if (!account.canScrape) return Answer.Failed(ScrapeProblem.NeedsAccount)
+            if (!app.canScrape) return Answer.Failed(ScrapeProblem.NeedsAccount)
             val store = active.value ?: return Answer.Failed(ScrapeProblem.NoSpace)
             CoroutineScope(requests + Dispatchers.IO).async {
                 if (activeConnection(context) != Connection.Free) return@async Answer.Failed(ScrapeProblem.Offline)
@@ -236,23 +264,30 @@ internal class ArtworkLibrary(
             app.library.systems.firstOrNull { it.id == target.systemId } ?: return@request Answer.Found(emptyList())
         } else null
         val query = GameQuery(name, target.systemId)
-        grid.search(query).then { Answer.Found(artworkMatches(query, it, platform)) }
+        coroutineScope {
+            val pending = providers.filter { provider(it.source) != null }.map { service ->
+                async { if (service === iiDb && platform != null) iiDb.searchPlatforms(query) else service.search(query) }
+            }
+            combinedMatches(query, pending.map { it.await() }, platform)
+        }
     }
 
     suspend fun options(target: ArtworkTarget, candidate: Candidate, kinds: Set<MediaKind>): Answer<List<MediaOption>> = request {
         val wanted = requestedArt(kinds)
-        if (target.platform) return@request grid.media(candidate.id, wanted, square = true)
-        val isSquare = app.library.prefersSquareArt(target.systemId)
-        grid.media(candidate.id, wanted, isSquare).then { first ->
+        val service = provider(candidate.source) ?: return@request Answer.Failed(ScrapeProblem.NeedsAccount)
+        val isSquare = target.platform || app.library.prefersSquareArt(target.systemId)
+        if (target.platform) return@request service.media(candidate.id, wanted, isSquare)
+        service.media(candidate.id, wanted, isSquare).then { first ->
             // The other shape only where there is none that fits the platform's cards.
             if (MediaKind.Cover !in wanted || first.any { it.kind == MediaKind.Cover }) Answer.Found(first)
-            else grid.media(candidate.id, setOf(MediaKind.Cover), !isSquare).then { Answer.Found(first + it) }
+            else service.media(candidate.id, setOf(MediaKind.Cover), !isSquare).then { Answer.Found(first + it) }
         }
     }
 
     /** Make the grid copy locally if the focused original is already here. */
     suspend fun preview(option: MediaOption, original: ByteArray? = null): Answer<File> = request {
-        val pictureBytes = if (original != null) Answer.Found(original) else grid.preview(option)
+        val service = provider(option.source) ?: return@request Answer.Failed(ScrapeProblem.NeedsAccount)
+        val pictureBytes = if (original != null) Answer.Found(original) else if (service === iiDb) iiDb.preview(option) else grid.preview(option)
         pictureBytes.then { content ->
             val shape = shapeOf(content)?.takeIf { it.isPicture } ?: return@then Answer.Failed(ScrapeProblem.BadAnswer)
             val picture = converter.convert(content, shape, PREVIEW_SIDE) ?: return@then Answer.Failed(ScrapeProblem.BadAnswer)
@@ -266,19 +301,22 @@ internal class ArtworkLibrary(
 
     /** One focused original shared by both panels and the save operation. */
     suspend fun original(option: MediaOption): Answer<ByteArray> = request {
-        grid.download(option).then { bytes ->
+        val service = provider(option.source) ?: return@request Answer.Failed(ScrapeProblem.NeedsAccount)
+        service.download(option).then { bytes ->
             if (shapeOf(bytes)?.isPicture == true) Answer.Found(bytes) else Answer.Failed(ScrapeProblem.BadAnswer)
         }
     }
 
     suspend fun select(target: ArtworkTarget, candidate: Candidate, option: MediaOption, original: ByteArray? = null): Answer<CachedMedia> = request { store ->
-        val picture = if (original == null) grid.download(option) else Answer.Found(original)
+        if (candidate.source != option.source) return@request Answer.Failed(ScrapeProblem.BadAnswer)
+        val service = provider(option.source) ?: return@request Answer.Failed(ScrapeProblem.NeedsAccount)
+        val picture = if (original == null) service.download(option) else Answer.Found(original)
         picture.then { content ->
             currentCoroutineContext().ensureActive()
             save(store, target, option.kind, content).also { result ->
                 if (result is Answer.Found) {
                     memory.rememberPlayers(target.id, SavedMatch(
-                        grid.source, candidate.id, candidate.titles.firstOrNull(), Certainty.Player, System.currentTimeMillis(),
+                        candidate.source, candidate.id, candidate.titles.firstOrNull(), Certainty.Player, System.currentTimeMillis(),
                     ))
                     memory.addFacts(target.id, candidate.facts, first = true)
                     memory.flush()
@@ -294,7 +332,7 @@ internal class ArtworkLibrary(
 
     /** Backgrounds an earlier Loft made smaller, and that SteamGridDB can give again. */
     fun toSharpen(): List<CachedMedia> = active.value?.cache?.state?.value?.values.orEmpty().filter {
-        it.needsHeroCheck && memory.state.value.match(it.gameId, grid.source)?.candidateId != null
+        account.canScrape && it.needsHeroCheck && memory.state.value.match(it.gameId, grid.source)?.candidateId != null
     }
 
     /** Fetches the very same backgrounds once more, as large as they come. One that can't be told for sure stays as it is. */

@@ -63,16 +63,22 @@ internal fun keyEditorAction(keyCode: Int, settings: LoftSettings): PadAction? =
 
 /** Only one secure panel. Never prefill a stored key or save the draft in a Bundle. */
 @Composable
-internal fun KeyEditor(model: SettingsModel, onSave: (String) -> Unit) {
-    val replacing = model.host.keyState.saved
-    val onCancel = model::closeKey
+internal fun KeyEditor(model: SettingsModel) {
+    val editor = model.keyEditor ?: return
+    val replacing = model.host.keyState(editor.provider).saved
+    val iiDb = editor.provider == KeyProvider.IiDb
+    val title = when {
+        iiDb -> if (replacing) R.string.iidb_replace else R.string.iidb_entry
+        else -> if (replacing) R.string.art_replace else R.string.art_entry
+    }
+    val onCancel = { if (model.keyEditor === editor) model.closeKey() }
     Dialog(onCancel, DialogProperties(securePolicy = SecureFlagPolicy.SecureOn, usePlatformDefaultWidth = false)) {
-        val draft = remember { TextFieldState() }
+        val draft = remember(editor) { TextFieldState() }
         val requester = remember { FocusRequester() }
         val context = LocalContext.current
         val hint = stringResource(R.string.art_hint)
         val colors = Loft.colors
-        val save = { if (draft.text.isNotBlank()) onSave(draft.text.toString()) }
+        val save = { model.saveKey(editor, draft.text.toString()) }
         // Never inspect the clipboard until the player explicitly chooses Paste.
         val paste: () -> Unit = {
             val clip = context.getSystemService(ClipboardManager::class.java).primaryClip
@@ -111,8 +117,11 @@ internal fun KeyEditor(model: SettingsModel, onSave: (String) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(Space.x2),
         ) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(Space.x2)) {
-                LoftText(stringResource(if (replacing) R.string.art_replace else R.string.art_entry), Loft.type.headline)
-                LoftText(stringResource(R.string.art_consent), Loft.type.body, color = colors.textSecondary, maxLines = Int.MAX_VALUE)
+                LoftText(stringResource(title), Loft.type.headline)
+                LoftText(
+                    stringResource(if (iiDb) R.string.iidb_consent else R.string.art_consent),
+                    Loft.type.body, color = colors.textSecondary, maxLines = Int.MAX_VALUE,
+                )
             }
             BasicSecureTextField(
                 state = draft,

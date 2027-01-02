@@ -18,6 +18,7 @@ import dev.cordless.loft.ui.components.SheetFace
 import dev.cordless.loft.ui.components.text
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
 /** Control the one foreground artwork job; closing a progress page never starts a second one. */
@@ -27,14 +28,17 @@ internal class ArtworkQueue(private val app: AppContainer) {
     private var progress by mutableStateOf(RunProgress())
     private var busy by mutableStateOf(false)
     private var failed by mutableStateOf(false)
-    private var enabled by mutableStateOf(app.artAccount.canScrape)
+    var canScrape by mutableStateOf(app.canScrape)
+        private set
     private var available by mutableStateOf(false)
     private var sharpening by mutableStateOf<Pair<Int, Int>?>(null)
     private val underway get() = progress.state == RunState.Running || progress.state == RunState.WaitingForNetwork ||
         progress.state == RunState.WaitingForWifi
 
     init {
-        app.main.launch { app.artAccount.state.collect { enabled = app.artAccount.canScrape } }
+        app.main.launch {
+            merge(app.artAccount.state, app.iiDbAccount.state).collect { canScrape = app.canScrape }
+        }
         app.main.launch { art.sharpening.collect { sharpening = it } }
         app.main.launch {
             art.volume.collectLatest { store ->
@@ -44,6 +48,11 @@ internal class ArtworkQueue(private val app: AppContainer) {
             }
         }
     }
+
+    fun accountRow() = RowItem.Action(
+        "account", text(R.string.find_account), text(if (canScrape) R.string.find_account_help else R.string.find_key),
+        R.drawable.ic_shield, hue = BoxHues.Art, span = BoxSpan.Wide,
+    ) { session.openArtSettings(); PadResult.Opened }
 
     fun game(target: ArtworkTarget, back: () -> Unit) {
         configure(RunScope.Game(requireNotNull(target.gameId)), target.title, ArtworkChoice(), back) { }
@@ -66,7 +75,7 @@ internal class ArtworkQueue(private val app: AppContainer) {
                     "progress", text(R.string.find_progress), icon = R.drawable.ic_download,
                     value = text(R.string.find_count, progress.done, progress.total), hue = BoxHues.Screen, span = BoxSpan.Wide,
                 ) { status(::reopen); PadResult.Opened })
-                val soft = if (enabled && available) sharpening?.let { it.second - it.first } ?: art.toSharpen().size else 0
+                val soft = if (canScrape && available) sharpening?.let { it.second - it.first } ?: art.toSharpen().size else 0
                 if (soft > 0) add(RowItem.Action(
                     "sharpen", text(R.string.find_sharpen), text(R.string.find_sharpen_about), R.drawable.ic_image,
                     value = text(R.string.find_sharpen_left, soft), hue = BoxHues.Play, span = BoxSpan.Wide, enabled = sharpening == null,
@@ -82,9 +91,7 @@ internal class ArtworkQueue(private val app: AppContainer) {
                     selected = if (choice.missingOnly) 0 else 1, span = BoxSpan.Wide,
                 ) { edit(choice.copy(missingOnly = it == 0)) })
                 when {
-                    !enabled -> add(RowItem.Action("key", text(R.string.find_account), text(R.string.find_key), R.drawable.ic_shield, span = BoxSpan.Wide) {
-                        session.openArtSettings(); PadResult.Opened
-                    })
+                    !canScrape -> add(accountRow())
                     !available -> add(RowItem.Action("storage", text(R.string.setup_storage), text(R.string.find_full), R.drawable.ic_folder, span = BoxSpan.Wide) {
                         session.dismissPages(); app.library.setup.open(true); PadResult.Opened
                     })
@@ -151,10 +158,12 @@ internal class ArtworkQueue(private val app: AppContainer) {
         }, onClosed = back) {
             buildList {
                 add(RowItem.Header("counts", text(R.string.find_summary, progress.stored, progress.needsReview, progress.failed)))
+                if (progress.detailsUpdated > 0) add(RowItem.Header("details", text(R.string.find_details_updated, progress.detailsUpdated)))
                 val pending = progress.state == RunState.Paused || progress.state == RunState.Stopped
                 if (underway || pending) {
-                    add(RowItem.Action("pause", text(if (underway) R.string.find_pause else R.string.find_resume),
-                        icon = if (underway) R.drawable.ic_clock else R.drawable.ic_play, enabled = !busy && (underway || enabled)) {
+                    if (pending && !canScrape) add(accountRow())
+                    else add(RowItem.Action("pause", text(if (underway) R.string.find_pause else R.string.find_resume),
+                        icon = if (underway) R.drawable.ic_clock else R.drawable.ic_play, enabled = !busy) {
                         val pause = underway
                         command { if (pause) art.pause() else art.resume(); true }
                         PadResult.Selected

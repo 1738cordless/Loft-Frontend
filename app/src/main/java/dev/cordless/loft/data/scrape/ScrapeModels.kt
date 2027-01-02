@@ -25,7 +25,7 @@ private const val MB = 1024 * 1024
 private const val MOST_PICTURE = 20 * MB
 
 @Serializable
-enum class ArtSource { SteamGridDb, ScreenScraper, Folder, Player, Unknown }
+enum class ArtSource { SteamGridDb, ScreenScraper, Folder, Player, Unknown, IiDb }
 
 /** What is known about a game besides its pictures. */
 @Serializable
@@ -186,5 +186,6 @@ class ScreenScraperApp(val id: Secret, val password: Secret, val name: String)
 /** The player's own accounts. Loft has none built in. */
 interface ScrapeAccounts {
     suspend fun steamGridDbKey(): Secret?
+    suspend fun iiDbKey(): Secret? = null
     suspend fun screenScraper(): ScreenScraperAccount?
 }

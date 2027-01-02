@@ -67,7 +67,8 @@ import dev.cordless.loft.ui.theme.Space
 /** The pictures that were found, as boxes in the shape of what is being chosen. */
 @Composable
 internal fun ArtGallery(
-    state: GalleryState, kind: MediaKind, preview: GalleryPreview, title: String, saving: Boolean, alternatives: Int, secondary: () -> Unit,
+    state: GalleryState, kind: MediaKind, preview: GalleryPreview, title: String, details: String,
+    saving: Boolean, alternatives: Int, secondary: () -> Unit,
     onChoose: (ArtTile) -> Unit, modifier: Modifier = Modifier,
 ) {
     val items = state.items
@@ -85,7 +86,10 @@ internal fun ArtGallery(
     Column(modifier.fillMaxSize()) {
         // Stay reachable by touch even when the player hides the shell's hints.
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Space.x2), Alignment.CenterVertically) {
-            LoftText(title, Loft.type.body, Modifier.weight(1f).padding(start = Space.x1))
+            Column(Modifier.weight(1f).padding(start = Space.x1)) {
+                LoftText(title, Loft.type.body)
+                LoftText(details, Loft.type.label, color = Loft.colors.textSecondary)
+            }
             Row(
                 Modifier.onTap { secondary() }.semantics(mergeDescendants = true) {}.padding(Space.x2),
                 Arrangement.spacedBy(Space.x2), Alignment.CenterVertically,

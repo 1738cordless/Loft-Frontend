@@ -10,6 +10,17 @@ class LoftWindowsTest {
     private val top = Any()
     private val bottom = Any()
 
+    @Test fun quickAppsAskOnlyWhenBothLaunchTargetsAreVisible() {
+        windows.started(top, 9)
+        assertEquals(false, windows.canChoose(pair))
+        windows.started(bottom, 6)
+        assertEquals(true, windows.canChoose(pair))
+        assertEquals(true, windows.canChoose(ScreenRoles(6, 9)))
+        assertEquals(false, windows.canChoose(ScreenRoles(9, null)))
+        windows.stopped(top)
+        assertEquals(false, windows.canChoose(pair))
+    }
+
     @Test fun ambientLightNeedsTwoVisiblePanelsAndOnlyReachesTheStage() {
         windows.started(top, 9)
         assertEquals(false, windows.receivesLight(pair, 9))

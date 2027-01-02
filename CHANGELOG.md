@@ -2,6 +2,13 @@
 
 What changed for players, newest first.
 
+## 0.8.15 — Loft Dev
+
+- Back on the Home grid opens Quick Apps too. Recent and All apps have larger icons. Pick Top or Bottom when both panels are available, or press Back to return to the same spot.
+- Cover focus moves at once. Backgrounds and marquees wait for a short pause before changing, so you can skim past several games without flashing their artwork.
+- Tall Switch covers sit closer together in Real box layouts. Wide spacing and custom cover shapes are unchanged.
+- Add your own iiDB key in Settings to find covers, backgrounds and logos alongside SteamGridDB. Start a search to fill missing details such as year, developer and publisher on confident matches, even for games that already have pictures. Scanning folders and browsing stay offline.
+
 ## 0.8.14 — Loft Dev
 
 - When a launcher takes the other display back during startup, Loft checks again after drawing its first frame. It retries once, not while a game or app is launching.

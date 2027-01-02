@@ -6,6 +6,8 @@ import android.view.KeyEvent
 import dev.cordless.loft.core.display.ScreenInfo
 import dev.cordless.loft.core.display.ScreenRoles
 import dev.cordless.loft.core.input.PadAction
+import dev.cordless.loft.core.input.PadEvent
+import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.input.padActionFor
 import dev.cordless.loft.core.settings.GlyphStyle
 import dev.cordless.loft.core.settings.LoftJson
@@ -14,11 +16,74 @@ import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.forProfile
 import dev.cordless.loft.ui.screens.home.HomeGrid
 import dev.cordless.loft.ui.screens.home.gridColumns
+import dev.cordless.loft.ui.screens.home.homeBack
+import dev.cordless.loft.ui.screens.home.picker.PickerState
+import dev.cordless.loft.ui.screens.home.shelves.GridLayout
+import dev.cordless.loft.ui.screens.home.shelves.HomeLayout
+import dev.cordless.loft.ui.screens.home.shelves.HomeState
+import dev.cordless.loft.ui.screens.home.shelves.Shelf
+import dev.cordless.loft.ui.screens.home.shelves.Tile
+import dev.cordless.loft.ui.screens.home.shelves.TileSize
 import dev.cordless.loft.ui.screens.systems.step
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class HomeNavigationTest {
+    private val picker = PickerState(emptyList()) { emptyList() }
+    private val grid = HomeGrid(isWidget = { true }) { error("Back cannot save a grid") }
+    private val shelves = HomeState({ TileSize.entries }) { error("Back cannot save shelves") }.apply {
+        load(HomeLayout(shelves = listOf(Shelf("first"), Shelf("second", tiles = listOf(Tile("clock", "clock"))))))
+    }
+    private var openings = 0
+    private fun back(event: PadEvent = PadEvent(PadAction.Back), closing: Boolean = false) =
+        homeBack(event, picker, grid, shelves, closing) { openings++; PadResult.Opened }
+
+    @Test fun `Back opens Quick Apps once without changing the precise Home slot or shelf`() {
+        grid.focus(29)
+        assertEquals(PadResult.Opened, back())
+        assertEquals(29, grid.cursor)
+        assertEquals(1, openings)
+
+        grid.load(GridLayout(enabled = false))
+        shelves.focusOn("second", "clock")
+        val before = shelves.cursor
+        assertEquals(PadResult.Opened, back())
+        assertEquals(before, shelves.cursor)
+        assertEquals(2, openings)
+    }
+
+    @Test fun `Back closes Add without opening Quick Apps on dismissal or repeat`() {
+        grid.focus(14)
+        picker.open("grid", preferApps = true, forGrid = true)
+        assertEquals(PadResult.WentBack, back())
+        assertEquals(false, picker.isOpen)
+        assertEquals(PadResult.Quiet, back(PadEvent(PadAction.Back, isRepeat = true)))
+        assertEquals(PadResult.Quiet, back(PadEvent(PadAction.Back, isHold = true)))
+        assertEquals(PadResult.Quiet, back(closing = true))
+        assertEquals(0, openings)
+        assertEquals(14, grid.cursor)
+    }
+
+    @Test fun `Back cancels a grid move and a shelf resize before offering Quick Apps`() {
+        grid.load(GridLayout(pins = mapOf(14 to Tile("clock", "clock"))))
+        grid.focus(14)
+        grid.lift()
+        assertEquals(true, grid.step(PadAction.Right))
+        assertEquals(PadResult.EditOff, back())
+        assertEquals(false, grid.moving)
+        assertEquals(14, grid.cursor)
+
+        grid.load(GridLayout(enabled = false))
+        assertEquals(true, shelves.pickUp("clock"))
+        val before = shelves.cursor
+        assertEquals(true, shelves.cycleSize(1))
+        assertEquals(PadResult.EditOff, back())
+        assertEquals(null, shelves.heldId)
+        assertEquals(before, shelves.cursor)
+        assertEquals(TileSize.Small, shelves.focusedTile?.size)
+        assertEquals(0, openings)
+    }
+
     @Test fun `dock has exactly three destinations without setup or settings`() {
         assertEquals(listOf(Place.Home, Place.Systems, Place.Android), Place.dock)
         assertEquals(false, Place.Setup.inDock)

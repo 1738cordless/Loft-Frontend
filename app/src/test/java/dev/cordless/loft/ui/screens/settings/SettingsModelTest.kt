@@ -17,6 +17,7 @@ import dev.cordless.loft.core.settings.ThemeRecipe
 import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.data.scrape.KeyState
 import dev.cordless.loft.data.scrape.KeyStatus
+import dev.cordless.loft.data.scrape.SteamGridDb
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.UiText
@@ -43,11 +44,29 @@ private class FakeHost : SettingsHost {
     var customized = false
     var writes = 0
     var menu: MenuSpec? = null
-    override var keyState by mutableStateOf(KeyState(KeyStatus.Empty))
+    var keyState by mutableStateOf(KeyState(KeyStatus.Empty))
+    var iiDbState by mutableStateOf(KeyState(KeyStatus.Empty))
+    override fun keyState(provider: KeyProvider) = when (provider) {
+        KeyProvider.SteamGridDb -> keyState
+        KeyProvider.IiDb -> iiDbState
+    }
+    val saves = mutableListOf<KeyProvider>()
+    val checks = mutableListOf<KeyProvider>()
+    val links = mutableListOf<String>()
     var removed = false
-    override fun checkKey() = Unit
-    override fun removeKey() { removed = true }
-    override fun getKey() = PadResult.Opened
+    var iiDbRemoved = false
+    override fun saveKey(provider: KeyProvider, input: String) { saves += provider }
+    override fun checkKey(provider: KeyProvider) { checks += provider }
+    override fun removeKey(provider: KeyProvider) {
+        when (provider) {
+            KeyProvider.SteamGridDb -> removed = true
+            KeyProvider.IiDb -> iiDbRemoved = true
+        }
+    }
+    override fun openArtLink(link: ArtLink): PadResult {
+        links += link.url
+        return PadResult.Launched
+    }
     var ticks = 0
     var swaps = 0
     override var homeIsGrid by mutableStateOf<Boolean?>(null)
@@ -673,6 +692,93 @@ class SettingsModelTest {
         assertEquals(0, keyPanel(2, 0, setOf(0)))
         assertEquals(0, keyPanel(0, null, setOf(0)))
         assertNull(keyPanel(2, null, setOf(0)))
+    }
+
+    @Test fun `browsing Artwork is local and source and license links need no account`() {
+        enter(Section.Art)
+        assertEquals(Rows.KEY, model.focused?.id)
+        assertFalse(Rows.IIDB_CHECK in ids(Section.Art))
+        assertFalse(Rows.IIDB_REMOVE in ids(Section.Art))
+        repeat(ids(Section.Art).size) { press(PadAction.Down) }
+        assertTrue(host.links.isEmpty() && host.saves.isEmpty() && host.checks.isEmpty())
+        enter(Section.Art, Rows.IIDB_SOURCE)
+        assertEquals(PadResult.Launched, press(PadAction.Open))
+        assertEquals(PadResult.Launched, model.tap(model.destination, Rows.IIDB_LICENSE))
+        assertEquals(listOf("https://iidb.iisu.network", "https://creativecommons.org/licenses/by-sa/4.0/"), host.links)
+        assertEquals(PadResult.Launched, model.tap(model.destination, Rows.IIDB_GET))
+        assertEquals("https://accounts.iisu.network", host.links.last())
+        assertTrue(ReaderPage.Credits.passages.any { it.body == R.string.iidb_credit })
+        assertTrue(ReaderPage.Privacy.passages.any { it.body == R.string.iidb_privacy })
+    }
+
+    @Test fun `SteamGridDB keeps its key page and never promises to turn off iiDB`() {
+        enter(Section.Art)
+        assertEquals(text(R.string.art_explain), model.focused?.about)
+        host.keyState = KeyState(KeyStatus.Saved, true)
+        enter(Section.Art, Rows.REMOVE_KEY)
+        assertEquals(text(R.string.art_remove_about), model.focused?.about)
+        host.iiDbState = KeyState(KeyStatus.Saved, true)
+        assertEquals(text(R.string.settings_steam_remove_about), model.focused?.about)
+        assertEquals(PadResult.Launched, model.tap(model.destination, Rows.GET_KEY))
+        assertEquals(listOf(SteamGridDb.KEY_PAGE), host.links)
+    }
+
+    @Test fun `secure entry saves only to its original provider and ignores late confirmation`() {
+        host.keyState = KeyState(KeyStatus.Checking, true)
+        enter(Section.Art)
+        assertEquals(PadResult.Opened, model.tap(model.destination, Rows.IIDB_KEY))
+        val first = requireNotNull(model.keyEditor)
+        assertEquals(KeyProvider.IiDb, first.provider)
+        assertEquals(PadResult.Quiet, model.tap(model.destination, Rows.KEY))
+        assertEquals(PadResult.Closed, press(PadAction.Back))
+        assertEquals(Rows.IIDB_KEY, model.focused?.id)
+        press(PadAction.Open)
+        model.saveKey(first, "cancelled draft")
+        assertTrue(host.saves.isEmpty())
+        model.saveKey(requireNotNull(model.keyEditor), "draft")
+        assertFalse(model.editingKey)
+        host.keyState = KeyState(KeyStatus.Saved, true)
+        enter(Section.Art, Rows.KEY)
+        press(PadAction.Open)
+        model.saveKey(requireNotNull(model.keyEditor), "other draft")
+        assertEquals(listOf(KeyProvider.IiDb, KeyProvider.SteamGridDb), host.saves)
+    }
+
+    @Test fun `iiDB status and verification are independent of SteamGridDB`() {
+        host.keyState = KeyState(KeyStatus.Verified, true)
+        host.iiDbState = KeyState(KeyStatus.Checking, true)
+        enter(Section.Art, Rows.IIDB_KEY)
+        assertEquals(text(R.string.art_checking), (model.focused as RowItem.Action).value)
+        assertNull(model.verb)
+        assertEquals(PadResult.Quiet, press(PadAction.Open))
+        assertEquals(PadResult.Quiet, model.tap(model.destination, Rows.IIDB_CHECK))
+        host.iiDbState = KeyState(KeyStatus.Refused, true)
+        assertEquals(text(R.string.iidb_refused_about), model.focused?.about)
+        assertEquals(PadResult.Selected, model.tap(model.destination, Rows.IIDB_CHECK))
+        assertEquals(Rows.IIDB_KEY, model.focused?.id)
+        enter(Section.Art, Rows.CHECK_KEY)
+        assertEquals(PadResult.Selected, press(PadAction.Open))
+        assertEquals(Rows.KEY, model.focused?.id)
+        assertEquals(text(R.string.art_verified), (model.focused as RowItem.Action).value)
+        assertEquals(listOf(KeyProvider.IiDb, KeyProvider.SteamGridDb), host.checks)
+    }
+
+    @Test fun `iiDB removal defaults to Keep and never removes the SteamGridDB key`() {
+        host.keyState = KeyState(KeyStatus.Saved, true)
+        host.iiDbState = KeyState(KeyStatus.StorageUnavailable, true)
+        enter(Section.Art, Rows.IIDB_REMOVE)
+        assertEquals(PadResult.Opened, press(PadAction.Open))
+        host.menu!!.list.onPad(PadEvent(PadAction.Open))
+        assertFalse(host.removed || host.iiDbRemoved)
+        press(PadAction.Open)
+        host.menu!!.list.onPad(PadEvent(PadAction.Right))
+        host.menu!!.list.onPad(PadEvent(PadAction.Open))
+        assertTrue(host.iiDbRemoved)
+        assertFalse(host.removed)
+        host.iiDbState = KeyState(KeyStatus.Removed)
+        assertEquals(Rows.IIDB_KEY, model.focused?.id)
+        assertTrue(Rows.REMOVE_KEY in ids(Section.Art))
+        assertFalse(Rows.IIDB_REMOVE in ids(Section.Art))
     }
 
     @Test fun `an unreadable stored key still offers retry and confirmed removal`() {

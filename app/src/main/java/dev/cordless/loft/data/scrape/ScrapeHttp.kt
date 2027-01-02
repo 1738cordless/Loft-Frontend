@@ -30,7 +30,14 @@ class HostRules(private val domain: String, private val testHost: String? = null
 /** Never holds the original error, whose message can hold an address with an account in it. */
 private class ScrapeException(val problem: ScrapeProblem) : IOException(problem.name)
 
-private fun scrapeClient(rules: HostRules, gate: Interceptor): OkHttpClient = OkHttpClient.Builder()
+private const val IIDB_HEADER = "X-API-Key"
+
+/** The provider's other hosts serve public assets. Even a test host cannot receive an iiDB key. */
+private fun HttpUrl.isIiDbApi() = isHttps && port == 443 && username.isEmpty() && password.isEmpty() &&
+    host == "iidb-api.iisu.network" && encodedPath.startsWith("/api/v1/") &&
+    pathSegments.none { '/' in it || '\\' in it }
+
+private fun scrapeClient(rules: HostRules, exchange: Interceptor?, gate: Interceptor): OkHttpClient = OkHttpClient.Builder()
     .connectTimeout(15, TimeUnit.SECONDS)
     .readTimeout(30, TimeUnit.SECONDS)
     .callTimeout(3, TimeUnit.MINUTES)
@@ -40,6 +47,7 @@ private fun scrapeClient(rules: HostRules, gate: Interceptor): OkHttpClient = Ok
     // Before connecting on each hop, then before sending (including OkHttp's own retries).
     .addInterceptor(gate)
     .addNetworkInterceptor(gate)
+    .apply { if (exchange != null) addInterceptor(exchange) }
     .build()
 
 /** Checks every address before it is contacted, and never carries a key to another host. */
@@ -48,6 +56,10 @@ private fun followInside(chain: Interceptor.Chain, rules: HostRules): Response {
     repeat(MOST_HOPS) {
         if (!rules.allows(request.url)) throw ScrapeException(ScrapeProblem.WrongAddress)
         val response = chain.proceed(request)
+        if (response.code in 300..399 && request.header(IIDB_HEADER) != null) {
+            response.close()
+            throw ScrapeException(ScrapeProblem.WrongAddress)
+        }
         val next = response.header("Location")?.takeIf { response.isRedirect }?.let(request.url::resolve) ?: return response
         response.close()
         request = request.newBuilder().url(next)
@@ -91,16 +103,26 @@ class Pace(
 }
 
 /** The only way out to the network for art. Nothing passes while [isOn] says no. */
-class ScrapeHttp(
+class ScrapeHttp internal constructor(
     rules: HostRules,
     io: CoroutineContext,
     private val pace: Pace,
     private val isOn: () -> Boolean = { true },
     private val isUnmetered: () -> Boolean,
+    // Offline tests answer after the normal host and connection checks, without changing the URL.
+    exchange: Interceptor?,
 ) {
+    constructor(
+        rules: HostRules,
+        io: CoroutineContext,
+        pace: Pace,
+        isOn: () -> Boolean = { true },
+        isUnmetered: () -> Boolean,
+    ) : this(rules, io, pace, isOn, isUnmetered, null)
+
     // Building the client reads certificates from disk, so it waits for the first request.
     private val requests = UpdateRequests(lazy {
-        scrapeClient(rules) { chain ->
+        scrapeClient(rules, exchange) { chain ->
             if (!isOn()) throw ScrapeException(ScrapeProblem.Off)
             if (!isUnmetered()) throw ScrapeException(ScrapeProblem.Offline)
             chain.proceed(chain.request())
@@ -115,9 +137,19 @@ class ScrapeHttp(
         accept: String,
         atMost: Int,
         key: Secret? = null,
+        iidbKey: Secret? = null,
         problemOf: (Int) -> ScrapeProblem? = { null },
     ): Answer<ByteArray> {
-        val request = updateRequest(url.toString(), accept).apply { key?.let { header("Authorization", "Bearer ${it.reveal()}") } }.build()
+        val iiDbHost = url.host == "iisu.network" || url.host.endsWith(".iisu.network")
+        if (key != null && iiDbHost) return Answer.Failed(ScrapeProblem.WrongAddress)
+        if (iidbKey != null) {
+            if (!url.isIiDbApi()) return Answer.Failed(ScrapeProblem.WrongAddress)
+            if (iidbKey.isBlank || iidbKey.reveal().any { it !in '!'..'~' }) return Answer.Failed(ScrapeProblem.AccountRefused)
+        }
+        val request = updateRequest(url.toString(), accept).apply {
+            key?.let { header("Authorization", "Bearer ${it.reveal()}") }
+            iidbKey?.let { header(IIDB_HEADER, it.reveal()) }
+        }.build()
         repeat(TRIES) { attempt ->
             // Asked again before every try: it may have been turned off while waiting.
             val reply = try {
@@ -131,6 +163,8 @@ class ScrapeHttp(
                 return Answer.Failed(problemOf(e))
             }
             if (reply.code == 200) return Answer.Found(reply.body)
+            // Pause the run instead of spending more of the player's iiDB allowance on retries.
+            if (iiDbHost && reply.code == 429) return Answer.Failed(ScrapeProblem.Busy)
             val problem = problemOf(reply.code) ?: usualProblem(reply.code)
             if (problem != ScrapeProblem.Busy || attempt == TRIES - 1) return Answer.Failed(problem)
             val rest = reply.retryAfter ?: (FIRST_REST shl attempt)

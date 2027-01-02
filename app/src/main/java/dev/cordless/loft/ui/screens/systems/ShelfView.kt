@@ -133,15 +133,18 @@ private fun CarouselShelf(items: ShelfItems, look: ShelfLook, places: CoverPlace
     val line = labelLine()
     val fraction by animateFloatAsState(look.sizeFraction, Motion.focus(Loft.reduceMotion), label = "cover size")
     val metrics = carouselMetrics(width, height - covered.top - covered.bottom, items.aspect, look, line, fraction)
-    val plan = remember(items.count, items.aspect, metrics, covered, look.gap, width, density) {
+    val cover = DpSize(metrics.coverHeight * items.aspect, metrics.coverHeight)
+    // The centre grows into the gap, but its neighbour shrinks away from it.
+    val growth = cover.width * ((FOCUS_GAIN + Resting.Carousel.scale) / 2 - 1f)
+    val gap = look.shelfGap(items.name, items.aspect, growth)
+    val plan = remember(items.count, items.aspect, metrics, covered, gap, width, density) {
         with(density) {
             CarouselPlan(
-                items.count, items.aspect, metrics.coverHeight.toPx(), look.gap.dp.toPx(),
+                items.count, items.aspect, metrics.coverHeight.toPx(), gap.toPx(),
                 metrics.anchor.toPx(), (covered.top + metrics.top).toPx(), width.toPx(),
             )
         }
     }
-    val cover = DpSize(metrics.coverHeight * items.aspect, metrics.coverHeight)
     val titleWidth = width - metrics.anchor + cover.width / 2 - Size.marginHands
     FocusArea(Modifier.fillMaxSize(), active) {
         CoverField(plan, items.focus, items.name + "/row", places, items.idOf, items.onFocus) { index ->
@@ -204,11 +207,15 @@ private fun GridShelf(items: ShelfItems, look: ShelfLook, places: CoverPlaces, a
     val density = LocalDensity.current
     val line = labelLine()
     val seen = height - covered.top - covered.bottom
-    val metrics = gridMetrics(width, seen, items.aspect, look, line).forFew(items.count, width, seen, items.aspect, look)
+    // Bound the focus growth before choosing columns. Keep the full vertical gap between rows.
+    val growth = seen * items.aspect * ((Motion.FOCUS_SCALE - 1f) / 2)
+    val gap = look.shelfGap(items.name, items.aspect, growth)
+    val metrics = gridMetrics(width, seen, items.aspect, look, line, gap)
+        .forFew(items.count, width, seen, items.aspect, look, gap)
     val isFew = items.count == metrics.columns
-    val used = metrics.coverWidth * metrics.columns + look.gap.dp * (metrics.columns - 1)
+    val used = metrics.coverWidth * metrics.columns + gap * (metrics.columns - 1)
     SideEffect { items.onColumns(metrics.columns) }
-    val plan = remember(items.count, metrics, covered, look.gap, height, density) {
+    val plan = remember(items.count, metrics, covered, look.gap, gap, width, height, density) {
         with(density) {
             GridPlan(
                 count = items.count,
@@ -216,7 +223,7 @@ private fun GridShelf(items: ShelfItems, look: ShelfLook, places: CoverPlaces, a
                 cellWidth = metrics.coverWidth.toPx(),
                 cellHeight = metrics.coverHeight.toPx(),
                 under = metrics.under.toPx(),
-                gapAcross = look.gap.dp.toPx(),
+                gapAcross = gap.toPx(),
                 gapDown = look.gap.dp.toPx(),
                 startX = ((width - used) / 2).toPx(),
                 padTop = (covered.top + if (isFew) maxOf(Space.x4, (seen - metrics.coverHeight - metrics.under) / 2) else Space.x4).toPx(),

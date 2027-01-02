@@ -115,7 +115,8 @@ private fun VerticalCovers(items: ShelfItems, places: CoverPlaces, look: ShelfLo
     val fraction by animateFloatAsState(look.sizeFraction, Motion.focus(Loft.reduceMotion), label = "cross size")
     BoxWithConstraints(modifier) {
         val aspect = if (items.spotlight) 1f else items.aspect
-        val gap = minOf(look.gap.dp, maxHeight / 20)
+        // CrossPlan already accounts for the scaled height of each neighbour.
+        val gap = minOf(look.shelfGap(items.name, aspect), maxHeight / 20)
         val height = minOf(crossHeight(maxHeight.value, gap.value, fraction).dp, maxWidth * 0.84f / aspect)
         if (height <= 0.dp) return@BoxWithConstraints
         val cell = DpSize(height * aspect, height)

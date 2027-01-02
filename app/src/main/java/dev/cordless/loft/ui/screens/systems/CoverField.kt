@@ -238,11 +238,11 @@ private fun Modifier.fadeAtTop(plan: FieldPlan, index: Int, line: Dp, at: () -> 
 /** How covers without focus step back. */
 internal enum class Resting(val scale: Float, val alpha: Float) {
     /** Beside the one in front, as in a carousel. */
-    Carousel(0.84f, 1f),
+    Carousel(0.84f, Motion.COVER_NEIGHBOUR_ALPHA),
     Behind(Motion.NEIGHBOUR_SCALE, Motion.NEIGHBOUR_ALPHA),
 
     /** The field itself makes the one in front large. */
-    Spotlight(1f, 1f),
+    Spotlight(1f, Motion.COVER_NEIGHBOUR_ALPHA),
     /** All equal, as in a grid. */
     Level(1f, 1f),
 }
@@ -282,7 +282,9 @@ internal fun CoverTile(
         },
         if (resting == Resting.Carousel && !reduced) Motion.handoff(Motion.EXIT) else Motion.focus(reduced), label = "cover scale",
     )
-    val alpha by animateFloatAsState(if (current) 1f else resting.alpha, Motion.fast(), label = "cover alpha")
+    val alpha by animateFloatAsState(
+        if (current || reduced) 1f else resting.alpha, Motion.handoff(Motion.EXIT), label = "cover alpha",
+    )
     val press = pressScale(focused)
     Box(
         modifier

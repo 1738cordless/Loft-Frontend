@@ -33,6 +33,7 @@ data class RunProgress(
     /** Why it is [RunState.Stopped], and at which provider. */
     val problem: ScrapeProblem? = null,
     val source: ArtSource? = null,
+    val detailsUpdated: Int = 0,
 )
 
 sealed interface RunScope {
@@ -70,6 +71,7 @@ internal data class SavedPlace(
     val state: RunState = RunState.Running,
     val problem: ScrapeProblem? = null,
     val source: ArtSource? = null,
+    val detailsUpdated: Int = 0,
 )
 
 /** Plain coroutines that live as long as [scope]. What it saves lets the next process carry on. */
@@ -104,7 +106,7 @@ class ScrapeRunner(
                 is RunScope.System -> game.systemId == scope.id
                 is RunScope.Game -> game.id == scope.id
             }
-        }.filter { !onlyMissing || finder.missing(it, kinds).isNotEmpty() }
+        }.filter { !onlyMissing || finder.missing(it, kinds).isNotEmpty() || finder.needsDetails(it, scope is RunScope.Game) }
         val next = SavedRun(now(), games.map { it.id }, kinds, onlyMissing, isAsked = scope is RunScope.Game)
         run = next
         // The place goes first: with the old games it does not fit any run, and no run is better than a wrong one.
@@ -176,7 +178,10 @@ class ScrapeRunner(
             val game = games.game(games.currentId(run.games[place.value.done]))
             if (game != null) {
                 awaitConnection()
+                val before = memory.state.value.facts[game.id]
                 val outcome = finder.find(game, run.kinds, run.onlyMissing, run.isAsked, startedAt = run.id)
+                // A confirmed match can fill facts even when no new picture is available.
+                if (before != memory.state.value.facts[game.id]) place.update { it.copy(detailsUpdated = it.detailsUpdated + 1) }
                 when {
                     outcome is GameOutcome.Done -> {
                         troubles = 0
@@ -245,6 +250,7 @@ class ScrapeRunner(
         val review = memory.state.value.needsReview
         current.value = RunProgress(
             state, at.done, games.size, games.take(at.done).count { it in review }, at.stored, at.failed, at.problem, at.source,
+            at.detailsUpdated,
         )
     }
 

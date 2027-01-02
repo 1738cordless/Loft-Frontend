@@ -30,3 +30,8 @@ Apart from those two, the models are simplified shapes without logos. Console na
 
 ## Libraries
 AndroidX, Jetpack Compose, Kotlin, kotlinx.coroutines, kotlinx.serialization, Coil and OkHttp, all Apache License 2.0.
+
+## Optional online sources
+Catalog metadata from [iiDB](https://iidb.iisu.network), adapted from the [Libretro Database](https://github.com/libretro/libretro-database), is licensed under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). This license does not cover
+artwork or other assets, which remain subject to their respective rights holders’ terms.

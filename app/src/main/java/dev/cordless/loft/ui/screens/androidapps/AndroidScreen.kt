@@ -20,6 +20,7 @@ import dev.cordless.loft.core.launch.LaunchDecision
 import dev.cordless.loft.core.launch.LaunchOutcome
 import dev.cordless.loft.core.launch.LaunchScreen
 import dev.cordless.loft.core.launch.decideAppLaunch
+import dev.cordless.loft.core.launch.resolveLaunchDisplayId
 import dev.cordless.loft.ui.components.uninstallRow
 import dev.cordless.loft.ui.components.BoxHues
 import dev.cordless.loft.ui.components.Hint
@@ -280,17 +281,44 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
             onInput = { event ->
                 if (!accepts(event.action)) PadResult.Quiet else {
                     failure = null
-                    quick.onPad(event) { start(it, null, tray) }
+                    quick.onPad(event) { chooseQuick(it, tray) }
                 }
             },
         ) { emptyList() }
         return tray
     }
 
+    private fun chooseQuick(item: InstalledApp, tray: MenuSpec): PadResult {
+        if (!app.windows.canChoose(app.roles)) return start(item, null, tray)
+        val roles = app.roles
+        val swapped = app.settings.value.screensSwapped
+        lateinit var chooser: MenuSpec
+        fun restore() { if (app.session.menu === chooser) app.session.openMenu(tray) }
+        chooser = LaunchChooser.menu(
+            face(item, asking = true), close = {}, onCancel = ::restore,
+            onPick = { screen ->
+                if (app.session.menu !== chooser || !app.session.menuOpen) PadResult.Quiet else {
+                    restore()
+                    if (roles != app.roles || swapped != app.settings.value.screensSwapped) PadResult.Quiet
+                    else start(item, screen, tray)
+                }
+            },
+        )
+        app.session.openMenu(chooser)
+        return PadResult.Opened
+    }
+
+    private fun quickTarget(screen: LaunchScreen?): Int? {
+        val roles = app.roles
+        val swapped = app.settings.value.screensSwapped
+        return if (screen == null) app.windows.quickDisplay(roles, swapped).takeUnless { app.windows.canChoose(roles) }
+        else resolveLaunchDisplayId(roles, screen, swapped).takeIf { app.windows.canChoose(roles) }
+    }
+
     private fun start(item: InstalledApp, screen: LaunchScreen?, tray: MenuSpec? = null): PadResult {
         if (launching) return PadResult.Quiet
         val panel = if (tray == null) null else {
-            app.windows.quickDisplay(app.roles, app.settings.value.screensSwapped) ?: return PadResult.Quiet
+            quickTarget(screen) ?: return PadResult.Quiet
         }
         launching = true
         failure = null
@@ -298,7 +326,7 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
             val released = app.focus.buttonsReleased()
             val outcome = if (panel == null) launcher.launch(item.ref, screen) else {
                 if (!released || app.session.menu !== tray || !app.session.menuOpen ||
-                    panel != app.windows.quickDisplay(app.roles, app.settings.value.screensSwapped)) {
+                    panel != quickTarget(screen)) {
                     launching = false
                     return@launch
                 }

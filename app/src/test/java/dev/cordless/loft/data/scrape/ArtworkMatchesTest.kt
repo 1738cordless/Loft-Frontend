@@ -10,6 +10,15 @@ class ArtworkMatchesTest {
     private val psp = SystemDef("psp", "PlayStation Portable", "PSP", emptyList(), emptyList(), 0.58f)
     private val query = GameQuery(cleanName(psp.name), psp.id)
 
+    @Test fun idsAreUniqueOnlyWithinOneProvider() {
+        val grid = game("12", psp.name)
+        val ii = grid.copy(source = ArtSource.IiDb)
+        assertEquals(2, artworkMatches(query, listOf(ii, grid, ii), psp).size)
+        val result = combinedMatches(query, listOf(Answer.Failed(ScrapeProblem.AccountRefused), Answer.Found(listOf(grid))), psp)
+        assertEquals(Answer.Found(listOf(grid)), result)
+        assertEquals(Answer.Failed(ScrapeProblem.Offline), combinedMatches(query, listOf(Answer.Failed(ScrapeProblem.Offline)), null))
+    }
+
     @Test fun pspWithoutAConsoleRecordDoesNotOpenTetris() {
         val games = listOf(game("1", "Tetris"), game("2", "Tetris (PSP)"), game("3", "PlayStation Portable: Tetris"))
         assertEquals(emptyList<Candidate>(), artworkMatches(query, games, platform = psp))

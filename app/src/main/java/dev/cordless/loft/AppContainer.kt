@@ -27,6 +27,7 @@ import dev.cordless.loft.core.settings.settled
 import dev.cordless.loft.core.update.Updater
 import dev.cordless.loft.data.androidapps.QuickAppStore
 import dev.cordless.loft.data.scrape.ArtAccount
+import dev.cordless.loft.data.scrape.ArtPrincipal
 import dev.cordless.loft.ui.components.BundledArt
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.screens.Extras
@@ -79,6 +80,8 @@ class AppContainer(val context: Context) {
     val installedApps by lazy { InstalledApps(context, main) }
     internal val quickApps by lazy { QuickAppStore(this) }
     val artAccount by lazy { ArtAccount.on(context, main) }
+    val iiDbAccount by lazy { ArtAccount.on(context, main, ArtPrincipal.IiDb) }
+    val canScrape: Boolean get() = artAccount.canScrape || iiDbAccount.canScrape
 
     /** False for the few milliseconds it takes to read the saved settings. */
     var isReady by mutableStateOf(false)

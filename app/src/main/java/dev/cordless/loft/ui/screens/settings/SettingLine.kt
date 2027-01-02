@@ -60,6 +60,7 @@ internal fun groupOf(id: String): Int? = when (id) {
     Rows.STRENGTH, Rows.TEST -> R.string.settings_vibration
     Rows.DATE, Rows.PERCENT -> R.string.settings_group_status
     Rows.PICTURES, Rows.HIDDEN -> R.string.settings_group_library
+    Rows.KEY, Rows.GET_KEY, Rows.CHECK_KEY, Rows.REMOVE_KEY -> R.string.art_key
     Rows.CREDITS, Rows.PRIVACY -> R.string.settings_group_info
     Rows.RESET, Rows.DEBUG -> R.string.settings_group_manage
     else -> null
@@ -150,7 +151,9 @@ internal fun SettingLine(
                 maxLines = 2, align = TextAlign.End,
             )
         }
-        if (category || action?.goesDeeper == true || (choice != null && option == null)) {
+        if (action?.icon == R.drawable.ic_external && !category) {
+            LoftIcon(R.drawable.ic_external, size = Size.iconXs, tint = colors.textSecondary)
+        } else if (category || action?.goesDeeper == true || (choice != null && option == null)) {
             LoftIcon(R.drawable.ic_caret_right, size = Size.iconXs, tint = colors.textSecondary)
         }
     }

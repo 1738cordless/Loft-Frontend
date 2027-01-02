@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iidb_name" translatable="false">iiDB</string>
+    <string name="iidb_explain">Add your key to search for art, release years, developers and publishers.</string>
+    <string name="iidb_get">Get an iiDB key</string>
+    <string name="iidb_get_about">Sign in to your iiSU account in the browser. Copy the iiDB API key from your profile and return to Loft.</string>
+    <string name="iidb_entry">Enter your iiDB API key</string>
+    <string name="iidb_replace">Replace your iiDB key</string>
+    <string name="iidb_consent">Use your own key. Saving encrypts it on this device and checks it with iiDB. Searches send cleaned game titles, not files or folders. Remove the key to stop iiDB requests.</string>
+    <string name="iidb_check">Check iiDB key</string>
+    <string name="iidb_verified_about">iiDB accepted your key. It is encrypted here and excluded from backups.</string>
+    <string name="iidb_refused_about">iiDB rejected the saved key. Replace it with a fresh copy from your account.</string>
+    <string name="iidb_retry_about">Key saved, but iiDB could not confirm it. Try Check iiDB key again later.</string>
+    <string name="iidb_remove">Remove iiDB key</string>
+    <string name="iidb_remove_about">Stop iiDB requests and delete its key from this device. Your pictures stay.</string>
+    <string name="iidb_ask">Remove the iiDB key?</string>
+    <string name="iidb_source">Visit iiDB</string>
+    <string name="iidb_source_about">Open iiDB, a source of game metadata and artwork, in your browser.</string>
+    <string name="iidb_license">Metadata license</string>
+    <string name="iidb_license_name" translatable="false">CC BY-SA 4.0</string>
+    <string name="iidb_license_about">Read the license for iiDB catalog metadata. It does not cover artwork or other assets.</string>
+    <string name="iidb_credit">Catalog data from iiDB (iisu.network), adapted from the Libretro Database, CC BY-SA 4.0. This does not cover artwork or other assets. Open Settings → Artwork for links to iiDB and the license.</string>
+    <string name="iidb_privacy">iiDB is optional. Saving or checking a key contacts iiDB without sending your library. Artwork searches send cleaned game titles, not files or folders. iiDB sees your IP address. Simply browsing your library does not contact iiDB. Your key is encrypted and excluded from backups. Remove it under Artwork to stop iiDB requests.</string>
+</resources>

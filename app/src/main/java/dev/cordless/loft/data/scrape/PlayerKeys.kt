@@ -40,15 +40,31 @@ internal sealed interface KeyRead {
     class Present(val key: Secret) : KeyRead
 }
 
-/**
- * The keys the player typed in, encrypted, in one file. It belongs in `noBackupFilesDir`: the file is
- * worthless on any other device. Loft has no keys of its own.
- */
-class PlayerKeys(private val file: File, private val sealer: Sealer, private val io: CoroutineContext) : ScrapeAccounts {
+/** Keep the original SteamGridDB file and Keystore alias. A file copied between providers must fail to open. */
+internal enum class ArtPrincipal(private val path: String, val alias: String) {
+    SteamGridDb("art/accounts", "loft-art-accounts"),
+    IiDb("art/iidb", "loft-art-iidb");
+
+    fun open(root: File, io: CoroutineContext, sealer: Sealer = DeviceSealer(alias)) =
+        PlayerKeys(root.resolve(path), sealer, io, this)
+}
+
+/** One player's key for one provider, encrypted under noBackupFilesDir. */
+class PlayerKeys internal constructor(
+    private val file: File,
+    private val sealer: Sealer,
+    private val io: CoroutineContext,
+    private val principal: ArtPrincipal,
+) : ScrapeAccounts {
+    constructor(file: File, sealer: Sealer, io: CoroutineContext) : this(file, sealer, io, ArtPrincipal.SteamGridDb)
+
     private val turn = Mutex()
     private var known: KeyRead? = null
 
-    override suspend fun steamGridDbKey(): Secret? = (load() as? KeyRead.Present)?.key
+    override suspend fun steamGridDbKey(): Secret? = if (principal == ArtPrincipal.SteamGridDb) key() else null
+    override suspend fun iiDbKey(): Secret? = if (principal == ArtPrincipal.IiDb) key() else null
+
+    private suspend fun key() = (load() as? KeyRead.Present)?.key
 
     internal suspend fun load(): KeyRead = turn.withLock {
         known ?: withContext(io) { read() }.also {
@@ -60,8 +76,11 @@ class PlayerKeys(private val file: File, private val sealer: Sealer, private val
     /** Loft can't use ScreenScraper: it only answers programs it has approved. */
     override suspend fun screenScraper(): ScreenScraperAccount? = null
 
+    suspend fun saveSteamGridDb(typed: String): KeyResult =
+        if (principal == ArtPrincipal.SteamGridDb) save(typed) else KeyResult.NotSaved
+
     /** Spaces around it are cut off, since they come along easily when copying. */
-    suspend fun saveSteamGridDb(typed: String): KeyResult {
+    internal suspend fun save(typed: String): KeyResult {
         val key = typed.trim()
         // It goes into a header, where any other sign would be an error.
         if (!isKey(key)) return KeyResult.NotAKey
@@ -73,7 +92,9 @@ class PlayerKeys(private val file: File, private val sealer: Sealer, private val
         }
     }
 
-    suspend fun removeSteamGridDb(): Boolean = turn.withLock {
+    suspend fun removeSteamGridDb(): Boolean = principal == ArtPrincipal.SteamGridDb && remove()
+
+    internal suspend fun remove(): Boolean = turn.withLock {
         val removed = withContext(io + NonCancellable) {
             try {
                 Files.deleteIfExists(file.toPath())
@@ -118,7 +139,9 @@ class PlayerKeys(private val file: File, private val sealer: Sealer, private val
 }
 
 /** Encrypts with a key that Android made and keeps. Not even Loft can read that key out. */
-class DeviceSealer : Sealer {
+class DeviceSealer internal constructor(private val alias: String) : Sealer {
+    constructor() : this(ArtPrincipal.SteamGridDb.alias)
+
     override fun seal(content: ByteArray): ByteArray? = safely {
         val cipher = Cipher.getInstance(CIPHER)
         cipher.init(Cipher.ENCRYPT_MODE, existing() ?: create())
@@ -133,11 +156,11 @@ class DeviceSealer : Sealer {
         cipher.doFinal(sealed, START, sealed.size - START)
     }
 
-    private fun existing(): SecretKey? = KeyStore.getInstance(STORE).apply { load(null) }.getKey(NAME, null) as? SecretKey
+    private fun existing(): SecretKey? = KeyStore.getInstance(STORE).apply { load(null) }.getKey(alias, null) as? SecretKey
 
     private fun create(): SecretKey = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, STORE).apply {
         init(
-            KeyGenParameterSpec.Builder(NAME, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build(),
         )
     }.generateKey()
@@ -155,7 +178,6 @@ class DeviceSealer : Sealer {
 
     private companion object {
         const val STORE = "AndroidKeyStore"
-        const val NAME = "loft-art-accounts"
         const val CIPHER = "AES/GCM/NoPadding"
         const val TAG_BITS = 128
         const val START = 12

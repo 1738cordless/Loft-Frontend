@@ -12,6 +12,10 @@
     <string name="settings_feel">Feel</string>
     <string name="settings_feel_about">Sounds and vibration.</string>
     <string name="settings_art">Artwork</string>
+    <string name="settings_art_sources">SteamGridDB · iiDB</string>
+    <string name="settings_art_about">Connect either source or both. You can also use local pictures without a key.</string>
+    <string name="settings_steam_explain">Use your own SteamGridDB key to find covers, backgrounds and logos.</string>
+    <string name="settings_steam_remove_about">Stop SteamGridDB requests and delete its key from this device. Your pictures stay.</string>
     <string name="settings_home">Home</string>
     <string name="settings_home_about">Choose a paged grid, a scrolling grid or shelves.</string>
     <string name="settings_home_grid">Pages</string>
@@ -106,11 +110,11 @@
 
     <!-- About -->
     <string name="settings_credits">Credits</string>
-    <string name="settings_credits_about">The fonts, icons and libraries Loft is built with, and the terms they come with.</string>
+    <string name="settings_credits_about">Sources, fonts, icons, libraries and their licenses.</string>
     <string name="settings_privacy">Privacy</string>
     <string name="settings_privacy_about">Loft has no analytics, no tracking and no ads.</string>
     <string name="settings_reset">Reset settings</string>
-    <string name="settings_reset_about">Puts look, sound, vibration, screens and update settings back to how they started. Your home layout and SteamGridDB key stay as they are.</string>
+    <string name="settings_reset_about">Puts look, sound, vibration, screens and update settings back to how they started. Your home layout and artwork keys stay as they are.</string>
     <string name="settings_reset_ask">Reset every setting?</string>
     <string name="settings_keep">Keep them</string>
     <string name="settings_keep_about">Leaves every setting as it is.</string>

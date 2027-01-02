@@ -38,14 +38,23 @@ data class PanelShape(val aspect: Float, val inchesWide: Float)
 /** What is known about the library, in a word or two. */
 data class LibraryFacts(val folders: UiText? = null, val pictures: UiText? = null)
 
+/** Fixed destinations only. Neither a key nor library data belongs in a browser intent. */
+enum class ArtLink(val url: String) {
+    SteamGridDbKey(SteamGridDb.KEY_PAGE),
+    IiDb("https://iidb.iisu.network"),
+    IiDbKey("https://accounts.iisu.network"),
+    IiDbLicense("https://creativecommons.org/licenses/by-sa/4.0/"),
+}
+
 /** What the settings rows can read and do. Kept apart from Android so the rows can be tested. */
 interface SettingsHost {
     /** Snapshot state, so rows redraw when a value changes. */
     val saved: LoftSettings
-    val keyState: KeyState
-    fun checkKey()
-    fun removeKey()
-    fun getKey(): PadResult
+    fun keyState(provider: KeyProvider): KeyState
+    fun saveKey(provider: KeyProvider, input: String)
+    fun checkKey(provider: KeyProvider)
+    fun removeKey(provider: KeyProvider)
+    fun openArtLink(link: ArtLink): PadResult
     val version: String
     val lastChecked: UiText
     val newVersion: String?
@@ -86,15 +95,27 @@ class AppSettingsHost(private val app: AppContainer) : SettingsHost {
     override var saved by mutableStateOf(app.settings.state.value)
         private set
 
-    override var keyState by mutableStateOf(app.artAccount.state.value)
-        private set
-    override fun checkKey() = app.artAccount.check()
-    override fun removeKey() = app.artAccount.remove()
+    private var steamState by mutableStateOf(app.artAccount.state.value)
+    private var iiDbState by mutableStateOf(app.iiDbAccount.state.value)
 
-    override fun getKey(): PadResult {
+    override fun keyState(provider: KeyProvider) = when (provider) {
+        KeyProvider.SteamGridDb -> steamState
+        KeyProvider.IiDb -> iiDbState
+    }
+
+    private fun account(provider: KeyProvider) = when (provider) {
+        KeyProvider.SteamGridDb -> app.artAccount
+        KeyProvider.IiDb -> app.iiDbAccount
+    }
+
+    override fun saveKey(provider: KeyProvider, input: String) = account(provider).save(input)
+    override fun checkKey(provider: KeyProvider) = account(provider).check()
+    override fun removeKey(provider: KeyProvider) = account(provider).remove()
+
+    override fun openArtLink(link: ArtLink): PadResult {
         val host = app.host ?: return PadResult.Failed
         return try {
-            host.startActivity(Intent(Intent.ACTION_VIEW, SteamGridDb.KEY_PAGE.toUri()))
+            host.startActivity(Intent(Intent.ACTION_VIEW, link.url.toUri()))
             PadResult.Launched
         } catch (_: ActivityNotFoundException) {
             PadResult.Failed
@@ -117,7 +138,8 @@ class AppSettingsHost(private val app: AppContainer) : SettingsHost {
 
     init {
         app.main.launch { app.settings.state.collect { saved = it } }
-        app.main.launch { app.artAccount.state.collect { keyState = it } }
+        app.main.launch { app.artAccount.state.collect { steamState = it } }
+        app.main.launch { app.iiDbAccount.state.collect { iiDbState = it } }
     }
 
     override val version: String = BuildConfig.VERSION_NAME

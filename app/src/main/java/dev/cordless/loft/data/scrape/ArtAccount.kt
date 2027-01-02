@@ -42,6 +42,7 @@ class ArtAccount internal constructor(
     /** No key text is ever put into an observable value, saved state or a network image request. */
     internal val artAccess = object : ScrapeAccounts {
         override suspend fun steamGridDbKey() = if (canScrape) keys.steamGridDbKey()?.takeIf { canScrape } else null
+        override suspend fun iiDbKey() = if (canScrape) keys.iiDbKey()?.takeIf { canScrape } else null
         override suspend fun screenScraper(): ScreenScraperAccount? = null
     }
 
@@ -69,7 +70,7 @@ class ArtAccount internal constructor(
         scope.launch {
             val result = try {
                 if (before.saved) beforeKeyChange()
-                keys.saveSteamGridDb(input)
+                keys.save(input)
             } catch (_: SecurityException) {
                 KeyResult.NotSaved
             }
@@ -91,7 +92,7 @@ class ArtAccount internal constructor(
         checking = scope.launch {
             val status = try {
                 withTimeoutOrNull(CHECK_TIMEOUT) {
-                    if (keys.steamGridDbKey() == null) return@withTimeoutOrNull KeyStatus.StorageUnavailable
+                    if (keys.load() !is KeyRead.Present) return@withTimeoutOrNull KeyStatus.StorageUnavailable
                     when (verify(keys)) {
                         null -> KeyStatus.Verified
                         ScrapeProblem.AccountRefused -> KeyStatus.Refused
@@ -116,7 +117,7 @@ class ArtAccount internal constructor(
             checking?.cancelAndJoin()
             val removed = try {
                 beforeKeyChange()
-                keys.removeSteamGridDb()
+                keys.remove()
             } catch (_: SecurityException) {
                 false
             }
@@ -127,15 +128,23 @@ class ArtAccount internal constructor(
     companion object {
         private const val CHECK_TIMEOUT = 20_000L
 
-        fun on(context: Context, main: CoroutineScope): ArtAccount {
-            val rules = HostRules("steamgriddb.com")
-            val http = ScrapeHttp(rules, Dispatchers.IO, Pace(500)) { activeConnection(context) == Connection.Free }
+        fun on(context: Context, main: CoroutineScope) = on(context, main, ArtPrincipal.SteamGridDb)
+
+        internal fun on(context: Context, main: CoroutineScope, principal: ArtPrincipal): ArtAccount {
+            val rules = when (principal) {
+                ArtPrincipal.SteamGridDb -> HostRules("steamgriddb.com")
+                ArtPrincipal.IiDb -> HostRules("iisu.network")
+            }
+            val http = ScrapeHttp(rules, Dispatchers.IO, Pace(500), isUnmetered = { activeConnection(context) == Connection.Free })
             return ArtAccount(main, open = {
-                withContext(Dispatchers.IO) {
-                    PlayerKeys(context.noBackupFilesDir.resolve("art/accounts"), DeviceSealer(), Dispatchers.IO)
-                }
+                withContext(Dispatchers.IO) { principal.open(context.noBackupFilesDir, Dispatchers.IO) }
             }) { keys ->
-                withContext(Dispatchers.IO) { SteamGridDb(http, rules, keys).checkKey() }
+                withContext(Dispatchers.IO) {
+                    when (principal) {
+                        ArtPrincipal.SteamGridDb -> SteamGridDb(http, rules, keys).checkKey()
+                        ArtPrincipal.IiDb -> IiDb(http, rules, keys).checkKey()
+                    }
+                }
             }
         }
     }

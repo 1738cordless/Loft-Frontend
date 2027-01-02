@@ -24,6 +24,7 @@ internal class QuickTray(private val app: AppContainer) {
     private var loaded by mutableStateOf(false)
     private var columns by mutableIntStateOf(6)
     private var page = 1
+    private val scroll = QuickScroll()
     private var picking by mutableStateOf<Int?>(null)
     private var selection by mutableStateOf(QuickCell())
     private var key by mutableStateOf<String?>(null)
@@ -128,7 +129,7 @@ internal class QuickTray(private val app: AppContainer) {
     fun Draw(modifier: Modifier, accepts: (PadAction) -> Boolean) {
         val shown = grid
         val shownSlot = picking
-        QuickRows(app.installedApps, shown, shownSlot, focus, modifier,
+        QuickRows(app.installedApps, shown, shownSlot, focus, modifier, scroll,
             onFit = { across, rows -> columns = across; page = rows },
             onRest = { if (shown === grid && accepts(PadAction.Down)) select(it) },
             onTouch = { cell, action ->

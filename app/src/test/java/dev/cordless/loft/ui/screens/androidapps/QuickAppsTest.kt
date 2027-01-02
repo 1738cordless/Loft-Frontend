@@ -8,6 +8,7 @@ import dev.cordless.loft.core.launch.LaunchOutcome
 import dev.cordless.loft.data.androidapps.QuickAppPrefs
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.text
+import dev.cordless.loft.ui.theme.Size
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -18,6 +19,26 @@ import org.junit.Test
 class QuickAppsTest {
     private fun tray() = MenuSpec(text("Apps")) { emptyList() }
     private val apps = List(8) { InstalledApp(AppRef("pkg", "Activity$it", "App"), null) }
+
+    @Test fun cancellingLaunchKeepsTheVisiblePinsAndDoesNotMoveThePinPicker() {
+        val grid = QuickGrid(QuickAppPrefs().resolve(apps), columns = 6)
+        val scroll = QuickScroll()
+        scroll.save(grid, 0, 14)
+        assertEquals(0 to 14, scroll.start(grid, 1))
+        val picker = QuickGrid(grid.apps, columns = 6, picking = true)
+        assertEquals(1 to 0, scroll.start(picker, 1))
+        scroll.save(picker, 1, 10)
+        assertEquals(0 to 14, scroll.start(grid, 1))
+        assertEquals(2 to 0, scroll.start(QuickGrid(grid.apps, columns = 4), 2))
+    }
+
+    @Test fun onlyRecentAndAllAppsGainIconRoomInsideTheSameTile() {
+        assertEquals(Size.frame, QuickSection.Pins.iconFrame)
+        val frame = QuickSection.Recent.iconFrame
+        assertEquals(frame, QuickSection.All.iconFrame)
+        assertTrue(frame < Size.frame)
+        assertTrue(frame >= Size.frame / 2)
+    }
 
     @Test fun sixPinsKeepTouchSizeOnCompactPanelsAndLeaveRoomForRecentOnShortOnes() {
         assertEquals(48.dp, quickSlotSize(width = 328.dp, room = 184.dp, side = 56.dp, heading = 28.dp))

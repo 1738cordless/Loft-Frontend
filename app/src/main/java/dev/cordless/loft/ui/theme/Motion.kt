@@ -70,7 +70,8 @@ object Motion {
     val TabSlide = 20.dp
 
     /** How far a marquee travels when the next platform or game takes its place. */
-    val MarqueeSlide = 40.dp
+    val MarqueeSlide = 12.dp
+    const val COVER_NEIGHBOUR_ALPHA = 0.86f
 
     /** How far the two halves of Loft travel while they trade screens. */
     val SwapRise = 72.dp

@@ -44,6 +44,15 @@ internal val CoverGap.dp: Dp
         CoverGap.Wide -> Space.x6
     }
 
+/** The Switch game shelf can spare one spacing step on tall boxes. Leave Wide deliberate and
+ * keep at least half the air left after the outline, rounding and the pair's net [growth]. */
+internal fun ShelfLook.shelfGap(name: String, aspect: Float, growth: Dp = 0.dp): Dp {
+    val requested = gap.dp
+    if (name != "games/switch" || shape != CoverShape.Box || aspect > 0.7f || gap == CoverGap.Wide) return requested
+    val spare = requested - Size.focusReach - growth - Space.x1 / 2
+    return requested - (spare / 2).coerceIn(0.dp, Space.x1)
+}
+
 internal data class CarouselBands(val covers: Covered, val logoTop: Dp, val logoHeight: Dp)
 
 // The same bounds are used with and without artwork: a cache miss must never move the cursor.
@@ -124,8 +133,7 @@ internal data class GridMetrics(val columns: Int, val coverWidth: Dp, val coverH
  * and wide boxes get the same area as a square, so every shelf looks equally full. [height] is what can
  * be seen between the bars.
  */
-internal fun gridMetrics(width: Dp, height: Dp, aspect: Float, look: ShelfLook, titleLine: Dp): GridMetrics {
-    val gap = look.gap.dp
+internal fun gridMetrics(width: Dp, height: Dp, aspect: Float, look: ShelfLook, titleLine: Dp, gap: Dp = look.gap.dp): GridMetrics {
     val room = width - Size.marginHands * 2
     val under = if (look.titles) GridTitleTop + titleLine else 0.dp
     val largest = (height * 0.44f).coerceAtLeast(LeastLargeCover)
@@ -139,9 +147,9 @@ internal fun gridMetrics(width: Dp, height: Dp, aspect: Float, look: ShelfLook, 
 }
 
 /** A platform with less than a line of games: they stand in the middle, as large as looks right, instead of small in a corner. */
-internal fun GridMetrics.forFew(count: Int, width: Dp, height: Dp, aspect: Float, look: ShelfLook): GridMetrics {
+internal fun GridMetrics.forFew(count: Int, width: Dp, height: Dp, aspect: Float, look: ShelfLook, gap: Dp = look.gap.dp): GridMetrics {
     if (count !in 1 until columns) return this
-    val room = coverWidth(width - Size.marginHands * 2, look.gap.dp, count)
+    val room = coverWidth(width - Size.marginHands * 2, gap, count)
     val tall = min(height * FEW_TALL, height - Space.x4 * 2 - under).coerceAtLeast(coverHeight)
     val cover = min(room, tall * aspect)
     return if (cover <= coverWidth) this.copy(columns = count) else GridMetrics(count, cover, cover / aspect, under)

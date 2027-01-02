@@ -339,7 +339,7 @@ class MediaCache(
         const val HEAD = 256 * 1024
         const val PLAYERS = ".own"
         val FileName = Regex("""([a-z0-9-]+)((?:\.own)?)\.[a-z0-9]+""")
-        val DOWNLOADS = setOf(ArtSource.SteamGridDb, ArtSource.ScreenScraper)
+        val DOWNLOADS = setOf(ArtSource.SteamGridDb, ArtSource.ScreenScraper, ArtSource.IiDb)
 
         /** Ids become file names, so nothing that could be a path may pass. */
         fun isSafe(id: String) = id.length in 1..64 && id.all { it in 'a'..'z' || it in '0'..'9' || it == '-' }

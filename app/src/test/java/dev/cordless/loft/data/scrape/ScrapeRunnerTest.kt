@@ -78,6 +78,26 @@ class ScrapeRunnerTest {
     @Before fun start() { process = Process() }
     @After fun stop() = runBlocking { process.job.cancelAndJoin() }
 
+    @Test fun `iiDB fills missing facts once without requesting replacement images`() = runBlocking {
+        val ii = FakeProvider(ArtSource.IiDb)
+        val batch = Process(ii, provider).open()
+        try {
+            val title = cleanName(game.title).title
+            val details = GameFacts(title, year = 1998, developer = "Studio", publisher = "Press")
+            ii.answers[title] = Answer.Found(listOf(Candidate(ii.source, "42", listOf(title), true, facts = details)))
+            batch.memory.addFacts(game.id, GameFacts(developer = "Local"))
+            batch.cache.put(game.id, game.systemId, MediaKind.Cover, pngOf(), ArtSource.Player)
+            batch.runner.start(RunScope.Game(game.id))
+            assertEquals(1, batch.until(RunState.Finished).total)
+            assertEquals(1, batch.runner.progress.value.detailsUpdated)
+            assertEquals(0, batch.runner.progress.value.stored)
+            assertEquals(details.copy(developer = "Local"), batch.memory.state.value.facts[game.id])
+            assertEquals(ArtSource.Player, batch.cache.find(game.id, MediaKind.Cover)?.source)
+            assertTrue(ii.mediaAsked.isEmpty() && provider.searches.isEmpty())
+            assertFalse(batch.finder.needsDetails(game))
+        } finally { batch.job.cancelAndJoin() }
+    }
+
     @Test fun `batch upgrades smaller automatic heroes but never a manual pick`() = runBlocking {
         val grid = FakeProvider(ArtSource.SteamGridDb)
         val game = games.first()
@@ -107,7 +127,7 @@ class ScrapeRunnerTest {
     @Test fun `a run finds everything and says how far it is`() = runBlocking {
         process.runner.start(RunScope.Everything)
         val end = process.until(RunState.Finished)
-        assertEquals(RunProgress(RunState.Finished, done = 30, total = 30, stored = 30), end)
+        assertEquals(RunProgress(RunState.Finished, done = 30, total = 30, stored = 30, detailsUpdated = 30), end)
         assertEquals(30, process.cache.state.value.size)
         assertEquals("Game Number 3", process.memory.state.value.facts["g3"]?.title)
     }
@@ -145,6 +165,65 @@ class ScrapeRunnerTest {
         assertEquals("the poster that was there is not fetched twice", 29, provider.downloads)
         process.runner.start(RunScope.Everything)
         assertEquals(0, process.until(RunState.Finished).total)
+    }
+
+    @Test fun `a square download timeout leaves the poster eligible for an immediate retry`() = runBlocking {
+        wantsSquares = true
+        val covers = setOf(MediaKind.Cover)
+        process.cache.put(game.id, game.systemId, MediaKind.Cover, pngOf(400, 800), ArtSource.SteamGridDb)
+        provider.downloadAnswer = { Answer.Failed(ScrapeProblem.TimedOut) }
+        process.finder.find(game, covers)
+        assertEquals(1, provider.downloads)
+        assertEquals(covers, process.finder.missing(game, covers))
+        provider.downloadAnswer = { Answer.Found(pngOf(512, 512)) }
+        process.finder.find(game, covers)
+        assertEquals(2, provider.downloads)
+        assertEquals(512, process.cache.find(game.id, MediaKind.Cover)?.width)
+    }
+
+    @Test fun `another source returning no squares cannot hide a lookup failure`() = runBlocking {
+        wantsSquares = true
+        val ii = FakeProvider(ArtSource.IiDb).apply { hasSquares = false }
+        provider.answers[cleanName(game.title).title] = Answer.Failed(ScrapeProblem.ServerTrouble)
+        val batch = Process(ii, provider).open()
+        try {
+            batch.finder.find(game, setOf(MediaKind.Cover))
+            assertEquals(1, ii.downloads)
+            assertFalse(game.id in batch.memory.state.value.noSquare)
+        } finally { batch.job.cancelAndJoin() }
+    }
+
+    @Test fun `a square from the second source beats a poster from the first`() = runBlocking {
+        wantsSquares = true
+        val ii = FakeProvider(ArtSource.IiDb).apply { hasSquares = false }
+        val grid = FakeProvider(ArtSource.SteamGridDb).apply { downloadAnswer = { Answer.Found(pngOf(512, 512)) } }
+        val batch = Process(ii, grid).open()
+        try {
+            batch.finder.find(game, setOf(MediaKind.Cover))
+            assertEquals(0, ii.downloads)
+            assertEquals(grid.source, batch.cache.find(game.id, MediaKind.Cover)?.source)
+            assertFalse(game.id in batch.memory.state.value.noSquare)
+        } finally { batch.job.cancelAndJoin() }
+    }
+
+    @Test fun `a missed iiDB details match expires or can be retried but a rejection stays`() = runBlocking {
+        val ii = FakeProvider(ArtSource.IiDb)
+        val batch = Process(ii).open()
+        try {
+            batch.cache.put(game.id, game.systemId, MediaKind.Cover, pngOf(), ArtSource.Player)
+            val missed = SavedMatch(ii.source, null, null, Certainty.Unmatched, 0L)
+            batch.memory.remember(game.id, missed)
+            assertTrue(batch.finder.needsDetails(game))
+            batch.memory.remember(game.id, missed.copy(at = System.currentTimeMillis()))
+            assertFalse(batch.finder.needsDetails(game))
+            batch.runner.start(RunScope.Game(game.id))
+            assertEquals(1, batch.until(RunState.Finished).detailsUpdated)
+            assertEquals(1, ii.searches.size)
+            assertTrue(ii.mediaAsked.isEmpty())
+            batch.finder.chooseNone(game, ii.source)
+            batch.finder.find(game, setOf(MediaKind.Cover), isAsked = true)
+            assertEquals(1, ii.searches.size)
+        } finally { batch.job.cancelAndJoin() }
     }
 
     @Test fun `one system or one game`() = runBlocking {

@@ -4,6 +4,9 @@ This is a testing checklist, not a promise that a particular emulator or artwork
 
 ## First handheld pass — highest priority
 
+- [ ] **0.8.15 browsing.** Try rapid reversals across Switch covers, check the final logo and backdrop, then Back from Home and Platforms. Open a recent app on each display and cancel the picker once. Check that an occupied panel stays untouched.
+- [ ] **0.8.15 artwork.** Try iiDB alone and with SteamGridDB. Compare one known game, one ambiguous title and one with custom art. Check the provider label and Game info after a restart, then remove the key and confirm the art stays.
+
 - [ ] **0.8.14 launch and controls.** Alternate ten cold and warm launches from each display. Verify both panels stay in Loft after the launcher settles. Launch a game immediately and check focus stays with it. Verify physical Nintendo X opens Game info and Y swaps screens without changing settings.
 - [ ] **0.8.14 layout and motion.** Check six pins, Recent and the last row in Quick Apps. Reverse direction at the viewport edge in Apps and scraping. Check Settings and Customize without confirming changes. Compare independent wallpaper adjustments before and after swapping. Profile cover switching on handheld hardware before signing off on 60 fps.
 

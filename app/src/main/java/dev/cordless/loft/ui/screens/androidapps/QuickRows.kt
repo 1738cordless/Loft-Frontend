@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
@@ -68,6 +69,7 @@ internal fun QuickRows(
     pickingSlot: Int?,
     focus: QuickCell,
     modifier: Modifier,
+    scroll: QuickScroll,
     onFit: (columns: Int, page: Int) -> Unit,
     onRest: (QuickCell) -> Unit,
     onTouch: (QuickCell, PadAction) -> Unit,
@@ -94,7 +96,11 @@ internal fun QuickRows(
     }
     key(grid.picking) {
         val target = grid.rowOf(focus)
-        val list = rememberLazyListState(initialFirstVisibleItemIndex = target)
+        val start = scroll.start(grid, target)
+        val list = rememberLazyListState(start.first, start.second)
+        DisposableEffect(list, grid) {
+            onDispose { scroll.save(grid, list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset) }
+        }
         val sizes = with(LocalDensity.current) {
             QuickRowSizes(slot.roundToPx(), side.roundToPx(), heading.roundToPx(), gap.roundToPx())
         }
@@ -151,21 +157,30 @@ internal fun QuickRows(
     }
 }
 
+/** Let the smaller rows show more icon without changing their slots or the six pins. */
+internal val QuickSection.iconFrame: Dp
+    get() = when (this) {
+        QuickSection.Pins -> Size.frame
+        QuickSection.Recent, QuickSection.All -> Size.frame * 2 / 3
+    }
+
 @Composable
 private fun QuickTile(
     apps: InstalledApps, grid: QuickGrid, cell: QuickCell, focused: Boolean, side: Dp,
     onTouch: (QuickCell, PadAction) -> Unit,
 ) {
     val item = grid.item(cell)
+    val frame = cell.section.iconFrame
     val label = item?.title ?: stringResource(R.string.quick_apps_slot, cell.index + 1)
     LoftTile(
         focused, onTap = { onTouch(cell, PadAction.Open) },
         onLongPress = { onTouch(cell, PadAction.Options) },
         modifier = Modifier.size(side).semantics { contentDescription = label },
+        frame = frame,
         hue = item?.let { apps.hueOf(it.ref) },
     ) {
         if (item == null) LoftIcon(R.drawable.ic_plus, Modifier.align(Alignment.Center), Size.iconMd, Loft.colors.textSecondary)
-        else AppIcon(apps, item.ref, side - Size.frame * 2, 0.dp)
+        else AppIcon(apps, item.ref, side - frame * 2, 0.dp)
     }
 }
 
