@@ -45,6 +45,9 @@ import dev.cordless.loft.ui.theme.Size
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+internal fun MenuSpec.acceptsQuickInput(current: MenuSpec?, open: Boolean, launching: Boolean, action: PadAction) =
+    current === this && open && (!launching || action == PadAction.Back)
+
 class AndroidScreen(private val app: AppContainer) : LoftScreen {
     private val apps = app.installedApps
     private val launcher = AppLauncher(app)
@@ -262,14 +265,53 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
         }
     }
 
-    private fun start(item: InstalledApp, screen: LaunchScreen?): PadResult {
+    /** Share the Android grid and its grouping rules without changing the dock page's cursor. */
+    internal fun quickMenu(): MenuSpec {
+        failure = null
+        lateinit var tray: MenuSpec
+        tray = MenuSpec(
+            face = { SheetFace(selected?.let { text(it.title) } ?: text(group.label), failure?.let { text(it) }, group.hue) },
+            prefersBottom = true, showsSettingsKey = false,
+            custom = { modifier, _ -> AppGrid(modifier, tray) },
+            hints = { hints.filter { it.button == PadButton.A || it.button == PadButton.B } },
+            onInput = { event ->
+                val action = event.action
+                when {
+                    !tray.acceptsQuickInput(app.session.menu, app.session.menuOpen, launching, action) -> PadResult.Quiet
+                    action.isDirection || action == PadAction.NextPage || action == PadAction.PrevPage -> onPad(event)
+                    event.isRepeat || event.isHold -> PadResult.Quiet
+                    action == PadAction.Open && atTabs -> moveOnTabs(PadAction.Down)
+                    action == PadAction.Open -> selected?.let { start(it, null, tray) } ?: PadResult.Quiet
+                    action == PadAction.Favourite -> PadResult.Quiet
+                    else -> PadResult.Ignored
+                }
+            },
+        ) { emptyList() }
+        return tray
+    }
+
+    private fun start(item: InstalledApp, screen: LaunchScreen?, tray: MenuSpec? = null): PadResult {
         if (launching) return PadResult.Quiet
+        val panel = if (tray == null) null else {
+            app.windows.quickDisplay(app.roles, app.settings.value.screensSwapped) ?: return PadResult.Quiet
+        }
         launching = true
         failure = null
         app.main.launch {
-            app.focus.buttonsReleased()
-            when (launcher.launch(item.ref, screen)) {
-                LaunchOutcome.Started -> delay(Motion.SLOW.toLong())
+            val released = app.focus.buttonsReleased()
+            val outcome = if (panel == null) launcher.launch(item.ref, screen) else {
+                if (!released || app.session.menu !== tray || !app.session.menuOpen ||
+                    panel != app.windows.quickDisplay(app.roles, app.settings.value.screensSwapped)) {
+                    launching = false
+                    return@launch
+                }
+                launcher.launchHere(item.ref, panel)
+            }
+            when (outcome) {
+                LaunchOutcome.Started -> {
+                    if (tray != null && app.session.menu === tray) app.session.closeMenu()
+                    delay(Motion.SLOW.toLong())
+                }
                 LaunchOutcome.Missing -> {
                     refuse(R.string.android_missing)
                     apps.refresh()
@@ -293,15 +335,27 @@ class AndroidScreen(private val app: AppContainer) : LoftScreen {
     }
 
     @Composable
-    override fun Hands(modifier: Modifier) = AndroidHands(
+    override fun Hands(modifier: Modifier) = AppGrid(if (LocalSingleScreen.current) modifier.padding(top = Size.statusRow) else modifier)
+
+    @Composable
+    private fun AppGrid(modifier: Modifier, tray: MenuSpec? = null) = AndroidHands(
         apps, group, groups, if (atTabs) -1 else index, atTabs,
-        if (LocalSingleScreen.current) modifier.padding(top = Size.statusRow) else modifier,
+        modifier,
+        showCounts = tray == null,
         onGroup = { target ->
-            onTabs = false
-            if (show(target)) app.session.finish(PadResult.TabChanged)
+            if (tray == null || tray.acceptsQuickInput(app.session.menu, app.session.menuOpen, launching, PadAction.NextPage)) {
+                onTabs = false
+                if (show(target)) app.session.finish(PadResult.TabChanged)
+            }
         },
         onFit = { across, _ -> columns = across },
         onTouchRest = ::rememberSlot,
-        onItem = ::touchItem,
+        onItem = { item, options ->
+            // A closing tray can still be drawn after input has returned to Platforms.
+            val action = if (options) PadAction.Options else PadAction.Open
+            if (tray == null || tray.acceptsQuickInput(app.session.menu, app.session.menuOpen, launching, action)) {
+                touchItem(item, options)
+            }
+        },
     )
 }

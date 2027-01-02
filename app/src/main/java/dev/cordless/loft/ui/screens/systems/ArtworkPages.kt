@@ -55,6 +55,7 @@ import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -206,11 +207,16 @@ internal class ArtworkPages(private val app: AppContainer) {
     private fun search(
         target: ArtworkTarget, kind: MediaKind, name: String, back: () -> Unit, done: () -> Unit, automatic: Boolean = true,
     ) {
-        busy(text(R.string.find_searching), back, { library.search(target, name) }) { candidates ->
+        // Stay on the gallery's neutral stage through both searches, not a full-screen Cancel icon.
+        val searching = text(R.string.find_searching)
+        val loading = SheetFace(searching, hue = BoxHues.Art, fillsStage = true, poster = {
+            ArtPreview(null, kind, target, GalleryPreview.Loading)
+        })
+        busy(searching, back, { library.search(target, name, automatic) }, waitingFace = loading) { candidates ->
             lateinit var results: MenuSpec
             fun list() { show(results) }
             fun open(game: Candidate, previous: () -> Unit) {
-                busy(text(R.string.find_searching), ::list, { library.options(target, game, setOf(kind)) }) { options ->
+                busy(searching, ::list, { library.options(target, game, setOf(kind)) }, waitingFace = loading) { options ->
                     val choices = options.filter { it.kind == kind }.distinctBy { it.address }
                     if (choices.isEmpty()) message(text(R.string.find_none), ::list)
                     else gallery(target, game, choices, previous, ::list, done)
@@ -254,7 +260,9 @@ internal class ArtworkPages(private val app: AppContainer) {
         val slot = options.first().kind
         val state = GalleryState(galleryColumns(slot))
         val previews = GalleryPreviews(app.main, library::original)
+        var saving by mutableStateOf<Job?>(null)
         val title = match.titles.firstOrNull() ?: target.title
+        val alternatives = if (target.platform) R.string.find_edit_search else R.string.find_wrong_game
         val matched = match.year?.let { text(R.string.find_match_year, title, it) } ?: text(title)
         lateinit var page: MenuSpec
         fun refresh() {
@@ -270,7 +278,8 @@ internal class ArtworkPages(private val app: AppContainer) {
             })
         }
         fun clear() {
-            previews.cancel()
+            saving?.cancel()
+            previews.cancel(keepImage = true)
             val paths = state.items.mapNotNull { it.file }
             app.io.launch { paths.forEach { it.delete() } }
         }
@@ -302,16 +311,32 @@ internal class ArtworkPages(private val app: AppContainer) {
             }
         }
         fun fill() { show(page); focus() }
+        fun cancelSave(): PadResult {
+            val job = saving ?: return PadResult.Quiet
+            saving = null
+            job.cancel()
+            focus()
+            return PadResult.WentBack
+        }
         fun choose(tile: ArtTile?): PadResult {
-            if (!current(page) || tile == null) return PadResult.Quiet
+            if (!current(page) || saving != null || tile == null) return PadResult.Quiet
             val option = options.getOrNull(tile.id.toInt()) ?: return PadResult.Edge
             if (tile.file == null && previews.image(option) == null) return PadResult.Quiet
-            busy(text(R.string.find_saving), ::fill, {
-                library.select(target, match, option, previews.forSave(option))
-            }) {
-                clear()
-                done()
+            // Keep both renderers mounted. Swapping in the generic busy sheet discards their painters.
+            val job = app.main.launch(start = CoroutineStart.LAZY) {
+                val result = try { library.select(target, match, option, previews.forSave(option)) }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { Answer.Failed(ScrapeProblem.BadAnswer) }
+                ensureActive()
+                saving = null
+                if (!current(page)) clear()
+                else when (result) {
+                    is Answer.Found -> { clear(); done() }
+                    is Answer.Failed -> message(text(result.problem.messageId), ::fill)
+                }
             }
+            saving = job
+            job.start()
             return PadResult.Selected
         }
         fun wrongGame(): PadResult {
@@ -325,22 +350,35 @@ internal class ArtworkPages(private val app: AppContainer) {
             face = {
                 val place = text(R.string.loft_gallery_position, state.index + 1, state.items.size, state.focused?.label.orEmpty())
                 SheetFace(text(slot.displayName), place, BoxHues.Art, poster = {
-                    ArtPreview(state.focused, slot, target, previews.image(options[state.index]))
+                    ArtPreview(state.focused, slot, target, previews.preview(options[state.index]))
                 }, fillsStage = true)
             },
-            onClosed = { clear(); back() },
+            onClosed = {
+                if (saving != null) { show(page); cancelSave() }
+                else { clear(); back() }
+            },
             custom = { modifier, finish ->
-                ArtGallery(state, slot, previews.image(options[state.index]), matched.get(), { finish(wrongGame()) }, { tile ->
-                    if (current(page)) {
-                        val previous = state.index
-                        state.focus(tile.id)
-                        val result = choose(state.focused?.takeIf { it.id == tile.id })
-                        if (result == PadResult.Quiet && previous != state.index) focus()
-                        finish(result)
-                    }
-                }, modifier)
+                val busy = saving != null
+                ArtGallery(
+                    state, slot, previews.preview(options[state.index]),
+                    if (busy) text(R.string.find_saving).get() else matched.get(), busy,
+                    alternatives = alternatives,
+                    secondary = { if (current(page)) finish(if (saving != null) cancelSave() else wrongGame()) },
+                    onChoose = { tile ->
+                        if (current(page) && saving == null) {
+                            val previous = state.index
+                            state.focus(tile.id)
+                            // A tap can select and save a different original in the same event.
+                            if (previous != state.index) focus()
+                            finish(choose(state.focused?.takeIf { it.id == tile.id }))
+                        }
+                    },
+                    modifier = modifier,
+                )
             },
             onInput = { event -> when {
+                saving != null && event.action == PadAction.Back && !event.isRepeat -> cancelSave()
+                saving != null && (event.action.isDirection || event.action == PadAction.Open || event.action == PadAction.Options) -> PadResult.Quiet
                 event.action.isDirection -> if (state.move(event.action)) { focus(); PadResult.Moved } else PadResult.Edge
                 event.isRepeat -> PadResult.Quiet
                 event.action == PadAction.Open -> choose(state.focused)
@@ -348,10 +386,12 @@ internal class ArtworkPages(private val app: AppContainer) {
                 event.action == PadAction.Favourite && session.offersSettings -> { clear(); PadResult.Ignored }
                 else -> PadResult.Ignored
             } },
-            hints = { listOf(
+            hints = { if (saving != null) listOf(
+                Hint(PadButton.B, text(R.string.art_cancel)) { app.focus.press(PadAction.Back) },
+            ) else listOf(
                 Hint(PadButton.A, text(R.string.find_use)) { app.focus.press(PadAction.Open) },
                 Hint(PadButton.B, text(R.string.hint_back)) { app.focus.press(PadAction.Back) },
-                Hint(PadButton.Y, text(R.string.find_wrong_game)) { app.focus.press(PadAction.Options) },
+                Hint(PadButton.Y, text(alternatives)) { app.focus.press(PadAction.Options) },
             ) },
         ) { emptyList() }
         fill()
@@ -368,9 +408,12 @@ internal class ArtworkPages(private val app: AppContainer) {
             )
         })
 
-    private fun <T> busy(label: UiText, back: () -> Unit, operation: suspend () -> Answer<T>, note: () -> UiText? = { null }, done: (T) -> Unit) {
+    private fun <T> busy(
+        label: UiText, back: () -> Unit, operation: suspend () -> Answer<T>, note: () -> UiText? = { null },
+        waitingFace: SheetFace? = null, done: (T) -> Unit,
+    ) {
         var work: Job? = null
-        val waiting = MenuSpec({ SheetFace(label, note()) }, onClosed = { work?.cancel(); back() }) {
+        val waiting = MenuSpec({ waitingFace ?: SheetFace(label, note()) }, onClosed = { work?.cancel(); back() }) {
             listOf(RowItem.Action("back", text(R.string.art_cancel), icon = R.drawable.ic_close, hue = BoxHues.Quiet) { session.closeMenu(); PadResult.WentBack })
         }
         show(waiting)

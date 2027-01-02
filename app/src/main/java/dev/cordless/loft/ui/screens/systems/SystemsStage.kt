@@ -95,56 +95,58 @@ internal data class Subject(val systemId: String, val gameId: String?) {
 @Composable
 internal fun SystemsStage(state: LibraryState, modifier: Modifier) {
     if (state.loading != Loading.Ready) return Box(modifier)
-    val subject = subjectOf(state) ?: return EmptyStage(modifier, state.hiddenPlatforms.isNotEmpty())
+    val focus = state.stageFocus() ?: return EmptyStage(modifier, state.hiddenPlatforms.isNotEmpty())
     BoxWithConstraints(modifier) {
         val reach = LocalStageReach.current
         val size = with(LocalDensity.current) { IntSize(maxWidth.roundToPx(), (maxHeight + reach).roundToPx()) }
-        val look = state.lookOf(subject)
-        val enabled = look.destination != MarqueeScreen.Off
-        val here = look.destination.shows(LocalUpperPanel.current, LocalSingleScreen.current, stage = true)
-        val art = rememberStageArt(state, subject, look.copy(marquee = here), size, warmNeighbours = true)
-        // Everything travels the way the player does: to the right, and the next one comes in from the right.
-        val places = remember { intArrayOf(0, 0) }
-        val travel = remember { { if (places[1] < places[0]) -1 else 1 } }
-        if (art != null) {
-            val at = state.placeOf(art.subject)
-            if (at != places[1]) {
-                places[0] = places[1]
-                places[1] = at
-            }
-            CompositionLocalProvider(LocalTravel provides travel) { Ground(art, state, reach) }
-            val foreground = if (enabled) here else art.logo == null
-            if (foreground) Scrim(art, reach)
-            // Tie the numbers to the artwork on screen, not a newer selection still loading.
-            val id = art.subject.gameId
-            val view = state.gamesView(state.openSystemId)
-            val stats = id != null && state.level != Level.Systems && when (view) {
-                LibraryView.Cross -> !LocalSingleScreen.current
-                LibraryView.Carousel -> state.prefs.of(state.openSystemId).look.showPlaytime
-                LibraryView.Grid -> false
-            }
-            val reserve = if (stats) Size.hintRow else 0.dp
-            val room = DpSize(maxWidth, (maxHeight - reserve).coerceAtLeast(0.dp))
-            if (foreground) Box(Modifier.fillMaxSize().padding(bottom = reserve)) {
-                Marquee(art, state, room, travel)
-            }
-            if (stats && id != null) {
-                CrossPlayStats(
-                    state.playOf(id), Modifier.align(Alignment.BottomCenter).padding(LocalStageInsets.current).padding(bottom = Space.x2),
-                )
-            }
+        val single = LocalSingleScreen.current
+        val upper = LocalUpperPanel.current
+        val here = focus.look.destination.shows(upper, single, stage = true)
+        val art = rememberStageArt(state, focus, here, size, warmNeighbours = true) ?: return@BoxWithConstraints
+        val direction = art.direction
+        val travel = remember(direction) { { direction } }
+        CompositionLocalProvider(LocalTravel provides travel) { Ground(art, state, reach) }
+        val destination = art.focus.look.destination
+        val foreground = destination == MarqueeScreen.Off || destination.shows(upper, single, stage = true)
+        Scrim(art.takeIf { foreground }, reach)
+        Marquee(art.takeIf { foreground }, DpSize(maxWidth, maxHeight), travel)
+        // Keep both the numbers and the space they occupy with the artwork they belong to.
+        TakeTurns(
+            art.subject.gameId.takeIf { art.focus.hasStats(single) },
+            Modifier.align(Alignment.BottomCenter).padding(LocalStageInsets.current).padding(bottom = Space.x2),
+            Alignment.BottomCenter,
+        ) { id ->
+            if (id != null) CrossPlayStats(state.playOf(id))
         }
     }
 }
 
-private fun LibraryState.lookOf(subject: Subject): ShelfLook =
-    if (subject.gameId == null) prefs.shelf else prefs.of(subject.systemId).look
+/** Snapshot the position and lettering with the read. Focus may move again before it finishes. */
+internal data class StageFocus(
+    val subject: Subject, val title: String, val platform: Int, val game: Int?, val view: LibraryView, val look: ShelfLook,
+) {
+    fun directionFrom(before: StageFocus): Int = when {
+        game == null && before.game != null -> -1
+        game != null && before.game == null -> 1
+        platform != before.platform -> if (platform < before.platform) -1 else 1
+        game != null && before.game != null && game < before.game -> -1
+        else -> 1
+    }
 
-private fun subjectOf(state: LibraryState): Subject? {
-    val systemId = state.system?.system?.id ?: return null
-    // A game stands on the paper of its own platform, whichever shelf it was found on.
-    val game = if (state.level == Level.Systems) null else state.game(systemId)
-    return Subject(game?.systemId ?: systemId, game?.id)
+    fun hasStats(single: Boolean) = subject.gameId != null && when (view) {
+        LibraryView.Cross -> !single
+        LibraryView.Carousel -> look.showPlaytime
+        LibraryView.Grid -> false
+    }
+}
+
+internal fun LibraryState.stageFocus(): StageFocus? {
+    val system = system?.system ?: return null
+    if (level == Level.Systems) return StageFocus(Subject(system.id, null), system.name, systemIndex, null, shelfView, prefs.shelf)
+    // Collections control layout and routing; each game still brings its own platform's paper.
+    val game = game(system.id)
+    return StageFocus(Subject(game?.systemId ?: system.id, game?.id), game?.title ?: system.name,
+        systemIndex, gameIndex(system.id), gamesView(system.id), prefs.of(system.id).look)
 }
 
 /** The ones a single press to the side would show. */
@@ -159,7 +161,10 @@ private fun neighboursOf(state: LibraryState): List<Subject> {
 }
 
 /** The pictures of one subject. They are swapped together, and only once both have been read. */
-private class StageArt(val subject: Subject, val hero: LoadedArt?, val logo: LoadedArt?, val size: IntSize) {
+private class StageArt(val focus: StageFocus, val hero: LoadedArt?, val logo: LoadedArt?, val size: IntSize, previous: StageArt?) {
+    val subject get() = focus.subject
+    val direction = previous?.let { focus.directionFrom(it.focus) } ?: 1
+
     /** Equal for two subjects that look the same from behind, so nothing fades between them. */
     val ground: Any get() = hero?.let { it.media.path to it.media.addedAt } ?: (subject.systemId to light)
 
@@ -182,25 +187,27 @@ internal fun wish(subject: Subject, look: ShelfLook, all: Map<MediaKey, CachedMe
 )
 
 @Composable
-private fun rememberStageArt(state: LibraryState, subject: Subject, look: ShelfLook, size: IntSize, warmNeighbours: Boolean = false): StageArt? {
+private fun rememberStageArt(state: LibraryState, focus: StageFocus, marquee: Boolean, size: IntSize, warmNeighbours: Boolean = false): StageArt? {
+    val subject = focus.subject
+    val look = focus.look.copy(marquee = marquee)
     val context = LocalContext.current
     val cache = rememberMediaCache()
     val target = rememberFromArt(subject, look.background, look.marquee, nothing = StageWish(subject, null, null)) { wish(subject, look, it) }
     val pace = remember { ArtPace(SystemClock::uptimeMillis) }
     var art by remember(cache) { mutableStateOf<StageArt?>(null) }
-    LaunchedEffect(target, size, cache, look.background) {
+    LaunchedEffect(target, size, cache, focus, marquee) {
         if (size.width <= 0 || size.height <= 0) return@LaunchedEffect
-        pace.await(subject.artId)
-        awaitStageSelection { subjectOf(state) == subject }
+        pace.await(subject.artId, games = focus.game != null)
+        awaitStageSelection { state.stageFocus() == focus }
         if (cache == null) {
-            art = StageArt(subject, null, null, size)
+            art = StageArt(focus, null, null, size, art)
             return@LaunchedEffect
         }
         if (wish(subject, look, cache.state.value) != target) return@LaunchedEffect
-        val next = readBoth(context, cache, target, size, art)
+        val next = readBoth(context, cache, focus, target, size, art)
         ensureActive()
         // Input or a new crop can reach the model before Compose has cancelled this effect.
-        awaitStageSelection { subjectOf(state) == subject }
+        awaitStageSelection { state.stageFocus() == focus }
         if (wish(subject, look, cache.state.value) != target) return@LaunchedEffect
         art = next
         next.hero?.media?.let { cache.markUsed(it.gameId, it.kind) }
@@ -210,7 +217,7 @@ private fun rememberStageArt(state: LibraryState, subject: Subject, look: ShelfL
         delay(Motion.SLOW.toLong())
         // Keep preloads inside this effect: a new selection cancels stale decodes.
         val all = cache.state.value
-        if (subjectOf(state) != subject) return@LaunchedEffect
+        if (state.stageFocus() != focus) return@LaunchedEffect
         neighboursOf(state).mapNotNull { neighbour -> wish(neighbour, look, all).hero }
             .distinctBy { it.path }.filterNot { it.path == target.hero?.path }
             .forEach { warmArt(context, cache, it, size) }
@@ -218,7 +225,7 @@ private fun rememberStageArt(state: LibraryState, subject: Subject, look: ShelfL
     return art
 }
 
-private suspend fun readBoth(context: Context, cache: MediaCache, wish: StageWish, size: IntSize, previous: StageArt?): StageArt {
+private suspend fun readBoth(context: Context, cache: MediaCache, focus: StageFocus, wish: StageWish, size: IntSize, previous: StageArt?): StageArt {
     val logoSize = IntSize((size.width * MARQUEE_WIDTH).toInt(), (size.height * MARQUEE_HEIGHT).toInt())
     // Several games can stand on the same platform background. Don't ask Coil to fetch it again.
     val current = previous?.takeIf { it.size == size }
@@ -229,7 +236,7 @@ private suspend fun readBoth(context: Context, cache: MediaCache, wish: StageWis
         val hero = wish.hero?.let { media ->
             current?.hero?.takeIf { it.media == media } ?: readArt(context, cache, media, size, fill = true)
         }
-        StageArt(wish.subject, hero, logo?.await(), size)
+        StageArt(focus, hero, logo?.await(), size, previous)
     }
 }
 
@@ -260,14 +267,15 @@ private fun Ground(art: StageArt, state: LibraryState, reach: Dp) {
  */
 @Composable
 internal fun HandsGround(state: LibraryState, isCalm: Boolean, onPicture: (Boolean) -> Unit) {
-    val subject = subjectOf(state) ?: return
-    val look = state.lookOf(subject).copy(marquee = false)
+    val focus = state.stageFocus() ?: return
     if (LocalSingleScreen.current) {
+        val subject = focus.subject
+        val look = focus.look.copy(marquee = false)
         val available = rememberFromArt(subject, look.background, nothing = false) { wish(subject, look, it).hero != null }
         val pace = remember { ArtPace(SystemClock::uptimeMillis) }
         var has by remember { mutableStateOf(available) }
-        LaunchedEffect(subject, available) {
-            pace.await(subject.artId)
+        LaunchedEffect(subject, available, focus.game != null) {
+            pace.await(subject.artId, games = focus.game != null)
             has = available
             onPicture(available)
         }
@@ -275,7 +283,7 @@ internal fun HandsGround(state: LibraryState, isCalm: Boolean, onPicture: (Boole
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val size = with(LocalDensity.current) { IntSize(maxWidth.roundToPx(), maxHeight.roundToPx()) }
-        val art = rememberStageArt(state, subject, look, size)
+        val art = rememberStageArt(state, focus, false, size)
         val hero = art?.hero
         // Told only once it is there, so titles never wait on a picture that is still being read.
         LaunchedEffect(hero != null) { onPicture(hero != null) }
@@ -310,25 +318,25 @@ private fun Wash(art: StageArt, state: LibraryState) {
 
 /** A shade behind the marquee or the name, only as strong as it needs to be read. The rest of the picture keeps all its light. */
 @Composable
-private fun Scrim(art: StageArt, reach: Dp) {
+private fun Scrim(art: StageArt?, reach: Dp) {
     val colors = Loft.colors
     val depth = Loft.recipe.shadeScale
-    val need = if (art.hero == null) 0f else (scrimFor(art.hero.media.brightness, art.logo != null, art.logo?.media?.brightness) * depth).coerceIn(-DEEPEST, DEEPEST)
-    val shown = animateFloatAsState(abs(need), tween(Motion.SLOW, easing = Motion.Standard), label = "scrim")
-    // Keeps its colour while it leaves.
-    val tone = remember { arrayOf(colors.scrim) }
-    if (need != 0f) tone[0] = if (need < 0f) Color.White else colors.scrim
-    val ink = tone[0]
+    val need = if (art?.hero == null) 0f else (scrimFor(art.hero.media.brightness, art.logo != null, art.logo?.media?.brightness) * depth).coerceIn(-DEEPEST, DEEPEST)
+    // A dark logo following a light one crosses clear instead of flipping the shade at full strength.
+    val duration = if (Loft.reduceMotion) Motion.FAST else Motion.SLOW
+    val shown = animateFloatAsState(need, tween(duration, easing = Motion.Standard), label = "scrim")
     val place = Loft.recipe.marquee.alignment
     Box(Modifier.fillMaxSize().reachBelow(reach).drawBehind {
-        if (shown.value <= 0f) return@drawBehind
+        val strength = shown.value
+        if (strength == 0f) return@drawBehind
+        val ink = if (strength < 0f) Color.White else colors.scrim
         val seen = androidx.compose.ui.geometry.Size(size.width, size.height - reach.toPx())
         val block = IntSize((seen.width * MARQUEE_WIDTH).toInt(), (seen.height * MARQUEE_HEIGHT).toInt())
         val at = place.align(block, IntSize(seen.width.toInt(), seen.height.toInt()), layoutDirection)
         val middle = Offset(at.x + block.width / 2f, at.y + block.height / 2f)
         drawRect(
             Brush.radialGradient(0f to ink, 0.45f to ink.copy(alpha = ink.alpha * 0.8f), 1f to ink.copy(alpha = 0f), center = middle, radius = seen.width * 0.52f),
-            alpha = shown.value,
+            alpha = abs(strength),
         )
     })
 }
@@ -343,32 +351,44 @@ internal fun scrimFor(hero: Float?, hasLogo: Boolean, logo: Float?): Float {
     return if (front >= MIDDLE) strength else -strength
 }
 
-/** Only the physical panel chosen for the covers draws this layer. Never reuse a previous selection. */
+internal fun marqueeKey(id: String, logo: CachedMedia?) = id to logo?.let { it.path to it.addedAt }
+
+private class PanelFrame(val id: String, val title: String, val logo: LoadedArt?)
+
+/** The outgoing lettering stays intact until its replacement (logo or fallback name) is ready. */
 @Composable
-internal fun PanelMarquee(id: String, title: String, modifier: Modifier) {
+internal fun PanelMarquee(id: String, title: String, modifier: Modifier, onReady: (String) -> Unit = {}) {
     val media = rememberArt(id, listOf(MediaKind.Logo)).firstOrNull()
     val cache = rememberMediaCache()
     val context = LocalContext.current
     val pace = remember { ArtPace(SystemClock::uptimeMillis) }
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val pixels = IntSize(constraints.maxWidth, constraints.maxHeight)
-        var loaded by remember(cache, media, pixels) { mutableStateOf<LoadedArt?>(null) }
-        var unavailable by remember(cache, media, pixels) { mutableStateOf(false) }
-        if (media == null || cache == null || unavailable) {
-            val block = fittingBlock(title, DpSize(maxWidth, maxHeight), listOf(Loft.type.title, Loft.type.headline, Loft.type.body), mostLines = 2)
-            LoftText(block.text, block.style, Modifier.marqueeShade(), Color.White, maxLines = block.lines, align = TextAlign.Center)
-            return@BoxWithConstraints
-        }
-        LaunchedEffect(cache, media, pixels) {
+        var frame by remember(cache) { mutableStateOf<PanelFrame?>(null) }
+        LaunchedEffect(cache, id, title, media, pixels) {
             if (pixels.width <= 0 || pixels.height <= 0) return@LaunchedEffect
             pace.await(id)
-            loaded = readArt(context, cache, media, pixels, fill = false)
-            unavailable = loaded == null
-            if (!unavailable) cache.markUsed(id, MediaKind.Logo)
+            val logo = if (cache == null || media == null) null else readArt(context, cache, media, pixels, fill = false)
+            ensureActive()
+            if (cache?.state?.value?.get(MediaKey(id, MediaKind.Logo)) != media) return@LaunchedEffect
+            frame = PanelFrame(id, title, logo)
+            onReady(id)
+            if (logo != null) cache?.markUsed(id, MediaKind.Logo)
         }
-        val logo = loaded ?: return@BoxWithConstraints
-        val size = marqueeSize(logo.shape, DpSize(maxWidth, maxHeight), LocalDensity.current.density)
-        LogoFace(logo, size, title)
+        val room = DpSize(maxWidth, maxHeight)
+        TakeTurns(frame, Modifier.fillMaxSize(), Alignment.Center, contentKey = { page ->
+            page?.let { marqueeKey(it.id, it.logo?.media) }
+        }) { shown ->
+            if (shown == null) return@TakeTurns
+            val logo = shown.logo
+            if (logo == null) {
+                val block = fittingBlock(shown.title, room, listOf(Loft.type.title, Loft.type.headline, Loft.type.body), mostLines = 2)
+                LoftText(block.text, block.style, Modifier.marqueeShade(), Color.White, maxLines = block.lines, align = TextAlign.Center)
+            } else {
+                val size = marqueeSize(logo.shape, room, LocalDensity.current.density)
+                LogoFace(logo, size, shown.title)
+            }
+        }
     }
 }
 
@@ -401,35 +421,36 @@ private fun LogoFace(logo: LoadedArt, size: DpSize, description: String?) {
 }
 
 @Composable
-private fun Marquee(art: StageArt, state: LibraryState, screen: DpSize, travel: () -> Int) {
+private fun Marquee(art: StageArt?, area: DpSize, travel: () -> Int) {
     val isSingle = LocalSingleScreen.current
     val place = Loft.recipe.marquee
     val scale = Loft.recipe.marqueeSize.scale
     val drift = with(LocalDensity.current) { Motion.MarqueeSlide.toPx() }
     TakeTurns(
         art, Modifier.fillMaxSize().padding(LocalStageInsets.current), Alignment.Center, grow = 0.96f,
-        way = { Offset(drift * travel(), 0f) }, contentKey = { it.subject to it.logo?.media },
+        way = { Offset(drift * travel(), 0f) }, contentKey = { page ->
+            page?.let { marqueeKey(it.subject.artId, it.logo?.media) to (it.hero == null) }
+        },
     ) { shown ->
+        if (shown == null) return@TakeTurns
+        val reserve = if (shown.focus.hasStats(isSingle)) Size.hintRow else 0.dp
+        val screen = DpSize(area.width, (area.height - reserve).coerceAtLeast(0.dp))
         // Beside the console while that is what stands behind it, and in the middle of a picture.
         val aside = shown.hero == null
         BoxWithConstraints(
-            Modifier.fillMaxSize().padding(horizontal = if (aside || place != MarqueePlace.Middle) Size.marginStage else 0.dp), if (aside) place.beside else place.alignment,
+            Modifier.fillMaxSize().padding(bottom = reserve).padding(horizontal = if (aside || place != MarqueePlace.Middle) Size.marginStage else 0.dp), if (aside) place.beside else place.alignment,
         ) {
             // The lower part of a single screen starts right below, so there the marquee may use what is left.
             val tall = (if (isSingle) maxHeight * 0.84f else screen.height * MARQUEE_HEIGHT * if (aside) 1f else scale).coerceAtMost(maxHeight * 0.96f)
             if (shown.logo != null) {
                 val size = marqueeSize(shown.logo.shape, DpSize(screen.width * if (aside) calmWidth else (MARQUEE_WIDTH * scale).coerceAtMost(WIDEST), tall), LocalDensity.current.density)
-                LogoFace(shown.logo, size, nameOf(shown.subject, state))
+                LogoFace(shown.logo, size, shown.focus.title)
             } else {
-                BigName(shown, state, aside, DpSize(screen.width * if (aside) calmWidth else NAME_WIDTH, if (isSingle) maxHeight * 0.92f else screen.height * 0.6f))
+                BigName(shown.focus.title, aside, DpSize(screen.width * if (aside) calmWidth else NAME_WIDTH, if (isSingle) maxHeight * 0.92f else screen.height * 0.6f))
             }
         }
     }
 }
-
-/** Where a subject stands in the line it is part of. */
-private fun LibraryState.placeOf(subject: Subject): Int =
-    if (subject.gameId == null) systems.indexOfFirst { it.system.id == subject.systemId } else gameIndex(system?.system?.id ?: subject.systemId)
 
 /** As large as [room] allows, but a small picture is never blown up until it turns soft. */
 internal fun marqueeSize(picture: IntSize, room: DpSize, density: Float): DpSize {
@@ -439,8 +460,8 @@ internal fun marqueeSize(picture: IntSize, room: DpSize, density: Float): DpSize
 
 /** The name where a marquee would be: as large as it can be in two even lines. */
 @Composable
-private fun BigName(art: StageArt, state: LibraryState, aside: Boolean, room: DpSize) {
-    val name = nameOf(art.subject, state).asName()
+private fun BigName(title: String, aside: Boolean, room: DpSize) {
+    val name = title.asName()
     val display = Loft.type.display
     val styles = remember(display) {
         NameSizes.map { display.copy(fontSize = display.fontSize * it, lineHeight = display.lineHeight * it, lineBreak = LineBreak.Heading) }
@@ -450,11 +471,6 @@ private fun BigName(art: StageArt, state: LibraryState, aside: Boolean, room: Dp
         block.text, block.style, Modifier.widthIn(max = room.width), if (aside) Loft.colors.textPrimary else Color.White, maxLines = block.lines,
         align = Loft.recipe.marquee.words.let { if (aside && it == TextAlign.Center) TextAlign.Start else it },
     )
-}
-
-private fun nameOf(subject: Subject, state: LibraryState): String {
-    val entry = state.entry(subject.systemId) ?: return ""
-    return subject.gameId?.let { id -> entry.games.firstOrNull { it.id == id }?.title } ?: entry.system.name
 }
 
 @Composable

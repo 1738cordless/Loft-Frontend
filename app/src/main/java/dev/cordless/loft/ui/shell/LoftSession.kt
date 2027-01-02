@@ -85,6 +85,14 @@ class LoftSession(private val app: AppContainer) {
     var menuClosing by mutableStateOf(false)
         private set
     val menuOpen get() = menu != null && !menuClosing
+    val quickOpen get() = menu?.prefersBottom == true
+    private val quickApps by lazy { AndroidScreen(app) }
+
+    internal fun openQuickApps(): PadResult {
+        if (app.windows.quickDisplay(app.roles, app.settings.value.screensSwapped) == null) return PadResult.Quiet
+        openMenu(quickApps.quickMenu())
+        return PadResult.Opened
+    }
 
     /** Rises with each press of Open; focused items answer with a small dip. */
     var presses by mutableIntStateOf(0)
@@ -267,6 +275,7 @@ class LoftSession(private val app: AppContainer) {
     /** What the buttons do now, for whichever layer has them. */
     val hints: List<Hint> get() = menu?.takeIf { menuOpen }?.let(::sheetHints) ?: screen.hints.let { own ->
         if (!app.roles.isDual || own.isEmpty() || own.any { it.button == PadButton.X }) own
+        else if (place == Place.Systems && own.size > 3) own
         else own.take(3) + Hint(PadButton.X, text(R.string.quick_swap)) { app.focus.press(PadAction.Swap) }
     }
 

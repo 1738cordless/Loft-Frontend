@@ -1,7 +1,6 @@
 package dev.cordless.loft.ui.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -24,21 +23,19 @@ import androidx.compose.ui.graphics.graphicsLayer
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 
 /**
  * Waits until something just put on the screen has been built and drawn once. Building a whole page takes longer
  * than one frame, and an animation that is already running meanwhile skips its beginning, which looks like a jolt.
  */
-suspend fun untilDrawn() = repeat(2) { withFrameNanos { } }
+suspend fun untilDrawn() = withFrameNanos { }
 
 /** One page in a [PageTurn], on its way in or out. */
 private class Leaf<T>(val id: Any?, page: T, shown: Float) {
     var page by mutableStateOf(page)
 
-    /** How much of it can be seen, and how far it has come. It is clear a little before it stands still. */
+    /** One clock for opacity and position, including a reversal midway through a slide. */
     val seen = Animatable(shown)
-    val come = Animatable(shown)
     var isStaying by mutableStateOf(true)
 
     /** Where it comes from, and the way it leaves. */
@@ -69,25 +66,27 @@ fun <T> PageTurn(
     val id = contentKey(target)
     val leaves = remember { mutableStateListOf(Leaf(id, target, 1f)) }
     val known = leaves.firstOrNull { it.id == id }
-    if (known == null) leaves.add(Leaf(id, target, 0f)) else if (known.page != target) known.page = target
+    if (known == null) {
+        if (leaves.size >= 3) {
+            val keep = turnLayers(leaves.map { it.seen.value }).map { leaves[it] }
+            leaves.retainAll(keep)
+        }
+        leaves.add(Leaf(id, target, 0f))
+    } else if (known.page != target) known.page = target
     Box(modifier, alignment) {
         for (leaf in leaves) key(leaf) {
             val isTarget = leaf.id == id
-            LaunchedEffect(isTarget, reduced) {
+            LaunchedEffect(isTarget, reduced, if (over) id else null) {
                 leaf.isStaying = isTarget
                 val from = if (reduced) Offset.Zero else way()
-                val fadeTime = if (reduced) Motion.FAST else Motion.EXIT
+                val fadeTime = if (reduced) Motion.FAST else if (over) Motion.BACK else Motion.BASE
                 if (isTarget) {
-                    if (leaf.seen.value == 1f && leaf.come.value == 1f) return@LaunchedEffect
-                    // On reversal the page is already drawn: keep its direction and finish
-                    // the slide even if its shorter fade had already ended.
+                    if (leaf.seen.value == 1f) return@LaunchedEffect
                     if (leaf.seen.value == 0f) {
                         leaf.way = from
                         untilDrawn()
                     }
-                    if (reduced) leaf.come.snapTo(1f)
-                    else launch { leaf.come.animateTo(1f, Motion.enter()) }
-                    leaf.seen.animateTo(1f, tween(if (over && !reduced) Motion.SLOW else fadeTime, easing = Motion.Standard))
+                    leaf.seen.animateTo(1f, Motion.handoff(fadeTime))
                     return@LaunchedEffect
                 }
                 // Passed by before it was ever seen.
@@ -96,13 +95,13 @@ fun <T> PageTurn(
                     return@LaunchedEffect
                 }
                 untilDrawn()
-                if (over && leaves.indexOf(leaf) < leaves.indexOfFirst { it.isStaying }) {
+                val front = leaves.firstOrNull { it.id == id }
+                if (over && front != null && leaves.indexOf(leaf) < leaves.indexOf(front)) {
                     // It lies under the new one, and leaves once nothing of it can be seen.
-                    snapshotFlow { leaves.lastOrNull()?.let { it === leaf || it.seen.value >= 1f } != false }.first { it }
+                    snapshotFlow { front.seen.value >= 1f }.first { it }
                 } else {
-                    if (leaf.come.value == 1f) leaf.way = -from
-                    if (!reduced) launch { leaf.come.animateTo(0f, Motion.exit()) }
-                    leaf.seen.animateTo(0f, tween(if (over && !reduced) Motion.BASE else fadeTime, easing = Motion.Standard))
+                    if (leaf.seen.value == 1f) leaf.way = -from
+                    leaf.seen.animateTo(0f, Motion.handoff(fadeTime))
                 }
                 leaves.remove(leaf)
             }
@@ -111,7 +110,7 @@ fun <T> PageTurn(
                     // Never quite nothing: what is not drawn at all would still have to be drawn for the first time later.
                     alpha = leaf.seen.value.coerceAtLeast(BARELY)
                     compositingStrategy = if (flat(leaf.page)) CompositingStrategy.ModulateAlpha else CompositingStrategy.Auto
-                    val left = if (reduced) 0f else 1f - leaf.come.value
+                    val left = if (reduced) 0f else 1f - leaf.seen.value
                     translationX = leaf.way.x * left
                     translationY = leaf.way.y * left
                     if (!reduced && grow != 1f) {
@@ -122,7 +121,7 @@ fun <T> PageTurn(
             ) {
                 FocusArea(active = leaf.isStaying && isTarget) {
                     val behind = LocalSettled.current
-                    val settled = remember(leaf, behind) { { behind() && leaf.isStaying && leaf.seen.value == 1f && leaf.come.value == 1f } }
+                    val settled = remember(leaf, behind) { { behind() && leaf.isStaying && leaf.seen.value == 1f } }
                     CursorLayer(visibility = { leaf.seen.value }) {
                         CompositionLocalProvider(LocalSettled provides settled) { if (!over) content(leaf.page) else {
                             val around = LocalCovered.current

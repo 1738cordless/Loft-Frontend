@@ -157,7 +157,7 @@ fun LoftRoot(app: AppContainer, displayId: Int) {
     val here = PaneHere(pane, isSwapped = settings.screensSwapped && pane != Pane.Both)
     ThemeReveal(recipe, settings.reduceMotion, hingeBelow = here.isUpper) { theme ->
         LoftTheme(settings.reduceMotion, theme) {
-            CompositionLocalProvider(LocalDrift provides app.attention.isActive) { Panes(app, settings.glyphs, here) }
+            CompositionLocalProvider(LocalDrift provides app.attention.isActive) { Panes(app, settings.glyphs, here, displayId) }
             CompositionLocalProvider(LocalSingleScreen provides !app.roles.isDual) { RestCover(app, pane) }
         }
     }
@@ -169,7 +169,7 @@ fun LoftRoot(app: AppContainer, displayId: Int) {
 }
 
 @Composable
-private fun Panes(app: AppContainer, glyphs: GlyphStyle, here: PaneHere) {
+private fun Panes(app: AppContainer, glyphs: GlyphStyle, here: PaneHere, displayId: Int) {
     val session = app.session
     val roles = app.roles
     val cover = remember { Cover() }
@@ -214,6 +214,17 @@ private fun Panes(app: AppContainer, glyphs: GlyphStyle, here: PaneHere) {
                         modifier = Modifier.onSizeChanged { hintsWidth.value = with(density) { it.width.toDp() } },
                         onHands = here.pane == Pane.Hands,
                     )
+                    // The tray belongs to a physical window, not to either swapping half.
+                    if (session.quickOpen) {
+                        if (displayId == app.windows.quickDisplay(roles, prefs.screensSwapped)) {
+                            CursorHost(Modifier.fillMaxSize()) {
+                                CompositionLocalProvider(LocalBarsHere provides here.isUpper, LocalUpperPanel provides here.isUpper) {
+                                    MenuLayer(session)
+                                }
+                            }
+                        } else Box(Modifier.fillMaxSize().onTap { session.closeMenu() })
+                        if (here.isUpper) ActionHints(app, onHands = true)
+                    }
                 }
             }
         }
@@ -224,18 +235,19 @@ private fun Panes(app: AppContainer, glyphs: GlyphStyle, here: PaneHere) {
 @Composable
 private fun StagePane(app: AppContainer, hasBars: Boolean, hintsWidth: Dp) {
     val session = app.session
-    val explaining = animateFloatAsState(if (session.menuOpen) 1f else 0f, Motion.base(), label = "explain")
+    val explaining = animateFloatAsState(if (session.menuOpen && !session.quickOpen) 1f else 0f,
+        Motion.handoff(if (Loft.reduceMotion) Motion.FAST else if (session.menuOpen) Motion.BASE else Motion.EXIT), label = "explain")
     Box(Modifier.fillMaxSize()) {
         val insets = if (hasBars) PaddingValues(top = Size.statusRow, bottom = Size.hintRow) else PaddingValues(vertical = Size.barMargin)
         // An open page fades this one out, and then the ground has to be there behind it.
         val around = LocalSettled.current
         val settled = remember(around) { { around() && explaining.value == 0f } }
         CompositionLocalProvider(LocalStageInsets provides insets, LocalHintsWidth provides hintsWidth, LocalSettled provides settled) {
-            PlaceContent(session, Modifier.graphicsLayer { alpha = (1f - explaining.value * 2).coerceAtLeast(0f) }) { place ->
+            PlaceContent(session, Modifier.graphicsLayer { alpha = 1f - explaining.value }) { place ->
                 session.screenAt(place).Stage(Modifier.fillMaxSize())
             }
         }
-        CompositionLocalProvider(LocalHintsWidth provides hintsWidth, LocalSettled provides { false }) { SheetStage(session, explaining::value) }
+        if (!session.quickOpen) CompositionLocalProvider(LocalHintsWidth provides hintsWidth, LocalSettled provides { false }) { SheetStage(session, explaining::value) }
         if (hasBars && session.menu != null) Bars(app, short = false, onHands = false)
     }
 }
@@ -330,7 +342,7 @@ private fun SinglePane(app: AppContainer) {
 @Composable
 private fun BoxScope.Bars(app: AppContainer, short: Boolean, modifier: Modifier = Modifier, onHands: Boolean = true) {
     StatusStrip(app.status, Modifier.align(Alignment.TopEnd), short)
-    if (!onHands || app.session.menu == null) ActionHints(app, onHands, modifier)
+    if (!app.session.quickOpen && (!onHands || app.session.menu == null)) ActionHints(app, onHands, modifier)
 }
 
 @Composable
@@ -453,7 +465,7 @@ private fun BrowsingSurface(
             session::onDockTap,
         )
     }
-    if (!browsing) {
+    if (!browsing && !session.quickOpen) {
         CursorHost(Modifier.fillMaxSize()) {
             CompositionLocalProvider(LocalBarsHere provides hasBars) { MenuLayer(session) }
         }

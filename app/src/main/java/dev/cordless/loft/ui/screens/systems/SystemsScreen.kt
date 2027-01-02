@@ -83,10 +83,12 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
             state.loading != Loading.Ready -> emptyList()
             state.system == null -> listOf(
                 hint(PadButton.A, if (state.hiddenPlatforms.isEmpty()) R.string.setup_folder else R.string.hint_menu, PadAction.Open),
+                hint(PadButton.B, R.string.android_apps, PadAction.Back),
                 hint(PadButton.Start, R.string.hint_menu, PadAction.Menu),
             )
             state.level == Level.Systems -> listOf(
                 hint(PadButton.A, R.string.hint_open, PadAction.Open),
+                hint(PadButton.B, R.string.android_apps, PadAction.Back),
                 hint(PadButton.Select, R.string.hint_customize, PadAction.Sort),
                 hint(PadButton.Start, R.string.hint_menu, PadAction.Menu),
             )
@@ -143,7 +145,11 @@ class SystemsScreen(private val app: AppContainer) : LoftScreen {
         val result = when (event.action) {
             PadAction.Up, PadAction.Down, PadAction.Left, PadAction.Right -> return onDirection(event)
             PadAction.Open -> open(event)
-            PadAction.Back -> state.back()
+            PadAction.Back -> when {
+                event.isRepeat -> PadResult.Quiet
+                state.level == Level.Systems -> app.session.openQuickApps()
+                else -> state.back()
+            }
             PadAction.Options -> openOptions()
             PadAction.Favourite -> state.toggleFavourite()
             PadAction.PrevPage -> if (state.level == Level.Games) state.jump(-1) else stepSystem(-1)

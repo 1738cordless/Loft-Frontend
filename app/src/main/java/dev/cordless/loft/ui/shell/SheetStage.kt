@@ -45,8 +45,8 @@ internal fun SheetStage(session: LoftSession, shown: () -> Float) {
     val face = spec.faceNow()
     val row = spec.list.focused
     Box(
-        // It waits for the page behind to be gone, so two texts never cross.
-        Modifier.fillMaxSize().graphicsLayer { alpha = (shown() * 2 - 1).coerceAtLeast(0f) },
+        // Crossfade with the underlying stage without exposing a blank frame.
+        Modifier.fillMaxSize().graphicsLayer { alpha = shown() },
     ) {
         CompositionLocalProvider(LocalStageInsets provides PaddingValues(top = Size.statusRow, bottom = CaptionRoom)) {
             Subject(face, row)

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -18,8 +19,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +42,7 @@ import dev.cordless.loft.ui.shell.LocalUpperPanel
 import dev.cordless.loft.ui.components.LocalDynamicOutline
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.frost
 import dev.cordless.loft.ui.components.tileFrame
 import dev.cordless.loft.ui.theme.Loft
@@ -51,20 +55,23 @@ import kotlinx.coroutines.flow.flowOn
 
 /** Platforms and their games share one wheel axis. */
 @Composable
-internal fun CrossView(state: LibraryState, actions: LibraryActions, active: Boolean) {
-    val entry = state.system ?: return
-    val id = entry.system.id
+internal fun CrossView(
+    state: LibraryState, actions: LibraryActions, active: Boolean,
+    gamesId: String? = state.openSystemId.takeIf { state.level != Level.Systems && state.gamesView(it) == LibraryView.Cross },
+) {
     FocusArea(Modifier.fillMaxSize().clipToBounds(), active) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val lane = maxWidth * 0.42f
             val wheel = Modifier.width(lane).fillMaxSize()
             val info = Modifier.padding(start = lane, end = Size.marginHands).fillMaxSize()
-            if (state.level == Level.Systems || state.gamesView(id) != LibraryView.Cross) {
+            if (gamesId == null) {
+                val entry = state.system ?: return@BoxWithConstraints
+                val id = entry.system.id
                 val look = state.prefs.shelf
                 VerticalCovers(systemItems(state, actions), actions.places, look, wheel)
-                key(id) {
+                val totals by key(id) {
                     // Total the whole platform off the UI thread, independent of game filters.
-                    val totals by produceState<GamePlay?>(null, state, entry) {
+                    produceState<GamePlay?>(null, state, entry) {
                         snapshotFlow {
                             var played = 0L
                             var times = 0
@@ -76,9 +83,10 @@ internal fun CrossView(state: LibraryState, actions: LibraryActions, active: Boo
                             GamePlay(id, times, played)
                         }.flowOn(Dispatchers.Default).collect { value = it }
                     }
-                    CrossInfo(platformArtId(id), entry.system.name, totals, info, look.destination)
                 }
+                CrossInfo(platformArtId(id), entry.system.name, totals, info, look.destination)
             } else {
+                val id = gamesId
                 key(id) {
                     val game = state.game(id)
                     if (game == null) {
@@ -144,6 +152,8 @@ private fun Modifier.onCrossPicture(): Modifier = if (!LocalOnPicture.current) t
     background(Loft.colors.bgRaised.copy(alpha = 0.92f), RoundedCornerShape(Radius.md))
         .padding(horizontal = Space.x3, vertical = Space.x1)
 
+internal fun crossStats(play: GamePlay?, artId: String, displayed: String?) = play.takeIf { artId == displayed }
+
 @Composable
 private fun CrossInfo(
     artId: String,
@@ -154,21 +164,27 @@ private fun CrossInfo(
 ) {
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val room = maxHeight * 0.42f
-        val title: @Composable () -> Unit = {
-            val area = if (LocalOnPicture.current) DpSize(maxWidth - Space.x3 * 2, room - Space.x1 * 2)
-                else DpSize(maxWidth, room)
-            val block = fittingBlock(name, area, listOf(Loft.type.title, Loft.type.headline, Loft.type.body), mostLines = 2)
-            LoftText(block.text, block.style, Modifier.onCrossPicture(), maxLines = block.lines)
+        val titleWidth = maxWidth
+        val here = room > 0.dp && destination.shows(LocalUpperPanel.current, LocalSingleScreen.current, stage = false)
+        var displayed by remember(here) { mutableStateOf<String?>(null) }
+        // Platform totals arrive asynchronously. Reserve the row so the logo never jumps up.
+        val statsHeight = with(LocalDensity.current) {
+            maxOf(Loft.type.label.lineHeight.toDp(), Size.iconXs) + Space.x1 * 2
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.x2)) {
-            if (destination == MarqueeScreen.Off) title()
-            else if (destination.shows(LocalUpperPanel.current, LocalSingleScreen.current, stage = false) &&
-                room > 0.dp
-            ) {
-                PanelMarquee(artId, name, Modifier.fillMaxWidth().height(room))
+            if (destination == MarqueeScreen.Off) {
+                val area = if (LocalOnPicture.current) DpSize((titleWidth - Space.x3 * 2).coerceAtLeast(0.dp), (room - Space.x1 * 2).coerceAtLeast(0.dp))
+                    else DpSize(titleWidth, room)
+                TakeTurns(name, alignment = Alignment.Center) { title ->
+                    val block = fittingBlock(title, area, listOf(Loft.type.title, Loft.type.headline, Loft.type.body), mostLines = 2)
+                    LoftText(block.text, block.style, Modifier.onCrossPicture(), maxLines = block.lines)
+                }
+            } else if (here) {
+                PanelMarquee(artId, name, Modifier.fillMaxWidth().height(room)) { displayed = it }
             }
-            if (play != null) {
-                CrossPlayStats(play)
+            val stats = crossStats(play, artId, if (here) displayed else artId)
+            TakeTurns(stats, Modifier.heightIn(min = statsHeight), Alignment.Center, contentKey = { it?.times to it?.played }) {
+                if (it != null) CrossPlayStats(it)
             }
         }
     }

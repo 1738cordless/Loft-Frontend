@@ -83,6 +83,7 @@ internal fun launchGrowth(launching: Boolean): () -> Float {
     val grown = remember { Animatable(0f) }
     val reduced = Loft.reduceMotion
     LaunchedEffect(launching, reduced) {
+        if (!launching && grown.value == 0f) return@LaunchedEffect
         when {
             reduced -> grown.snapTo(0f)
             launching -> grown.animateTo(1f, tween(Motion.SLOW, easing = Motion.Decelerate))

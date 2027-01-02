@@ -11,14 +11,21 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 internal class HeldButtons {
     private val held = MutableStateFlow(emptySet<Int>())
+    private var resets = 0L
 
     fun down(key: Int) = held.update { it + key }
     fun up(key: Int) = held.update { it - key }
-    fun clear() { held.value = emptySet() }
+    fun clear() {
+        // Clearing the flow can resume a waiter immediately on the main thread.
+        resets++
+        held.value = emptySet()
+    }
 
-    /** Returns at once when nothing is held, as after a touch. A stuck button only holds things up for a while. */
-    suspend fun released() {
-        withTimeoutOrNull(AT_MOST) { held.first { it.isEmpty() } }
+    /** False if focus was lost or the wait expired, rather than the player releasing the buttons. */
+    suspend fun released(): Boolean {
+        val before = resets
+        val released = withTimeoutOrNull(AT_MOST) { held.first { it.isEmpty() } }
+        return released != null && before == resets
     }
 
     companion object {

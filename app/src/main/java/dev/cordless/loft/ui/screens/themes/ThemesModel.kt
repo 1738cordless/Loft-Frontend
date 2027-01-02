@@ -126,6 +126,8 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
         private set
     var tab by mutableStateOf(MakerTab.Colour)
         private set
+    internal var tabDirection by mutableIntStateOf(0)
+        private set
     private var line by mutableIntStateOf(0)
     // The category strip sits one step above the first setting. Keep its preview while browsing.
     val onCategories: Boolean get() = line < 0
@@ -189,6 +191,8 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
 
     private fun focusOn(id: String) {
         val index = slots.indexOfFirst { it is Slot.Wear && it.id == id }
+        // Re-selecting the same card must not forget the column above a short last row.
+        if (index == cursor.index) return
         focusOn(if (index >= 0) index else slots.indexOf(Slot.Customize))
     }
 
@@ -278,6 +282,7 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
         other = own.clean()
         opened = own.clean()
         tab = MakerTab.Colour
+        tabDirection = 0
         line = 0
         isMaking = true
         return PadResult.Opened
@@ -350,7 +355,9 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
     }
 
     fun show(next: Int, keepCategories: Boolean = onCategories): PadResult {
-        tab = MakerTab.entries.getOrNull(next) ?: return PadResult.Edge
+        val target = MakerTab.entries.getOrNull(next) ?: return PadResult.Edge
+        tabDirection = next.compareTo(tab.ordinal)
+        tab = target
         line = if (keepCategories) -1 else 0
         return PadResult.TabChanged
     }

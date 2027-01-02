@@ -153,9 +153,12 @@ internal fun CoverField(
     LaunchedEffect(position, reduced) {
         snapshotFlow { Triple(currentPlan, currentFocus, held) }.collect { (plan, focus, held) ->
             if (held) return@collect
-            val padStep = landing[0] == null && plan.cursorAnchor(focus) != null
+            val padStep = landing[0] == null
             val target = plan.rest(focus, landing[0] ?: position.targetValue)
             landing[0] = null
+            // Remeasuring an unchanged row shouldn't restart a slide or animate an idle grid.
+            if (!reduced && padStep && position.targetValue == target &&
+                (position.isRunning || position.value == target)) return@collect
             // Retarget from the visible position. A reversed pad step must not inherit fling velocity.
             launch {
                 if (reduced) {
@@ -163,7 +166,7 @@ internal fun CoverField(
                 } else {
                     val way = target - position.value
                     if (abs(way) > FAR) position.snapTo(target - sign(way) * FAR / 2)
-                    if (padStep) position.animateTo(target, Motion.fast(), initialVelocity = 0f)
+                    if (padStep) position.animateTo(target, Motion.handoff(Motion.EXIT), initialVelocity = 0f)
                     else position.animateTo(target, Motion.focus())
                 }
             }
@@ -277,7 +280,7 @@ internal fun CoverTile(
             raised -> Motion.FOCUS_SCALE
             else -> resting.scale
         },
-        if (resting == Resting.Carousel) Motion.fast() else Motion.focus(reduced), label = "cover scale",
+        if (resting == Resting.Carousel && !reduced) Motion.handoff(Motion.EXIT) else Motion.focus(reduced), label = "cover scale",
     )
     val alpha by animateFloatAsState(if (current) 1f else resting.alpha, Motion.fast(), label = "cover alpha")
     val press = pressScale(focused)

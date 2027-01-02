@@ -31,8 +31,8 @@
     <string name="settings_rest_about">The clock and your art while nobody plays.</string>
     <string name="settings_rest_minutes">%1$d minutes</string>
     <string name="rest_wake">Press any button</string>
-    <string name="settings_theme_shiro">Shiro</string>
-    <string name="settings_theme_kuro">Kuro</string>
+    <string name="settings_theme_shiro">Daylight</string>
+    <string name="settings_theme_kuro">Lights Out</string>
     <string name="settings_buttons">Buttons</string>
     <string name="settings_buttons_about">Match the labels on your controller. The bottom button always opens and the right button goes back.</string>
     <string name="settings_buttons_nintendo">Nintendo</string>

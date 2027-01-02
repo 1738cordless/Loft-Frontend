@@ -2,6 +2,12 @@
 
 One short entry per decision that would be expensive to change later.
 
+### Quick Apps follows visible Loft windows, not focus
+The tray belongs to the lower physical panel unless only the other panel is showing Loft. Recheck that panel after button release and never retry a rejected launch on an unspecified display. The dock Apps page keeps its own selection and launch rules.
+
+### Platform art searches use the catalog, not the typed query, for identity
+SteamGridDB autocomplete includes games even for console names. Match whole primary titles against console aliases before ranking, including after an edit. No match is better than an unrelated game. Game searches keep their normal ranking.
+
 ### Outline colours belong to a theme
 Custom colours take priority over sampled artwork without changing the global Dynamic outline preference. Default returns to the existing preference. Older theme codes still open without a custom override.
 

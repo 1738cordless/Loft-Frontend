@@ -12,7 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -59,10 +60,12 @@ internal class ShelfWidget(private val app: AppContainer) : LoftWidget {
         (if (isGroup(id)) library.groups.value else library.snapshot.value?.entries.orEmpty()).firstOrNull { it.system.id == id }
     }
 
-    override fun state(tile: Tile): WidgetState = when {
-        library.snapshot.value == null -> WidgetState.Loading
-        !entry(tile)?.games.isNullOrEmpty() -> WidgetState.Ready
-        isOnTheWay(tile.shelf?.id.orEmpty()) -> WidgetState.Loading
+    override fun state(tile: Tile) = state(tile.shelf?.id.orEmpty(), library.snapshot.value != null, entry(tile))
+
+    private fun state(id: String, loaded: Boolean, entry: SystemEntry?): WidgetState = when {
+        !loaded -> WidgetState.Loading
+        !entry?.games.isNullOrEmpty() -> WidgetState.Ready
+        isOnTheWay(id) -> WidgetState.Loading
         else -> WidgetState.Error(text(R.string.more_shelf_gone))
     }
 
@@ -90,67 +93,87 @@ internal class ShelfWidget(private val app: AppContainer) : LoftWidget {
     override fun verb(tile: Tile) = text(R.string.hint_open)
     override fun open(tile: Tile): PadResult = tile.shelf?.let { app.extras.openShelf(it.id) }?.takeIf { it != PadResult.Edge } ?: PadResult.Failed
 
-    /**
-     * Has to give something back: only then is it the caller that is drawn again when the library arrives.
-     * One without a result would redraw nothing but itself, and the tile would stay empty.
-     */
+    /** A play-history update should not rebuild every platform or replace an unchanged mosaic. */
     @Composable
-    private fun follow(): Any? = library.groups.collectAsState().value to library.snapshot.collectAsState().value
+    private fun follow(tile: Tile): Pair<WidgetState, FolderPreview?> {
+        val id = tile.shelf?.id.orEmpty()
+        val snapshot = library.snapshot.collectAsState()
+        val groups = if (isGroup(id)) library.groups.collectAsState() else null
+        return remember(id, snapshot, groups) {
+            derivedStateOf {
+                val current = snapshot.value
+                val entry = (groups?.value ?: current?.entries.orEmpty()).firstOrNull { it.system.id == id }
+                state(id, current != null, entry) to entry?.folderPreview()
+            }
+        }.value
+    }
 
     @Composable
     override fun Content(tile: Tile, box: TileBox, live: Boolean) {
-        follow()
-        when (state(tile)) {
+        val (state, preview) = follow(tile)
+        when (state) {
             WidgetState.Loading -> Skeleton(blockRadius(minOf(box.width, box.height)), Modifier.fillMaxSize())
-            WidgetState.Ready -> Covers(tile, box.size)
+            WidgetState.Ready -> Covers(preview, box.size)
             else -> Invitation(look(tile).icon, tint(tile), name(tile).get(), text(R.string.more_shelf_gone).get(), box)
         }
     }
 
     /** A platform has a picture of its own. A collection shows the games in it. */
     @Composable
-    private fun Covers(tile: Tile, size: TileSize) {
-        val entry = entry(tile) ?: return
-        val look = library.lookOf(entry.system.id)
+    private fun Covers(preview: FolderPreview?, size: TileSize) {
+        if (preview == null) return
+        val look = library.lookOf(preview.id)
         val console = look.console
         if (console != null) return PlatformCard(console, look.hue, Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize()) {
-            Mosaic(folderMosaic(size, entry.games.size)) { index, side -> Covering(entry.games[index], side, library::lookOf) }
+            Mosaic(folderMosaic(size, preview.count)) { index, side -> Covering(preview.games[index], side, library::lookOf) }
             CornerMark(look.icon, Alignment.TopStart, look.hue, Size.iconSm)
         }
     }
 
     @Composable
     override fun Art(tile: Tile, size: Dp) {
-        follow()
-        if (state(tile) != WidgetState.Ready) return MarkTile(look(tile).icon, tint(tile), size)
-        FramedArt(size) { Covers(tile, TileSize.Small) }
+        val (state, preview) = follow(tile)
+        FolderArt(tile, size, state, preview)
+    }
+
+    @Composable
+    private fun FolderArt(tile: Tile, size: Dp, state: WidgetState, preview: FolderPreview?) {
+        if (state != WidgetState.Ready) return MarkTile(look(tile).icon, tint(tile), size)
+        FramedArt(size) { Covers(preview, TileSize.Small) }
     }
 
     @Composable
     override fun BoxArt(tile: Tile) {
-        follow()
-        if (state(tile) == WidgetState.Ready) Covers(tile, TileSize.Large) else PictureInMark(tile)
+        val (state, preview) = follow(tile)
+        if (state == WidgetState.Ready) Covers(preview, TileSize.Large) else PictureInMark(tile)
     }
 
     @Composable
-    private fun PictureInMark(tile: Tile) = Box(Modifier.fillMaxSize().padding(Size.gap), Alignment.Center) { Art(tile, Size.feature) }
+    private fun PictureInMark(tile: Tile) = Box(Modifier.fillMaxSize().padding(Size.gap), Alignment.Center) {
+        MarkTile(look(tile).icon, tint(tile), Size.feature)
+    }
 
     @Composable
     override fun Ground(tile: Tile) = Scene(tint(tile))
 
     @Composable
     override fun Poster(tile: Tile, live: Boolean) {
-        follow()
-        val games = entry(tile)?.games.orEmpty()
-        val line = if (games.isNotEmpty()) counted(R.plurals.systems_games, games.size) else (state(tile) as? WidgetState.Error)?.problem
-        if (games.isNotEmpty() && !LocalSingleScreen.current) {
-            PreviewShelf(name(tile).get(), line?.get(), games.take(PREVIEW_LIMIT), library::lookOf)
-        } else Poster(name(tile).get(), line?.get(), tint(tile), framed = false) { size -> Art(tile, size) }
+        val (state, preview) = follow(tile)
+        val title = preview?.title ?: tile.shelf?.title.orEmpty()
+        val count = preview?.count ?: 0
+        val line = if (count > 0) counted(R.plurals.systems_games, count) else (state as? WidgetState.Error)?.problem
+        if (preview != null && count > 0 && !LocalSingleScreen.current) {
+            PreviewShelf(title, line?.get(), preview.games, library::lookOf)
+        } else Poster(title, line?.get(), tint(tile), framed = false) { size -> FolderArt(tile, size, state, preview) }
     }
 }
 
 internal const val PREVIEW_LIMIT = 4
+
+internal data class FolderPreview(val id: String, val title: String, val count: Int, val games: List<Game>)
+
+internal fun SystemEntry.folderPreview() = FolderPreview(system.id, system.name, games.size, games.take(PREVIEW_LIMIT))
 
 /** Keep two covers side by side on a wide tile and stacked on a tall one. */
 internal fun folderMosaic(size: TileSize, count: Int) = when (size) {

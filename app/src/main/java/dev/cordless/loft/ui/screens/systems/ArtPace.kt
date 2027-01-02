@@ -13,17 +13,27 @@ internal suspend fun awaitStageSelection(matches: () -> Boolean) {
 /** Called inside the selection's effect, so changing focus cancels both the wait and any old read. */
 internal class ArtPace(private val now: () -> Long) {
     private var selection: String? = null
+    private var previousSelection: String? = null
+    private var inGames = false
     private var lastMove: Long? = null
     private var readyAt = 0L
 
-    suspend fun await(id: String) {
+    suspend fun await(id: String, games: Boolean = false) {
         val time = now()
-        if (selection != id) {
-            val previous = lastMove
-            // Mounting the screen isn't a move. The first real press should always be immediate.
-            if (selection != null) lastMove = time
+        if (selection == null || games != inGames) {
+            // Open and Back aren't repeats. Don't delay either the fold or the first step after it.
+            inGames = games
+            previousSelection = null
             selection = id
-            readyAt = if (previous != null && time - previous < Motion.REST) time + Motion.REST else time
+            lastMove = null
+            readyAt = time
+        } else if (selection != id) {
+            val previous = lastMove
+            val repeating = id != previousSelection && previous != null && time - previous < Motion.REST
+            previousSelection = selection
+            lastMove = time
+            selection = id
+            readyAt = if (repeating) time + Motion.REST else time
         }
         if (readyAt > time) delay(readyAt - time)
     }

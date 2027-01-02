@@ -48,7 +48,6 @@ import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
-import kotlinx.coroutines.launch
 
 /**
  * What a page is about. [art] is the picture beside the title. [poster] is the large one for the
@@ -93,6 +92,7 @@ class MenuSpec(
     columns: Int = PAGE_COLUMNS,
     /** A typing page uses the physical left button for Delete, not Settings. */
     val showsSettingsKey: Boolean = true,
+    val prefersBottom: Boolean = false,
     rows: () -> List<RowItem>,
 ) {
     constructor(title: UiText, onClosed: () -> Unit = {}, rows: () -> List<RowItem>) :
@@ -168,18 +168,14 @@ fun Sheet(
     onDismiss: () -> Unit,
 ) {
     val reduced = Loft.reduceMotion
-    val dim = remember { Animatable(0f) }
     val rise = remember { Animatable(0f) }
-    LaunchedEffect(closing) {
+    LaunchedEffect(closing, reduced) {
         if (closing) {
-            launch { rise.animateTo(0f, Motion.exit()) }
-            dim.animateTo(0f, Motion.exit())
+            rise.animateTo(0f, Motion.handoff(if (reduced) Motion.FAST else Motion.EXIT))
             onGone()
         } else {
-            // Putting a page together can take longer than one frame, and the motion should not pay for it.
-            untilDrawn()
-            launch { dim.animateTo(1f, Motion.base()) }
-            rise.animateTo(1f, Motion.settle(reduced))
+            if (rise.value == 0f) untilDrawn()
+            rise.animateTo(1f, Motion.handoff(if (reduced) Motion.FAST else Motion.BASE))
         }
     }
     val colors = Loft.colors
@@ -188,7 +184,7 @@ fun Sheet(
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .drawBehind { drawRect(colors.scrim, alpha = SCRIM * dim.value) }
+            .drawBehind { drawRect(colors.scrim, alpha = SCRIM * rise.value) }
             .onTap { onDismiss() }
             // On the upper screen the hints stay in sight under the page.
             .padding(start = PageMargin, end = PageMargin, top = PageMargin, bottom = if (hasBars) Size.hintRow + PageMargin else 0.dp),
@@ -201,16 +197,15 @@ fun Sheet(
             spec,
             Modifier.graphicsLayer {
                 val p = rise.value
-                // Solid almost at once: a page you can look through is two pages on top of each other.
-                alpha = (p * SOLID_AFTER).coerceIn(BARELY, 1f)
+                alpha = p.coerceIn(BARELY, 1f)
                 if (!reduced) {
-                    val s = STARTS_AT + (1 - STARTS_AT) * p
+                    val s = Motion.SHEET_FROM + (1 - Motion.SHEET_FROM) * p
                     scaleX = s
                     scaleY = s
-                    translationY = (1 - p) * Motion.SheetRise.toPx() * if (closing) 1 else 2
+                    translationY = (1 - p) * Motion.SheetRise.toPx()
                 }
             },
-            transitionSpec = { takeTurns(if (reduced) 1f else STARTS_AT) },
+            transitionSpec = { takeTurns() },
             contentAlignment = Alignment.Center,
             label = "sheet",
         ) { page ->
@@ -224,7 +219,8 @@ fun Sheet(
             val railRoom = if (rail == null) 0.dp else RailSize.room
             val low = tallest < HeaderRoom + Space.x1 + Space.x4 + BoxSize.least * 2 + Size.gap + (if (single) Size.blockBar else 0.dp)
             val compact = if (page.custom == null) compactSheetColumns(rows, face.tabTitles, low) else null
-            val width = compact?.let { (BoxSize.ideal + Size.gap) * it - Size.gap + Space.x3 * 2 + railRoom } ?: widest
+            val width = compact?.let { (BoxSize.ideal + Size.gap) * it - Size.gap + Space.x3 * 2 + railRoom }
+                ?: if (page.prefersBottom) min(widest, Size.sheetWidth + Size.touch * 2) else widest
             // The rail is a sibling: even when its caps are taller it need not stretch a short tray.
             val least = if (compact != null) 0.dp else min(RailSize.high(tabs.size, caps), tallest)
             CursorFollows { CursorLayer(visibility = { rise.value }) { Box(Modifier.widthIn(max = width).fillMaxWidth()) {
@@ -280,8 +276,6 @@ internal fun compactSheetColumns(rows: List<RowItem>, tabTitles: Boolean, low: B
 }
 
 private const val SCRIM = 0.6f
-private const val SOLID_AFTER = 5f
-private const val STARTS_AT = 0.9f
 private const val LONG_TITLE = 18
 private val PageMargin = Size.gap
 private val HeaderRoom = 60.dp

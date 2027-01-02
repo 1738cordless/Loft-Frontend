@@ -90,7 +90,7 @@ internal class HomeGrid(
     /** The slot of the tile under the cursor, or the empty cell itself. */
     val place get() = owners[cursor] ?: cursor
     val focused get() = shown[place]
-    val page get() = cursor / PER_PAGE
+    val page by derivedStateOf { cursor / PER_PAGE }
 
     fun load(saved: GridLayout) {
         val ids = mutableSetOf<String>()
@@ -260,8 +260,9 @@ internal class HomeGrid(
     fun containsGame(id: String) = layout.pins.values.any { it.game?.id == id }
     fun containsWidget(id: String) = layout.pins.values.any { it.widget == id }
 
-    /** The tiles the player sees on this page. */
-    fun onPage(): List<Tile> = shown.filterKeys { it / PER_PAGE == page }.values.toList()
+    // Picture playback follows the page, not each cursor step. Keep the order of the preview while carrying.
+    private val shownByPage by derivedStateOf { shown.entries.groupBy({ it.key / PER_PAGE }, { it.value }) }
+    fun onPage(): List<Tile> = shownByPage[page].orEmpty()
     val tiles: Collection<Tile> get() = layout.pins.values
 
     private fun slotOf(tile: Tile) = when {

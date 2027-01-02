@@ -15,6 +15,28 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ArtPaceTest {
+    @Test fun `a quick reversal never waits behind the step it just cancelled`() = runTest {
+        val pace = ArtPace { currentTime }
+        pace.await("A")
+        pace.await("B")
+        val skipped = launch { pace.await("C") }
+        advanceTimeBy(Motion.REST / 2)
+        skipped.cancelAndJoin()
+        pace.await("B")
+        assertEquals(Motion.REST / 2, currentTime)
+    }
+
+    @Test fun `opening and backing out reset the held direction on both shelves`() = runTest {
+        val pace = ArtPace { currentTime }
+        pace.await("platform-a")
+        pace.await("platform-b")
+        pace.await("first", games = true)
+        pace.await("next", games = true)
+        pace.await("platform-b")
+        pace.await("platform-c")
+        assertEquals(0L, currentTime)
+    }
+
     @Test fun `a finished read survives a reversal before composition sees the intermediate tile`() = runTest {
         val selected = mutableStateOf("A")
         val shown = mutableListOf<String>()

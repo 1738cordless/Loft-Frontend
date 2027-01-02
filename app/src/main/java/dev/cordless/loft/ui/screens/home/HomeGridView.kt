@@ -120,21 +120,25 @@ internal fun HomeGridView(
     val reduced = Loft.reduceMotion
     val touch = LocalOnTouch.current
     var slid by remember(grid, columns) { mutableIntStateOf(grid.firstVisible(columns)) }
-    val start = if (isContinuous) grid.slideFrom(slid, columns) else grid.firstVisible(columns)
+    val start = remember(grid, columns, isContinuous) {
+        derivedStateOf { if (isContinuous) grid.slideFrom(slid, columns) else grid.firstVisible(columns) }
+    }.value
     SideEffect { slid = start }
     val carrying = animateFloatAsState(if (grid.moving) 1f else 0f, Motion.base(), label = "carrying")
     DisposableEffect(grid) { onDispose(grid::settled) }
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val density = LocalDensity.current
-        val metrics = with(density) {
-            val gapPx = gap.roundToPx()
-            GridMetrics(
-                minOf(
-                    (constraints.maxWidth - Size.marginHands.roundToPx() * 2 - gapPx * (columns - 1)) / columns,
-                    (constraints.maxHeight - clearance.roundToPx() * 2 - gapPx * (HomeGrid.ROWS - 1)) / HomeGrid.ROWS,
-                ).coerceAtLeast(Size.iconMd.roundToPx()),
-                gapPx,
-            )
+        val metrics = remember(constraints, density, columns, gap, clearance) {
+            with(density) {
+                val gapPx = gap.roundToPx()
+                GridMetrics(
+                    minOf(
+                        (constraints.maxWidth - Size.marginHands.roundToPx() * 2 - gapPx * (columns - 1)) / columns,
+                        (constraints.maxHeight - clearance.roundToPx() * 2 - gapPx * (HomeGrid.ROWS - 1)) / HomeGrid.ROWS,
+                    ).coerceAtLeast(Size.iconMd.roundToPx()),
+                    gapPx,
+                )
+            }
         }
         val scroll = remember(columns, metrics.stride) { Animatable((start * metrics.stride).toFloat()) }
         val scope = rememberCoroutineScope()
@@ -145,6 +149,7 @@ internal fun HomeGridView(
         LaunchedEffect(start, scroll, reduced, dragging) {
             if (dragging) return@LaunchedEffect
             val to = (start * metrics.stride).toFloat()
+            if (scroll.value == to) return@LaunchedEffect
             if (reduced) scroll.snapTo(to) else scroll.animateTo(to, Motion.focus())
         }
         // Only what is near is composed. Reading it this way redraws when a column comes in, not on every frame.
@@ -242,6 +247,13 @@ private fun boxFor(size: TileSize, metrics: GridMetrics): TileBox = with(LocalDe
 
 private val CompactBelow = 80.dp
 
+/** Moving across a wide pin keeps the same anchor. Only the two cells exchanging focus need to redraw. */
+@Composable
+private fun cellFocused(grid: HomeGrid, slot: Int): Boolean {
+    val selected by remember(grid, slot) { derivedStateOf { grid.place == slot } }
+    return LocalHandsActive.current && selected
+}
+
 /**
  * One pin. It slides to a new place, stretches to a new size, grows into an empty one, and steps back while
  * another is being carried. A new one falls in from the other screen.
@@ -251,12 +263,16 @@ private fun PinnedTile(
     grid: HomeGrid, slot: Int, tile: Tile, look: GridLook, metrics: GridMetrics, carrying: () -> Float, onCell: (Int, Boolean) -> Unit,
 ) {
     val reduced = Loft.reduceMotion
-    val focused = LocalHandsActive.current && grid.place == slot
+    val focused = cellFocused(grid, slot)
     val widget = look.widgets.of(tile)
     val label = tile.app?.label ?: tile.game?.title ?: widget.name(tile).get()
     val place = metrics.place(slot, tile.size)
     val stand = remember(metrics.stride) { Animatable(place, Rect.VectorConverter) }
-    LaunchedEffect(place, stand, reduced) { if (reduced) stand.snapTo(place) else stand.animateTo(place, Motion.focus()) }
+    LaunchedEffect(place, stand, reduced) {
+        if (stand.value != place) {
+            if (reduced) stand.snapTo(place) else stand.animateTo(place, Motion.focus())
+        }
+    }
     val isArriving = look.arrivingId == tile.id && !reduced
     val grown = remember { Animatable(if (grid.added == tile.id && !reduced && !isArriving) POP_FROM else 1f) }
     val drop = remember { Animatable(if (isArriving) 1f else 0f) }
@@ -278,14 +294,16 @@ private fun PinnedTile(
     val held = grid.heldId == tile.id
     // The cursor waits until there is something to hold.
     val isAway by remember { derivedStateOf { drop.value == 1f } }
+    val dropping by remember { derivedStateOf { drop.value > 0f } }
     val edge = with(LocalDensity.current) { metrics.side.toDp() }
     val radius = cornerOf(edge)
-    val ring = Loft.colors.ringFor(widget.tint(tile))
+    val hue = widget.tint(tile)
+    val ring = Loft.colors.ringFor(hue)
     LoftTile(
         focused = focused && !isAway,
         onTap = { onCell(slot, false) },
         modifier = Modifier
-            .zIndex(if (held || drop.value > 0f) 2f else if (focused) 1f else 0f)
+            .zIndex(if (held || dropping) 2f else if (focused) 1f else 0f)
             .standsAt { stand.value }
             .graphicsLayer {
                 val aside = if (held) 1f + (Motion.HELD_SCALE - 1f) * carrying() / maxOf(tile.size.cols, tile.size.rows) else 1f - (1f - Motion.EDIT_SCALE) * carrying()
@@ -309,7 +327,7 @@ private fun PinnedTile(
         radius = radius,
         // A wide tile grows by the same few dp as a small one, not the same share.
         focusScale = 1f + (Motion.FOCUS_SCALE - 1f) / maxOf(tile.size.cols, tile.size.rows),
-        hue = widget.tint(tile),
+        hue = hue,
         well = !widget.isPlain(tile),
     ) {
         AnimatedContent(tile.size, Modifier.fillMaxSize(), transitionSpec = { takeTurns() }, contentAlignment = Alignment.TopStart, label = "tile size") { size ->
@@ -371,7 +389,7 @@ private fun emptyHighlight(moving: Boolean): CursorFill {
 @Composable
 private fun EmptyCell(grid: HomeGrid, slot: Int, metrics: GridMetrics, carrying: () -> Float, onCell: (Int, Boolean) -> Unit) {
     val colors = Loft.colors
-    val focused = LocalHandsActive.current && grid.cursor == slot
+    val focused = cellFocused(grid, slot)
     val visible = LocalEmptyCells.current
     val label = stringResource(R.string.home_grid_cell, slot + 1)
     val face = colors.bgRaised

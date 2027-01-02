@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -752,10 +754,13 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
         nameOf = { id -> app.library.systems.firstOrNull { it.id == id }?.shortName ?: id },
     )
 
+    private val gridPlaying by derivedStateOf { playingAmong(grid.onPage()) }
+
     /** Two moving pictures per screen. On a single screen the stage already shows one of them. */
     private fun playingAmong(visible: List<Tile>): Set<String> {
+        val moving = visible.mapNotNull { tile -> tile.id.takeIf { tile.picture?.let(pictures::isAnimated) == true } }
+        if (moving.isEmpty()) return emptySet()
         val focused = if (grid.enabled) grid.focused else state.focusedTile
-        val moving = visible.filter { tile -> tile.picture?.let(pictures::isAnimated) == true }.map { it.id }
         val stageShowsOne = !app.roles.isDual && focused?.id in moving
         return choosePlaying(moving, focused?.id, if (stageShowsOne) 1 else MOST_PLAYING)
     }
@@ -808,7 +813,12 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
                 if (adding) {
                     BesideStage { PickerView(picker, apps, active = picker.isOpen, pickerActions, Modifier.fillMaxSize()) }
                 } else if (grid.enabled) {
-                    FullPage { HomeGridView(grid, GridLook(widgets, arriving?.id, live, playingAmong(grid.onPage())), columnsHere(), isContinuous, ::touchGrid, ::panGrid) }
+                    FullPage {
+                        val arrivingId = arriving?.id
+                        val playing = if (live) gridPlaying else emptySet()
+                        val look = remember(arrivingId, live, playing) { GridLook(widgets, arrivingId, live, playing) }
+                        HomeGridView(grid, look, columnsHere(), isContinuous, ::touchGrid, ::panGrid)
+                    }
                 } else {
                     ShelvesView(state, shelfActions, live, arriving?.id, Modifier.fillMaxSize())
                 }

@@ -5,6 +5,7 @@ import dev.cordless.loft.AppContainer
 import dev.cordless.loft.core.device.DebugLog
 import dev.cordless.loft.core.storage.SafFolderTree
 import dev.cordless.loft.data.browse.LibraryMarks
+import dev.cordless.loft.data.catalog.SystemDef
 import dev.cordless.loft.data.library.GameIndex
 import dev.cordless.loft.ui.screens.setup.mediaHomes
 import java.io.File
@@ -38,9 +39,14 @@ internal data class ArtVolume(
     val settings: MutableStateFlow<ScrapeSettings>,
 )
 
-/** Manual searches only preview the closest title; a match is not remembered until a picture is picked. */
-internal fun artworkMatches(query: GameQuery, candidates: List<Candidate>): List<Candidate> =
-    judge(query, candidates).ranked.map { it.candidate }.distinctBy { it.id }
+/** The gallery opens the first result, even when the game matcher considers every title unmatched. */
+internal fun artworkMatches(query: GameQuery, candidates: List<Candidate>, platform: SystemDef? = null): List<Candidate> {
+    val eligible = if (platform == null) candidates else {
+        val names = platform.artworkNames()
+        candidates.filter { it.titles.firstOrNull()?.platformKey() in names }
+    }
+    return judge(query, eligible).ranked.map { it.candidate }.distinctBy { it.id }
+}
 
 /** The cache lives on the selected volume. Account, matches, queue and ROM index stay private. */
 internal class ArtworkLibrary(
@@ -219,11 +225,18 @@ internal class ArtworkLibrary(
         }
     }
 
-    suspend fun search(target: ArtworkTarget, title: String): Answer<List<Candidate>> = request {
+    suspend fun search(target: ArtworkTarget, title: String, automatic: Boolean = title == target.title): Answer<List<Candidate>> = request {
         val name = cleanName(title.trim().take(150))
         if (name.title.isBlank()) return@request Answer.Found(emptyList())
+        // Editing a console query changes the provider search, never the accepted console IDs.
+        // A user collection has no console identity; it can still use a manually chosen title.
+        val collection = dev.cordless.loft.data.browse.isGroup(target.systemId)
+        if (target.platform && collection && automatic) return@request Answer.Found(emptyList())
+        val platform = if (target.platform && !collection) {
+            app.library.systems.firstOrNull { it.id == target.systemId } ?: return@request Answer.Found(emptyList())
+        } else null
         val query = GameQuery(name, target.systemId)
-        grid.search(query).then { Answer.Found(artworkMatches(query, it)) }
+        grid.search(query).then { Answer.Found(artworkMatches(query, it, platform)) }
     }
 
     suspend fun options(target: ArtworkTarget, candidate: Candidate, kinds: Set<MediaKind>): Answer<List<MediaOption>> = request {

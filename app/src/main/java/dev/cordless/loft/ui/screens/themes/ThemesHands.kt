@@ -1,8 +1,9 @@
 package dev.cordless.loft.ui.screens.themes
 
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -32,6 +34,8 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -42,7 +46,6 @@ import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.settings.ThemeRecipe
 import dev.cordless.loft.ui.components.BoxHues
-import dev.cordless.loft.ui.components.CursorFollows
 import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.Glyph
 import dev.cordless.loft.ui.components.LocalDrift
@@ -51,13 +54,13 @@ import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.Ground
 import dev.cordless.loft.ui.components.SmallCard
+import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.focusTarget
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.onTap
 import dev.cordless.loft.ui.components.pageFoot
 import dev.cordless.loft.ui.components.piece
-import dev.cordless.loft.ui.components.takeTurns
 import dev.cordless.loft.ui.components.titleNow
 import dev.cordless.loft.ui.screens.home.EdgeTab
 import dev.cordless.loft.ui.screens.home.EdgeTabs
@@ -65,6 +68,7 @@ import dev.cordless.loft.ui.screens.home.widgets.isFilm
 import dev.cordless.loft.ui.shell.LocalHandsActive
 import dev.cordless.loft.ui.theme.InTheme
 import dev.cordless.loft.ui.theme.Loft
+import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Shapes
 import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
@@ -74,29 +78,41 @@ import dev.cordless.loft.ui.theme.Space
 internal fun ThemesHands(model: ThemesModel, finish: (PadResult) -> Unit, press: (PadAction) -> Unit, noteOn: (Control) -> UiText?, modifier: Modifier) =
     // Keep scrolling controls out of the hint strip, including rows partway through a scroll.
     FocusArea(modifier.padding(bottom = pageFoot), LocalHandsActive.current) {
-        AnimatedContent(model.isMaking, transitionSpec = { takeTurns() }, label = "theme page") {
-            CursorFollows { if (it) Maker(model, finish, press, noteOn) else Gallery(model, finish) }
+        // Keep the exact viewport when the editor replaces the grid, including partial rows.
+        val grid = rememberLazyGridState()
+        TakeTurns(model.isMaking, Modifier.fillMaxSize()) { editing ->
+            if (editing) Maker(model, finish, press, noteOn) else Gallery(model, grid, finish)
         }
     }
 
 @Composable
-private fun Gallery(model: ThemesModel, finish: (PadResult) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
+private fun Gallery(model: ThemesModel, grid: LazyGridState, finish: (PadResult) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val themes = model.themes
     val columns = ((maxWidth - Size.marginHands * 2 + Space.x3) / (Size.feature + Space.x8 + Space.x3)).toInt().coerceIn(2, 6)
     SideEffect { model.columns = columns }
     val focus = model.focus
     val target = (focus - GalleryActions.size + 1).coerceAtLeast(0)
-    val grid = rememberLazyGridState(initialFirstVisibleItemIndex = if (target > columns) target else 0)
+    val editing = model.isMaking
     val reduced = Loft.reduceMotion
-    LaunchedEffect(focus, columns, maxHeight) {
+    LaunchedEffect(editing, focus, columns, maxHeight, reduced) {
+        if (editing) return@LaunchedEffect
         val info = grid.layoutInfo
         val at = info.visibleItemsInfo.firstOrNull { it.index == target }
         val room = info.viewportEndOffset - info.afterContentPadding
-        if (at != null && at.offset.y >= 0 && at.offset.y + at.size.height <= room) return@LaunchedEffect
-        val offset = if (at != null && at.offset.y > 0) (at.size.height - room).coerceAtMost(0) else 0
-        if (reduced) grid.scrollToItem(target, offset) else grid.animateScrollToItem(target, offset)
+        if (at != null) {
+            grid.revealBy(revealDistance(at.offset.y, at.size.height, room), reduced)
+        } else {
+            // One more row below the fold should enter at the bottom, not fly to the top.
+            val last = info.visibleItemsInfo.lastOrNull()
+            if (last != null && last.index > 0 && target - last.index in 1..columns) {
+                grid.revealBy(revealDistance(last.offset.y + last.size.height + info.mainAxisItemSpacing, last.size.height, room), reduced)
+            } else if (!reduced && grid.firstVisibleItemIndex - target in 1..columns) {
+                grid.animateScrollToItem(target)
+            } else grid.scrollToItem(target)
+        }
     }
     fun open(index: Int) {
+        if (model.isMaking) return
         model.focusOn(index)
         finish(model.open())
     }
@@ -173,22 +189,38 @@ private fun Card(theme: ThemeRecipe, focused: Boolean, @DrawableRes mark: Int?, 
 
 @Composable
 private fun Maker(model: ThemesModel, finish: (PadResult) -> Unit, press: (PadAction) -> Unit, noteOn: (Control) -> UiText?) = Column(Modifier.fillMaxSize()) {
-    MakerBar(model, press) { finish(model.show(it, keepCategories = false)) }
-    val list = rememberLazyListState(initialFirstVisibleItemIndex = model.row)
-    val reduced = Loft.reduceMotion
-    LaunchedEffect(model.tab, model.row, model.onCategories, model.rows.size, pageFoot) {
-        if (model.row == 0) list.scrollToItem(0) else list.reveal(model.row, reduced)
+    MakerBar(model, { if (model.isMaking) press(it) }) { if (model.isMaking) finish(model.show(it, keepCategories = false)) }
+    val slide = with(LocalDensity.current) { Motion.TabSlide.toPx() } * model.tabDirection
+    val page = MakerPage(model.tab, model.rows, model.inUse)
+    TakeTurns(page, Modifier.weight(1f).fillMaxWidth(), way = { Offset(slide, 0f) }, contentKey = { it.tab }) { shown ->
+        MakerList(shown, model, finish, noteOn)
     }
-    val rows = model.rows
+}
+
+/** The departing tab keeps its own controls and scroll position until it has faded out. */
+private data class MakerPage(val tab: MakerTab, val rows: List<MakerRow>, val recipe: ThemeRecipe)
+
+@Composable
+private fun MakerList(page: MakerPage, model: ThemesModel, finish: (PadResult) -> Unit, noteOn: (Control) -> UiText?) {
+    val active = model.isMaking && page.tab == model.tab
+    val rows = page.rows
+    val selected = model.row
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = selected)
+    val reduced = Loft.reduceMotion
+    LaunchedEffect(active, selected, model.onCategories, rows.size, pageFoot, reduced) {
+        if (active) list.reveal(selected, reduced)
+    }
     LazyColumn(
         Modifier.fillMaxSize(), list, PaddingValues(Size.marginHands, Space.x2, Size.marginHands, Space.x3),
         verticalArrangement = Arrangement.spacedBy(Space.x2),
     ) {
-        itemsIndexed(rows, key = { _, row -> model.tab.name + row.id }) { index, row ->
+        itemsIndexed(rows, key = { _, row -> row.id }) { index, row ->
             Column {
                 row.group?.takeIf { rows.getOrNull(index - 1)?.group != it }?.let { Heading(stringResource(it), isFirst = index == 0) }
                 val note = noteOn(row.control)?.get()
-                Line(row, model.inUse, !model.onCategories && index == model.row, model.isChanged(row), note) { next -> finish(model.set(index, next)) }
+                Line(row, page.recipe, active && !model.onCategories && index == selected, model.isChanged(row), note) { next ->
+                    if (model.isMaking && model.tab == page.tab) finish(model.set(index, next))
+                }
             }
         }
     }
@@ -246,21 +278,29 @@ private fun MakerAction(button: PadButton, label: String, stacked: Boolean, acti
 private fun Heading(words: String, isFirst: Boolean) =
     LoftText(words, Loft.type.label, Modifier.padding(start = Space.x1, top = if (isFirst) 0.dp else Space.x3, bottom = Space.x2), Loft.colors.textSecondary)
 
+/** Keep a fully visible item still. Align oversized items at the leading edge. */
+internal fun revealDistance(offset: Int, size: Int, room: Int): Int =
+    offset - offset.coerceIn(0, (room - size).coerceAtLeast(0))
+
+private suspend fun ScrollableState.revealBy(distance: Int, reduced: Boolean) {
+    if (distance == 0) return
+    if (reduced) scrollBy(distance.toFloat()) else animateScrollBy(distance.toFloat(), Motion.fast())
+}
+
 /** Use measured heights: a strip with a heading can be twice the height of an ordinary row. */
-private suspend fun LazyListState.reveal(row: Int, reduced: Boolean) {
+internal suspend fun LazyListState.reveal(row: Int, reduced: Boolean) {
     val info = layoutInfo
     val at = info.visibleItemsInfo.firstOrNull { it.index == row }
-    if (at == null) {
-        if (reduced) scrollToItem(row) else animateScrollToItem(row)
-        return
-    }
     val room = info.viewportEndOffset - info.afterContentPadding
-    val delta = when {
-        at.offset < 0 -> at.offset
-        at.offset + at.size > room -> minOf(at.offset, at.offset + at.size - room)
-        else -> return
-    }.toFloat()
-    if (reduced) scrollBy(delta) else animateScrollBy(delta)
+    val last = info.visibleItemsInfo.lastOrNull()
+    when {
+        at != null -> revealBy(revealDistance(at.offset, at.size, room), reduced)
+        // Presets all have the same width. A step to the right need only move one place.
+        info.orientation == Orientation.Horizontal && last != null && row == last.index + 1 ->
+            revealBy(revealDistance(last.offset + last.size + info.mainAxisItemSpacing, last.size, room), reduced)
+        reduced -> scrollToItem(row)
+        else -> animateScrollToItem(row)
+    }
 }
 
 /** Each choice is a shelf of live presets. Continuous adjustments and actions stay compact. */

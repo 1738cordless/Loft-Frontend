@@ -74,22 +74,47 @@ import kotlinx.coroutines.withContext
 
 /** The focused theme on both of its small screens; in the maker, what is being changed at full size. */
 @Composable
-internal fun ThemesStage(model: ThemesModel, sample: MarqueeSample?, modifier: Modifier) =
-    if (model.isMaking) Making(model, sample, modifier) else Shown(presented(model), modifier)
+internal fun ThemesStage(model: ThemesModel, sample: MarqueeSample?, modifier: Modifier) {
+    val now: Preview = if (model.isMaking) {
+        Editing(model.tab, model.rows[model.row].id, model.inUse, sample, LocalSingleScreen.current)
+    } else presented(model)
+    // Keep the old preview intact through the handoff. Slider ticks update the same page in place.
+    TakeTurns(now, modifier.fillMaxSize(), contentKey = { it.key }) { shown ->
+        when (shown) {
+            is Presented -> Shown(shown)
+            is Editing -> Making(shown, Modifier.fillMaxSize())
+        }
+    }
+}
+
+private sealed interface Preview { val key: Any }
+
+private enum class View { Glass, Shape, Marquee, Ground, Layout, Console, Code }
+
+private data class Editing(val tab: MakerTab, val row: String, val recipe: ThemeRecipe, val sample: MarqueeSample?, val single: Boolean) : Preview {
+    override val key = when {
+        row == "glassBlur" || row == "glassTint" -> View.Glass
+        tab == MakerTab.Shape -> View.Shape
+        tab == MakerTab.Layout && row in MarqueeRows && sample != null -> View.Marquee
+        (tab == MakerTab.Ground || row == "picture") && !single -> View.Ground
+        tab == MakerTab.Layout && row != "scene" && !single -> View.Layout
+        row == "code" -> View.Code
+        else -> View.Console
+    }
+}
 
 /** A game or platform of the player's that has a background and a marquee, to see where a theme puts them. */
 internal class MarqueeSample(val id: String, val title: String, val look: GameLook)
 
 @Composable
-private fun Making(model: ThemesModel, sample: MarqueeSample?, modifier: Modifier) {
-    val row = model.rows[model.row].id
-    val single = LocalSingleScreen.current
-    when {
-        row == "glassBlur" || row == "glassTint" -> Box(modifier) {
+private fun Making(page: Editing, modifier: Modifier) {
+    val recipe = page.recipe
+    when (page.key) {
+        View.Glass -> Box(modifier) {
             GlassSample(content = {
                 StageArea {
                     BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
-                        SmallCard("switch2", model.inUse, minOf(maxWidth, maxHeight) * 0.84f, isHeld = false)
+                        SmallCard("switch2", recipe, minOf(maxWidth, maxHeight) * 0.84f, isHeld = false)
                     }
                 }
             }) {
@@ -100,23 +125,24 @@ private fun Making(model: ThemesModel, sample: MarqueeSample?, modifier: Modifie
                 }
             }
         }
-        model.tab == MakerTab.Shape -> OnScene(Loft.colors.accent, modifier) { StageArea { Samples(model.inUse) } }
-        model.tab == MakerTab.Layout && row in MarqueeRows && sample != null -> Box(modifier) {
+        View.Shape -> OnScene(Loft.colors.accent, modifier) { StageArea { Samples(recipe) } }
+        View.Marquee -> Box(modifier) {
+            val sample = requireNotNull(page.sample)
             GameGround(sample.id, sample.look)
             GamePoster(sample.id, sample.title)
         }
         // The ground is judged by itself, on both screens at once and at full size around them.
-        (model.tab == MakerTab.Ground || row == "picture") && !single -> Box(modifier) {
+        View.Ground -> Box(modifier) {
             Ground(isTop = true)
-            StageArea { ThemePicture(model.inUse, Modifier.fillMaxSize(), isWide = true) }
+            StageArea { ThemePicture(recipe, Modifier.fillMaxSize(), isWide = true) }
         }
         // On one screen the lower half shows these itself.
-        model.tab == MakerTab.Layout && row != "scene" && !single -> OnScene(Loft.colors.accent, modifier) {
-            StageArea { ThemePicture(model.inUse, Modifier.fillMaxSize(), isWide = true) }
+        View.Layout -> OnScene(Loft.colors.accent, modifier) {
+            StageArea { ThemePicture(recipe, Modifier.fillMaxSize(), isWide = true) }
         }
-        else -> Box(modifier) {
+        View.Console, View.Code -> Box(modifier) {
             ConsoleScene(Loft.colors.accent, consoleOf("switch2"), R.drawable.ic_controller)
-            PosterWords(model.inUse.titleNow(), if (row == "code") ThemeCode.of(model.inUse) else stringResource(model.tab.label))
+            PosterWords(recipe.titleNow(), if (page.key == View.Code) ThemeCode.of(recipe) else stringResource(page.tab.label))
         }
     }
 }
@@ -124,7 +150,7 @@ private fun Making(model: ThemesModel, sample: MarqueeSample?, modifier: Modifie
 private val MarqueeRows = setOf("marquee", "marqueeSize", "shade")
 
 /** What the stage says about a card: its name, one line, and the picture or the mark on it. */
-private class Presented(val id: String, val name: String, val line: String, val theme: ThemeRecipe?, val icon: Int, val hue: Color)
+private data class Presented(override val key: String, val name: String, val line: String, val theme: ThemeRecipe?, val icon: Int, val hue: Color) : Preview
 
 @Composable
 private fun presented(model: ThemesModel): Presented {
@@ -141,16 +167,18 @@ private fun presented(model: ThemesModel): Presented {
 
 @Composable
 private fun lineOf(theme: ThemeRecipe, model: ThemesModel): String = stringResource(
-    when (theme.id) {
-        model.inUse.id -> R.string.theme_in_use
-        model.waiting -> if (model.isNight) R.string.theme_by_day else R.string.theme_by_night
-        else -> Meanings[theme.id] ?: if (theme.isOwn) R.string.theme_by_you else R.string.theme_by_loft
+    when {
+        theme.id == model.inUse.id -> R.string.theme_in_use
+        theme.id == model.waiting -> if (model.isNight) R.string.theme_by_day else R.string.theme_by_night
+        theme.isOwn -> R.string.theme_by_you
+        model.isChanged(theme) -> R.string.theme_changed
+        else -> PaletteNotes[theme.id] ?: R.string.theme_by_loft
     },
 )
 
-/** What the names of Loft's themes mean. */
-private val Meanings = mapOf(
-    "Shiro" to R.string.starter_shiro, "Kuro" to R.string.starter_kuro,
+/** Only describe unedited palettes; saved edits can change every colour. */
+private val PaletteNotes = mapOf(
+    ThemeRecipe.SHIRO to R.string.starter_shiro, ThemeRecipe.KURO to R.string.starter_kuro,
     "sora" to R.string.starter_sora, "umi" to R.string.starter_umi, "sakura" to R.string.starter_sakura, "matcha" to R.string.starter_matcha,
     "yuhi" to R.string.starter_yuhi, "budo" to R.string.starter_budo, "sumi" to R.string.starter_sumi, "kin" to R.string.starter_kin,
     "ramune" to R.string.starter_ramune, "momiji" to R.string.starter_momiji,
@@ -159,37 +187,29 @@ private val Meanings = mapOf(
 
 /** The theme dresses the whole stage, so it can be judged before it is worn. */
 @Composable
-private fun Shown(now: Presented, modifier: Modifier) {
+private fun Shown(shown: Presented) = InTheme(shown.theme ?: Loft.recipe) {
     val single = LocalSingleScreen.current
-    TakeTurns(now, modifier.fillMaxSize(), contentKey = { it.id }) { shown ->
-        InTheme(shown.theme ?: Loft.recipe) {
-            Box(Modifier.fillMaxSize()) {
-                Scene(Loft.colors.accent, band = false)
-                StageArea {
-                    BoxWithConstraints(Modifier.fillMaxSize(), Alignment.CenterStart) {
-                        val room = maxWidth * 0.42f
-                        val pictureRoom = maxWidth * 0.5f
-                        Row(Modifier.fillMaxSize(), Arrangement.spacedBy(Space.x8), Alignment.CenterVertically) {
-                            // On one screen the same picture is right below, on the card that has focus.
-                            if (!single) Box(Modifier.width(pictureRoom).fillMaxHeight().padding(vertical = Space.x2), Alignment.Center) {
-                                when {
-                                    shown.theme == null -> MarkTile(shown.icon, shown.hue, StartMark)
-                                    shown.theme.customOutline -> Samples(shown.theme)
-                                    else -> ThemePicture(shown.theme, Modifier.fillMaxSize())
-                                }
-                            }
-                            // There the line also stands beside the name, because the stage is only as high as one of them.
-                            if (single) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.x4)) {
-                                StageName(shown.name, room, largest = 36, lines = 1, align = TextAlign.Start)
-                                LoftText(shown.line, Loft.type.body, Modifier.width(room), Loft.colors.textSecondary, maxLines = 2)
-                            } else Column {
-                                StageName(shown.name, room, largest = 48, align = TextAlign.Start)
-                                LoftText(
-                                    shown.line, Loft.type.headline,
-                                    Modifier.padding(top = Space.x2).width(room), Loft.colors.textSecondary, maxLines = 3,
-                                )
-                            }
+    Box(Modifier.fillMaxSize()) {
+        Scene(Loft.colors.accent, band = false)
+        StageArea {
+            BoxWithConstraints(Modifier.fillMaxSize(), Alignment.CenterStart) {
+                val room = maxWidth * 0.42f
+                val pictureRoom = maxWidth * 0.5f
+                Row(Modifier.fillMaxSize(), Arrangement.spacedBy(Space.x8), Alignment.CenterVertically) {
+                    if (!single) Box(Modifier.width(pictureRoom).fillMaxHeight().padding(vertical = Space.x2), Alignment.Center) {
+                        when {
+                            shown.theme == null -> MarkTile(shown.icon, shown.hue, StartMark)
+                            shown.theme.customOutline -> Samples(shown.theme)
+                            else -> ThemePicture(shown.theme, Modifier.fillMaxSize())
                         }
+                    }
+                    // On one screen the preview is already below, on the card that has focus.
+                    if (single) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.x4)) {
+                        StageName(shown.name, room, largest = 36, lines = 1, align = TextAlign.Start)
+                        LoftText(shown.line, Loft.type.body, Modifier.width(room), Loft.colors.textSecondary, maxLines = 2)
+                    } else Column {
+                        StageName(shown.name, room, largest = 48, align = TextAlign.Start)
+                        LoftText(shown.line, Loft.type.headline, Modifier.padding(top = Space.x2).width(room), Loft.colors.textSecondary, maxLines = 3)
                     }
                 }
             }

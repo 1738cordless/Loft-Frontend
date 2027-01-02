@@ -107,6 +107,13 @@ private fun Library(state: LibraryState, actions: LibraryActions, detail: Detail
     }
 }
 
+/** A Cross can share the platform layer. Change pages for a new wheel, not a new cover. */
+internal fun LibraryState.platformPage() = shelfView to
+    (if (level != Level.Systems && gamesInShelfCross) openSystemId else null)
+
+/** Back keeps the outgoing games on their own shelf until the fold has finished. */
+internal fun LibraryState.gamePage() = gamesView(openSystemId) to openSystemId
+
 /** The shelf of systems, and the open system growing out of its cover. */
 @Composable
 private fun Levels(state: LibraryState, actions: LibraryActions, active: Boolean, covered: Covered) {
@@ -120,21 +127,17 @@ private fun Levels(state: LibraryState, actions: LibraryActions, active: Boolean
         cover = { places.find(SHELF + openId) ?: places.find(CROSS + openId) },
         modifier = Modifier.filedIn(places, CoverPlaces.AREA),
         base = {
-            val view = state.shelfView
-            TakeTurns(view, Modifier.fillMaxSize()) {
-                if (it == LibraryView.Cross) {
-                    CrossView(state, actions, active && (onShelf || state.level == Level.Games && state.gamesInShelfCross))
+            TakeTurns(state.platformPage(), Modifier.fillMaxSize()) { (view, gamesId) ->
+                if (view == LibraryView.Cross) {
+                    val here = if (gamesId == null) onShelf else state.level == Level.Games && gamesId == openId
+                    CrossView(state, actions, active && here, gamesId)
                 } else {
-                    ShelfView(systemItems(state, actions), it == LibraryView.Grid, state.prefs.shelf, places, active && onShelf, shelfCovered)
+                    ShelfView(systemItems(state, actions), view == LibraryView.Grid, state.prefs.shelf, places, active && onShelf, shelfCovered)
                 }
             }
         },
         top = {
-            val gamesView = state.gamesView(openId)
-            // The cross moves between systems by itself; the other views fade from one system to the next.
-            val showing = if (gamesView == LibraryView.Cross) null else openId
-            TakeTurns(showing to gamesView, Modifier.fillMaxSize()) { (shownId, view) ->
-                val id = shownId ?: openId
+            TakeTurns(state.gamePage(), Modifier.fillMaxSize()) { (view, id) ->
                 val look = state.prefs.of(id).look
                 val here = active && state.level == Level.Games && id == openId
                 if (state.isFilteredEmpty(id)) {
@@ -142,7 +145,7 @@ private fun Levels(state: LibraryState, actions: LibraryActions, active: Boolean
                         NoneToShow(state.prefs.of(id).show, Modifier.fillMaxSize().padding(covered.padding)) { actions.press(PadAction.Open) }
                     }
                 } else if (view == LibraryView.Cross) {
-                    CrossView(state, actions, here)
+                    CrossView(state, actions, here, id)
                 } else {
                     val aspect = rememberCoverAspect(state, id)
                     ShelfView(gameItems(id, state, actions, aspect), view == LibraryView.Grid, look, places, here, shelfCovered)

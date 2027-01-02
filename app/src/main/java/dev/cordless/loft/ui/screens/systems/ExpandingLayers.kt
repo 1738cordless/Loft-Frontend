@@ -50,8 +50,7 @@ internal fun ExpandingLayers(
         if (progress.value == target) return@LaunchedEffect
         val spec = when {
             reduced -> Motion.fast<Float>()
-            open -> Motion.enter()
-            else -> Motion.base()
+            else -> Motion.handoff(Motion.BACK)
         }
         // On Back the shelf has to be drawn and its cover measured again too. A reversal already has both.
         if ((open && progress.value == 0f) || (!open && progress.value == 1f)) untilDrawn()

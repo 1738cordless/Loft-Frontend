@@ -105,8 +105,9 @@ fun ShelvesView(state: HomeState, actions: ShelfActions, live: Boolean, arriving
         LaunchedEffect(state.scrollY, reduced) { scroll.glide(scroll.down, state.scrollY, reduced) }
 
         val shelves = state.shelves
-        val standing = standingTiles(state, metrics)
-        val playing = actions.playing(standing.mapNotNull { it.tile })
+        val standing by remember(state, metrics) { derivedStateOf { standingTiles(state, metrics) } }
+        val visible = remember(standing) { standing.mapNotNull { it.tile } }
+        val playing by remember(actions, visible) { derivedStateOf { actions.playing(visible) } }
         FocusArea(
             Modifier.fillMaxSize().softTop { scroll.down.value > 0.5f }.clipToBounds().dragShelves(scroll, metrics, scope, touch),
             active = LocalHandsActive.current,
@@ -168,7 +169,10 @@ private fun ShelfFrame(name: String, isFocused: Boolean, top: Float, scroll: She
     val reduced = Loft.reduceMotion
     val y = remember { Animatable(top) }
     val spec = Motion.focus<Float>()
-    LaunchedEffect(top, reduced) { if (reduced) y.snapTo(top) else y.animateTo(top, spec) }
+    LaunchedEffect(top, reduced) {
+        if (y.value == top) return@LaunchedEffect
+        if (reduced) y.snapTo(top) else y.animateTo(top, spec)
+    }
     val colors = Loft.colors
     val tone by animateColorAsState(if (isFocused) colors.textPrimary else colors.textMuted, Motion.fast(), label = "shelf name")
     Box(
@@ -207,7 +211,9 @@ private fun StandingTile(
             shelf[0] = shelfId
             stand.snapTo(stand.value.translate(jump, 0f))
         }
-        if (reduced) stand.snapTo(place) else stand.animateTo(place, Motion.focus())
+        if (stand.value != place) {
+            if (reduced) stand.snapTo(place) else stand.animateTo(place, Motion.focus())
+        }
     }
     val aside by animateFloatAsState(
         if (isAside) Motion.EDIT_SCALE else if (isHeld) 1f + (Motion.HELD_SCALE - 1f) / maxOf(slot.size.cols, slot.size.rows) else 1f, Motion.base(), label = "aside",
@@ -227,8 +233,9 @@ private fun StandingTile(
         }
         drop.animateTo(0f, Motion.land())
     }
-    val ring = Loft.colors.ringFor(tile?.let(actions.hue))
-    LaunchedEffect(Unit) { appear.animateTo(1f, Motion.fast()) }
+    val hue = tile?.let(actions.hue)
+    val ring = Loft.colors.ringFor(hue)
+    LaunchedEffect(Unit) { if (appear.value < 1f) appear.animateTo(1f, Motion.fast()) }
 
     // The cursor waits until there is something to hold.
     val isAway by remember { derivedStateOf { drop.value == 1f } }
@@ -244,7 +251,7 @@ private fun StandingTile(
         radius = radius,
         well = tile == null || !actions.isPlain(tile),
         focusScale = metrics.focusScale(slot.size),
-        hue = tile?.let(actions.hue),
+        hue = hue,
         solid = tile != null,
         modifier = Modifier
             .layout { measurable, _ ->

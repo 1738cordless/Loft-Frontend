@@ -18,6 +18,16 @@ import org.junit.Assert.assertSame
 import org.junit.Test
 
 class StageReadsTest {
+    @Test fun `a marquee turns for another title or logo but not cache bookkeeping`() {
+        val logo = CachedMedia("a", "psx", MediaKind.Logo, "logo", 10L)
+        val original = marqueeKey("a", logo)
+        assertEquals(original, marqueeKey("a", logo.copy(usedAt = 100L, isFine = true)))
+        assertNotEquals(original, marqueeKey("a", logo.copy(addedAt = 1L)))
+        assertNotEquals(original, marqueeKey("a", logo.copy(path = "replacement")))
+        assertNotEquals(original, marqueeKey("a", null))
+        assertNotEquals(marqueeKey("a", null), marqueeKey("b", null))
+    }
+
     @Test fun `platform fallback does not bring another game's marquee or survive a crop change`() {
         val a = Subject("psx", "a")
         val b = Subject("psx", "b")

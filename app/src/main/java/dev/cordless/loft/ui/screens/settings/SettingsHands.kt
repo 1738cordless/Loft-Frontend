@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -32,6 +31,7 @@ import dev.cordless.loft.ui.components.KeyCap
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.PadButton
+import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.onTap
@@ -47,16 +47,20 @@ import dev.cordless.loft.ui.theme.Space
 fun SettingsHands(model: SettingsModel, onResult: (PadResult) -> Unit, modifier: Modifier) {
     val active = LocalHandsActive.current && !model.editingKey
     FocusArea(modifier, active) {
-        when (model.level) {
-            Level.Sections -> Categories(model, onResult)
-            Level.Rows -> Controls(model, onResult)
-            Level.Reading -> {
-                val page = model.page
-                Column(Modifier.fillMaxSize().padding(horizontal = Space.x2)) {
-                    BackTitle(stringResource(page.title), Modifier.fillMaxWidth()) { onResult(model.goBack()) }
-                    ReadingPane(model.readingOf(page), active, Modifier.weight(1f).fillMaxWidth()) { ReaderText(page) }
+        val target = model.level to model.section.takeIf { model.level == Level.Rows }
+        TakeTurns(target, Modifier.fillMaxSize()) { shown ->
+            when (shown.first) {
+                Level.Sections -> Categories(model, onResult)
+                Level.Rows -> Controls(model, requireNotNull(shown.second), onResult)
+                Level.Reading -> {
+                    val page = model.page
+                    Column(Modifier.fillMaxSize().padding(horizontal = Space.x2)) {
+                        BackTitle(stringResource(page.title), Modifier.fillMaxWidth()) { onResult(model.goBack()) }
+                        ReadingPane(model.readingOf(page), active && target == shown, Modifier.weight(1f).fillMaxWidth()) { ReaderText(page) }
+                    }
                 }
             }
+            if (shown != target) Box(Modifier.fillMaxSize().onTap { })
         }
     }
 }
@@ -120,8 +124,7 @@ private fun CategoryName(section: Section, summary: UiText?, alignment: Alignmen
 
 /** Keep the full width for settings. Only Look has enough controls to need a third pair of slots. */
 @Composable
-private fun Controls(model: SettingsModel, onResult: (PadResult) -> Unit) {
-    val section = model.section
+private fun Controls(model: SettingsModel, section: Section, onResult: (PadResult) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().padding(bottom = pageFoot)) {
         val short = maxHeight < Size.touch * 5
         val roomy = maxWidth >= Size.sheetWidth + Size.feature * 3
@@ -143,13 +146,11 @@ private fun Controls(model: SettingsModel, onResult: (PadResult) -> Unit) {
         // Remount only on a page change. The row model retains the selected id; the grid starts
         // at that row rather than inheriting the previous page's scroll offset.
         Box(Modifier.fillMaxSize().padding(start = rail, top = header), Alignment.Center) {
-            key(section) {
-                BoxGrid(
-                    model.listOf(section), onResult, Modifier.fillMaxWidth(),
-                    padding = PaddingValues(horizontal = Size.marginHands, vertical = Space.x3),
-                    hue = section.hue, columns = columns, fitTab = true,
-                )
-            }
+            BoxGrid(
+                model.listOf(section), onResult, Modifier.fillMaxWidth(), model.level == Level.Rows && model.section == section,
+                padding = PaddingValues(horizontal = Size.marginHands, vertical = Space.x3),
+                hue = section.hue, columns = columns, fitTab = true,
+            )
         }
     }
 }

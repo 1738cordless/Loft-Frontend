@@ -22,6 +22,7 @@ import dev.cordless.loft.core.settings.ShelfKind
 import dev.cordless.loft.core.settings.SurfaceKind
 import dev.cordless.loft.core.settings.ThemeCode
 import dev.cordless.loft.core.settings.ThemeRecipe
+import dev.cordless.loft.core.settings.originalOf
 
 /** The pages of the theme maker. */
 enum class MakerTab(@param:StringRes val label: Int) {
@@ -195,6 +196,7 @@ private fun outlineRows(r: ThemeRecipe, dynamic: Boolean, saved: List<ThemeRecip
         // Other saved themes are the swatch library. Never change its order as this theme is edited.
         val pairs = saved.filter { it.id != r.id && (it.customOutline || it.outlineNear != ThemeRecipe.NEAR || it.outlineFar != ThemeRecipe.FAR) }
             .map { it.clean() }.distinctBy { it.outlineNear to if (two) it.outlineFar else it.outlineNear }
+            .map { source -> originalOf(source.id)?.let { source.copy(name = it.name) } ?: source }
         if (pairs.isNotEmpty()) {
             val selected = pairs.indexOfFirst { transfer(it, r) == r }
             add(MakerRow("savedColours", R.string.theme_saved_colours,

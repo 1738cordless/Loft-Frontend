@@ -199,7 +199,6 @@ private fun BoxTab(
     val lines = PageRows(plan, metrics)
     val here = tab == state.tab
     val focus = if (here) state.focus else -1
-    val entering = rememberEntrance()
     val density = LocalDensity.current
     val topPadding = padding.calculateTopPadding()
     val left = padding.calculateStartPadding(LayoutDirection.Ltr)
@@ -248,8 +247,7 @@ private fun BoxTab(
                     pageHue = hue,
                     modifier = Modifier
                         .offset(left + lines.left(cell), top)
-                        .size(lines.width(cell), high)
-                        .domino((cell.col * metrics.columns / plan.columns + cell.row).takeIf { entering }),
+                        .size(lines.width(cell), high),
                     onTap = { if (state.open == null) onResult(state.activate(cell.index)) else { state.settle(); onResult(PadResult.Closed) } },
                     onPick = { choice -> (row as? RowItem.Cards)?.let { onResult(state.pick(it, choice)) } },
                 )

@@ -89,7 +89,7 @@ class ThemeRecipeTest {
     fun `a changed theme by Loft takes the place of the original and keeps its name`() {
         val changed = LoftSettings(theme = "sora").keeping(MoreThemes.first().copy(name = "Fake", near = 10))
         assertEquals(10, changed.recipe.near)
-        assertEquals("Sora", changed.recipe.name)
+        assertEquals("North Light", changed.recipe.name)
         assertFalse(changed.recipe.isOwn)
         assertTrue(changed.isChanged("sora"))
         assertFalse(changed.isChanged("umi"))
@@ -97,6 +97,22 @@ class ThemeRecipeTest {
         val back = read(LoftJson.encodeToString(LoftSettings.serializer(), changed))
         assertEquals(10, back.recipe.near)
         assertEquals(MoreThemes.first(), back.asItCame("sora").recipe)
+    }
+
+    @Test
+    fun `old starter edits keep their exact look and code while player names stay private to their copies`() {
+        val edit = ThemeRecipe("loft-asagi", "Asagi", near = 191, far = 245, tint = 4, tintHue = 205,
+            fill = GroundFill.Fade, pattern = GroundPattern.Waves, patternSize = PatternSize.Bold,
+            surface = SurfaceKind.Glass, corners = CornerKind.Round, icons = IconKind.Accent,
+            scene = SceneKind.Wave, shelf = ShelfKind.Arc, customOutline = true, outlineNear = 20,
+            outlineFar = 304, bottomPicture = "mine.webp")
+        val copy = edit.copy(id = "own-7", from = edit.id)
+        val saved = LoftSettings(theme = edit.id, nightTheme = copy.id, themes = listOf(edit, copy))
+        val loaded = read(LoftJson.encodeToString(LoftSettings.serializer(), saved))
+        assertEquals(edit.copy(name = "Atrium"), loaded.recipe)
+        assertEquals(ThemeCode.of(edit), ThemeCode.of(loaded.recipe))
+        assertEquals(copy, loaded.copy(isNight = true).recipe)
+        assertEquals(originalOf(edit.id), loaded.asItCame(edit.id).recipe)
     }
 
     @Test

@@ -1,6 +1,7 @@
 package dev.cordless.loft.core.input
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
@@ -41,6 +42,26 @@ class HeldButtonsTest {
         held.down(1)
         held.released()
         assertEquals(HeldButtons.AT_MOST, currentTime)
+    }
+
+    @Test
+    fun `a reset before onStop cannot authorize a pending tray launch`() = runTest {
+        held.down(1)
+        val pending = async { held.released() }
+        runCurrent()
+        held.clear()
+        assertEquals(false, pending.await())
+        assertEquals(true, held.released())
+    }
+
+    @Test
+    fun `timeout does not count as a physical release`() = runTest {
+        held.down(1)
+        assertEquals(false, held.released())
+        val retry = async { held.released() }
+        runCurrent()
+        held.up(1)
+        assertEquals(true, retry.await())
     }
 
     @Test

@@ -139,14 +139,11 @@ internal fun PresetShelf(control: Control.Pick, recipe: ThemeRecipe, focused: Bo
         val gap = Space.x2
         val minimum = if (control.options.first() is CursorKind) Size.feature + Space.x3 else Size.feature + Space.x6
         val width = ((maxWidth - gap * (size - 1)) / size).coerceIn(minimum, Size.feature * 2)
-        val list = rememberLazyListState((choice - 1).coerceAtLeast(0))
+        val initial = if (maxWidth >= width * 2 + gap) (choice - 1).coerceAtLeast(0) else choice
+        val list = rememberLazyListState(initial)
         val reduced = Loft.reduceMotion
-        LaunchedEffect(choice, focused, maxWidth) {
-            val info = list.layoutInfo
-            val at = info.visibleItemsInfo.firstOrNull { it.index == choice }
-            if (at != null && at.offset >= 0 && at.offset + at.size <= info.viewportEndOffset) return@LaunchedEffect
-            val target = if (maxWidth >= width * 2 + gap) (choice - 1).coerceAtLeast(0) else choice
-            if (reduced) list.scrollToItem(target) else list.animateScrollToItem(target)
+        LaunchedEffect(choice, focused, maxWidth, reduced) {
+            list.reveal(choice, reduced || !focused)
         }
         LazyRow(Modifier.fillMaxWidth().focusTarget(focused && control.selected < 0, Radius.md, scale = 1f), list, horizontalArrangement = Arrangement.spacedBy(gap)) {
             itemsIndexed(control.options) { index, option ->

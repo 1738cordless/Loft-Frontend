@@ -4,7 +4,6 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -32,8 +31,8 @@ fun takeTurns(grow: Float = 1f): ContentTransform = ContentTransform(
 )
 
 /** Both halves use the same clock, including when a transition reverses. */
-fun arrive(): EnterTransition = fadeIn(Motion.fast())
-fun leave(): ExitTransition = fadeOut(Motion.fast())
+fun arrive(): EnterTransition = fadeIn(Motion.handoff(Motion.EXIT))
+fun leave(): ExitTransition = fadeOut(Motion.handoff(Motion.EXIT))
 
 @Composable
 fun <T> TakeTurns(
@@ -64,22 +63,17 @@ fun rememberEntrance(isWanted: Boolean = true): Boolean {
  */
 @Composable
 fun Modifier.domino(order: Int?): Modifier {
-    val reduced = Loft.reduceMotion
-    val shown = remember { Animatable(if (order == null || reduced) 1f else 0f) }
-    LaunchedEffect(reduced) {
-        if (shown.value == 1f) return@LaunchedEffect
-        if (reduced || order == null) {
-            shown.snapTo(1f)
-            return@LaunchedEffect
-        }
+    if (order == null || Loft.reduceMotion) return this
+    val shown = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
         delay((order * Motion.DOMINO).coerceIn(0, Motion.DOMINO_LAST).toLong())
-        shown.animateTo(1f, tween(Motion.SLOW, easing = Motion.Decelerate))
+        shown.animateTo(1f, Motion.handoff())
     }
     return graphicsLayer {
         val p = shown.value
         // The page already fades. A second fade from zero leaves the cursor floating over
         // empty space, especially on a restored selection near the bottom of a grid.
-        val left = if (reduced) 0f else 1f - p
+        val left = 1f - p
         translationY = left * Motion.DominoRise.toPx()
         scaleX = 1f - (1f - Motion.DOMINO_FROM) * left
         scaleY = scaleX

@@ -16,6 +16,7 @@ import dev.cordless.loft.ui.screens.home.shelves.repaired
 import dev.cordless.loft.ui.screens.systems.step
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 class HomeGridTest {
@@ -23,6 +24,27 @@ class HomeGridTest {
     private val grid = HomeGrid { saves.add(it) }
     private val a = Tile("a", "app", app = AppRef("pkg", "one", "App"))
     private val b = Tile("b", "app", app = AppRef("pkg", "two", "App"))
+
+    @Test fun `focus reuses page pins but a folder move or rename updates the preview`() {
+        val folder = Tile("folder", ShelfPin.WIDGET, TileSize.Wide, shelf = ShelfPin("psx", "PlayStation"))
+        grid.load(GridLayout(pins = mapOf(0 to folder, 2 to a, HomeGrid.PER_PAGE to b)))
+        val pins = grid.onPage()
+        assertEquals(listOf(folder, a), pins)
+        grid.focus(1)
+        assertEquals(folder, grid.focused)
+        grid.focus(2)
+        assertSame(pins, grid.onPage())
+        grid.focus(HomeGrid.PER_PAGE)
+        assertEquals(listOf(b), grid.onPage())
+        grid.focus(0)
+        grid.change(folder.id) { it.copy(shelf = ShelfPin("psx", "PS1")) }
+        assertEquals("PS1", grid.onPage().first().shelf?.title)
+        grid.lift()
+        grid.focus(HomeGrid.PER_PAGE + 1)
+        assertEquals(setOf(b.id, folder.id), grid.onPage().map { it.id }.toSet())
+        grid.cancel()
+        assertEquals(listOf(folder.id, a.id), grid.onPage().map { it.id })
+    }
 
     @Test fun `a collection has one place on the grid and survives being saved`() {
         val shelf = Tile("s", "shelf", shelf = ShelfPin("collection:collection-1", "Mine"))

@@ -10,6 +10,7 @@ import androidx.compose.runtime.snapshotFlow
 import coil3.SingletonImageLoader
 import dev.cordless.loft.core.device.DebugLog
 import dev.cordless.loft.core.device.DeviceStatus
+import dev.cordless.loft.core.display.LoftWindows
 import dev.cordless.loft.core.display.ScreenRoles
 import dev.cordless.loft.core.display.Screens
 import dev.cordless.loft.core.display.assignRoles
@@ -99,6 +100,7 @@ class AppContainer(val context: Context) {
     /** Uptime timestamp of the last app/game launch from Loft, on either screen. */
     var lastAppLaunchAt: Long = 0L
 
+    internal val windows = LoftWindows()
     var roles by mutableStateOf(ScreenRoles(0, null))
         private set
 

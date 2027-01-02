@@ -12,6 +12,7 @@ import dev.cordless.loft.core.settings.GroundPattern
 import dev.cordless.loft.core.settings.LoftSettings
 import dev.cordless.loft.core.settings.MoreThemes
 import dev.cordless.loft.core.settings.SurfaceKind
+import dev.cordless.loft.core.settings.ThemeCode
 import dev.cordless.loft.core.settings.ThemeRecipe
 import dev.cordless.loft.core.settings.allThemes
 import dev.cordless.loft.core.settings.isChanged
@@ -385,6 +386,52 @@ class ThemesModelTest {
         assertEquals(original, now)
         press(PadAction.PrevPage)
         assertEquals(pair, now.outlineNear to now.outlineFar)
+    }
+
+    @Test fun `gallery keeps shipped identities and pairs each tinted surface with its accent family`() {
+        assertEquals(listOf("Kuro", "Shiro", "sumi", "loft-asagi", "loft-kohaku", "loft-fuji"), model.themes.map { it.id })
+        assertEquals(listOf("Vellum", "Atrium", "Desk Lamp", "Blue Hour"), model.themes.drop(2).map { it.name })
+        val colours = model.themes.filterNot { it.isGrey }
+        assertEquals(3, colours.size)
+        for (recipe in colours) {
+            assertTrue(recipe.name, recipe.tintHue in minOf(recipe.near, recipe.far)..maxOf(recipe.near, recipe.far))
+            assertTrue(recipe.name, recipe.vivid in 5..8)
+            assertEquals(recipe.copy(id = "", name = ""), ThemeCode.read(ThemeCode.of(recipe)))
+        }
+    }
+
+    @Test fun `saved outline sources use the current starter name without renaming player copies`() {
+        val edit = ThemeRecipe("loft-kohaku", "Kohaku", customOutline = true, outlineNear = 18)
+        val own = edit.copy(id = "own-1", outlineNear = 89)
+        host.saved = LoftSettings(themes = listOf(edit, own))
+        startFrom(Slot.Customize)
+        goTo(MakerTab.Shape, "outlineMode")
+        press(PadAction.Right)
+        val saved = model.rows.single { it.id == "savedColours" }.control as Control.Pick
+        assertEquals(listOf(edit.copy(name = "Desk Lamp"), own), saved.options)
+    }
+
+    @Test fun `using and editing the last card still returns up to the same column`() {
+        model.columns = 5
+        model.focusOn(GalleryActions.size + 3)
+        val start = model.slot.id
+        press(PadAction.Down)
+        assertEquals("loft-fuji", model.slot.id)
+        press(PadAction.Open)
+        press(PadAction.Open)
+        press(PadAction.Back)
+        assertEquals("loft-fuji", model.slot.id)
+        press(PadAction.Up)
+        assertEquals(start, model.slot.id)
+    }
+
+    @Test fun `only move the clipped part of a theme card or control into view`() {
+        assertEquals(0, revealDistance(40, 80, 120))
+        assertEquals(6, revealDistance(46, 80, 120))
+        assertEquals(-7, revealDistance(-7, 80, 120))
+        assertEquals(120, revealDistance(160, 80, 120))
+        assertEquals(10, revealDistance(10, 180, 120))
+        assertEquals(0, revealDistance(0, 180, 120))
     }
 
     @Test fun `action shelf and grid keep the same column through short rows`() {

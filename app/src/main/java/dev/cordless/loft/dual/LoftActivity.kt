@@ -81,6 +81,7 @@ abstract class LoftActivity : ComponentActivity() {
     }
 
     /** Reactive display id so Compose and role sync stay in step if Android moves this activity between displays. */
+    private val windowToken = Any()
     private var currentScreenId by mutableIntStateOf(Display.DEFAULT_DISPLAY)
 
     protected val screenId: Int
@@ -104,6 +105,7 @@ abstract class LoftActivity : ComponentActivity() {
         val actual = resolveDisplayId()
         if (actual != currentScreenId) {
             currentScreenId = actual
+            app.windows.moved(windowToken, actual)
             onScreenIdChanged(actual)
         }
         return actual
@@ -150,9 +152,11 @@ abstract class LoftActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         app.library.plays.screenBack(refreshScreenId())
+        app.windows.started(windowToken, currentScreenId)
     }
 
     override fun onStop() {
+        app.windows.stopped(windowToken)
         if (!isChangingConfigurations) app.library.plays.screenCovered(screenId)
         super.onStop()
     }

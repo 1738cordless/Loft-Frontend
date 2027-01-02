@@ -1,10 +1,13 @@
 package dev.cordless.loft.ui.screens.systems
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,6 +23,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -29,12 +33,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.size.Precision
+import coil3.size.Scale
 import dev.cordless.loft.R
 import dev.cordless.loft.data.scrape.ArtworkTarget
 import dev.cordless.loft.data.scrape.MediaKind
@@ -59,7 +69,7 @@ import dev.cordless.loft.ui.theme.Space
 /** The pictures that were found, as boxes in the shape of what is being chosen. */
 @Composable
 internal fun ArtGallery(
-    state: GalleryState, kind: MediaKind, original: ByteArray?, title: String, wrongGame: () -> Unit,
+    state: GalleryState, kind: MediaKind, preview: GalleryPreview, title: String, saving: Boolean, alternatives: Int, secondary: () -> Unit,
     onChoose: (ArtTile) -> Unit, modifier: Modifier = Modifier,
 ) {
     val items = state.items
@@ -79,15 +89,16 @@ internal fun ArtGallery(
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Space.x2), Alignment.CenterVertically) {
             LoftText(title, Loft.type.body, Modifier.weight(1f).padding(start = Space.x1))
             Row(
-                Modifier.onTap { wrongGame() }.semantics(mergeDescendants = true) {}.padding(Space.x2),
+                Modifier.onTap { secondary() }.semantics(mergeDescendants = true) {}.padding(Space.x2),
                 Arrangement.spacedBy(Space.x2), Alignment.CenterVertically,
             ) {
-                Glyph(PadButton.Y)
-                LoftText(stringResource(R.string.find_wrong_game), Loft.type.label)
+                Glyph(if (saving) PadButton.B else PadButton.Y)
+                LoftText(stringResource(if (saving) R.string.art_cancel else alternatives), Loft.type.label)
             }
         }
         LazyVerticalGrid(
             columns = GridCells.Fixed(state.columns),
+            userScrollEnabled = !saving,
             state = grid,
             modifier = Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(vertical = Space.x2),
@@ -96,7 +107,7 @@ internal fun ArtGallery(
         ) {
             itemsIndexed(items, key = { _, tile -> tile.id }) { position, tile ->
                 GalleryBox(
-                    tile, kind, position == index, if (position == index) original else null,
+                    tile, kind, if (position == index) preview else null, saving,
                     Modifier.fillMaxWidth().aspectRatio(shape).domino(if (entering) position else null),
                 ) { onChoose(tile) }
             }
@@ -117,40 +128,71 @@ private suspend fun LazyGridState.show(index: Int, reduced: Boolean) {
 }
 
 @Composable
-private fun GalleryBox(tile: ArtTile, kind: MediaKind, focused: Boolean, original: ByteArray?, modifier: Modifier, choose: () -> Unit) {
+private fun GalleryBox(tile: ArtTile, kind: MediaKind, preview: GalleryPreview?, saving: Boolean, modifier: Modifier, choose: () -> Unit) {
+    val focused = preview != null
     BoxBlock(
-        focused, BoxHues.Art, choose,
+        focused, BoxHues.Art, if (saving) null else choose,
         modifier.semantics {
             selected = focused
-            if (original == null && tile.file == null) disabled()
+            if (saving || (preview !is GalleryPreview.Original && tile.file == null)) disabled()
         },
     ) {
         // A marquee is shown whole, because its shape is the picture. Everything else fills its box.
         val whole = kind == MediaKind.Logo
         val inside = if (whole) Modifier.padding(Space.x4) else Modifier.padding(Size.rim).clip(RoundedCornerShape(Radius.md - Size.rim))
-        Found(tile, kind, original, if (whole) ContentScale.Fit else ContentScale.Crop, inside.fillMaxSize())
+        Found(tile, kind, preview, if (whole) ContentScale.Fit else ContentScale.Crop, inside.fillMaxSize(), cell = true)
     }
 }
 
 /** What stands in a box until its picture is there, or when it could not be fetched. */
 @Composable
-private fun BoxScope.Waiting(kind: MediaKind, isLost: Boolean) = LoftIcon(
-    if (isLost) R.drawable.ic_warning else kind.symbol, Modifier.align(Alignment.Center), Size.iconLg,
+private fun BoxScope.Waiting(kind: MediaKind, isLost: Boolean, modifier: Modifier = Modifier) = LoftIcon(
+    if (isLost) R.drawable.ic_warning else kind.symbol, modifier.align(Alignment.Center), Size.iconLg,
     if (isLost) Loft.colors.textSecondary else Loft.colors.ringFor(BoxHues.Art),
     stringResource(if (isLost) R.string.loft_gallery_unavailable else R.string.loft_gallery_loading),
 )
 
-/** Never crossfade another selection or let a late grid file replace its original. */
+/** The same neutral mark survives the transfer and the decode. Only this panel's finished pixels fade in. */
 @Composable
-private fun Found(tile: ArtTile?, kind: MediaKind, original: ByteArray?, scale: ContentScale, modifier: Modifier) {
-    val model = original ?: tile?.file
-    Box(modifier) {
-        key(tile?.id, model) {
+private fun Found(
+    tile: ArtTile?, kind: MediaKind, preview: GalleryPreview?, scale: ContentScale, modifier: Modifier, cell: Boolean = false,
+) {
+    val model = galleryModel(preview, tile?.file)
+    BoxWithConstraints(modifier) {
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        // Leaving focus shouldn't flash the loading mark again. Keep only this visible cell's
+        // sized painter, never the download or a painter from the other panel.
+        var settled by remember(tile?.id, width, height, scale) { mutableStateOf<Painter?>(null) }
+        val previous = settled
+        if (preview == null && previous != null) {
+            Image(previous, tile?.label, Modifier.fillMaxSize(), contentScale = scale)
+            return@BoxWithConstraints
+        }
+        if (model == null || width == 0 || height == 0) {
+            Waiting(kind, if (preview == null) tile?.isLost == true else preview == GalleryPreview.Unavailable)
+            return@BoxWithConstraints
+        }
+        // A late callback owns only its own key. A grid file arriving for this selection changes nothing.
+        key(tile?.id, model, width, height, scale) {
+            val context = LocalContext.current
+            val request = remember(context) {
+                ImageRequest.Builder(context).data(model).size(width, height)
+                    .scale(if (scale == ContentScale.Crop) Scale.FILL else Scale.FIT)
+                    .precision(if (preview == null) Precision.INEXACT else Precision.EXACT).build()
+            }
+            var ready by remember { mutableStateOf(false) }
             var failed by remember { mutableStateOf(false) }
-            if (model == null || failed) Waiting(kind, failed || tile?.isLost == true)
-            else AsyncImage(
-                model, tile?.label, Modifier.fillMaxSize(), contentScale = scale,
-                filterQuality = if (original == null) FilterQuality.Low else FilterQuality.High,
+            val reveal = animateFloatAsState(if (ready) 1f else 0f, Motion.fast(), label = "gallery art")
+            val waiting by remember { derivedStateOf { reveal.value < 1f } }
+            if (waiting) Waiting(kind, failed, Modifier.graphicsLayer { alpha = 1f - reveal.value })
+            if (!failed) AsyncImage(
+                request, tile?.label, Modifier.fillMaxSize().graphicsLayer { alpha = reveal.value }, contentScale = scale,
+                filterQuality = if (preview == null) FilterQuality.Low else FilterQuality.High,
+                onSuccess = {
+                    if (cell && preview is GalleryPreview.Original) settled = it.painter
+                    ready = true
+                },
                 onError = { failed = true },
             )
         }
@@ -162,10 +204,10 @@ private fun Found(tile: ArtTile?, kind: MediaKind, original: ByteArray?, scale: 
  * marquee on the game's own background, a cover or an icon by itself.
  */
 @Composable
-internal fun ArtPreview(tile: ArtTile?, kind: MediaKind, target: ArtworkTarget, original: ByteArray?) {
+internal fun ArtPreview(tile: ArtTile?, kind: MediaKind, target: ArtworkTarget, preview: GalleryPreview) {
     ShelfPaper(target.systemId)
     val picture: @Composable (Modifier) -> Unit = { room ->
-        Found(tile, kind, original, if (kind == MediaKind.Hero) ContentScale.Crop else ContentScale.Fit, room)
+        Found(tile, kind, preview, if (kind == MediaKind.Hero) ContentScale.Crop else ContentScale.Fit, room)
     }
     when (kind) {
         MediaKind.Hero -> ArtScene(target.id, target.title, "", background = picture)

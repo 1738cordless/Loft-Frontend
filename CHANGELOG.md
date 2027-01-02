@@ -2,6 +2,14 @@
 
 What changed for players, newest first.
 
+## 0.8.12 — Loft Dev
+
+- Press Back on the Platforms shelf for an Apps tray. It prefers the lower panel even after a swap, and stays on Loft when another app covers a display. Back closes it without leaving the shelf.
+- Start, Select and artwork sheets now open and reverse with one motion. Settings changes as a page instead of lifting each icon separately.
+- Shortened the wait on platform exits and quick reversals. Rapid browsing keeps fewer fading pictures alive.
+- Artwork previews show the focused original instead of enlarging a thumbnail. SteamGridDB platform searches filter for console titles, including when editing the search.
+- Refined Home navigation and previews. The theme gallery takes its colours from Loft spaces including Atrium, Desk Lamp and Blue Hour.
+
 ## 0.8.11 — Loft Dev
 
 - Kept page outlines behind the dock and separate from popup focus. Reduced repeated menu construction on D-pad steps.

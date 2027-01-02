@@ -26,9 +26,10 @@ object Motion {
     const val INTRO = 1050
 
     /** From one domino to the next, and the longest any of them waits. */
-    const val DOMINO = 22
-    const val DOMINO_LAST = 240
-    const val DOMINO_FROM = 0.94f
+    const val DOMINO = 8
+    const val DOMINO_LAST = 48
+    const val DOMINO_FROM = 0.99f
+    const val SHEET_FROM = 0.98f
 
     /** A new tile hangs over the stage this long before it reaches the shelf below. */
     const val DROP = 420
@@ -66,15 +67,15 @@ object Motion {
     /** What is being carried stands this much larger than the rest. */
     const val HELD_SCALE = 1.1f
 
-    val TabSlide = 32.dp
+    val TabSlide = 20.dp
 
     /** How far a marquee travels when the next platform or game takes its place. */
     val MarqueeSlide = 40.dp
 
     /** How far the two halves of Loft travel while they trade screens. */
     val SwapRise = 72.dp
-    val SheetRise = 16.dp
-    val DominoRise = 18.dp
+    val SheetRise = 12.dp
+    val DominoRise = 4.dp
 
     private const val FOCUS_DAMPING = 0.82f
     private const val FOCUS_STIFFNESS = 500f
@@ -91,6 +92,8 @@ object Motion {
     fun <T> land(): FiniteAnimationSpec<T> = spring(0.7f, 260f)
 
     fun <T> fast(): FiniteAnimationSpec<T> = tween(FAST, easing = Standard)
+    private val Handoff = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
+    fun <T> handoff(duration: Int = BASE): FiniteAnimationSpec<T> = tween(duration, easing = Handoff)
     fun <T> base(): FiniteAnimationSpec<T> = tween(BASE, easing = Standard)
     fun <T> enter(): FiniteAnimationSpec<T> = tween(SLOW, easing = Decelerate)
     fun <T> exit(): FiniteAnimationSpec<T> = tween(EXIT, easing = Accelerate)
