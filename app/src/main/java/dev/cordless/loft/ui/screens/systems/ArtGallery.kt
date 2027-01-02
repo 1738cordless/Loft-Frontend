@@ -2,8 +2,6 @@ package dev.cordless.loft.ui.screens.systems
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -16,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -54,6 +51,7 @@ import dev.cordless.loft.ui.components.Glyph
 import dev.cordless.loft.ui.components.LocalPadInUse
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.revealFocus
 import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.domino
 import dev.cordless.loft.ui.components.onTap
@@ -82,7 +80,7 @@ internal fun ArtGallery(
     val pad = LocalPadInUse.current
     val reduced = Loft.reduceMotion
     val entering = rememberEntrance()
-    LaunchedEffect(grid, index, pad) { if (pad) grid.show(index, reduced) }
+    LaunchedEffect(grid, index, pad, reduced, state.columns, items.size) { if (pad) grid.revealFocus(index, reduced) }
     val shape = remember(items.size, kind) { cellAspect(kind, items.map { it.aspect }) }
     Column(modifier.fillMaxSize()) {
         // Stay reachable by touch even when the player hides the shell's hints.
@@ -113,18 +111,6 @@ internal fun ArtGallery(
             }
         }
     }
-}
-
-/** Glides just far enough to bring a box into sight. A held direction takes over the glide that is running. */
-private suspend fun LazyGridState.show(index: Int, reduced: Boolean) {
-    val box = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return scrollToItem(index)
-    val bottom = layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding
-    val way = when {
-        box.offset.y < 0 -> box.offset.y
-        box.offset.y + box.size.height > bottom -> box.offset.y + box.size.height - bottom
-        else -> return
-    }.toFloat()
-    if (reduced) scrollBy(way) else animateScrollBy(way, Motion.focus())
 }
 
 @Composable

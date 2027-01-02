@@ -64,6 +64,11 @@
     <string name="maker_ground">Background</string>
     <string name="maker_shape">Style</string>
     <string name="maker_layout">Layout</string>
+    <string name="maker_top">Top</string>
+    <string name="maker_bottom">Bottom</string>
+    <string name="theme_link_backgrounds">Link backgrounds</string>
+    <string name="theme_link_from_top">Use the top background on both screens.</string>
+    <string name="theme_link_from_bottom">Use the bottom background on both screens.</string>
     <string name="maker_details">Details</string>
 
     <string name="theme_light_dark">Mode</string>
@@ -107,8 +112,8 @@
     <string name="living_beams">Light beams</string>
     <string name="living_blocks">Blocks</string>
     <string name="living_rain">Rain</string>
-    <string name="theme_top_picture">Top screen</string>
-    <string name="theme_bottom_picture">Bottom screen</string>
+    <string name="theme_top_picture">Top only</string>
+    <string name="theme_bottom_picture">Bottom only</string>
     <string name="theme_fit">Fit</string>
     <string name="fit_fill">Fill the screen</string>
     <string name="fit_whole">Show all of it</string>
@@ -125,7 +130,9 @@
     <string name="theme_outline_dynamic">Dynamic</string>
     <string name="theme_outline_custom">Custom</string>
     <string name="theme_outline_palette">Color presets</string>
-    <string name="theme_cycle">Next option</string>
+    <string name="theme_cycle">Preview next</string>
+    <string name="theme_apply">Apply</string>
+    <string name="theme_cancel">Cancel</string>
     <string name="theme_outline_first">First color</string>
     <string name="theme_outline_second">Second color</string>
     <string name="theme_outline_single">Color</string>
@@ -143,14 +150,14 @@
 
     <string name="accent_loft">Loft</string>
     <string name="accent_iris">Iris</string>
-    <string name="accent_ocean">Ocean</string>
-    <string name="accent_mint">Mint</string>
-    <string name="accent_meadow">Meadow</string>
-    <string name="accent_ember">Ember</string>
-    <string name="accent_sunset">Sunset</string>
-    <string name="accent_rose">Rose</string>
-    <string name="accent_grape">Grape</string>
-    <string name="accent_gold">Gold</string>
+    <string name="accent_ocean">Blueprint</string>
+    <string name="accent_mint">Sea glass</string>
+    <string name="accent_meadow">Olive leaf</string>
+    <string name="accent_ember">Kiln</string>
+    <string name="accent_sunset">Nectarine</string>
+    <string name="accent_rose">Rosewood</string>
+    <string name="accent_grape">Mulberry</string>
+    <string name="accent_gold">Raw silk</string>
     <string name="accent_atrium">Atrium</string>
     <string name="accent_lamp">Desk Lamp</string>
     <string name="accent_blue_hour">Blue Hour</string>

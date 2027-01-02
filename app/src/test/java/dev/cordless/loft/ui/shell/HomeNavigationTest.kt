@@ -8,6 +8,8 @@ import dev.cordless.loft.core.display.ScreenRoles
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.input.padActionFor
 import dev.cordless.loft.core.settings.GlyphStyle
+import dev.cordless.loft.core.settings.LoftJson
+import dev.cordless.loft.core.settings.LoftSettings
 import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.forProfile
 import dev.cordless.loft.ui.screens.home.HomeGrid
@@ -63,11 +65,24 @@ class HomeNavigationTest {
             assertEquals(PadAction.Back, padActionFor(KeyEvent.KEYCODE_ESCAPE, style))
             // Android calls the key on the left X, whatever letter is printed on it.
             val y = padActionFor(99, style, nintendoLetters = false)!!
-            assertEquals(y, padActionFor(if (style == GlyphStyle.Nintendo) 100 else 99, style))
+            assertEquals(y, padActionFor(99, style))
             assertEquals(PadAction.Swap, routed(y, inMenu = false, isDual = true))
             assertEquals("in a menu it opens Settings", PadAction.Favourite, routed(y, inMenu = true, isDual = true))
             assertEquals("with one screen there is nothing to trade", PadAction.Favourite, routed(y, inMenu = false, isDual = false))
             assertEquals(PadAction.Open, routed(PadAction.Open, inMenu = false, isDual = true))
+        }
+    }
+
+    @Test fun `Nintendo on upgrade uses physical X for info and Y for swap without losing setup`() {
+        val codec = LoftSettings.serializer()
+        for (legacy in listOf(true, false)) {
+            val prefs = LoftJson.decodeFromString(codec, """{"nintendoLetters":$legacy,"glyphs":"Nintendo","setupDone":true}""")
+            assertEquals(true, prefs.setupDone)
+            fun action(code: Int) = routed(padActionFor(code, prefs.glyphs, prefs.nintendoLetters)!!, false, true)
+            assertEquals(PadAction.Options, action(KeyEvent.KEYCODE_BUTTON_Y))
+            assertEquals(PadAction.Swap, action(KeyEvent.KEYCODE_BUTTON_X))
+            val override = prefs.copy(nintendoLetters = true)
+            assertEquals(override, LoftJson.decodeFromString(codec, LoftJson.encodeToString(codec, override)))
         }
     }
 

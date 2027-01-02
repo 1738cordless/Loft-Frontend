@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -35,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.ui.components.Glyph
+import dev.cordless.loft.ui.components.LocalPadInUse
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.PadButton
@@ -43,6 +45,7 @@ import dev.cordless.loft.ui.components.channel
 import dev.cordless.loft.ui.components.drawSolid
 import dev.cordless.loft.ui.components.focusTarget
 import dev.cordless.loft.ui.components.onTap
+import dev.cordless.loft.ui.components.revealFocus
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Radius
@@ -64,13 +67,10 @@ fun EdgeTabs(
 ) {
     val list = rememberLazyListState(initialFirstVisibleItemIndex = (selected - 1).coerceAtLeast(0))
     val reduced = Loft.reduceMotion
-    LaunchedEffect(selected, tabs.size) {
-        // One neighbour stays in sight, so it is clear that there is more on that side.
-        val shown = list.layoutInfo.visibleItemsInfo
-        val whole = shown.filter { it.offset >= 0 && it.offset + it.size <= list.layoutInfo.viewportEndOffset }
-        if (shown.isEmpty() || (whole.any { it.index == selected } && whole.size == tabs.size)) return@LaunchedEffect
-        val to = (selected - 1).coerceAtLeast(0)
-        if (reduced) list.scrollToItem(to) else list.animateScrollToItem(to)
+    val pad = LocalPadInUse.current
+    val fade = with(LocalDensity.current) { Space.x8.roundToPx() }
+    LaunchedEffect(list, selected, tabs.size, fade, pad, reduced) {
+        if (pad) list.revealFocus(selected, reduced, inset = fade)
     }
     Box(modifier.fillMaxWidth().padding(horizontal = Size.marginHands), Alignment.TopCenter) {
         Row(

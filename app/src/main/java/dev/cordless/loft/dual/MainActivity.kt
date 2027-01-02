@@ -18,7 +18,37 @@ import androidx.lifecycle.repeatOnLifecycle
 import dev.cordless.loft.core.device.DebugLog
 import dev.cordless.loft.core.display.ScreenRoles
 import dev.cordless.loft.ui.theme.Loft
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** Only watch the first launcher transition. A timeout is never an instruction to take focus. */
+internal class SecondHandoff {
+    private val frame = CompletableDeferred<Unit>()
+    private val leaving = CompletableDeferred<Boolean>()
+    private val interruption = CompletableDeferred<Boolean>()
+
+    fun drawn() { frame.complete(Unit) }
+    fun lostForeground() { leaving.complete(frame.isCompleted) }
+    fun regainedForeground() { if (leaving.isCompleted) disarm() }
+    fun covered() { interruption.complete(frame.isCompleted && leaving.isCompleted) }
+    fun disarm() {
+        if (!leaving.isCompleted) leaving.complete(false)
+        if (!interruption.isCompleted) interruption.complete(false)
+    }
+
+    suspend fun awaitInterruption(): Boolean {
+        withTimeoutOrNull(4000L) { frame.await() } ?: return false
+        // Android may defer onStop until the covering window's animation has finished.
+        // Only an early loss of foreground qualifies. A focus transfer alone is not a stop.
+        if (withTimeoutOrNull(1100L) { leaving.await() } != true) return false
+        return withTimeoutOrNull(1250L) { interruption.await() } == true
+    }
+}
+
+private fun Intent.isLauncherEntry() = action == Intent.ACTION_MAIN &&
+    (hasCategory(Intent.CATEGORY_LAUNCHER) || hasCategory(Intent.CATEGORY_HOME))
 
 /** What [MainActivity] should do with [SecondScreenActivity] for the current display state. */
 internal sealed interface SecondScreenAction {
@@ -91,13 +121,14 @@ internal fun shouldRetrySecondLaunch(
 class MainActivity : LoftActivity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var pendingClose: Runnable? = null
-    private var pendingVerify: Runnable? = null
+    private var pendingVerify: Job? = null
     private var shownAt = 0L
     private var isBehindApp = false
     private var leftLoft = false
     private var launchingDisplayId = Display.INVALID_DISPLAY
     private var launchingAt = 0L
     private var restoreSecondOnResume = false
+    private var launcherEntry = false
     private var relaunchTick by mutableIntStateOf(0)
     private var isReplaced = false
 
@@ -107,6 +138,7 @@ class MainActivity : LoftActivity() {
         // opened from its icon would both be alive, and each would look after the second screen.
         current?.takeIf { it !== this }?.retire()
         current = this
+        launcherEntry = savedInstanceState == null && intent.isLauncherEntry()
         app.mainDisplayId = screenId
         // Android brings back what it had put away; the player was already here.
         if (savedInstanceState != null) app.intro.cancel()
@@ -126,6 +158,9 @@ class MainActivity : LoftActivity() {
 
     override fun onNewIntent(intent: Intent) {
         cancelPendingClose()
+        cancelPendingVerify()
+        launcherEntry = intent.isLauncherEntry()
+        isBehindApp = false
         leftLoft = false
         launchingDisplayId = Display.INVALID_DISPLAY
         restoreSecondOnResume = true
@@ -151,6 +186,7 @@ class MainActivity : LoftActivity() {
         app.mainDisplayId = screenId
         if (leftLoft) {
             leftLoft = false
+            launcherEntry = intent.isLauncherEntry()
             // Returning to Loft from a launcher may bring the task to front without
             // delivering onNewIntent; restore the second screen and retry any prior refusal.
             restoreSecondOnResume = true
@@ -180,6 +216,7 @@ class MainActivity : LoftActivity() {
 
     override fun onStop() {
         super.onStop()
+        launcherEntry = false
         cancelPendingVerify()
         // The second screen belongs to the newer one now.
         if (isReplaced) return
@@ -236,17 +273,18 @@ class MainActivity : LoftActivity() {
     }
 
     private fun cancelPendingVerify() {
-        pendingVerify?.let {
-            mainHandler.removeCallbacks(it)
-            pendingVerify = null
-        }
+        pendingVerify?.cancel()
+        pendingVerify = null
     }
 
     private fun scheduleSecondLaunchVerify(displayId: Int, startedAt: Long, attempt: Int) {
         cancelPendingVerify()
         if (attempt >= MAX_LAUNCH_RETRIES) return
-        val task = Runnable {
+        val handoff = SecondScreenActivity.handoff
+        pendingVerify = lifecycleScope.launch {
+            val interrupted = handoff.awaitInterruption()
             pendingVerify = null
+            if (!interrupted || handoff !== SecondScreenActivity.handoff) return@launch
             val desired = app.roles.otherThan(screenId)
             val retry = shouldRetrySecondLaunch(
                 targetDisplayId = displayId,
@@ -263,16 +301,16 @@ class MainActivity : LoftActivity() {
             if (retry) {
                 DebugLog.add(
                     "Screens",
-                    "second screen not visible on $displayId after ${VERIFY_DELAY}ms (current=${SecondScreenActivity.currentDisplayId()}, visible=${SecondScreenActivity.isVisible()}); retrying",
+                    "second screen not visible on $displayId during launcher handoff after ${SystemClock.uptimeMillis() - startedAt}ms; retrying",
                 )
                 openSecond(displayId, attempt = attempt + 1)
             }
         }
-        pendingVerify = task
-        mainHandler.postDelayed(task, VERIFY_DELAY)
     }
 
     private fun syncSecondScreen(roles: ScreenRoles, mainId: Int) {
+        val fromLauncher = launcherEntry
+        launcherEntry = false
         val restoreIfCovered = restoreSecondOnResume
         restoreSecondOnResume = false
         val currentSecond = SecondScreenActivity.currentDisplayId()
@@ -299,14 +337,14 @@ class MainActivity : LoftActivity() {
                     launchingDisplayId = Display.INVALID_DISPLAY
                     SecondScreenActivity.close()
                 }
-                openSecond(action.displayId)
+                openSecond(action.displayId, fromLauncher = fromLauncher)
             }
         }
     }
 
     private data class SyncInput(val ready: Boolean, val roles: ScreenRoles, val mainId: Int, val tick: Int)
 
-    private fun openSecond(displayId: Int, attempt: Int = 0) {
+    private fun openSecond(displayId: Int, attempt: Int = 0, fromLauncher: Boolean = false) {
         val now = SystemClock.uptimeMillis()
         if (attempt == 0 && launchingDisplayId == displayId && now - launchingAt < LAUNCH_COOLDOWN) return
         cancelPendingVerify()
@@ -331,7 +369,7 @@ class MainActivity : LoftActivity() {
                 "Screens",
                 "opening second screen on $displayId from main=$screenId (token=$token, allowed=$allowed, attempt=$attempt)",
             )
-            scheduleSecondLaunchVerify(displayId, startedAt = now, attempt = attempt)
+            if (fromLauncher) scheduleSecondLaunchVerify(displayId, startedAt = now, attempt = attempt)
         } catch (e: SecurityException) {
             SecondScreenActivity.invalidateLaunchToken(token)
             launchingDisplayId = Display.INVALID_DISPLAY
@@ -351,7 +389,6 @@ class MainActivity : LoftActivity() {
         const val GLIMPSE = 1500L
         const val CLOSE_DELAY = 350L
         const val LAUNCH_COOLDOWN = 1000L
-        const val VERIFY_DELAY = 450L
         const val MAX_LAUNCH_RETRIES = 1
     }
 }

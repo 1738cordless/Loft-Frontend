@@ -18,10 +18,10 @@ import dev.cordless.loft.core.settings.MarqueePlace
 import dev.cordless.loft.core.settings.MarqueeSize
 import dev.cordless.loft.core.settings.PatternSize
 import dev.cordless.loft.core.settings.PictureFit
+import dev.cordless.loft.core.settings.PictureStyle
 import dev.cordless.loft.core.settings.SceneKind
 import dev.cordless.loft.core.settings.ShelfKind
 import dev.cordless.loft.core.settings.SurfaceKind
-import dev.cordless.loft.core.settings.ThemeCode
 import dev.cordless.loft.core.settings.ThemeRecipe
 import dev.cordless.loft.core.settings.originalOf
 
@@ -31,6 +31,8 @@ enum class MakerTab(@param:StringRes val label: Int) {
     Colour(R.string.maker_colour),
     Shape(R.string.maker_shape),
     Layout(R.string.maker_layout),
+    Top(R.string.maker_top),
+    Bottom(R.string.maker_bottom),
     Details(R.string.maker_details),
 }
 
@@ -44,14 +46,14 @@ private fun starterAccent(@StringRes label: Int, id: String) = CuratedThemes.sin
 internal val AccentPairs = listOf(
     AccentPair(R.string.accent_loft, ThemeRecipe.NEAR, ThemeRecipe.FAR, 0),
     AccentPair(R.string.accent_iris, ThemeRecipe.NEAR, ThemeRecipe.FAR),
-    AccentPair(R.string.accent_ocean, 215, 262),
-    AccentPair(R.string.accent_mint, 165, 215),
-    AccentPair(R.string.accent_meadow, 130, 165),
-    AccentPair(R.string.accent_ember, 55, 25),
-    AccentPair(R.string.accent_sunset, 25, 345),
-    AccentPair(R.string.accent_rose, 355, 320),
-    AccentPair(R.string.accent_grape, 312, 272),
-    AccentPair(R.string.accent_gold, 84, 62, 8),
+    AccentPair(R.string.accent_ocean, 224, 271, 7),
+    AccentPair(R.string.accent_mint, 156, 209, 6),
+    AccentPair(R.string.accent_meadow, 108, 162, 5),
+    AccentPair(R.string.accent_ember, 62, 21, 7),
+    AccentPair(R.string.accent_sunset, 33, 341, 6),
+    AccentPair(R.string.accent_rose, 8, 323, 5),
+    AccentPair(R.string.accent_grape, 319, 267, 6),
+    AccentPair(R.string.accent_gold, 102, 65, 6),
     starterAccent(R.string.accent_atrium, "loft-asagi"),
     starterAccent(R.string.accent_lamp, "loft-kohaku"),
     starterAccent(R.string.accent_blue_hour, "loft-fuji"),
@@ -69,7 +71,7 @@ sealed interface Control {
 
     data class Switch(val isOn: Boolean, val set: (Boolean) -> ThemeRecipe) : Control
 
-    data class Picture(val isTop: Boolean, val name: String?) : Control
+    data class Picture(val isTop: Boolean, val name: String?, val both: Boolean = false) : Control
 
     data class Name(val name: String) : Control
 
@@ -145,6 +147,7 @@ internal fun rowsOf(
             listOf(R.string.frame_slim, R.string.frame_normal, R.string.frame_wide), r.frame, { a, b -> b.copy(frame = a.frame) },
         ) { r.copy(frame = it) },
     )
+    MakerTab.Top, MakerTab.Bottom -> panelRows(r, tab == MakerTab.Top)
     MakerTab.Layout -> listOf(
         pick(
             "shelf", R.string.theme_shelf, ShelfKind.entries,
@@ -178,7 +181,7 @@ internal fun rowsOf(
         switch("capitals", R.string.theme_capitals, r.capitals, { a, b -> b.copy(capitals = a.capitals) }) { r.copy(capitals = it) },
         switch("date", R.string.theme_date, r.showsDate, { a, b -> b.copy(showsDate = a.showsDate) }) { r.copy(showsDate = it) },
         switch("percent", R.string.theme_percent, r.showsPercent, { a, b -> b.copy(showsPercent = a.showsPercent) }) { r.copy(showsPercent = it) },
-        MakerRow("code", R.string.theme_code, Control.Code(ThemeCode.of(r))),
+        MakerRow("code", R.string.theme_code, Control.Code(r.shareCode())),
     )
 }
 
@@ -232,6 +235,28 @@ private fun livingRows(r: ThemeRecipe): List<MakerRow> {
     )
 }
 
+private fun panelRows(r: ThemeRecipe, isTop: Boolean) = buildList {
+    val linked = r.screensLinked
+    add(MakerRow("link", R.string.theme_link_backgrounds, Control.Switch(linked) { r.linkScreens(it, isTop) }))
+    val label = when {
+        linked -> R.string.place_both
+        isTop -> R.string.place_top
+        else -> R.string.place_bottom
+    }
+    val picture = r.pictureOn(isTop)
+    add(MakerRow(if (isTop) "top" else "bottom", label, Control.Picture(isTop, picture, linked)) { _, b ->
+        when {
+            linked -> b.copy(topPicture = null, bottomPicture = null)
+            isTop -> b.copy(topPicture = null)
+            else -> b.copy(bottomPicture = null)
+        }
+    })
+    if (picture != null) addAll(adjustments(r, isTop))
+    // These are shortcuts to existing layout controls, not second copies of those settings.
+    val layout = if (isTop) setOf("scene", "marquee", "marqueeSize", "shade") else setOf("shelf", "cards", "dock")
+    addAll(rowsOf(MakerTab.Layout, r).filter { it.id in layout })
+}
+
 private fun pictureRows(r: ThemeRecipe): List<MakerRow> {
     val group = R.string.group_own
     return listOf(
@@ -239,14 +264,32 @@ private fun pictureRows(r: ThemeRecipe): List<MakerRow> {
         // Remove must work even on a copy that already had a picture when the maker opened.
         MakerRow("top", R.string.theme_top_picture, Control.Picture(true, r.topPicture), group) { _, b -> b.copy(topPicture = null) },
         MakerRow("bottom", R.string.theme_bottom_picture, Control.Picture(false, r.bottomPicture), group) { _, b -> b.copy(bottomPicture = null) },
-    ) + if (r.pictures.isEmpty()) emptyList() else listOf(
-        MakerRow("clearMedia", R.string.theme_clear_media, Control.Do(Deed.ClearMedia, R.string.theme_clear_media_about), group),
-        pick("fit", R.string.theme_fit, PictureFit.entries, listOf(R.string.fit_fill, R.string.fit_whole), r.pictureFit, { a, b -> b.copy(pictureFit = a.pictureFit) }, group) {
-            r.copy(pictureFit = it)
-        },
-        steps("dim", R.string.theme_dim, r.dim, group = group, take = { a, b -> b.copy(dim = a.dim) }) { r.copy(dim = it) },
-        steps("blur", R.string.theme_blur, r.blur, group = group, take = { a, b -> b.copy(blur = a.blur) }) { r.copy(blur = it) },
-        MakerRow("colours", R.string.theme_from_picture, Control.FromPicture, group),
+    ) + if (r.pictures.isEmpty()) emptyList() else buildList {
+        add(MakerRow("clearMedia", R.string.theme_clear_media, Control.Do(Deed.ClearMedia, R.string.theme_clear_media_about), group))
+        if (r.bottomStyle == null) addAll(adjustments(r, isTop = null))
+        add(MakerRow("colours", R.string.theme_from_picture, Control.FromPicture, group))
+    }
+}
+
+/** The original Background page adjusts both. A split tab adjusts only its own screen. */
+private fun adjustments(r: ThemeRecipe, isTop: Boolean?): List<MakerRow> {
+    val group = if (isTop == null) R.string.group_own else null
+    val top = isTop != false
+    val current = r.styleOn(top)
+    fun ThemeRecipe.adjust(change: (PictureStyle) -> PictureStyle): ThemeRecipe {
+        val style = change(styleOn(top))
+        if (style == styleOn(top)) return this
+        return when {
+            isTop == null || screensLinked -> copy(dim = style.dim, blur = style.blur, pictureFit = style.fit)
+            top -> copy(dim = style.dim, blur = style.blur, pictureFit = style.fit, bottomStyle = styleOn(false))
+            else -> copy(bottomStyle = style)
+        }
+    }
+    return listOf(
+        pick("fit", R.string.theme_fit, PictureFit.entries, listOf(R.string.fit_fill, R.string.fit_whole), current.fit,
+            { a, b -> b.adjust { it.copy(fit = a.pictureFitOn(top)) } }, group) { fit -> r.adjust { it.copy(fit = fit) } },
+        steps("dim", R.string.theme_dim, current.dim, group = group, take = { a, b -> b.adjust { it.copy(dim = a.dimOn(top)) } }) { dim -> r.adjust { it.copy(dim = dim) } },
+        steps("blur", R.string.theme_blur, current.blur, group = group, take = { a, b -> b.adjust { it.copy(blur = a.blurOn(top)) } }) { blur -> r.adjust { it.copy(blur = blur) } },
     )
 }
 
@@ -292,20 +335,16 @@ private fun switch(id: String, label: Int, isOn: Boolean, take: Take, group: Int
 private fun <T : Any> pick(id: String, label: Int, options: List<T>, names: List<Int>, now: T, take: Take, group: Int? = null, set: (T) -> ThemeRecipe) =
     MakerRow(id, label, Control.Pick(options, names, options.indexOf(now)) { set(options[it]) }, group, take)
 
-/** What Left and Right make of a control. Null when there is nothing further that way. The colour wheel has no end. */
-internal fun Control.turned(by: Int, isFast: Boolean): ThemeRecipe? = when (this) {
-    is Control.Wheel -> set((value + by * if (isFast) FAST_TURN else TURN).mod(360))
-    is Control.Steps -> (value + by).takeIf { it in 0..most }?.let(set)
-    is Control.Pick -> if (selected < 0) set(if (by > 0) 0 else options.lastIndex) else (selected + by).takeIf { it in options.indices }?.let(set)
-    is Control.Switch -> if (isOn == by > 0) null else set(by > 0)
+/** Move only the displayed value. Its setter stays bound to the committed recipe, even on a reversal. */
+internal fun Control.turned(by: Int, isFast: Boolean): Control? = when (this) {
+    is Control.Wheel -> copy(value = (value + by * if (isFast) FAST_TURN else TURN).mod(360))
+    is Control.Steps -> (value + by).takeIf { it in 0..most }?.let { copy(value = it) }
+    is Control.Pick -> {
+        val next = if (selected >= 0) selected + by else if (by > 0) 0 else options.lastIndex
+        if (next in options.indices) copy(selected = next) else null
+    }
+    is Control.Switch -> if (isOn == (by > 0)) null else copy(isOn = by > 0)
     is Control.Picture, is Control.Name, is Control.Code, is Control.Do, Control.FromPicture -> null
-}
-
-/** What a press makes of it: the next option, from the last one back to the first. */
-internal fun Control.pressed(): ThemeRecipe? = when (this) {
-    is Control.Pick -> set((selected + 1) % options.size)
-    is Control.Switch -> set(!isOn)
-    else -> null
 }
 
 private const val TURN = 6

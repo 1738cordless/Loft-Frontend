@@ -116,7 +116,7 @@ internal fun AndroidHands(
             val isCurrent = shown == group
             if (groups != null && entries.isEmpty()) return@TakeTurns EmptyGroup(shown)
             BlockGrid(
-                entries.size.takeIf { groups != null }, if (isCurrent) focus else -1, isCurrent,
+                entries.size.takeIf { groups != null }, if (isCurrent) focus else -1, active = isCurrent && hands,
                 key = { entries[it].key }, onFit = { columns, rows -> if (isCurrent) onFit(columns, rows) }, onTouchRest = onTouchRest,
             ) { slot, side, _, place ->
                 val item = entries.getOrNull(slot) ?: return@BlockGrid

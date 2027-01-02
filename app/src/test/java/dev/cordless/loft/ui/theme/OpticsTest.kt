@@ -5,6 +5,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OpticsTest {
+    @Test fun `transparent surfaces stay visibly clearer than even filtered glass across the tint range`() {
+        for (step in 0..10) {
+            assertTrue(Optics.clearBar(step, true) < Optics.bar(step, true) - 0.15f)
+            assertTrue(Optics.clearBar(step, false) < Optics.bar(step, false) - 0.15f)
+            assertTrue(Optics.clearTray(step) < Optics.tray(step) - 0.15f)
+            assertTrue(Optics.clearMenu(step) < Optics.menu(step, true) - 0.15f)
+            assertTrue(Optics.clearMenu(step) > Optics.clearBar(step, false))
+        }
+    }
+
     @Test fun `the marquee shade fades out within the fading image layer`() {
         for ((width, height) in listOf(420f to 80f, 88f to 170f, 200f to 200f)) {
             val radii = Optics.marqueeRadii(width, height)

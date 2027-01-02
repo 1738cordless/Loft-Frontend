@@ -41,7 +41,8 @@ fun Modifier.edgeBar(edge: ScreenEdge, corner: Dp = Radius.bar): Modifier {
 internal fun Modifier.barSurface(corner: Dp, dock: Boolean = false): Modifier {
     val colors = Loft.colors
     if (!colors.kind.transmitsLight) return piece(corner, Lift.Tile)
-    val tint = Optics.bar(Loft.recipe.glassTint, dock) - if (colors.kind == SurfaceKind.Transparent && dock) 0.12f else 0f
+    val step = Loft.recipe.glassTint
+    val tint = if (colors.kind == SurfaceKind.Transparent) Optics.clearBar(step, dock) else Optics.bar(step, dock)
     return softLift(corner, Lift.Low).frost(corner).drawBehind {
         drawPiece(corner.toPx().coerceAtMost(size.minDimension / 2), colors, glass = tint)
     }

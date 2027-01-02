@@ -94,7 +94,7 @@ data class Shelf(
     val tiles: List<Tile> = emptyList(),
 )
 
-/** Absolute slot numbers preserve the gaps a player leaves between pins. [seeded] is set once Loft has offered a first arrangement. */
+/** Absolute slots preserve gaps. [seeded] is retained for old saves; new grids are always player-arranged. */
 @Serializable
 data class GridLayout(val enabled: Boolean = true, val pins: Map<Int, Tile> = emptyMap(), val seeded: Boolean = false)
 

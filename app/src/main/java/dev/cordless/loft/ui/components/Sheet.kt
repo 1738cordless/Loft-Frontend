@@ -220,7 +220,7 @@ fun Sheet(
             val low = tallest < HeaderRoom + Space.x1 + Space.x4 + BoxSize.least * 2 + Size.gap + (if (single) Size.blockBar else 0.dp)
             val compact = if (page.custom == null) compactSheetColumns(rows, face.tabTitles, low) else null
             val width = compact?.let { (BoxSize.ideal + Size.gap) * it - Size.gap + Space.x3 * 2 + railRoom }
-                ?: if (page.prefersBottom) min(widest, Size.sheetWidth + Size.touch * 2) else widest
+                ?: widest
             // The rail is a sibling: even when its caps are taller it need not stretch a short tray.
             val least = if (compact != null) 0.dp else min(RailSize.high(tabs.size, caps), tallest)
             CursorFollows { CursorLayer(visibility = { rise.value }) { Box(Modifier.widthIn(max = width).fillMaxWidth()) {

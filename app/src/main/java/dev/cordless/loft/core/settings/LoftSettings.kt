@@ -1,6 +1,7 @@
 package dev.cordless.loft.core.settings
 
 import dev.cordless.loft.core.launch.LaunchPreference
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -36,8 +37,8 @@ data class LoftSettings(
     val soundVolume: Int = 7,
     val haptics: HapticLevel = HapticLevel.Light,
     val glyphs: GlyphStyle = GlyphStyle.Nintendo,
-    /** Some pads report X/Y by their Nintendo letters rather than Android positions. */
-    val nintendoLetters: Boolean = true,
+    /** 0.8.13 wrote true even without a choice. Only opt in on pads reporting literal letters. */
+    @SerialName("reportNintendoXYByLetter") val nintendoLetters: Boolean = false,
     val reduceMotion: Boolean = false,
     /** The outline takes the colour of what it stands on, and light runs round it. */
     val dynamicOutline: Boolean = false,

@@ -1,118 +1,74 @@
 package dev.cordless.loft.ui.screens.settings
 
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import dev.cordless.loft.R
 import dev.cordless.loft.core.input.PadResult
-import dev.cordless.loft.ui.components.BoxBlock
-import dev.cordless.loft.ui.components.BoxGrid
 import dev.cordless.loft.ui.components.FocusArea
-import dev.cordless.loft.ui.components.IconPlate
 import dev.cordless.loft.ui.components.KeyCap
+import dev.cordless.loft.ui.components.LocalOnTouch
+import dev.cordless.loft.ui.components.LocalPadInUse
+import dev.cordless.loft.ui.components.LocalPageEnds
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.revealFocus
 import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.TakeTurns
-import dev.cordless.loft.ui.components.UiText
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.onTap
 import dev.cordless.loft.ui.components.pageFoot
+import dev.cordless.loft.ui.components.tray
 import dev.cordless.loft.ui.shell.LocalHandsActive
+import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.theme.LocalGuidance
 import dev.cordless.loft.ui.theme.Loft
+import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
+import kotlin.math.abs
+import kotlinx.coroutines.flow.first
 
-/** Only the current level owns touch targets. The shell's cursor follows it across levels. */
+/** Keep the hint strip outside the scrolling viewport, even halfway through a long list. */
 @Composable
-fun SettingsHands(model: SettingsModel, onResult: (PadResult) -> Unit, modifier: Modifier) {
+internal fun SettingsHands(model: SettingsModel, onResult: (PadResult) -> Unit, back: () -> Unit, modifier: Modifier) {
     val active = LocalHandsActive.current && !model.editingKey
-    FocusArea(modifier, active) {
-        val target = model.level to model.section.takeIf { model.level == Level.Rows }
-        TakeTurns(target, Modifier.fillMaxSize()) { shown ->
-            when (shown.first) {
-                Level.Sections -> Categories(model, onResult)
-                Level.Rows -> Controls(model, requireNotNull(shown.second), onResult)
-                Level.Reading -> {
-                    val page = model.page
-                    Column(Modifier.fillMaxSize().padding(horizontal = Space.x2)) {
-                        BackTitle(stringResource(page.title), Modifier.fillMaxWidth()) { onResult(model.goBack()) }
-                        ReadingPane(model.readingOf(page), active && target == shown, Modifier.weight(1f).fillMaxWidth()) { ReaderText(page) }
+    val panel = if (LocalSingleScreen.current) {
+        modifier.padding(top = Size.statusRow).padding(horizontal = Size.barMargin).tray(Radius.lg, open = true)
+    } else modifier
+    FocusArea(panel.padding(bottom = pageFoot), active) {
+        val target = model.destination
+        TakeTurns(target, Modifier.fillMaxSize(), contentKey = { it.key }) { page ->
+            val live = active && page.key == target.key
+            Column(Modifier.fillMaxSize().padding(horizontal = Size.marginHands)) {
+                PageTitle(page, live, back) { onResult(model.step(it)) }
+                val reader = page.reader
+                if (reader != null) {
+                    CompositionLocalProvider(LocalPageEnds provides PaddingValues()) {
+                        ReadingPane(model.readingOf(reader), live, Modifier.fillMaxSize()) { ReaderText(reader) }
                     }
-                }
-            }
-            if (shown != target) Box(Modifier.fillMaxSize().onTap { })
-        }
-    }
-}
-
-/** Two shelves on either display. Keep the same physical neighbours when the panels swap. */
-@Composable
-private fun Categories(model: SettingsModel, onResult: (PadResult) -> Unit) {
-    val columns = SettingsModel.CATEGORY_COLUMNS
-    val focus = model.sections.focus
-    val entries = model.categories
-    val rows = (entries.size + columns - 1) / columns
-    BoxWithConstraints(Modifier.fillMaxSize().padding(bottom = pageFoot).padding(Size.marginHands), Alignment.Center) {
-        val width = (maxWidth - Size.gap * (columns - 1)) / columns
-        val height = (maxHeight - Size.gap * (rows - 1)) / rows
-        val large = height >= Size.iconLg + Size.touch + Space.x6
-        val stacked = large || (width < Size.feature * 2 && height >= Size.touch * 2)
-        val plate = when {
-            large && height >= Size.touch * 3 -> Size.iconLg + Space.x3
-            large -> Size.iconLg
-            else -> Space.x8
-        }
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Size.gap)) {
-            repeat(rows) { y ->
-                Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(Size.gap)) {
-                    repeat(columns) cell@{ x ->
-                        val index = y * columns + x
-                        if (index >= entries.size) return@cell
-                        val section = Section.entries[index]
-                        val summary = entries[index].value
-                        BoxBlock(
-                            index == focus, section.hue, { onResult(model.sections.activate(index)) },
-                            Modifier.weight(1f).fillMaxHeight(),
-                        ) {
-                            if (stacked) {
-                                Column(
-                                    Modifier.align(Alignment.Center).padding(horizontal = Space.x2),
-                                    Arrangement.spacedBy(Space.x2), Alignment.CenterHorizontally,
-                                ) {
-                                    IconPlate(section.icon, section.hue, plate)
-                                    CategoryName(section, summary, Alignment.CenterHorizontally)
-                                }
-                            } else {
-                                Row(
-                                    Modifier.fillMaxSize().padding(horizontal = Space.x3),
-                                    Arrangement.spacedBy(Space.x2, Alignment.CenterHorizontally), Alignment.CenterVertically,
-                                ) {
-                                    if (width >= Size.feature * 2) IconPlate(section.icon, section.hue, Space.x8)
-                                    CategoryName(section, summary, Alignment.Start)
-                                }
-                            }
-                        }
-                    }
+                } else {
+                    SettingsList(model, page, live, onResult)
                 }
             }
         }
@@ -120,79 +76,84 @@ private fun Categories(model: SettingsModel, onResult: (PadResult) -> Unit) {
 }
 
 @Composable
-private fun CategoryName(section: Section, summary: UiText?, alignment: Alignment.Horizontal) {
-    Column(horizontalAlignment = alignment) {
-        LoftText(stringResource(section.label), Loft.type.headline)
-        summary?.let { LoftText(it.get(), Loft.type.label, color = Loft.colors.textSecondary) }
-    }
-}
-
-/** Keep Themes and Customize, and Buttons and Nintendo X/Y, together on either panel. */
-@Composable
-private fun Controls(model: SettingsModel, section: Section, onResult: (PadResult) -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize().padding(bottom = pageFoot)) {
-        val short = maxHeight < Size.touch * 5
-        // On a shallow display, put Back beside the shelf so the picker still fits above the hints.
-        val rail = if (short) Size.touch + Space.x2 else 0.dp
-        val twoPairs = maxWidth - rail - Size.marginHands * 2 >= Size.feature * 8 + Size.gap * 3
-        val columns = if (twoPairs && section == Section.Look) SettingsModel.COLUMNS * 2 else SettingsModel.COLUMNS
-        val header = if (short) 0.dp else Size.touch + Space.x2
-        if (short) {
-            Column(
-                Modifier.width(rail).fillMaxHeight().onTap { onResult(model.goBack()) },
-                Arrangement.spacedBy(Space.x2, Alignment.CenterVertically), Alignment.CenterHorizontally,
-            ) {
-                IconPlate(section.icon, section.hue, Space.x8)
-                LoftIcon(R.drawable.ic_caret_left, tint = Loft.colors.textSecondary, description = stringResource(R.string.hint_back))
-            }
-        } else {
-            SectionStrip(section, onBack = { onResult(model.goBack()) }, onStep = { onResult(model.step(it)) })
+private fun PageTitle(page: SettingsPage, active: Boolean, back: () -> Unit, step: (Int) -> Unit) {
+    val title = page.picker?.label?.get() ?: stringResource(page.reader?.title ?: page.section?.label ?: R.string.place_settings)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).heightIn(min = Size.touch).then(if (active) Modifier.onTap { back() } else Modifier),
+            Arrangement.spacedBy(Space.x2), Alignment.CenterVertically,
+        ) {
+            LoftIcon(R.drawable.ic_caret_left, tint = Loft.colors.textSecondary, description = stringResource(R.string.hint_back))
+            LoftText(title, Loft.type.title)
         }
-        // Remount only on a page change. The row model retains the selected id; the grid starts
-        // at that row rather than inheriting the previous page's scroll offset.
-        Box(Modifier.fillMaxSize().padding(start = rail, top = header), Alignment.Center) {
-            BoxGrid(
-                model.listOf(section), onResult, Modifier.fillMaxWidth(), model.level == Level.Rows && model.section == section,
-                padding = PaddingValues(horizontal = Size.marginHands, vertical = Space.x3),
-                hue = section.hue, columns = columns, fitTab = true,
-            )
-        }
-    }
-}
-
-/** A quiet index, not another focus level. Touch and shoulders use the same page change. */
-@Composable
-private fun SectionStrip(section: Section, onBack: () -> Unit, onStep: (Int) -> Unit) {
-    val here = section.ordinal
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = Space.x3, vertical = Space.x1)) {
-        val full = maxWidth >= Size.touch * Section.entries.size + Size.feature * 2 + Space.x8 * 2
-        val hints = LocalGuidance.current
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            BackTitle(stringResource(section.label), Modifier.weight(1f), onBack)
-            if (hints && here > 0) KeyCap(PadButton.L1, Modifier.onTap { onStep(-1) })
-            else if (hints) Spacer(Modifier.width(Space.x6))
-            Section.entries.forEachIndexed { index, target ->
-                if (!full && kotlin.math.abs(index - here) > 1) return@forEachIndexed
-                val current = target == section
-                val tap = if (current) Modifier else Modifier.onTap { onStep(index - here) }
-                Box(Modifier.size(Size.touch).then(tap).semantics { selected = current }, Alignment.Center) {
-                    if (current) IconPlate(target.icon, target.hue, Space.x8)
-                    else LoftIcon(target.icon, tint = Loft.colors.textSecondary, description = stringResource(target.label))
+        val section = page.section
+        if (section != null && page.picker == null && page.reader == null && LocalGuidance.current) {
+            for (by in listOf(-1, 1)) {
+                val canTurn = active && section.ordinal + by in Section.entries.indices
+                Box(Modifier.size(Size.touch).then(if (canTurn) Modifier.onTap { step(by) } else Modifier), Alignment.Center) {
+                    if (section.ordinal + by in Section.entries.indices) KeyCap(if (by < 0) PadButton.L1 else PadButton.R1)
                 }
             }
-            if (hints && here < Section.entries.lastIndex) KeyCap(PadButton.R1, Modifier.onTap { onStep(1) })
-            else if (hints) Spacer(Modifier.width(Space.x6))
         }
     }
 }
 
 @Composable
-private fun BackTitle(title: String, modifier: Modifier, onBack: () -> Unit) {
-    Row(
-        modifier.height(Size.touch).onTap { onBack() }.padding(horizontal = Space.x1),
-        Arrangement.spacedBy(Space.x2), Alignment.CenterVertically,
-    ) {
-        LoftIcon(R.drawable.ic_caret_left, tint = Loft.colors.textSecondary, description = stringResource(R.string.hint_back))
-        LoftText(title, Loft.type.headline)
+private fun SettingsList(model: SettingsModel, page: SettingsPage, active: Boolean, result: (PadResult) -> Unit) =
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val picker = page.picker
+        val rows = page.list.items
+        val focus = page.focus
+        val start = remember(page.key) { model.positionOf(page) }
+        val list = rememberLazyListState(start.first, start.second)
+        DisposableEffect(list) {
+            onDispose { model.rememberPosition(page, list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset) }
+        }
+        val reduced = Loft.reduceMotion
+        val pad = LocalPadInUse.current
+        val count = picker?.options?.size ?: rows.size
+        val compact = maxHeight < Size.row * Section.entries.size + Space.x8
+        val valueWidth = maxWidth * 0.42f
+        val touch = LocalOnTouch.current
+        LaunchedEffect(active, focus, pad, maxHeight, count, reduced) {
+            if (active && focus >= 0 && pad) list.revealFocus(focus, reduced)
+        }
+        // Reopening a page or tapping Back is not a swipe. Transfer focus only after a real drag.
+        LaunchedEffect(active, list, pad) {
+            if (!active) return@LaunchedEffect
+            list.interactionSource.interactions.collect { event ->
+                if (event is DragInteraction.Start) touch()
+                if (event !is DragInteraction.Stop || pad) return@collect
+                snapshotFlow { list.isScrollInProgress }.first { !it }
+                val info = list.layoutInfo
+                val current = page.list.items
+                val nearest = info.visibleItemsInfo.filter {
+                    it.offset >= info.viewportStartOffset && it.offset + it.size <= info.viewportEndOffset &&
+                        (picker != null || current.getOrNull(it.index)?.enabled == true)
+                }.minByOrNull { abs(it.index - page.focus) }
+                if (nearest != null && nearest.index != page.focus) model.pointAt(page, nearest.index)
+            }
+        }
+        LazyColumn(
+            Modifier.fillMaxSize(), state = list, userScrollEnabled = active,
+            contentPadding = PaddingValues(vertical = Space.x2),
+        ) {
+            items(count, key = { if (picker == null) rows[it].id else it }) { index ->
+                val row = picker ?: rows[index]
+                val group = groupOf(row.id)
+                val first = index == 0 || (picker == null && groupOf(rows[index - 1].id) != group)
+                val last = index == count - 1 || (picker == null && groupOf(rows[index + 1].id) != group)
+                val option = index.takeIf { picker != null }
+                Column {
+                    if (first && index > 0) GroupBreak(group, page.section != null, compact)
+                    SettingLine(
+                        row, option, first, last, compact, valueWidth,
+                        category = page.section == null, focused = active && index == focus,
+                        held = page.list.held?.id == row.id,
+                        tap = if (active && row.enabled) ({ result(model.tap(page, row.id, option)) }) else null,
+                        adjust = { action -> if (active && page.list.held?.id == row.id) result(model.onPad(action)) },
+                    )
+                }
+            }
+        }
     }
-}

@@ -179,7 +179,10 @@ abstract class LoftActivity : ComponentActivity() {
     private var isWaking = false
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) isWaking = app.attention.touched()
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            SecondScreenActivity.handoff.disarm()
+            isWaking = app.attention.touched()
+        }
         return isWaking || super.dispatchTouchEvent(event)
     }
 
@@ -202,11 +205,16 @@ abstract class LoftActivity : ComponentActivity() {
 
     // Overriding this is the documented way to see every key; lint flags the androidx base class.
     @SuppressLint("RestrictedApi")
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        app.focus.onKey(event) || super.dispatchKeyEvent(event)
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) SecondScreenActivity.handoff.disarm()
+        return app.focus.onKey(event) || super.dispatchKeyEvent(event)
+    }
 
-    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
-        app.focus.onMotion(event) || super.dispatchGenericMotionEvent(event)
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (!app.focus.onMotion(event)) return super.dispatchGenericMotionEvent(event)
+        SecondScreenActivity.handoff.disarm()
+        return true
+    }
 
     private fun hideSystemBars() {
         WindowInsetsControllerCompat(window, window.decorView).apply {

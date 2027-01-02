@@ -40,12 +40,14 @@ import androidx.compose.ui.unit.sp
 import dev.cordless.loft.R
 import dev.cordless.loft.ui.components.BlockBar
 import dev.cordless.loft.ui.components.FocusArea
+import dev.cordless.loft.ui.components.LocalPadInUse
 import dev.cordless.loft.ui.components.LoftIcon
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.RowItem
 import dev.cordless.loft.ui.components.TakeTurns
 import dev.cordless.loft.ui.components.get
 import dev.cordless.loft.ui.components.piece
+import dev.cordless.loft.ui.components.revealFocus
 import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Radius
@@ -280,10 +282,9 @@ private class Page(val screen: SetupScreen, val sight: SetupSight, val focused: 
         val at = sight.items.indexOfFirst { it.id == focused }
         val reduced = Loft.reduceMotion
         val issues = sight.items.dropLast(1)
-        LaunchedEffect(at) {
-            if (at < 0) return@LaunchedEffect
-            val to = (at - 1).coerceAtLeast(0)
-            if (reduced) scroll.scrollToItem(to) else scroll.animateScrollToItem(to)
+        val pad = LocalPadInUse.current
+        LaunchedEffect(scroll, at, issues.size, pad, reduced) {
+            if (pad && at in issues.indices) scroll.revealFocus(at, reduced)
         }
         PanelTitle(pluralStringResource(R.plurals.setup_issues, state.issueCount, state.issueCount), null)
         LazyColumn(

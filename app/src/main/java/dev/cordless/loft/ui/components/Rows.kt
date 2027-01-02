@@ -32,7 +32,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -49,6 +48,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -61,8 +61,7 @@ import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
 import dev.cordless.loft.ui.theme.ink
-import kotlin.math.abs
-import kotlin.math.exp
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.collectLatest
 
 /** Rows between two headings, which share one card. */
@@ -108,7 +107,12 @@ fun RowList(
     val scroll = rememberScrollState()
     val follow = remember { Follow(scroll) }
     val reduced = Loft.reduceMotion
-    LaunchedEffect(follow, reduced) { follow.run(reduced) }
+    val pad = LocalPadInUse.current
+    val before = with(LocalDensity.current) { padding.calculateTopPadding().roundToPx() }
+    val after = with(LocalDensity.current) { padding.calculateBottomPadding().roundToPx() }
+    LaunchedEffect(follow, reduced, active, pad, before, after) {
+        if (active && pad) follow.run(reduced, before, after)
+    }
     val items = state.items
     val focus = state.focus
     val colors = Loft.colors
@@ -186,38 +190,13 @@ private class Follow(private val scroll: ScrollState) {
         target = content.localBoundingBoxOf(at, clipBounds = false)
     }
 
-    private fun wanted(): Float {
-        val target = target ?: return scroll.value.toFloat()
-        val now = scroll.value.toFloat()
-        // A row's height of margin, so there is always a hint of what comes next.
-        val margin = minOf(target.height * 1.3f, ((height - target.height) / 2).coerceAtLeast(0f))
-        val wanted = when {
-            target.top - margin < now -> target.top - margin
-            target.bottom + margin > now + height -> target.bottom + margin - height
-            else -> now
+    suspend fun run(reduced: Boolean, before: Int, after: Int) =
+        snapshotFlow { Triple(target, height, scroll.maxValue) }.collectLatest { (row, room, limit) ->
+            if (row == null || room == 0 || limit == Int.MAX_VALUE) return@collectLatest
+            val now = scroll.value
+            val delta = edgeDelta(row.top.roundToInt() - now, row.height.roundToInt(), before, room - after)
+            scroll.moveFocusBy(delta.coerceIn(-now, limit - now), reduced)
         }
-        return wanted.coerceIn(0f, scroll.maxValue.toFloat())
-    }
-
-    suspend fun run(jump: Boolean) = snapshotFlow { Triple(target, height, scroll.maxValue) }.collectLatest {
-        if (height == 0 || scroll.maxValue == Int.MAX_VALUE) return@collectLatest
-        var last = 0L
-        var exact = scroll.value.toFloat()
-        while (true) {
-            val to = wanted()
-            if (abs(to - exact) < 1f) return@collectLatest
-            withFrameNanos { now ->
-                val seconds = if (last == 0L) 1 / 60f else (now - last) / 1e9f
-                last = now
-                exact = if (jump) to else exact + (to - exact) * (1 - exp(-seconds * CATCHES_UP))
-            }
-            scroll.scrollTo(exact.toInt() + if (to > exact) 1 else 0)
-        }
-    }
-
-    private companion object {
-        const val CATCHES_UP = 16f
-    }
 }
 
 @Composable

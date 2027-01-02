@@ -78,6 +78,7 @@ import dev.cordless.loft.ui.components.OwnGround
 import dev.cordless.loft.ui.components.Print
 import dev.cordless.loft.ui.components.LocalOnTouch
 import dev.cordless.loft.ui.components.LoftText
+import dev.cordless.loft.ui.components.revealFocus
 import dev.cordless.loft.ui.components.SmallCard
 import dev.cordless.loft.ui.components.focusTarget
 import dev.cordless.loft.ui.components.piece
@@ -108,7 +109,7 @@ internal fun ControlView(control: Control, recipe: ThemeRecipe, onSet: (ThemeRec
         Alignment.Center,
     ) {
         val line = Loft.colors.gridOutline
-        if (control.name != null) OwnGround(control.name, recipe.pictureFit, recipe.blur) else {
+        if (control.name != null) OwnGround(control.name, recipe.pictureFitOn(control.isTop), recipe.blurOn(control.isTop)) else {
             Canvas(Modifier.matchParentSize()) {
                 val wide = Size.rim.toPx()
                 drawRoundRect(line, Offset(wide / 2, wide / 2), DrawSize(size.width - wide, size.height - wide), CornerRadius(Radius.sm.toPx() - wide / 2), Stroke(wide))
@@ -132,7 +133,7 @@ internal fun ControlView(control: Control, recipe: ThemeRecipe, onSet: (ThemeRec
 
 /** The cursor moves between alternatives, not around the whole row. The check stays after leaving. */
 @Composable
-internal fun PresetShelf(control: Control.Pick, recipe: ThemeRecipe, focused: Boolean, onSet: (ThemeRecipe?) -> Unit) =
+internal fun PresetShelf(control: Control.Pick, recipe: ThemeRecipe, focused: Boolean, onSet: (ThemeRecipe?) -> Unit, applied: Int = control.selected) =
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val size = control.options.size
         val choice = control.selected.coerceAtLeast(0)
@@ -143,13 +144,13 @@ internal fun PresetShelf(control: Control.Pick, recipe: ThemeRecipe, focused: Bo
         val list = rememberLazyListState(initial)
         val reduced = Loft.reduceMotion
         LaunchedEffect(choice, focused, maxWidth, reduced) {
-            list.reveal(choice, reduced || !focused)
+            list.revealFocus(choice, reduced || !focused)
         }
         LazyRow(Modifier.fillMaxWidth().focusTarget(focused && control.selected < 0, Radius.md, scale = 1f), list, horizontalArrangement = Arrangement.spacedBy(gap)) {
             itemsIndexed(control.options) { index, option ->
-                val chosen = index == control.selected
+                val chosen = index == applied
                 val name = if (option is ThemeRecipe) option.titleNow() else stringResource(control.names[index])
-                val hold = focused && chosen
+                val hold = focused && index == control.selected
                 Column(
                     Modifier.width(width).focusTarget(hold, Radius.md, scale = 1f).piece(Radius.md)
                         .semantics { selected = chosen }.onTap { onSet(control.set(index)) }.padding(Space.x1),
@@ -157,7 +158,7 @@ internal fun PresetShelf(control: Control.Pick, recipe: ThemeRecipe, focused: Bo
                 ) {
                     Box(Modifier.fillMaxWidth().height(Size.row), Alignment.Center) {
                         when (option) {
-                            is LivingKind -> LivingOption(option, recipe, chosen && focused)
+                            is LivingKind -> LivingOption(option, recipe, hold)
                             is CursorKind, is OutlineMode, is OutlinePreset, is ThemeRecipe -> OutlinePreview(control.set(index), Size.touch - Space.x3)
                             is CardKind -> {
                                 val sample = control.set(index)

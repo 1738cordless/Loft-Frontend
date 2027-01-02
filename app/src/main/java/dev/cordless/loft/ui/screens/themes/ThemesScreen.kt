@@ -15,7 +15,6 @@ import dev.cordless.loft.core.input.PadEvent
 import dev.cordless.loft.core.input.PadResult
 import dev.cordless.loft.core.settings.LoftSettings
 import dev.cordless.loft.core.settings.MoreThemes
-import dev.cordless.loft.core.settings.ThemeCode
 import dev.cordless.loft.core.settings.ThemeRecipe
 import dev.cordless.loft.ui.components.BoxHues
 import dev.cordless.loft.ui.components.Hint
@@ -77,7 +76,7 @@ class ThemesScreen(private val app: AppContainer) : LoftScreen {
 
     override val hints: List<Hint>
         get() = if (model.isMaking) {
-            val action = if (model.onCategories) R.string.hint_select else when (model.rows[model.row].control) {
+            val action = if (model.isPreviewing) R.string.theme_apply else if (model.onCategories) R.string.hint_select else when (model.rows[model.row].control) {
                 is Control.Pick -> R.string.theme_cycle
                 is Control.Wheel, is Control.Steps -> R.string.hint_next
                 else -> R.string.hint_select
@@ -108,7 +107,15 @@ class ThemesScreen(private val app: AppContainer) : LoftScreen {
 
     /** A few words about a picture that is being copied or could not be used. */
     private fun noteOn(control: Control): UiText? {
+        if (control is Control.Switch && !control.isOn) {
+            when (model.tab) {
+                MakerTab.Top -> return text(R.string.theme_link_from_top)
+                MakerTab.Bottom -> return text(R.string.theme_link_from_bottom)
+                else -> Unit
+            }
+        }
         val side = when {
+            control is Control.Picture && control.both -> START
             control is Control.Picture -> if (control.isTop) TOP else BOTTOM
             control is Control.Do && control.deed == Deed.Picture -> START
             else -> return null
@@ -156,7 +163,7 @@ class ThemesScreen(private val app: AppContainer) : LoftScreen {
 
     /** The code of a theme, large enough to read across a table. */
     private fun showCode(theme: ThemeRecipe): PadResult {
-        val code = ThemeCode.of(theme)
+        val code = theme.shareCode()
         app.session.openMenu(MenuSpec({
             SheetFace(text(R.string.theme_code), theme.title, fillsStage = true, poster = { CodePoster(theme, code) })
         }) {
@@ -193,7 +200,7 @@ class ThemesScreen(private val app: AppContainer) : LoftScreen {
 
     @Composable
     override fun Stage(modifier: Modifier) {
-        val sample = if (model.isMaking && model.tab == MakerTab.Layout) rememberSample(app.library) else null
+        val sample = if (model.isMaking && (model.tab == MakerTab.Layout || model.tab == MakerTab.Top)) rememberSample(app.library) else null
         ThemesStage(model, sample, modifier)
     }
 

@@ -90,8 +90,8 @@ internal fun Ground(isTop: Boolean, modifier: Modifier = Modifier) {
             Living(recipe, isTop)
             return@Box Printed(recipe, colors.dots)
         }
-        OwnGround(picture, recipe.pictureFit, recipe.blur, Modifier.fillMaxSize())
-        val dim = wallpaperDim(recipe.dim)
+        OwnGround(picture, recipe.pictureFitOn(isTop), recipe.blurOn(isTop), Modifier.fillMaxSize())
+        val dim = wallpaperDim(recipe.dimOn(isTop))
         if (dim > 0f) {
             val veil = if (colors.isLight) Color.White else Color.Black
             Box(Modifier.fillMaxSize().drawBehind { drawRect(veil, alpha = dim) })

@@ -44,6 +44,7 @@ internal fun isLaunchTokenCurrent(intentToken: Long, activeToken: Long): Boolean
 /** The other display. It draws whichever part the session gives that display, and owns nothing. */
 class SecondScreenActivity : LoftActivity() {
     private var isStarted = false
+    private var launchHandoff: SecondHandoff? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,6 +60,8 @@ class SecondScreenActivity : LoftActivity() {
             previous.finishAndRemoveTask()
         }
         current = WeakReference(this)
+        // Capture this launch's signal, never the one belonging to a replacement task.
+        launchHandoff = handoff
         val target = intent.getIntExtra(EXTRA_TARGET_DISPLAY, Display.INVALID_DISPLAY)
         DebugLog.add(
             "Screens",
@@ -69,6 +72,18 @@ class SecondScreenActivity : LoftActivity() {
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         verifyDisplay()
+        val launch = launchHandoff ?: return
+        window.decorView.viewTreeObserver.registerFrameCommitCallback { launch.drawn() }
+    }
+
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        if (isTopResumedActivity) launchHandoff?.regainedForeground() else launchHandoff?.lostForeground()
+    }
+
+    override fun onPause() {
+        launchHandoff?.lostForeground()
+        super.onPause()
     }
 
     override fun onStart() {
@@ -78,6 +93,7 @@ class SecondScreenActivity : LoftActivity() {
 
     override fun onResume() {
         super.onResume()
+        launchHandoff?.regainedForeground()
         if (isFinishing) return
         if (isWindowAttached) {
             verifyDisplay()
@@ -89,6 +105,10 @@ class SecondScreenActivity : LoftActivity() {
     override fun onStop() {
         isStarted = false
         super.onStop()
+        if (current.get() === this && !isFinishing && !isChangingConfigurations &&
+            isLaunchTokenCurrent(intent.getLongExtra(EXTRA_LAUNCH_TOKEN, 0L), currentActiveToken())) {
+            launchHandoff?.covered()
+        }
     }
 
     override fun onScreenIdChanged(newId: Int) {
@@ -136,12 +156,15 @@ class SecondScreenActivity : LoftActivity() {
 
         private var nextToken = 0L
         private var activeToken = 0L
+        internal var handoff = SecondHandoff()
+            private set
         private var current = WeakReference<SecondScreenActivity>(null)
 
         @Synchronized
         fun nextLaunchToken(): Long {
             val token = ++nextToken
             activeToken = token
+            handoff = SecondHandoff()
             return token
         }
 
@@ -163,6 +186,7 @@ class SecondScreenActivity : LoftActivity() {
             synchronized(this) {
                 // Invalidate any in-flight launch that has not reached onCreate() yet.
                 activeToken = 0L
+                handoff = SecondHandoff()
             }
             current.get()?.let { activity ->
                 if (!activity.isFinishing && !activity.isDestroyed) activity.finishAndRemoveTask()

@@ -86,13 +86,13 @@ class SettingsModelTest {
     /** Opens the focused drop-down, moves by this many choices and takes it. */
     private fun choose(by: Int) {
         press(PadAction.Open)
-        repeat(kotlin.math.abs(by)) { press(if (by > 0) PadAction.Right else PadAction.Left) }
+        repeat(kotlin.math.abs(by)) { press(if (by > 0) PadAction.Down else PadAction.Up) }
         press(PadAction.Open)
     }
 
     @Test
     fun `Open enters a section, Back returns to it, and Back again is left to the shell`() {
-        press(PadAction.Right)
+        press(PadAction.Down)
         assertEquals(PadResult.Opened, press(PadAction.Open))
         assertEquals(Section.Feel, model.section)
         assertEquals(Level.Rows, model.level)
@@ -102,14 +102,14 @@ class SettingsModelTest {
     }
 
     @Test
-    fun `Customize beside Themes opens the active editor without visiting the gallery first`() {
+    fun `Customize below Themes opens the active editor without visiting the gallery first`() {
         enter(Section.Look)
         assertEquals(Rows.THEME, model.focused?.id)
         press(PadAction.Open)
         assertEquals(Place.Themes, host.visited)
         assertFalse(host.customized)
         host.visited = null
-        press(PadAction.Right)
+        press(PadAction.Down)
         assertEquals(Rows.CUSTOMIZE, model.focused?.id)
         assertNull(host.visited)
         assertEquals(PadResult.Opened, press(PadAction.Open))
@@ -118,16 +118,16 @@ class SettingsModelTest {
     }
 
     @Test
-    fun `Nintendo letter mapping sits beside Buttons and follows only confirmed layouts`() {
+    fun `Nintendo letter mapping follows Buttons and reflects only confirmed layouts`() {
         enter(Section.Look, Rows.BUTTONS)
-        press(PadAction.Right)
+        press(PadAction.Down)
         assertEquals(Rows.NINTENDO_LETTERS, model.focused?.id)
-        assertTrue(host.saved.nintendoLetters)
-        press(PadAction.Open)
         assertFalse(host.saved.nintendoLetters)
-        press(PadAction.Left)
         press(PadAction.Open)
-        press(PadAction.Right)
+        assertTrue(host.saved.nintendoLetters)
+        press(PadAction.Up)
+        press(PadAction.Open)
+        press(PadAction.Down)
         assertEquals(GlyphStyle.Xbox.ordinal, model.previewOption(Rows.BUTTONS))
         assertEquals(GlyphStyle.Nintendo, host.saved.glyphs)
         assertTrue(Rows.NINTENDO_LETTERS in ids(Section.Look))
@@ -136,7 +136,7 @@ class SettingsModelTest {
         assertFalse(Rows.NINTENDO_LETTERS in ids(Section.Look))
         choose(-1)
         assertTrue(Rows.NINTENDO_LETTERS in ids(Section.Look))
-        assertFalse(host.saved.nintendoLetters)
+        assertTrue(host.saved.nintendoLetters)
     }
 
     @Test
@@ -150,7 +150,7 @@ class SettingsModelTest {
                 enter(section, choice.id)
                 press(PadAction.Open)
                 val delta = if (choice.selected == choice.options.lastIndex) -1 else 1
-                press(if (delta < 0) PadAction.Left else PadAction.Right)
+                press(if (delta < 0) PadAction.Up else PadAction.Down)
                 assertEquals(choice.id, choice.selected + delta, model.previewOption(choice.id))
                 assertEquals(choice.selected + delta, (model.stageRow as RowItem.Choice).selected)
                 assertEquals(choice.selected, (model.focused as RowItem.Choice).selected)
@@ -167,6 +167,18 @@ class SettingsModelTest {
         assertEquals(0, model.pulse.count)
         assertTrue(host.secondScreenRefused)
         assertEquals(true, host.homeIsGrid)
+    }
+
+    @Test
+    fun `opening the quick menu leaves the underlying preview in place`() {
+        enter(Section.Look, Rows.BUTTONS)
+        press(PadAction.Open)
+        press(PadAction.Down)
+        assertEquals(PadResult.Ignored, press(PadAction.Menu))
+        assertEquals(GlyphStyle.Xbox.ordinal, model.previewOption(Rows.BUTTONS))
+        assertEquals(0, host.writes)
+        assertEquals(PadResult.Closed, press(PadAction.Back))
+        assertEquals(Rows.BUTTONS, model.focused?.id)
     }
 
     @Test
@@ -220,8 +232,7 @@ class SettingsModelTest {
     fun `each section remembers its own row`() {
         host.homeIsGrid = true
         enter(Section.Look)
-        press(PadAction.Right)
-        press(PadAction.Down)
+        repeat(3) { press(PadAction.Down) }
         press(PadAction.Back)
         enter(Section.Feel)
         assertEquals(Rows.SOUNDS, model.focused?.id)
@@ -231,20 +242,33 @@ class SettingsModelTest {
     }
 
     @Test
-    fun `left past the first box leads back to the sections, and changes nothing`() {
-        Section.entries.forEach { section ->
+    fun `each category is a single list and browsing every enabled row never acts`() {
+        host.homeIsGrid = true
+        val before = host.saved
+        for (section in Section.entries) {
             val list = model.listOf(section)
-            val atEdge = list.planOf(0, SettingsModel.COLUMNS).cells.filter { it.enabled && it.col == 0 }.map { list.items[it.index] }
-            assertTrue(atEdge.isNotEmpty())
-            atEdge.forEach { row ->
-                val before = host.saved
-                enter(section, row.id)
+            assertEquals(0, list.columns)
+            enter(section)
+            val available = list.items.filter { it.enabled }
+            available.forEachIndexed { index, row ->
+                if (index > 0) assertEquals(PadResult.Moved, press(PadAction.Down, isRepeat = true))
+                assertEquals(row.id, model.focused?.id)
+                assertEquals(PadResult.Edge, press(PadAction.Right))
                 assertEquals(PadResult.Quiet, press(PadAction.Left, isRepeat = true))
-                assertEquals("${row.id}", PadResult.WentBack, press(PadAction.Left))
-                assertEquals(Level.Sections, model.level)
-                assertEquals("${row.id}", before, host.saved)
+                assertFalse(list.isBusy)
             }
+            assertEquals(PadResult.Edge, press(PadAction.Down))
+            assertEquals(PadResult.WentBack, press(PadAction.Left))
+            assertEquals(section, model.shown)
+            assertEquals(Level.Sections, model.level)
         }
+        assertEquals(before, host.saved)
+        assertEquals(0, host.writes)
+        assertFalse(host.offersHome)
+        assertNull(host.menu)
+        assertNull(host.visited)
+        assertEquals(0, host.swaps)
+        assertFalse(model.editingKey)
     }
 
     @Test
@@ -259,34 +283,28 @@ class SettingsModelTest {
     }
 
     @Test
-    fun `two shelves of three categories have spatial edges and only Open enters`() {
+    fun `categories form one list and only Open enters the highlighted page`() {
+        assertEquals(0, model.sections.columns)
         assertEquals(PadResult.Edge, press(PadAction.Up))
-        assertEquals(PadResult.Edge, press(PadAction.Left))
-        assertEquals(PadResult.Moved, press(PadAction.Right))
-        assertEquals(Section.Feel, model.shown)
-        assertEquals(PadResult.Moved, press(PadAction.Right, isRepeat = true))
-        assertEquals(Section.Screens, model.shown)
-        assertEquals(PadResult.Edge, press(PadAction.Right))
-        assertEquals(PadResult.Moved, press(PadAction.Down))
-        assertEquals(Section.About, model.shown)
+        Section.entries.forEachIndexed { index, section ->
+            if (index > 0) assertEquals(PadResult.Moved, press(PadAction.Down, isRepeat = true))
+            assertEquals(section, model.shown)
+            assertEquals(PadResult.Edge, press(PadAction.Right))
+            assertEquals(PadResult.Edge, press(PadAction.Left))
+            assertEquals(Level.Sections, model.level)
+            assertEquals(PadResult.Opened, press(PadAction.Open))
+            assertEquals(section, model.section)
+            assertEquals(PadResult.WentBack, press(PadAction.Back))
+            assertEquals(section, model.shown)
+        }
         assertEquals(PadResult.Edge, press(PadAction.Down))
-        assertEquals(PadResult.Moved, press(PadAction.Left))
-        assertEquals(Section.Art, model.shown)
-        assertEquals(PadResult.Moved, press(PadAction.Left))
-        assertEquals(Section.Library, model.shown)
-        assertEquals(Level.Sections, model.level)
-        assertEquals(PadResult.Opened, press(PadAction.Open))
-        assertEquals(Section.Library, model.section)
-        assertEquals(PadResult.WentBack, press(PadAction.Back))
-        assertEquals(Section.Library, model.shown)
-        assertEquals(PadResult.Moved, press(PadAction.Up))
-        assertEquals(Section.Look, model.shown)
+        assertEquals(0, host.writes)
     }
 
     @Test
-    fun `tapping a category and switching shelves restores the exact control`() {
+    fun `tapping a category and switching pages restores the exact control`() {
         assertEquals(PadResult.Opened, model.sections.activate(Section.Feel.ordinal))
-        assertEquals(PadResult.Moved, press(PadAction.Right))
+        assertEquals(PadResult.Moved, press(PadAction.Down))
         assertEquals(Rows.VOLUME, model.focused?.id)
         press(PadAction.Open)
         assertEquals(R.string.hint_done, model.verb)
@@ -305,7 +323,7 @@ class SettingsModelTest {
     fun `redrawing does not reconstruct unchanged rows and a changed preference is live`() {
         val list = model.listOf(Section.Feel)
         val initial = list.focused
-        press(PadAction.Right)
+        press(PadAction.Down)
         press(PadAction.Open)
         assertTrue(initial === model.focused)
         press(PadAction.Open)
@@ -326,7 +344,7 @@ class SettingsModelTest {
     }
 
     @Test
-    fun `touch Back dismisses choices before returning to the grid`() {
+    fun `touch Back dismisses choices before returning to the index`() {
         enter(Section.Look, Rows.BUTTONS)
         press(PadAction.Open)
         assertEquals(R.string.hint_choose, model.verb)
@@ -338,8 +356,70 @@ class SettingsModelTest {
     }
 
     @Test
-    fun `live category summaries follow host changes without moving focus`() {
+    fun `touch uses row identity and an outgoing page cannot change a preference`() {
+        host.homeIsGrid = true
+        val index = model.destination
+        assertEquals(PadResult.Opened, model.tap(index, Section.Look.name))
+        val look = model.destination
+        assertEquals(PadResult.Quiet, model.tap(index, Section.Screens.name))
+        assertEquals(PadResult.Opened, model.tap(look, Rows.HOME))
+        val picker = model.destination
+        model.pointAt(picker, 2)
+        assertEquals(2, model.previewOption(Rows.HOME))
+        assertEquals(true, host.homeIsGrid)
+        assertEquals(PadResult.Quiet, model.tap(look, Rows.MOTION))
+        assertEquals(PadResult.Closed, model.goBack())
+        assertEquals(PadResult.Quiet, model.tap(picker, Rows.HOME, 2))
+        assertEquals(true, host.homeIsGrid)
+        assertEquals(0, host.writes)
+        assertEquals(Rows.HOME, model.focused?.id)
+        model.tap(look, Rows.HOME)
+        assertEquals(PadResult.Selected, model.tap(model.destination, Rows.HOME, 2))
+        assertEquals(false, host.homeIsGrid)
+        assertEquals(Rows.HOME, model.focused?.id)
+        model.goBack()
+        assertEquals(Section.Look, model.shown)
+    }
+
+    @Test
+    fun `scrolling a list never activates its controls even when rows change underneath it`() {
+        enter(Section.Look)
+        val look = model.destination
+        val list = model.listOf(Section.Look)
+        model.pointAt(look, list.items.indexOfFirst { it.id == Rows.NINTENDO_LETTERS })
+        assertEquals(Rows.NINTENDO_LETTERS, model.focused?.id)
+        host.saved = host.saved.copy(glyphs = GlyphStyle.Xbox)
+        assertEquals(PadResult.Quiet, model.tap(look, Rows.NINTENDO_LETTERS))
+        model.pointAt(look, list.items.indexOfFirst { it.id == Rows.CUSTOMIZE })
+        assertNull(host.visited)
+        assertEquals(0, host.writes)
+        assertEquals(PadResult.Opened, model.tap(look, Rows.CUSTOMIZE))
+        model.onLeave()
+        assertEquals(Rows.CUSTOMIZE, model.focused?.id)
+    }
+
+    @Test
+    fun `returning from a theme keeps the exact list position without sharing a viewport with a picker`() {
+        enter(Section.Look, Rows.CUSTOMIZE)
+        val look = model.destination
+        model.rememberPosition(look, 0, 17)
+        press(PadAction.Open)
+        model.onLeave()
+        assertEquals(Rows.CUSTOMIZE, model.focused?.id)
+        assertEquals(0 to 17, model.positionOf(model.destination))
+        enter(Section.Look, Rows.BUTTONS)
+        press(PadAction.Open)
+        assertEquals(0 to 0, model.positionOf(model.destination))
         press(PadAction.Down)
+        press(PadAction.Back)
+        assertEquals(0 to 17, model.positionOf(model.destination))
+        assertEquals(Rows.BUTTONS, model.focused?.id)
+        assertEquals(0, host.writes)
+    }
+
+    @Test
+    fun `live category summaries follow host changes without moving focus`() {
+        repeat(Section.Library.ordinal) { press(PadAction.Down) }
         host.panels = host.panels.copy(usesBoth = false)
         host.newVersion = "0.9"
         fun summary(section: Section) = model.categories[section.ordinal].value
@@ -519,7 +599,7 @@ class SettingsModelTest {
         val day = host.saved.copy(isNight = false).recipe
         enter(Section.Screens, Rows.DATE)
         assertEquals(PadResult.ToggledOff, press(PadAction.Open))
-        press(PadAction.Right)
+        press(PadAction.Down)
         assertEquals(Rows.PERCENT, model.focused?.id)
         assertEquals(PadResult.ToggledOff, press(PadAction.Open))
         assertEquals(night.clean().copy(showsDate = false, showsPercent = false), host.saved.recipe)

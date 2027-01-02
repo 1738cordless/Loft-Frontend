@@ -13,7 +13,7 @@
     <string name="settings_feel_about">Sounds and vibration.</string>
     <string name="settings_art">Artwork</string>
     <string name="settings_home">Home</string>
-    <string name="settings_home_about">A grid that turns whole pages, one that slides along without an end to a page, or shelves one above the other.</string>
+    <string name="settings_home_about">Choose a paged grid, a scrolling grid or shelves.</string>
     <string name="settings_home_grid">Pages</string>
     <string name="settings_home_continuous">Endless scroll</string>
     <string name="settings_home_shelves">Shelves</string>
@@ -22,6 +22,17 @@
     <string name="settings_screens_about">What each screen of your handheld shows.</string>
     <string name="settings_about">About</string>
     <string name="settings_about_about">Version, credits, privacy and starting over.</string>
+
+    <!-- Groups within a page -->
+    <string name="settings_group_controls">Controls and hints</string>
+    <string name="settings_group_home">Home and idle screen</string>
+    <string name="settings_group_motion">Focus and motion</string>
+    <string name="settings_group_status">Status bar</string>
+    <string name="settings_group_library">Pictures and visibility</string>
+    <string name="settings_group_info">About Loft</string>
+    <string name="settings_group_manage">Manage settings</string>
+    <string name="settings_quieter">Lower volume</string>
+    <string name="settings_louder">Raise volume</string>
 
     <!-- Look -->
     <string name="settings_preview">Preview: %1$s</string>
@@ -39,11 +50,11 @@
     <string name="settings_buttons_nintendo">Nintendo</string>
     <string name="settings_buttons_xbox">Xbox</string>
     <string name="settings_nintendo_letters">Nintendo X/Y</string>
-    <string name="settings_nintendo_letters_about">Turn this off if X and Y are reversed. B confirms and A goes back either way.</string>
+    <string name="settings_nintendo_letters_about">Turn this on if X and Y are reversed. B confirms and A goes back either way.</string>
     <string name="settings_outline">Dynamic outline</string>
-    <string name="settings_outline_about">The outline takes the colors of what it stands on, and light runs around it. It rests after 20 seconds to save battery.</string>
+    <string name="settings_outline_about">Match the outline to the item in focus. The light rests after 20 seconds.</string>
     <string name="settings_motion">Reduce motion</string>
-    <string name="settings_motion_about">Replaces movement with short fades. The outline here moves the way focus moves everywhere.</string>
+    <string name="settings_motion_about">Replace movement with short fades.</string>
 
     <!-- Sound -->
     <string name="settings_sounds">Sounds</string>

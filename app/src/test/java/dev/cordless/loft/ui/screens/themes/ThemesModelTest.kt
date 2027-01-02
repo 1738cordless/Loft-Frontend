@@ -13,6 +13,7 @@ import dev.cordless.loft.core.settings.GroundPattern
 import dev.cordless.loft.core.settings.LivingKind
 import dev.cordless.loft.core.settings.LoftSettings
 import dev.cordless.loft.core.settings.MoreThemes
+import dev.cordless.loft.core.settings.PictureFit
 import dev.cordless.loft.core.settings.SurfaceKind
 import dev.cordless.loft.core.settings.ThemeCode
 import dev.cordless.loft.core.settings.ThemeRecipe
@@ -81,10 +82,182 @@ class ThemesModelTest {
     private fun press(action: PadAction, isRepeat: Boolean = false) = model.onPad(PadEvent(action, isRepeat))
     private val now get() = host.saved.recipe
 
+    @Test fun `stepping across surfaces keeps the applied check and Back cancels even on a shortcut`() {
+        model.sendToMaker()
+        model.arrive()
+        goTo(MakerTab.Shape, "surface")
+        val before = host.saved
+        press(PadAction.Right)
+        press(PadAction.Right, isRepeat = true)
+        assertEquals(before, host.saved)
+        assertEquals(SurfaceKind.Glass, model.preview.surface)
+        assertEquals(SurfaceKind.Solid.ordinal, (model.rows[model.row].control as Control.Pick).selected)
+        assertFalse(model.rows.any { it.id == "glassBlur" })
+        assertEquals(PadResult.WentBack, press(PadAction.Back))
+        assertTrue(model.isMaking)
+        assertEquals(before.recipe, model.preview)
+        assertEquals(PadResult.Ignored, press(PadAction.Back))
+    }
+
+    @Test fun `only confirmation applies the candidate and a fresh row or tab discards it`() {
+        startFrom(Slot.Customize)
+        goTo(MakerTab.Shape, "surface")
+        press(PadAction.Right)
+        press(PadAction.Down)
+        assertEquals(now, model.preview)
+        press(PadAction.Up)
+        repeat(2) { press(PadAction.Right) }
+        press(PadAction.Open, isRepeat = true)
+        assertEquals(SurfaceKind.Solid, now.surface)
+        assertEquals(PadResult.Selected, press(PadAction.Open))
+        assertEquals(SurfaceKind.Glass, now.surface)
+        assertEquals("surface", model.rows[model.row].id)
+        press(PadAction.Down)
+        assertEquals("glassBlur", model.rows[model.row].id)
+        press(PadAction.Left)
+        assertEquals(now.glassBlur - 1, model.preview.glassBlur)
+        press(PadAction.NextTab)
+        assertEquals(now, model.preview)
+        assertEquals(6, now.glassBlur)
+    }
+
+    @Test fun `wheels steps switches and picks never write on direction or hold`() {
+        startFrom(Slot.Customize)
+        val before = host.saved
+        for (tab in MakerTab.entries) {
+            model.show(tab.ordinal)
+            repeat(model.rows.size) {
+                val row = model.rows[model.row]
+                press(PadAction.Right)
+                press(PadAction.Left, isRepeat = true)
+                assertEquals(row.id, before, host.saved)
+                press(PadAction.Down)
+            }
+        }
+    }
+
+    @Test fun `Save confirms a pending step but leaving or an arriving import cannot replay it`() {
+        startFrom(Slot.Customize)
+        val shared = request(PictureTarget.Both)
+        goTo(MakerTab.Colour, "near")
+        val hue = now.near
+        press(PadAction.Right)
+        model.pictureReady(shared, "new.webp")
+        assertEquals(now, model.preview)
+        assertEquals(hue, now.near)
+        press(PadAction.Right)
+        press(PadAction.NextPage)
+        assertEquals(hue + 6, now.near)
+        assertEquals("new.webp", now.topPicture)
+        startFrom(Slot.Customize)
+        goTo(MakerTab.Colour, "near")
+        press(PadAction.Right)
+        model.left()
+        assertEquals(hue + 6, now.near)
+        assertEquals(now, model.preview)
+    }
+
+    private fun confirm(action: PadAction, isRepeat: Boolean = false) {
+        assertEquals(PadResult.Moved, press(action, isRepeat))
+        assertTrue(model.isPreviewing)
+        assertEquals(PadResult.Selected, press(PadAction.Open))
+        assertFalse(model.isPreviewing)
+    }
+
     private fun request(target: PictureTarget): Long {
         assertEquals(PadResult.Opened, press(PadAction.Open))
         assertEquals(target, host.asked?.second)
         return host.asked!!.first
+    }
+
+    @Test fun `two panels share settings until unlinked then only the selected side changes`() {
+        startFrom(Slot.Customize)
+        goTo(MakerTab.Top, "link")
+        assertTrue(now.screensLinked)
+        goTo(MakerTab.Top, "top")
+        model.pictureReady(request(PictureTarget.Both), "one.webp", PictureColours(30, 250, 8, isDark = true))
+        assertTrue(now.isGrey)
+        assertEquals("one.webp", now.bottomPicture)
+        goTo(MakerTab.Top, "dim")
+        confirm(PadAction.Right)
+        assertEquals(5, now.dimOn(false))
+        goTo(MakerTab.Bottom, "link")
+        confirm(PadAction.Left)
+        assertFalse(now.screensLinked)
+        goTo(MakerTab.Bottom, "bottom")
+        model.pictureReady(request(PictureTarget.Bottom), "two.gif")
+        goTo(MakerTab.Bottom, "fit")
+        confirm(PadAction.Right)
+        goTo(MakerTab.Bottom, "dim")
+        confirm(PadAction.Left)
+        goTo(MakerTab.Bottom, "blur")
+        confirm(PadAction.Right)
+        assertEquals(PictureFit.Whole, now.pictureFitOn(false))
+        assertEquals(PictureFit.Fill, now.pictureFitOn(true))
+        assertEquals(5 to 4, now.dimOn(true) to now.dimOn(false))
+        assertEquals(0 to 1, now.blurOn(true) to now.blurOn(false))
+        assertEquals("one.webp" to "two.gif", now.topPicture to now.bottomPicture)
+        goTo(MakerTab.Top, "blur")
+        repeat(2) { press(PadAction.Right) }
+        press(PadAction.Open)
+        assertEquals(2 to 1, now.blurOn(true) to now.blurOn(false))
+        val split = now
+        goTo(MakerTab.Bottom, "link")
+        press(PadAction.Right)
+        press(PadAction.Left)
+        assertEquals(split, model.preview)
+        assertFalse(model.isPreviewing)
+        press(PadAction.Right)
+        assertTrue(model.preview.screensLinked)
+        press(PadAction.Back)
+        assertEquals(split, now)
+        confirm(PadAction.Right)
+        assertTrue(now.screensLinked)
+        assertEquals("two.gif", now.topPicture)
+        assertEquals(1, now.blurOn(true))
+        assertEquals(4, now.dimOn(true))
+        assertEquals(PictureFit.Whole, now.pictureFitOn(true))
+    }
+
+    @Test fun `tapping an option confirms that option and never an earlier controller preview`() {
+        startFrom(Slot.Customize)
+        goTo(MakerTab.Shape, "surface")
+        press(PadAction.Right)
+        val pick = model.rows[model.row].control as Control.Pick
+        assertEquals(PadResult.Selected, model.set(model.row, pick.set(SurfaceKind.Glass.ordinal)))
+        assertFalse(model.isPreviewing)
+        assertEquals(SurfaceKind.Glass, now.surface)
+        assertEquals("surface", model.rows[model.row].id)
+    }
+
+    @Test fun `focus on link does not cancel either of two independent imports`() {
+        startFrom(Slot.Customize)
+        goTo(MakerTab.Ground, "top")
+        val top = request(PictureTarget.Top)
+        goTo(MakerTab.Ground, "bottom")
+        val bottom = request(PictureTarget.Bottom)
+        goTo(MakerTab.Top, "link")
+        model.pictureReady(top, "day.webp")
+        model.pictureReady(bottom, "night.webp")
+        assertEquals("day.webp" to "night.webp", now.topPicture to now.bottomPicture)
+        assertTrue(host.discarded.isEmpty())
+    }
+
+    @Test fun `a panel change supersedes late linked imports and does not disturb shared layout`() {
+        startFrom(Slot.Customize)
+        goTo(MakerTab.Bottom, "bottom")
+        val linked = request(PictureTarget.Both)
+        press(PadAction.Up)
+        confirm(PadAction.Left)
+        model.pictureReady(linked, "late.gif")
+        assertTrue(now.pictures.isEmpty())
+        assertEquals(listOf("late.gif"), host.discarded)
+        assertTrue(model.rows.any { it.id == "dock" })
+        assertFalse(model.rows.any { it.id == "marquee" })
+        goTo(MakerTab.Top, "marquee")
+        confirm(PadAction.Right)
+        goTo(MakerTab.Layout, "marquee")
+        assertEquals(1, (model.rows[model.row].control as Control.Pick).selected)
     }
 
     private fun goTo(tab: MakerTab, row: String) {
@@ -95,6 +268,10 @@ class ThemesModelTest {
     @Test
     fun `a press wears the focused theme, and another one opens the maker`() {
         model.focusOn(3)
+        val before = host.saved
+        assertEquals(PadResult.Quiet, press(PadAction.Open, isRepeat = true))
+        assertEquals(PadResult.Quiet, press(PadAction.Options, isRepeat = true))
+        assertEquals(before, host.saved)
         assertEquals(PadResult.Selected, press(PadAction.Open))
         assertEquals(ThemeRecipe.KURO, host.saved.theme)
         assertFalse(model.isMaking)
@@ -107,12 +284,12 @@ class ThemesModelTest {
         startFrom(Slot.Customize)
         assertEquals(ThemeRecipe.SHIRO, now.id)
         goTo(MakerTab.Colour, "dark")
-        press(PadAction.Right)
+        confirm(PadAction.Right)
         assertTrue(now.dark)
         assertTrue("no copy was made", model.themes.none { it.isOwn })
         assertEquals(LoftSettings().allThemes.first().name, model.themes.single { it.id == ThemeRecipe.SHIRO }.name)
         assertTrue(model.isChanged(model.themes.single { it.id == ThemeRecipe.SHIRO }))
-        press(PadAction.Left)
+        confirm(PadAction.Left)
         assertFalse("changed back by hand is not changed", model.isChanged(model.themes.single { it.id == ThemeRecipe.SHIRO }))
         assertEquals(emptyList<ThemeRecipe>(), host.saved.themes)
     }
@@ -121,10 +298,10 @@ class ThemesModelTest {
     fun `a single row goes back to how it came and leaves the rest`() {
         startFrom(Slot.Customize)
         goTo(MakerTab.Colour, "dark")
-        press(PadAction.Right)
+        confirm(PadAction.Right)
         goTo(MakerTab.Shape, "corners")
         assertEquals("nothing to take back yet", PadResult.Edge, press(PadAction.Options))
-        press(PadAction.Right)
+        confirm(PadAction.Right)
         assertTrue(model.canReset)
         assertEquals(PadResult.WentBack, press(PadAction.Options))
         assertEquals(CornerKind.Soft, now.corners)
@@ -135,7 +312,7 @@ class ThemesModelTest {
     fun `reset takes everything back, and undo brings it again`() {
         startFrom(Slot.Customize)
         goTo(MakerTab.Colour, "dark")
-        press(PadAction.Right)
+        confirm(PadAction.Right)
         goTo(MakerTab.Details, "reset")
         assertEquals(PadResult.WentBack, press(PadAction.Open))
         assertFalse(now.dark)
@@ -149,7 +326,7 @@ class ThemesModelTest {
     fun `saved under a new name, Loft's own goes back to how it came`() {
         startFrom(Slot.Customize)
         goTo(MakerTab.Colour, "dark")
-        press(PadAction.Right)
+        confirm(PadAction.Right)
         goTo(MakerTab.Details, "new")
         press(PadAction.Open)
         assertEquals("own-1" to "Harbour", now.id to now.name)
@@ -171,7 +348,7 @@ class ThemesModelTest {
             assertEquals(MakerTab.Shape, model.tab)
             assertEquals("cursor", model.rows[model.row].id)
             assertEquals(before, host.saved)
-            press(PadAction.Open)
+            confirm(PadAction.Open)
             assertTrue(now.cursor != theme.cursor)
             press(PadAction.Down)
             assertEquals("outlineMode", model.rows[model.row].id)
@@ -229,7 +406,7 @@ class ThemesModelTest {
         assertEquals(ThemeRecipe.SHIRO, host.saved.theme)
         startFrom(Slot.New)
         goTo(MakerTab.Colour, "dark")
-        press(PadAction.Right)
+        confirm(PadAction.Right)
         press(PadAction.Back)
         assertEquals(1, host.saved.themes.size)
         assertEquals(host.saved.themes.single().id, host.saved.theme)
@@ -241,7 +418,7 @@ class ThemesModelTest {
         assertFalse(model.isChanged)
         assertEquals(PadResult.Edge, press(PadAction.PrevPage))
         goTo(MakerTab.Shape, "corners")
-        press(PadAction.Right)
+        confirm(PadAction.Right)
         assertEquals(CornerKind.Round, now.corners)
         assertTrue(model.isChanged)
         press(PadAction.PrevPage)
@@ -258,6 +435,8 @@ class ThemesModelTest {
         repeat(GroundPattern.entries.lastIndex) { assertEquals(PadResult.Moved, press(PadAction.Right)) }
         assertEquals(PadResult.Edge, press(PadAction.Right))
         assertEquals(PadResult.Selected, press(PadAction.Open))
+        assertEquals(GroundPattern.None, now.pattern)
+        confirm(PadAction.Open)
         assertEquals(GroundPattern.entries.first(), now.pattern)
     }
 
@@ -266,9 +445,9 @@ class ThemesModelTest {
         startFrom(Slot.Customize)
         goTo(MakerTab.Colour, "near")
         host.change { it.keeping(now.copy(near = 2)) }
-        press(PadAction.Left)
+        confirm(PadAction.Left)
         assertEquals(356, now.near)
-        press(PadAction.Right, isRepeat = true)
+        confirm(PadAction.Right, isRepeat = true)
         assertEquals(8, now.near)
     }
 
@@ -276,11 +455,11 @@ class ThemesModelTest {
     fun `an accent that matches none of the pairs is the player's own`() {
         startFrom(Slot.Customize)
         goTo(MakerTab.Colour, "near")
-        press(PadAction.Right)
+        confirm(PadAction.Right)
         assertEquals(-1, (model.rows.first { it.id == "pair" }.control as Control.Pick).selected)
         goTo(MakerTab.Colour, "vivid")
         press(PadAction.Up); press(PadAction.Up); press(PadAction.Up)
-        press(PadAction.Right)
+        confirm(PadAction.Right)
         assertEquals(AccentPairs.first().near, now.near)
     }
 
@@ -530,7 +709,7 @@ class ThemesModelTest {
         startFrom(Slot.Customize)
         assertTrue(model.isMaking)
         goTo(MakerTab.Colour, "dark")
-        press(PadAction.Open)
+        confirm(PadAction.Open)
         press(PadAction.Back)
         assertEquals(sora.id, model.focused?.id)
         model.reset(now)
@@ -546,12 +725,12 @@ class ThemesModelTest {
         val original = now
         press(PadAction.Down)
         assertEquals("outlineMode", model.rows[model.row].id)
-        press(PadAction.Right)
+        confirm(PadAction.Right)
         assertTrue(now.customOutline)
         goTo(MakerTab.Shape, "outlineNear")
-        press(PadAction.Left)
+        confirm(PadAction.Left)
         goTo(MakerTab.Shape, "outlineFar")
-        press(PadAction.Right)
+        confirm(PadAction.Right)
         val pair = now.outlineNear to now.outlineFar
         assertTrue(pair.first != original.outlineNear && pair.second != original.outlineFar)
         assertEquals(original.near to original.far, now.near to now.far)
@@ -559,14 +738,14 @@ class ThemesModelTest {
         for (kind in CursorKind.entries) {
             assertEquals(kind, now.cursor)
             assertEquals(kind == CursorKind.Ring || kind == CursorKind.Corners, model.rows.any { it.id == "outlineFar" })
-            press(PadAction.Open)
+            confirm(PadAction.Open)
         }
         press(PadAction.Down)
-        press(PadAction.Left)
+        confirm(PadAction.Left)
         assertFalse(now.customOutline)
         assertTrue(host.saved.dynamicOutline)
         assertFalse(model.rows.any { it.id == "outlineNear" })
-        press(PadAction.Right)
+        confirm(PadAction.Right)
         assertEquals(pair, now.outlineNear to now.outlineFar)
         press(PadAction.PrevPage)
         assertEquals(original, now)
@@ -607,7 +786,7 @@ class ThemesModelTest {
         host.saved = LoftSettings(themes = listOf(edit, own))
         startFrom(Slot.Customize)
         goTo(MakerTab.Shape, "outlineMode")
-        press(PadAction.Right)
+        confirm(PadAction.Right)
         val saved = model.rows.single { it.id == "savedColours" }.control as Control.Pick
         assertEquals(listOf(edit.copy(name = "Desk Lamp"), own), saved.options)
     }
@@ -657,9 +836,9 @@ class ThemesModelTest {
         host.saved = LoftSettings(themes = listOf(source))
         startFrom(Slot.Customize)
         goTo(MakerTab.Shape, "outlineMode")
-        press(PadAction.Right)
+        confirm(PadAction.Right)
         goTo(MakerTab.Shape, "savedColours")
-        press(PadAction.Open)
+        confirm(PadAction.Open)
         assertEquals(17 to 183, now.outlineNear to now.outlineFar)
         assertTrue(now.isGrey)
         assertEquals(source, host.saved.themes.first { it.id == source.id })
@@ -671,13 +850,13 @@ class ThemesModelTest {
     @Test fun `plain preset leaves the second colour alone and undo returns to colour mode`() {
         startFrom(Slot.Customize)
         goTo(MakerTab.Shape, "cursor")
-        press(PadAction.Right)
+        confirm(PadAction.Right)
         assertEquals(CursorKind.Plain, now.cursor)
         press(PadAction.Down)
-        press(PadAction.Right)
+        confirm(PadAction.Right)
         press(PadAction.Down)
         assertEquals("outlinePalette", model.rows[model.row].id)
-        press(PadAction.Right)
+        confirm(PadAction.Right)
         assertEquals(AccentPairs[2].near, now.outlineNear)
         assertEquals(ThemeRecipe.FAR, now.outlineFar)
         assertTrue(now.isGrey)

@@ -444,59 +444,28 @@ class HomeGridTest {
         assertEquals(null, known.at(5))
     }
 
-    @Test fun `home is filled once and only when nobody has touched it`() {
-        val first = HomeGrid.firstPins(listOf("psx", "gba", "snes").map { ShelfPin(it, it) }, listOf(GamePin("one", "gba", "One")), "continue_playing")
-        val fresh = HomeGrid(isWidget = { true }) { saves.add(it) }
-        fresh.load(GridLayout())
-        fresh.seed(first)
-        assertEquals(setOf(0, 2, 3, 4, 6, 8), saves.single().pins.keys)
-        fresh.load(saves.single())
-        assertEquals(first, saves.single().pins)
-        fresh.seed(mapOf(9 to a))
-        assertEquals(1, saves.size)
+    @Test fun `new home starts empty and the first app stays where the player placed it`() {
+        grid.load(GridLayout())
+        assertEquals(true, grid.isEmpty)
+        assertEquals(true, saves.isEmpty())
+        grid.focus(9)
         grid.pin(a)
-        grid.seed(first)
-        assertEquals(mapOf(0 to a), saves.last().pins)
-        assertEquals(true, saves.last().seeded)
+        assertEquals(mapOf(9 to a), saves.single().pins)
+        grid.load(saves.single())
+        assertEquals(null, grid.at(0))
+        assertEquals(a, grid.at(9))
     }
 
-    @Test fun `a large library fills a second page, and nothing on it overlaps`() {
-        val ids = (1..9).map { "p$it" }
-        val first = HomeGrid.firstPins(ids.map { ShelfPin(it, it) }, ids.map { GamePin("game $it", it, it) }, "continue_playing")
-        val fresh = HomeGrid(isWidget = { true }) { saves.add(it) }
-        fresh.load(GridLayout())
-        fresh.seed(first)
-        val again = HomeGrid(isWidget = { true }) { saves.add(it) }
-        again.load(saves.last())
-        first.forEach { (slot, tile) -> assertEquals(tile, again.at(slot)) }
-        assertEquals(24, first.values.sumOf { it.size.cols * it.size.rows })
-    }
-
-    @Test fun `before there are games home shows widgets, and gives way to games only while it is untouched`() {
-        val first = HomeGrid.firstPins(listOf(ShelfPin("gba", "gba")), listOf(GamePin("one", "gba", "One")), "continue_playing")
-        val fresh = HomeGrid(isWidget = { true }) { saves.add(it) }
-        fresh.load(GridLayout())
-        fresh.start()
-        val started = saves.last()
-        assertEquals(false, started.seeded)
-        assertEquals(HomeGrid.starterPins, started.pins)
-
-        val again = HomeGrid(isWidget = { true }) { saves.add(it) }
-        again.load(started)
-        assertEquals(started.pins.values.map { it.size }, started.pins.keys.map { again.at(it)?.size })
-        again.seed(first)
-        assertEquals(first, saves.last().pins)
-        assertEquals(true, saves.last().seeded)
-
-        val changed = started.copy(pins = started.pins - 4)
-        val touched = HomeGrid(isWidget = { true }) { saves.add(it) }
-        touched.load(changed)
-        touched.seed(first)
-        assertEquals(changed.pins, saves.last().pins)
-        assertEquals(true, saves.last().seeded)
-        val before = saves.size
-        touched.start()
-        assertEquals(before, saves.size)
+    @Test fun `older starter widgets and custom pins survive upgrade without adding anything`() {
+        val clock = Tile("starter-clock", "clock", TileSize.Wide)
+        val existing = HomeGrid(isWidget = { it == "clock" }) { saves.add(it) }
+        for (seeded in listOf(false, true)) {
+            existing.load(GridLayout(pins = mapOf(2 to clock, 13 to a), seeded = seeded))
+            assertEquals(listOf(clock, a), existing.tiles.toList())
+            assertEquals(clock, existing.at(2))
+            assertEquals(a, existing.at(13))
+            assertEquals(true, saves.isEmpty())
+        }
     }
 
     @Test fun `a game on the grid is found by its id`() {

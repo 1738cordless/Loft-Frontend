@@ -8,8 +8,8 @@ import org.junit.Test
 
 class PadActionTest {
     @Test fun `Nintendo letter reports keep Y for swap and X for details`() {
-        assertEquals(PadAction.Favourite, padActionFor(KeyEvent.KEYCODE_BUTTON_Y, GlyphStyle.Nintendo))
-        assertEquals(PadAction.Options, padActionFor(KeyEvent.KEYCODE_BUTTON_X, GlyphStyle.Nintendo))
+        assertEquals(PadAction.Favourite, padActionFor(KeyEvent.KEYCODE_BUTTON_Y, GlyphStyle.Nintendo, nintendoLetters = true))
+        assertEquals(PadAction.Options, padActionFor(KeyEvent.KEYCODE_BUTTON_X, GlyphStyle.Nintendo, nintendoLetters = true))
         assertEquals(PadAction.Open, padActionFor(KeyEvent.KEYCODE_BUTTON_A, GlyphStyle.Nintendo))
         assertEquals(PadAction.Back, padActionFor(KeyEvent.KEYCODE_BUTTON_B, GlyphStyle.Nintendo))
     }

@@ -2,12 +2,15 @@ package dev.cordless.loft.ui.screens.androidapps
 
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,6 +24,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -48,6 +52,14 @@ import kotlin.math.abs
 /** LoftTile updates its callbacks mid-press. Cancel the gesture if its target changes. */
 internal fun QuickGrid.touchKey(cell: QuickCell, pickingSlot: Int?) = Triple(cell, item(cell)?.key, pickingSlot)
 
+/** Spread six pins across the tray. On short screens reserve the next line for Recent. */
+internal fun quickSlotSize(width: Dp, room: Dp, side: Dp, heading: Dp): Dp {
+    val ideal = (width - Size.gap * (QUICK_SLOTS - 1)) / QUICK_SLOTS
+    val compact = (width - Space.x2 * (QUICK_SLOTS - 1)) / QUICK_SLOTS
+    val aboveRecent = room - heading - side - Size.gap * 2
+    return minOf(compact, maxOf(Size.touch, minOf(ideal, aboveRecent)))
+}
+
 /** Scroll as one surface: on short panels even the first row of All apps has room for its outline. */
 @Composable
 internal fun QuickRows(
@@ -61,14 +73,17 @@ internal fun QuickRows(
     onTouch: (QuickCell, PadAction) -> Unit,
 ) = BoxWithConstraints(modifier.fillMaxSize()) {
     val gap = Size.gap
+    val headingLine = Loft.type.headline.lineHeight
+    val heading = with(LocalDensity.current) { headingLine.toDp() } + Space.x1
     val width = maxWidth - Space.x3 * 2
     val columns = ((width + gap) / (Size.touch + Space.x1 + gap)).toInt().coerceAtLeast(1)
     val side = (width - gap * (columns - 1)) / columns
-    val slot = (width - gap * (QUICK_SLOTS - 1)) / QUICK_SLOTS
-    val page = (maxHeight / (side + gap)).toInt().coerceAtLeast(1)
+    val room = maxHeight - Space.x3 * 2
+    val slot = quickSlotSize(width, room, side, heading)
+    val page = ((room + gap) / (side + gap)).toInt().coerceAtLeast(1)
     SideEffect { onFit(columns, page) }
     if (grid == null || grid.columns != columns) {
-        Row(Modifier.padding(Space.x3), Arrangement.spacedBy(gap)) {
+        Row(Modifier.fillMaxWidth().padding(Space.x3), Arrangement.SpaceBetween) {
             repeat(QUICK_SLOTS) { Skeleton(Radius.md, Modifier.size(slot)) }
         }
         return@BoxWithConstraints
@@ -80,15 +95,19 @@ internal fun QuickRows(
     key(grid.picking) {
         val target = grid.rowOf(focus)
         val list = rememberLazyListState(initialFirstVisibleItemIndex = target)
+        val sizes = with(LocalDensity.current) {
+            QuickRowSizes(slot.roundToPx(), side.roundToPx(), heading.roundToPx(), gap.roundToPx())
+        }
         val pad = LocalPadInUse.current
         val reduced = Loft.reduceMotion
-        LaunchedEffect(list, grid, target, pad, maxHeight) {
-            if (pad) list.reveal(target, reduced) else {
+        LaunchedEffect(list, grid, target, pad, maxHeight, sizes, reduced) {
+            if (pad) list.reveal(grid.rows, sizes, target, reduced) else {
                 snapshotFlow { list.isScrollInProgress }.collect { scrolling ->
                     if (!scrolling) {
                         val visible = list.layoutInfo
                         val nearest = visible.visibleItemsInfo.filter {
-                            it.offset >= visible.viewportStartOffset && it.offset + it.size <= visible.viewportEndOffset
+                            grid.rows.getOrNull(it.index)?.let { row -> row.count > 0 } == true &&
+                                it.offset >= visible.viewportStartOffset && it.offset + it.size <= visible.viewportEndOffset
                         }.minByOrNull { abs(it.index - target) }
                         if (nearest != null && nearest.index != target) {
                             grid.rows.getOrNull(nearest.index)?.let { onRest(it.cell(focus.index % grid.columns)) }
@@ -104,13 +123,20 @@ internal fun QuickRows(
             ) {
                 items(grid.rows.size) { index ->
                     val row = grid.rows[index]
-                    Column(verticalArrangement = Arrangement.spacedBy(Space.x2)) {
-                        if (row.first == 0 && row.section != QuickSection.Pins) {
+                    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                        if (row.hasHeading) {
                             val label = if (row.section == QuickSection.Recent) R.string.quick_apps_recent else R.string.quick_apps_all
-                            LoftText(stringResource(label), Loft.type.label, color = Loft.colors.textSecondary)
+                            Row(Modifier.height(heading), Arrangement.spacedBy(gap), Alignment.CenterVertically) {
+                                LoftText(stringResource(label), Loft.type.headline)
+                                if (row.count == 0) {
+                                    LoftText(stringResource(R.string.quick_apps_recent_empty), Loft.type.body, color = Loft.colors.textSecondary)
+                                }
+                            }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                            val size = if (row.section == QuickSection.Pins) slot else side
+                        val pins = row.section == QuickSection.Pins
+                        val spacing = if (pins) Arrangement.SpaceBetween else Arrangement.spacedBy(gap)
+                        if (row.count > 0) Row(Modifier.fillMaxWidth(), horizontalArrangement = spacing) {
+                            val size = if (pins) slot else side
                             repeat(row.count) { column ->
                                 val cell = row.cell(column)
                                 key(grid.touchKey(cell, pickingSlot)) {
@@ -143,15 +169,15 @@ private fun QuickTile(
     }
 }
 
-private suspend fun LazyListState.reveal(index: Int, reduced: Boolean) {
+private suspend fun LazyListState.reveal(rows: List<QuickRow>, sizes: QuickRowSizes, index: Int, reduced: Boolean) {
+    // A fling can otherwise carry an already visible selection off screen after the first pad press.
+    stopScroll()
     val layout = layoutInfo
-    val row = layout.visibleItemsInfo.firstOrNull { it.index == index } ?: return scrollToItem(index)
+    val first = layout.visibleItemsInfo.firstOrNull() ?: return
+    if (first.index !in rows.indices || index !in rows.indices) return
     val top = layout.viewportStartOffset + layout.beforeContentPadding
     val bottom = layout.viewportEndOffset - layout.afterContentPadding
-    val delta = when {
-        row.offset < top -> row.offset - top
-        row.offset + row.size > bottom -> row.offset + row.size - bottom
-        else -> return
-    }
-    if (reduced) scrollBy(delta.toFloat()) else animateScrollBy(delta.toFloat(), Motion.focus())
+    val delta = sizes.distance(rows, first.index, first.offset - top, index, bottom - top)
+    if (delta == 0) return
+    if (reduced) scrollBy(delta.toFloat()) else animateScrollBy(delta.toFloat(), Motion.fast())
 }

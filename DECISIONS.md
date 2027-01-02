@@ -2,6 +2,15 @@
 
 One short entry per decision that would be expensive to change later.
 
+### Check the second window after the launcher handoff
+A started activity can be covered after its first frame. Watch only the initial launcher transition for a matching partner stop. The first input on either panel disarms recovery; a timeout never takes focus. Cancel on stop or superseding launches, respect display refusal, and skip recovery after Loft hands off to a game or app.
+
+### Default to Android button positions on Nintendo handhelds
+The upper button is labelled X (Game info) but reports Android Y; the left button is labelled Y (Swap) but reports Android X. Since 0.8.13 wrote its letter-mode default into every save, store the explicit letter-report override under a new key.
+
+### Keep Home placement under player control
+Do not populate a new grid on startup or on the first scan. Existing arrangements, including starter widgets and gaps, remain intact.
+
 ### Keep app history local and limited to Loft launches
 Quick Apps records launcher components only after Android accepts a launch. Resolve labels and icons against the installed list, omit pinned apps from Recent and leave the Apps dock independent. No device-wide usage access.
 

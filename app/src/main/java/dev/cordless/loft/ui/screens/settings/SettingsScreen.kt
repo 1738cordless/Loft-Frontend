@@ -20,7 +20,6 @@ import dev.cordless.loft.ui.components.PadButton
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.themes.ThemesScreen
 import dev.cordless.loft.ui.shell.LoftScreen
-import dev.cordless.loft.ui.shell.Nameplate
 import dev.cordless.loft.ui.shell.Place
 import dev.cordless.loft.ui.theme.Loft
 import dev.cordless.loft.ui.theme.Space
@@ -47,10 +46,10 @@ class SettingsScreen(private val app: AppContainer) : LoftScreen {
         model.open(Section.Art)
     }
 
-    // Leave room below the live preview for two shelves and the controller hints.
-    override val singleStageShare = 0.36f
+    // A single display keeps the whole list and puts guidance beside the controls.
+    override val singleStageShare = 0f
 
-    override val nameplate = Nameplate(text(R.string.place_settings))
+    private fun back() = app.focus.press(PadAction.Back)
 
     override val hints: List<Hint>
         get() = if (model.editingKey) emptyList() else listOfNotNull(
@@ -80,12 +79,12 @@ class SettingsScreen(private val app: AppContainer) : LoftScreen {
     @Composable
     override fun Hands(modifier: Modifier) {
         if (!model.editingKey) {
-            SettingsHands(model, app.session::finish, modifier)
+            SettingsHands(model, app.session::finish, ::back, modifier)
             return
         }
         val panel = editorPanel()
         if (panel != null && panel == (app.roles.handsId ?: app.roles.stageId)) {
-            SettingsHands(model, app.session::finish, modifier)
+            SettingsHands(model, app.session::finish, ::back, modifier)
             Editor()
         } else {
             Column(

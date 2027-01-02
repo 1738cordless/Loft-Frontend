@@ -2,6 +2,15 @@
 
 What changed for players, newest first.
 
+## 0.8.14 — Loft Dev
+
+- When a launcher takes the other display back during startup, Loft checks again after drawing its first frame. It retries once, not while a game or app is launching.
+- Nintendo uses the handheld's physical buttons by default: X opens Game info on a ROM, Y swaps screens, B confirms and A goes back. Pads reporting literal X/Y letters can opt in under Settings → Look → Nintendo X/Y.
+- New Home grids stay blank until you pin something, including after the first library scan. Existing layouts stay in place.
+- Quick Apps uses the available width with six pin slots and Recent directly below. Lists and artwork grids reveal the next row instead of jumping a page. Large, equal-width cover shelves need less memory to lay out.
+- Settings uses grouped lists with a page for each category. In Customize, moving through choices previews them; confirm to apply or go back to cancel.
+- Top and Bottom can share a wallpaper or have separate media, fit, dim and blur. Transparent keeps the image sharp behind the controls. Vellum, Atrium, Desk Lamp, Blue Hour and the accent pairs have new finishes; Kuro, Shiro and saved edits stay intact.
+
 ## 0.8.13 — Loft Dev
 
 - Back from Platforms opens four Quick Apps slots, Recent and a scrollable grid of all apps. Choose an empty slot to pin an app, or hold a pinned icon to unpin it.

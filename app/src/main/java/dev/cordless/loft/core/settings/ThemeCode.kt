@@ -20,7 +20,7 @@ object ThemeCode {
     fun of(theme: ThemeRecipe): String {
         val bits = Writer()
         val whole = theme.clean()
-        val portable = whole.copy(name = "", topPicture = null, bottomPicture = null, from = null)
+        val portable = whole.copy(name = "", topPicture = null, bottomPicture = null, bottomStyle = null, from = null)
         val earliest = if (whole.surface == SurfaceKind.Transparent) 3 else FIRST
         val version = (earliest..VERSION).first { Fields(it) { value, _ -> value }.run(whole) == portable }
         bits.put(version, 4)

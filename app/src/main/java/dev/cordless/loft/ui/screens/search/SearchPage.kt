@@ -1,7 +1,5 @@
 package dev.cordless.loft.ui.screens.search
 
-import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -13,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -42,6 +39,7 @@ import dev.cordless.loft.ui.components.BoxHues
 import dev.cordless.loft.ui.components.ConsoleScene
 import dev.cordless.loft.ui.components.FocusArea
 import dev.cordless.loft.ui.components.Hint
+import dev.cordless.loft.ui.components.LocalPadInUse
 import dev.cordless.loft.ui.components.LoftText
 import dev.cordless.loft.ui.components.MenuSpec
 import dev.cordless.loft.ui.components.PadButton
@@ -50,6 +48,7 @@ import dev.cordless.loft.ui.components.Well
 import dev.cordless.loft.ui.components.focusTarget
 import dev.cordless.loft.ui.components.onTap
 import dev.cordless.loft.ui.components.piece
+import dev.cordless.loft.ui.components.revealFocus
 import dev.cordless.loft.ui.components.text
 import dev.cordless.loft.ui.screens.home.widgets.GameBlock
 import dev.cordless.loft.ui.screens.home.widgets.PosterWords
@@ -58,7 +57,6 @@ import dev.cordless.loft.ui.screens.home.widgets.lookOf
 import dev.cordless.loft.ui.screens.systems.GameScene
 import dev.cordless.loft.ui.screens.systems.versionWords
 import dev.cordless.loft.ui.theme.Loft
-import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
@@ -168,7 +166,10 @@ private fun Results(model: SearchModel, modifier: Modifier, finish: (PadResult) 
     val side = min(maxHeight - Space.x2, LargestResult)
     val list = rememberLazyListState()
     val reduced = Loft.reduceMotion
-    LaunchedEffect(list, model.index, games) { list.show(model.index, reduced) }
+    val pad = LocalPadInUse.current
+    LaunchedEffect(list, model.index, games, constraints, pad, reduced) {
+        if (pad) list.revealFocus(model.index, reduced)
+    }
     FocusArea(Modifier.fillMaxWidth(), model.onGames) {
         LazyRow(
             Modifier.fillMaxWidth(), list, PaddingValues(horizontal = Space.x1, vertical = Space.x1),
@@ -200,17 +201,6 @@ private fun Result(game: Game, focused: Boolean, side: Dp, onTap: () -> Unit) {
         }
         LoftText(game.title, Loft.type.label, Modifier.weight(1f).padding(end = Space.x1), maxLines = 2)
     }
-}
-
-private suspend fun LazyListState.show(index: Int, reduced: Boolean) {
-    val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return scrollToItem(index)
-    val end = layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding
-    val way = when {
-        item.offset < 0 -> item.offset
-        item.offset + item.size > end -> item.offset + item.size - end
-        else -> return
-    }.toFloat()
-    if (reduced) scrollBy(way) else animateScrollBy(way, Motion.focus())
 }
 
 internal fun LibraryGame.toGame() = Game(id, systemId, title)

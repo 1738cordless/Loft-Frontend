@@ -4,6 +4,9 @@ This is a testing checklist, not a promise that a particular emulator or artwork
 
 ## First handheld pass — highest priority
 
+- [ ] **0.8.14 launch and controls.** Alternate ten cold and warm launches from each display. Verify both panels stay in Loft after the launcher settles. Launch a game immediately and check focus stays with it. Verify physical Nintendo X opens Game info and Y swaps screens without changing settings.
+- [ ] **0.8.14 layout and motion.** Check six pins, Recent and the last row in Quick Apps. Reverse direction at the viewport edge in Apps and scraping. Check Settings and Customize without confirming changes. Compare independent wallpaper adjustments before and after swapping. Profile cover switching on handheld hardware before signing off on 60 fps.
+
 - [ ] **0.8.13 on a paired handheld.** Try Quick Apps pin, cancel, launch and restart. Verify Recent excludes pins. Check Nintendo X on a ROM, Y swap and Select options. Browse settings and back out without changing them. Reverse through logos on both panels, then check the same transitions with Reduce Motion.
 
 - [ ] **Upgrade and setup.** Upgrade from 0.3.0 without uninstalling. Check existing Home gaps, app pins, shelves, theme and button labels. Try a fresh install separately: skip setup, then select the parent of the platform folders. Check internal and removable artwork storage, low space, card removal, permission loss and a cancelled rescan. Confirm no ROM or other frontend files change.

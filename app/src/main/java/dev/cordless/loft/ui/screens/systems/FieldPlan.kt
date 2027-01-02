@@ -48,28 +48,40 @@ internal interface FieldPlan {
 }
 
 /** One row. The focused cover always sits with its centre on [anchor]; the row moves instead. */
-internal class CarouselPlan(
-    aspects: List<Float>,
+internal class CarouselPlan private constructor(
+    override val count: Int,
+    private val uniformWidth: Float,
     private val coverHeight: Float,
-    private val gap: Float,
+    gap: Float,
     private val anchor: Float,
     private val top: Float,
     private val viewport: Float,
+    private val widths: FloatArray?,
 ) : FieldPlan {
-    override val count = aspects.size
+    // Shelf art is fitted inside equal slots. Resizing the row needs only one width and pitch.
+    constructor(count: Int, aspect: Float, coverHeight: Float, gap: Float, anchor: Float, top: Float, viewport: Float) :
+        this(count, aspect * coverHeight, coverHeight, gap, anchor, top, viewport, null)
+
+    constructor(aspects: List<Float>, coverHeight: Float, gap: Float, anchor: Float, top: Float, viewport: Float) :
+        this(aspects.size, 0f, coverHeight, gap, anchor, top, viewport, FloatArray(aspects.size) { aspects[it] * coverHeight })
+
     override val vertical = false
-    private val widths = FloatArray(count) { aspects[it] * coverHeight }
-    private val centres = FloatArray(count).also { centres ->
+    private val pitch = uniformWidth + gap
+    private val centres = widths?.let { sizes ->
         var x = 0f
-        for (i in centres.indices) {
-            centres[i] = x + widths[i] / 2
-            x += widths[i] + gap
+        FloatArray(sizes.size) { i ->
+            val centre = x + sizes[i] / 2
+            x += sizes[i] + gap
+            centre
         }
     }
 
-    override fun width(index: Int) = widths[index]
+    override fun width(index: Int) = widths?.get(index) ?: uniformWidth
     override fun height(index: Int) = coverHeight
-    override fun left(index: Int, at: Float) = centres[index] - widths[index] / 2 - centreAt(at) + anchor
+    override fun left(index: Int, at: Float): Float {
+        val centres = centres ?: return anchor - uniformWidth / 2 + (index - at) * pitch
+        return centres[index] - width(index) / 2 - centres.centreAt(at) + anchor
+    }
     override fun top(index: Int, at: Float) = top
 
     override fun window(at: Float): IntRange {
@@ -77,7 +89,7 @@ internal class CarouselPlan(
         val margin = viewport / 2
         val middle = nearest(at)
         var first = middle
-        while (first > 0 && left(first - 1, at) + widths[first - 1] > -margin) first--
+        while (first > 0 && left(first - 1, at) + width(first - 1) > -margin) first--
         var last = middle
         while (last < count - 1 && left(last + 1, at) < viewport + margin) last++
         return first..last
@@ -88,8 +100,9 @@ internal class CarouselPlan(
     override fun focusAt(at: Float, focus: Int) = nearest(at)
 
     override fun dragged(at: Float, by: Float): Float {
-        if (count == 0) return 0f
-        val wanted = (centreAt(at) - by).coerceIn(centres.first(), centres.last())
+        if (count < 2) return 0f
+        val centres = centres ?: return (at - by / pitch).coerceIn(0f, (count - 1).toFloat())
+        val wanted = (centres.centreAt(at) - by).coerceIn(centres.first(), centres.last())
         val found = centres.binarySearch(wanted)
         if (found >= 0) return found.toFloat()
         val after = -found - 1
@@ -100,10 +113,10 @@ internal class CarouselPlan(
     private fun nearest(at: Float) = at.roundToInt().coerceIn(0, (count - 1).coerceAtLeast(0))
 
     /** Between two covers the centre moves evenly, and past the ends it carries on at the same pace. */
-    private fun centreAt(at: Float): Float {
-        if (count < 2) return centres.firstOrNull() ?: 0f
+    private fun FloatArray.centreAt(at: Float): Float {
+        if (count < 2) return firstOrNull() ?: 0f
         val before = floor(at).toInt().coerceIn(0, count - 2)
-        return centres[before] + (centres[before + 1] - centres[before]) * (at - before)
+        return this[before] + (this[before + 1] - this[before]) * (at - before)
     }
 }
 

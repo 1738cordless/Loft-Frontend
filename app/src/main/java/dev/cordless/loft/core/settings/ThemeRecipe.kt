@@ -30,6 +30,10 @@ enum class LivingPlace { Both, Top, Bottom }
 @Serializable
 enum class PictureFit { Fill, Whole }
 
+/** Local adjustments to a wallpaper, not the blur or tint of the controls above it. */
+@Serializable
+data class PictureStyle(val dim: Int, val blur: Int, val fit: PictureFit)
+
 /** What a console on the top screen stands in front of. */
 @Serializable
 enum class SceneKind { Band, Disc, Wave, Plain }
@@ -152,6 +156,8 @@ data class ThemeRecipe(
     val customOutline: Boolean = false,
     val outlineNear: Int = NEAR,
     val outlineFar: Int = FAR,
+    /** Unlinking snapshots the bottom settings. The original fields keep their meaning for old files and codes. */
+    val bottomStyle: PictureStyle? = null,
 ) {
     fun usesDynamicOutline(enabled: Boolean) = enabled && !customOutline
 
@@ -174,12 +180,33 @@ data class ThemeRecipe(
 
     fun pictureOn(isTop: Boolean) = if (isTop) topPicture else bottomPicture
 
+    // Older versions allowed different media but only one set of adjustments. Don't overwrite either picture.
+    val screensLinked get() = bottomStyle == null && topPicture == bottomPicture
+    fun pictureFitOn(isTop: Boolean) = if (isTop) pictureFit else bottomStyle?.fit ?: pictureFit
+    fun blurOn(isTop: Boolean) = if (isTop) blur else bottomStyle?.blur ?: blur
+    fun dimOn(isTop: Boolean) = if (isTop) dim else bottomStyle?.dim ?: dim
+
+    internal fun styleOn(isTop: Boolean) = PictureStyle(dimOn(isTop), blurOn(isTop), pictureFitOn(isTop))
+
+    /** Re-link from the tab the player chose, never implicitly from the top. */
+    internal fun linkScreens(link: Boolean, isTop: Boolean): ThemeRecipe {
+        if (link == screensLinked) return this
+        if (!link) return copy(bottomStyle = styleOn(false))
+        val picture = pictureOn(isTop)
+        return copy(topPicture = picture, bottomPicture = picture, bottomStyle = null,
+            dim = dimOn(isTop), blur = blurOn(isTop), pictureFit = pictureFitOn(isTop))
+    }
+
+    /** The local override stays on the device with its media. Keep the existing portable format. */
+    fun shareCode() = ThemeCode.of(this)
+
     val pictures get() = listOfNotNull(topPicture, bottomPicture)
 
     /** The same with every number inside its range, whatever a file says. */
     fun clean() = copy(
         near = near.mod(360), far = far.mod(360), vivid = vivid.coerceIn(0, STEPS), tintHue = tintHue.mod(360), tint = tint.coerceIn(0, STEPS),
         pace = pace.coerceIn(0, STEPS), presence = presence.coerceIn(0, STEPS), blur = blur.coerceIn(0, STEPS),
+        bottomStyle = bottomStyle?.let { it.copy(dim = it.dim.coerceIn(0, STEPS), blur = it.blur.coerceIn(0, STEPS)) },
         glassBlur = glassBlur.coerceIn(0, STEPS), glassTint = glassTint.coerceIn(0, STEPS),
         outlineNear = outlineNear.mod(360), outlineFar = outlineFar.mod(360),
         dim = dim.coerceIn(0, STEPS), shade = shade.coerceIn(0, STEPS), cursorWidth = cursorWidth.coerceIn(0, WIDEST), name = name.take(LONGEST_NAME),

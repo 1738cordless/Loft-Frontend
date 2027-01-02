@@ -156,7 +156,11 @@ private fun DrawScope.cornerOf(radius: Dp) = radius.toPx().coerceAtMost(size.min
 fun Modifier.piece(radius: Dp, lift: Lift = Lift.Tile, face: Color? = null): Modifier {
     val colors = Loft.colors
     val tint = Loft.recipe.glassTint
-    val glass = if (lift == Lift.Float) Optics.menu(tint, hasFrost()) else Optics.bar(tint, dock = false)
+    val glass = when {
+        colors.kind == SurfaceKind.Transparent -> if (lift == Lift.Float) Optics.clearMenu(tint) else Optics.clearBar(tint, dock = false)
+        lift == Lift.Float -> Optics.menu(tint, hasFrost())
+        else -> Optics.bar(tint, dock = false)
+    }
     return drawBehind {
         shadowOf(cornerOf(radius), lift, colors)
         drawPiece(cornerOf(radius), colors, face, glass)
@@ -166,7 +170,10 @@ fun Modifier.piece(radius: Dp, lift: Lift = Lift.Tile, face: Color? = null): Mod
 /** How much of the ground a pane keeps out. What carries a page of words keeps out more. */
 private const val GLASS_PAGE = 0.9f
 
-internal fun DrawScope.drawPiece(corner: Float, colors: LoftColors, face: Color? = null, glass: Float = GLASS_PAGE) {
+internal fun DrawScope.drawPiece(
+    corner: Float, colors: LoftColors, face: Color? = null,
+    glass: Float = if (colors.kind == SurfaceKind.Transparent) Optics.clearMenu(4) else GLASS_PAGE,
+) {
     if (face != null) {
         val (top, low) = colors.chipOf(face)
         drawRoundRect(Brush.verticalGradient(listOf(top, low)), cornerRadius = CornerRadius(corner))
@@ -182,7 +189,11 @@ internal fun DrawScope.drawPiece(corner: Float, colors: LoftColors, face: Color?
             drawRoundRect(if (colors.isLight) colors.pieceTop else colors.pieceLow, cornerRadius = CornerRadius(corner))
             drawEdge(corner, SolidColor(colors.line), Size.edge.toPx())
         }
-        SurfaceKind.Glass, SurfaceKind.Transparent -> {
+        SurfaceKind.Transparent -> {
+            drawRoundRect(colors.surface.copy(alpha = glass), cornerRadius = CornerRadius(corner))
+            drawEdge(corner, SolidColor(colors.line), Size.edge.toPx())
+        }
+        SurfaceKind.Glass -> {
             drawRoundRect(Brush.verticalGradient(listOf(colors.pieceTop.copy(alpha = glass), colors.pieceLow.copy(alpha = glass))), cornerRadius = CornerRadius(corner))
             val light = if (colors.isLight) Color.White else colors.glint
             drawEdge(corner, Brush.verticalGradient(listOf(light, light.copy(alpha = 0.25f))), Size.edge.toPx())
@@ -210,8 +221,8 @@ fun Modifier.tray(radius: Dp, open: Boolean = false, page: Boolean = false, stre
     val colors = Loft.colors
     val tint = Loft.recipe.glassTint
     val glass = when {
+        colors.kind == SurfaceKind.Transparent -> if (page) Optics.clearMenu(tint) else Optics.clearTray(tint)
         !page -> Optics.tray(tint)
-        colors.kind == SurfaceKind.Transparent -> Optics.menu(tint, filtered = false) - 0.12f
         else -> Optics.menu(tint, hasFrost())
     }
     val base = if (colors.kind == SurfaceKind.Glass && page) frost(radius, sheet = true, open = open) else this
@@ -229,6 +240,11 @@ fun Modifier.tray(radius: Dp, open: Boolean = false, page: Boolean = false, stre
             )
         }
         val solid = there * if (isGlass) glass else 1f
+        if (colors.kind == SurfaceKind.Transparent) {
+            drawRoundRect(colors.surface.copy(alpha = solid), size = whole, cornerRadius = CornerRadius(corner))
+            drawRoundRect(colors.line, size = whole, cornerRadius = CornerRadius(corner), alpha = there, style = Stroke(Size.edge.toPx()))
+            return@drawBehind
+        }
         drawRoundRect(
             Brush.verticalGradient(listOf(colors.trayTop.copy(alpha = solid), colors.trayLow.copy(alpha = solid)), endY = size.height),
             size = whole, cornerRadius = CornerRadius(corner),

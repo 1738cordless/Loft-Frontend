@@ -31,7 +31,11 @@ import kotlin.math.roundToInt
 
 enum class PictureTarget { Top, Bottom, Both }
 
-private val Control.Picture.target get() = if (isTop) PictureTarget.Top else PictureTarget.Bottom
+private val Control.Picture.target get() = when {
+    both -> PictureTarget.Both
+    isTop -> PictureTarget.Top
+    else -> PictureTarget.Bottom
+}
 
 /** What the theme pages need from the app. Kept apart from Android so they can be tested. */
 interface ThemesHost {
@@ -90,7 +94,7 @@ private fun galleryStep(from: Cursor, count: Int, columns: Int, action: PadActio
 /**
  * The gallery of themes and the maker behind it. The maker changes the theme it is opened on, also one of Loft's: what
  * the player changes about that is kept as their version of it, and any part of it, or all, can go back to how it came.
- * Every change is saved and shown on both screens at once.
+ * Directions only move a preview. A confirmed change is saved and shown on both screens at once.
  */
 @Stable
 class ThemesModel(private val host: ThemesHost) : PadHandler {
@@ -135,6 +139,15 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
     val rows: List<MakerRow> by derivedStateOf { rowsOf(tab, inUse, isChangedNow, host.saved.dynamicOutline, host.saved.themes) }
     val row: Int get() = line.coerceIn(0, rows.lastIndex)
 
+    // Only the focused control and the sample see this value. The committed row owns the
+    // check mark and the list of conditional controls. A refreshed row invalidates stale input.
+    private data class Candidate(val source: MakerRow, val recipe: ThemeRecipe, val control: Control)
+    private var pending by mutableStateOf<Candidate?>(null)
+    private val candidate get() = pending?.takeIf { isMaking && !onCategories && it.source === rows[row] }
+    val preview get() = candidate?.recipe ?: inUse
+    val previewControl get() = candidate?.control
+    val isPreviewing get() = candidate != null
+
     /** True for one of Loft's themes that the player made different. */
     fun isChanged(theme: ThemeRecipe) = host.saved.isChanged(theme.id)
     private val isChangedNow get() = host.saved.isChanged(inUse.id)
@@ -154,6 +167,7 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
     private var untouched: Pair<String, ThemeRecipe>? = null
 
     fun arrive() {
+        pending = null
         isMaking = false
         if (!isSentToMaker) return focusOn(0)
         openMaker(inUse)
@@ -179,6 +193,7 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
     }
 
     fun left() {
+        pending = null
         // Keep the outgoing editor on screen for the transition, not a flash of the gallery.
         if (isMaking && (!isSentToMaker || untouched != null)) finish()
         isSentToMaker = false
@@ -234,8 +249,8 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
                 PadResult.Moved
             }
         }
-        PadAction.Open -> open()
-        PadAction.Options -> focused?.let { customise(it) } ?: open()
+        PadAction.Open -> if (event.isRepeat) PadResult.Quiet else open()
+        PadAction.Options -> if (event.isRepeat) PadResult.Quiet else focused?.let { customise(it) } ?: open()
         else -> PadResult.Ignored
     }
 
@@ -270,6 +285,7 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
 
     /** Undoes everything about one of Loft's themes. In the maker, Undo brings it back. */
     fun reset(theme: ThemeRecipe): PadResult {
+        pending = null
         if (!host.saved.isChanged(theme.id)) return PadResult.Edge
         invalidatePictures(theme.id)
         if (isMaking && theme.id == inUse.id) {
@@ -281,6 +297,7 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
     }
 
     private fun openMaker(own: ThemeRecipe): PadResult {
+        pending = null
         focusOn(own.id)
         other = own.clean()
         opened = own.clean()
@@ -321,17 +338,17 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
         focusOn(focus.coerceAtMost(slots.lastIndex))
     }
 
-    private data class PictureRequest(val themeId: String, val target: PictureTarget)
+    private data class PictureRequest(val themeId: String, val target: PictureTarget, val matchColours: Boolean)
     private val pendingPictures = mutableMapOf<Long, PictureRequest>()
     private var nextRequest = 0L
 
-    private fun requestPicture(target: PictureTarget): PadResult {
+    private fun requestPicture(target: PictureTarget, matchColours: Boolean = false): PadResult {
         val id = inUse.id
         val requestId = ++nextRequest
         val result = host.pickPicture(requestId, target)
         if (result == PadResult.Opened) {
             invalidatePictures(id, target)
-            pendingPictures[requestId] = PictureRequest(id, target)
+            pendingPictures[requestId] = PictureRequest(id, target, matchColours)
         }
         return result
     }
@@ -355,7 +372,7 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
             PictureTarget.Bottom -> theme.copy(bottomPicture = name)
             PictureTarget.Both -> {
                 // Keep the original ground underneath for removal or a one-screen edit.
-                val base = colours?.let { it.on(theme).copy(dark = it.isDark, icons = IconKind.Accent) } ?: theme
+                val base = colours?.takeIf { request.matchColours }?.let { it.on(theme).copy(dark = it.isDark, icons = IconKind.Accent) } ?: theme
                 base.copy(topPicture = name, bottomPicture = name, pattern = theme.pattern, fill = theme.fill)
             }
         }
@@ -375,24 +392,31 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
         PadAction.Left -> if (onCategories) show(tab.ordinal - 1) else turn(-1, event.isRepeat)
         PadAction.Right -> if (onCategories) show(tab.ordinal + 1) else turn(1, event.isRepeat)
         PadAction.Open -> if (event.isRepeat) PadResult.Quiet else if (onCategories) moveTo(0) else press()
-        PadAction.Options -> if (onCategories) PadResult.Edge else restoreRow()
-        PadAction.PrevPage -> undo()
+        PadAction.Options -> if (event.isRepeat) PadResult.Quiet else if (onCategories) PadResult.Edge else restoreRow()
+        PadAction.PrevPage -> if (event.isRepeat) PadResult.Quiet else undo()
         PadAction.NextPage -> if (event.isRepeat) PadResult.Quiet else save()
         PadAction.PrevTab -> show(tab.ordinal - 1)
         PadAction.NextTab -> show(tab.ordinal + 1)
         // Sent here from somewhere else, the way back leads there and not to the gallery.
-        PadAction.Back -> if (isSentToMaker) PadResult.Ignored else finish()
+        PadAction.Back -> when {
+            event.isRepeat -> PadResult.Quiet
+            isPreviewing -> { pending = null; PadResult.WentBack }
+            isSentToMaker -> PadResult.Ignored
+            else -> finish()
+        }
         else -> PadResult.Ignored
     }
 
     private fun moveTo(next: Int): PadResult {
         if (next !in -1..rows.lastIndex) return PadResult.Edge
+        pending = null
         line = next
         return PadResult.Moved
     }
 
     fun show(next: Int, keepCategories: Boolean = onCategories): PadResult {
         val target = MakerTab.entries.getOrNull(next) ?: return PadResult.Edge
+        pending = null
         tabDirection = next.compareTo(tab.ordinal)
         tab = target
         line = if (keepCategories) -1 else 0
@@ -400,12 +424,32 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
     }
 
     private fun turn(by: Int, isFast: Boolean): PadResult {
-        val next = rows[row].control.turned(by, isFast) ?: return PadResult.Edge
-        put(next)
+        val next = (previewControl ?: rows[row].control).turned(by, isFast) ?: return PadResult.Edge
+        return previewChoice(next)
+    }
+
+    private fun previewChoice(control: Control): PadResult {
+        val next = when (control) {
+            is Control.Switch -> control.set(control.isOn)
+            is Control.Pick -> control.set(control.selected)
+            is Control.Steps -> control.set(control.value)
+            is Control.Wheel -> control.set(control.value)
+            else -> return PadResult.Edge
+        }
+        pending = if (next == inUse) null else Candidate(rows[row], next, control)
         return PadResult.Moved
     }
 
-    private fun press(): PadResult = when (val control = rows[row].control) {
+    private fun press(): PadResult {
+        candidate?.let {
+            commitControl(it.recipe)
+            return PadResult.Selected
+        }
+        return activate(rows[row].control)
+    }
+
+    private fun activate(control: Control): PadResult = when (control) {
+        is Control.Pick -> previewChoice(control.copy(selected = (control.selected + 1) % control.options.size))
         is Control.Steps, is Control.Wheel -> if (row == rows.lastIndex) PadResult.Selected else moveTo(row + 1)
         is Control.Picture -> requestPicture(control.target)
         is Control.Name -> rename(inUse)
@@ -414,7 +458,7 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
             Deed.Reset -> reset(inUse)
             Deed.SaveAsNew -> saveAsNew()
             Deed.Save -> save()
-            Deed.Picture -> requestPicture(PictureTarget.Both)
+            Deed.Picture -> requestPicture(PictureTarget.Both, matchColours = true)
             Deed.ClearMedia -> {
                 invalidatePictures(inUse.id)
                 put(inUse.copy(topPicture = null, bottomPicture = null))
@@ -425,17 +469,19 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
             val id = inUse.id
             host.takeColours(inUse) { found -> if (found != null) edit(id) { it.copy(near = found.near, far = found.far, vivid = found.vivid) } }
         }
-        else -> control.pressed()?.let {
-            put(it)
+        is Control.Switch -> {
+            commitControl(control.set(!control.isOn))
             PadResult.Selected
-        } ?: PadResult.Edge
+        }
     }
 
     /** For touch: the row and what was chosen in it. */
     fun set(index: Int, next: ThemeRecipe?): PadResult {
+        if (!isMaking || index !in rows.indices || (next != null && next.id != inUse.id)) return PadResult.Edge
+        if (line != index) pending = null
         line = index
         if (next == null) return press()
-        put(next)
+        commitControl(next)
         return PadResult.Selected
     }
 
@@ -461,7 +507,13 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
         return PadResult.WentBack
     }
 
+    private fun commitControl(next: ThemeRecipe) {
+        if (rows[row].id == "link" && next.screensLinked != inUse.screensLinked) invalidatePictures(inUse.id)
+        put(next)
+    }
+
     private fun put(next: ThemeRecipe) {
+        pending = null
         // Conditional controls can appear above the one being edited (reset, tint, glass, colours).
         val anchor = if (onCategories) null else rows[row].id
         edit(inUse.id) { next }
@@ -476,8 +528,9 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
         }
     }
 
-    /** Edits are live. Explicit Save also keeps an unmodified copy. */
+    /** Save confirms the choice under the cursor and also keeps an unmodified copy. */
     private fun save(): PadResult {
+        candidate?.let { commitControl(it.recipe) }
         untouched = null
         returnAfterSave?.let { back -> back(); return PadResult.WentBack }
         return finish()
@@ -485,6 +538,7 @@ class ThemesModel(private val host: ThemesHost) : PadHandler {
 
     /** Leaves the maker. A copy nobody changed anything about is not kept. */
     fun finish(): PadResult {
+        pending = null
         isMaking = false
         untouched?.let { (before, copy) ->
             if (inUse == copy.clean()) {

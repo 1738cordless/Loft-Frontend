@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
 import dev.cordless.loft.LibraryHub
 import dev.cordless.loft.R
-import dev.cordless.loft.core.settings.ThemeCode
 import dev.cordless.loft.core.settings.ThemeRecipe
 import dev.cordless.loft.core.settings.recipe
 import dev.cordless.loft.data.scrape.MediaKey
@@ -76,13 +75,13 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun ThemesStage(model: ThemesModel, sample: MarqueeSample?, modifier: Modifier) {
     val now: Preview = if (model.isMaking) {
-        Editing(model.tab, model.rows[model.row].id, model.inUse, sample, LocalSingleScreen.current)
+        Editing(model.tab, model.rows[model.row].id, model.preview, sample, LocalSingleScreen.current)
     } else presented(model)
     // Keep the old preview intact through the handoff. Slider ticks update the same page in place.
     TakeTurns(now, modifier.fillMaxSize(), contentKey = { it.key }) { shown ->
         when (shown) {
             is Presented -> Shown(shown)
-            is Editing -> Making(shown, Modifier.fillMaxSize())
+            is Editing -> InTheme(shown.recipe) { Making(shown, Modifier.fillMaxSize()) }
         }
     }
 }
@@ -93,10 +92,12 @@ private enum class View { Glass, Shape, Marquee, Ground, Layout, Console, Code }
 
 private data class Editing(val tab: MakerTab, val row: String, val recipe: ThemeRecipe, val sample: MarqueeSample?, val single: Boolean) : Preview {
     override val key = when {
-        row == "glassBlur" || row == "glassTint" -> View.Glass
+        row == "surface" || row == "glassBlur" || row == "glassTint" -> View.Glass
         tab == MakerTab.Shape -> View.Shape
-        tab == MakerTab.Layout && row in MarqueeRows && sample != null -> View.Marquee
-        tab == MakerTab.Ground && !single -> View.Ground
+        row in MarqueeRows && sample != null -> View.Marquee
+        tab == MakerTab.Top && (row in MarqueeRows || row == "scene") -> View.Console
+        tab == MakerTab.Bottom && (row == "dock" || row == "shelf" || row == "cards") -> View.Layout
+        tab == MakerTab.Top || tab == MakerTab.Bottom || tab == MakerTab.Ground -> View.Ground
         tab == MakerTab.Layout && row != "scene" && !single -> View.Layout
         row == "code" -> View.Code
         else -> View.Console
@@ -133,7 +134,7 @@ private fun Making(page: Editing, modifier: Modifier) {
         }
         // The ground is judged by itself, on both screens at once and at full size around them.
         View.Ground -> Box(modifier) {
-            Ground(isTop = true)
+            Ground(isTop = page.tab != MakerTab.Bottom && page.row != "bottom")
             StageArea { ThemePicture(recipe, Modifier.fillMaxSize(), isWide = true) }
         }
         // On one screen the lower half shows these itself.
@@ -142,7 +143,7 @@ private fun Making(page: Editing, modifier: Modifier) {
         }
         View.Console, View.Code -> Box(modifier) {
             ConsoleScene(Loft.colors.accent, consoleOf("switch2"), R.drawable.ic_controller)
-            PosterWords(recipe.titleNow(), if (page.key == View.Code) ThemeCode.of(recipe) else stringResource(page.tab.label))
+            PosterWords(recipe.titleNow(), if (page.key == View.Code) recipe.shareCode() else stringResource(page.tab.label))
         }
     }
 }

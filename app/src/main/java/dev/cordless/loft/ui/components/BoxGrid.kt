@@ -204,23 +204,16 @@ private fun BoxTab(
     val left = padding.calculateStartPadding(LayoutDirection.Ltr)
     val focused = plan.cellOf(focus)
 
-    /** Where to scroll so [cell] is in sight with a part of its neighbours. */
-    fun scrollFor(cell: BoxCell, now: Int): Int = with(density) {
-        val margin = metrics.cellHeight.toPx() * 0.4f
-        val top = (topPadding + lines.top(cell.row)).toPx() - margin
-        val bottom = (topPadding + lines.top(cell.row) + lines.height(cell)).toPx() + margin
-        when {
-            top < now -> top.toInt().coerceAtLeast(0)
-            bottom > now + room.toPx() -> (bottom - room.toPx()).toInt()
-            else -> now
-        }
-    }
-    val scroll = rememberScrollState(focused?.let { scrollFor(it, 0) } ?: 0)
+    // Match the actual placement, including headings, pills and multi-row artwork.
+    val start = with(density) { topPadding.roundToPx() }
+    val end = with(density) { room.roundToPx() - padding.calculateBottomPadding().roundToPx() }
+    val topPx = with(density) { focused?.let { (topPadding + lines.top(it.row)).roundToPx() } ?: start }
+    val heightPx = with(density) { focused?.let { lines.height(it).roundToPx() } ?: 0 }
+    val scroll = rememberScrollState(edgeDelta(topPx, heightPx, start, end))
     val reduced = Loft.reduceMotion
-    LaunchedEffect(focused, room) {
-        val to = scrollFor(focused ?: return@LaunchedEffect, scroll.value)
-        if (to == scroll.value) return@LaunchedEffect
-        if (reduced) scroll.scrollTo(to) else scroll.animateScrollTo(to, Motion.focus())
+    val pad = LocalPadInUse.current
+    LaunchedEffect(focused, topPx, heightPx, start, end, pad, reduced) {
+        if (pad && focused != null) scroll.moveFocusBy(edgeDelta(topPx - scroll.value, heightPx, start, end), reduced)
     }
     val step = with(density) { (metrics.cellHeight + Size.gap).toPx() }
     val screens by remember(step) { derivedStateOf { (scroll.value / step).toInt() } }

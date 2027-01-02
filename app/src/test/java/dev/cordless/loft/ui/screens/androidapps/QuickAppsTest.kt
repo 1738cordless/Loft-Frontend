@@ -1,5 +1,6 @@
 package dev.cordless.loft.ui.screens.androidapps
 
+import androidx.compose.ui.unit.dp
 import dev.cordless.loft.core.input.PadAction
 import dev.cordless.loft.core.launch.AppRef
 import dev.cordless.loft.core.launch.InstalledApp
@@ -18,9 +19,27 @@ class QuickAppsTest {
     private fun tray() = MenuSpec(text("Apps")) { emptyList() }
     private val apps = List(8) { InstalledApp(AppRef("pkg", "Activity$it", "App"), null) }
 
+    @Test fun sixPinsKeepTouchSizeOnCompactPanelsAndLeaveRoomForRecentOnShortOnes() {
+        assertEquals(48.dp, quickSlotSize(width = 328.dp, room = 184.dp, side = 56.dp, heading = 28.dp))
+        assertEquals(62.dp, quickSlotSize(width = 568.dp, room = 170.dp, side = 56.dp, heading = 28.dp))
+        assertEquals(80.dp, quickSlotSize(width = 540.dp, room = 300.dp, side = 56.dp, heading = 28.dp))
+    }
+
+    @Test fun emptyRecentStillHasItsOwnLineButNeverTakesFocus() {
+        val grid = QuickGrid(QuickAppPrefs().resolve(apps), columns = 6)
+        assertEquals(listOf(QuickSection.Pins, QuickSection.Recent, QuickSection.All), grid.rows.take(3).map { it.section })
+        assertEquals(0, grid.rows[1].count)
+        val firstApp = QuickCell(QuickSection.All, 0)
+        assertEquals(2, grid.rowOf(firstApp))
+        assertEquals(firstApp, grid.step(QuickCell(), PadAction.NextPage))
+        assertEquals(QuickCell(), grid.step(firstApp, PadAction.PrevPage))
+        assertNull(QuickGrid(QuickAppPrefs().resolve(emptyList()), 6).step(QuickCell(), PadAction.Down))
+    }
+
     @Test fun skipsEmptyRecentAndReachesTheShortLastRowWithoutSidewaysWrap() {
         val grid = QuickGrid(QuickAppPrefs().resolve(apps), columns = 6)
-        val lastPin = QuickCell(QuickSection.Pins, 3)
+        val lastPin = QuickCell(QuickSection.Pins, 5)
+        assertNull(grid.step(lastPin, PadAction.Right))
         val top = grid.step(lastPin, PadAction.Down)!!
         assertEquals(QuickSection.All, top.section)
         assertEquals(lastPin, grid.step(top, PadAction.Up))
@@ -52,9 +71,25 @@ class QuickAppsTest {
                 val cell = pending.removeFirst()
                 if (visited.add(cell)) PadAction.entries.filter { it.isDirection }.mapNotNullTo(pending) { grid.step(cell, it) }
             }
-            assertEquals(4 + apps.size, visited.size)
+            assertEquals(6 + apps.size, visited.size)
             assertEquals(apps.toSet(), visited.mapNotNull(grid::item).toSet())
         }
+    }
+
+    @Test fun revealMovesOnlyToTheNearEdgeEvenOnReversalOrAnUncomposedRow() {
+        val sizes = QuickRowSizes(slot = 80, side = 56, heading = 28, gap = 12)
+        val grid = QuickGrid(QuickAppPrefs().resolve(apps), columns = 3)
+        val rows = grid.rows
+        assertEquals(44, sizes.distance(rows, first = 0, offset = 0, target = 2, room = 184))
+        assertEquals(0, sizes.distance(rows, first = 0, offset = -52, target = 2, room = 184))
+        assertEquals(60, sizes.distance(rows, first = 0, offset = -52, target = 3, room = 184))
+        assertEquals(-118, sizes.distance(rows, first = 3, offset = -10, target = 2, room = 184))
+        assertEquals(-144, sizes.distance(rows, first = 2, offset = -12, target = 0, room = 184))
+        val prefs = QuickAppPrefs().record(apps.first().ref, LaunchOutcome.Started)
+        val populated = QuickGrid(prefs.resolve(apps), columns = 3)
+        assertEquals(112, sizes.distance(populated.rows, first = 0, offset = 0, target = 2, room = 184))
+        val picker = QuickGrid(prefs.resolve(apps), columns = 3, picking = true)
+        assertEquals(0, sizes.distance(picker.rows, first = 0, offset = 0, target = 1, room = 184))
     }
 
     @Test fun gestureCannotFollowAnAppOrTransferToItsReplacement() {

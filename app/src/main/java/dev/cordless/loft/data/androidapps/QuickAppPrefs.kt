@@ -10,7 +10,7 @@ import dev.cordless.loft.core.settings.jsonDataStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.serialization.Serializable
 
-internal const val QUICK_SLOTS = 4
+internal const val QUICK_SLOTS = 6
 private const val HISTORY_LIMIT = 16
 
 /** Save only launcher components. Labels, icons and launch targets always come from the live list. */

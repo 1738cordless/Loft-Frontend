@@ -2,12 +2,82 @@ package dev.cordless.loft.dual
 
 import android.view.Display
 import dev.cordless.loft.core.display.ScreenRoles
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SecondScreenPolicyTest {
+    @Test fun `only a brief interruption after a launcher start can request recovery`() = runTest {
+        val handoff = SecondHandoff()
+        launch {
+            delay(2800)
+            handoff.drawn()
+            delay(560)
+            handoff.lostForeground()
+            handoff.covered()
+        }
+        assertTrue(handoff.awaitInterruption())
+    }
+
+    @Test fun `early foreground loss can precede the actual stop by a slow window transition`() = runTest {
+        val handoff = SecondHandoff()
+        handoff.drawn()
+        launch {
+            delay(713)
+            handoff.lostForeground()
+            delay(991)
+            handoff.covered()
+        }
+        assertTrue(handoff.awaitInterruption())
+    }
+
+    @Test fun `focus loss alone or a user action during the transition never reopens Loft`() = runTest {
+        for (interrupt in listOf(false, true)) {
+            val handoff = SecondHandoff()
+            handoff.drawn()
+            handoff.lostForeground()
+            if (interrupt) {
+                handoff.disarm()
+                handoff.covered()
+            } else launch { delay(1800); handoff.covered() }
+            assertFalse(handoff.awaitInterruption())
+        }
+    }
+
+    @Test fun `a partner regaining focus invalidates any earlier focus loss`() = runTest {
+        val handoff = SecondHandoff()
+        handoff.drawn()
+        handoff.lostForeground()
+        handoff.regainedForeground()
+        handoff.lostForeground()
+        handoff.covered()
+        assertFalse(handoff.awaitInterruption())
+    }
+
+    @Test fun `missing frame or later app on partner never causes a delayed reclaim`() = runTest {
+        assertFalse(SecondHandoff().awaitInterruption())
+        val settled = SecondHandoff()
+        settled.drawn()
+        launch { delay(1250); settled.lostForeground(); settled.covered() }
+        assertFalse(settled.awaitInterruption())
+    }
+
+    @Test fun `user input or an unrendered partner disarms the launcher handoff`() = runTest {
+        val used = SecondHandoff()
+        used.drawn()
+        used.disarm()
+        used.covered()
+        assertFalse(used.awaitInterruption())
+        val notShown = SecondHandoff()
+        notShown.covered()
+        notShown.drawn()
+        assertFalse(notShown.awaitInterruption())
+    }
+
     private val dual = ScreenRoles(stageId = 0, handsId = 4)
     private val single = ScreenRoles(stageId = 0, handsId = null)
 

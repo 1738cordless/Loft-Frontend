@@ -71,7 +71,6 @@ import dev.cordless.loft.ui.screens.home.picker.PickerSection
 import dev.cordless.loft.ui.screens.home.picker.PickerState
 import dev.cordless.loft.ui.screens.home.picker.PickerView
 import dev.cordless.loft.ui.screens.home.shelves.ADD_TILE
-import dev.cordless.loft.ui.screens.home.shelves.GamePin
 import dev.cordless.loft.ui.screens.home.shelves.HomeLayout
 import dev.cordless.loft.ui.screens.home.shelves.HomeState
 import dev.cordless.loft.ui.screens.home.shelves.ShelfActions
@@ -124,7 +123,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -208,9 +206,7 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
             val used = (state.layout.shelves.flatMap { it.tiles } + grid.tiles).mapNotNull { it.picture }.toSet()
             app.io.launch { pictures.sweep(used) }
             launch { watchLaunches() }
-            if (saved.shelves.isEmpty()) grid.start()
             launch { app.settings.state.map { it.homeMoves }.distinctUntilChanged().collect { grid.flow(it == HomeMoves.Continuous) } }
-            launch { fillFirstHome() }
             snapshotFlow { subjectNow() }.collectLatest {
                 if (isScrollingFast) delay(Motion.REST)
                 subject = it
@@ -221,21 +217,6 @@ class HomeScreen(private val app: AppContainer) : LoftScreen {
     /** A tile lies on a shelf or on the grid, and its own page does not care which. */
     private fun changeTile(id: String, to: (Tile) -> Tile) {
         if (state.layout.tile(id) != null) state.change { it.withTile(id, to) } else grid.change(id, to)
-    }
-
-    /** The first time there are games, Home is given something to begin with. An empty one says nothing about what it is for. */
-    private suspend fun fillFirstHome() {
-        if (grid.isSeeded) return
-        // An app or two that Android calls games are there before any folder was chosen. Home waits for the real library.
-        val entries = app.library.snapshot.filterNotNull().map { it.entries.filter { entry -> entry.games.isNotEmpty() } }
-            .first { all -> all.any { it.system.installedApps == null && it.system.appInstallers.isEmpty() } }
-        val byGames = entries.sortedByDescending { it.games.size }
-        fun pin(game: Game) = GamePin(game.id, game.systemId, game.title)
-        grid.seed(
-            HomeGrid.firstPins(
-                byGames.map { ShelfPin(it.system.id, it.system.name) }, byGames.map { pin(it.games.first()) }, ContinueWidget.ID,
-            ),
-        )
     }
 
     private fun subjectNow(): Subject? = when {

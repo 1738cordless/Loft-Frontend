@@ -30,8 +30,8 @@ class KeyPadTest {
             assertEquals(PadKey.Done, pad.keyFor(padActionFor(KeyEvent.KEYCODE_BUTTON_Y, style, nintendoLetters = false)!!))
             assertEquals(PadKey.Letter('q'), pad.keyFor(PadAction.Open))
         }
-        assertEquals(PadKey.Delete, pad.keyFor(padActionFor(KeyEvent.KEYCODE_BUTTON_Y, GlyphStyle.Nintendo)!!))
-        assertEquals(PadKey.Done, pad.keyFor(padActionFor(KeyEvent.KEYCODE_BUTTON_X, GlyphStyle.Nintendo)!!))
+        assertEquals(PadKey.Delete, pad.keyFor(padActionFor(KeyEvent.KEYCODE_BUTTON_Y, GlyphStyle.Nintendo, nintendoLetters = true)!!))
+        assertEquals(PadKey.Done, pad.keyFor(padActionFor(KeyEvent.KEYCODE_BUTTON_X, GlyphStyle.Nintendo, nintendoLetters = true)!!))
     }
 
     @Test

@@ -31,7 +31,7 @@ fun interface PadHandler {
 }
 
 /** Only gamepad X/Y reports vary. Confirm, Back and keyboard shortcuts are positional. */
-fun padActionFor(keyCode: Int, profile: GlyphStyle = GlyphStyle.Xbox, nintendoLetters: Boolean = true): PadAction? = when (keyCode) {
+fun padActionFor(keyCode: Int, profile: GlyphStyle = GlyphStyle.Xbox, nintendoLetters: Boolean = false): PadAction? = when (keyCode) {
     KeyEvent.KEYCODE_DPAD_UP -> PadAction.Up
     KeyEvent.KEYCODE_DPAD_DOWN -> PadAction.Down
     KeyEvent.KEYCODE_DPAD_LEFT -> PadAction.Left

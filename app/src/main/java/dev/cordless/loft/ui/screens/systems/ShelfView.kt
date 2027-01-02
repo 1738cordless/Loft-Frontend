@@ -136,7 +136,7 @@ private fun CarouselShelf(items: ShelfItems, look: ShelfLook, places: CoverPlace
     val plan = remember(items.count, items.aspect, metrics, covered, look.gap, width, density) {
         with(density) {
             CarouselPlan(
-                List(items.count) { items.aspect }, metrics.coverHeight.toPx(), look.gap.dp.toPx(),
+                items.count, items.aspect, metrics.coverHeight.toPx(), look.gap.dp.toPx(),
                 metrics.anchor.toPx(), (covered.top + metrics.top).toPx(), width.toPx(),
             )
         }

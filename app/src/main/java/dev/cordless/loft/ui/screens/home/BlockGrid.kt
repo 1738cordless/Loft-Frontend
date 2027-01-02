@@ -1,6 +1,5 @@
 package dev.cordless.loft.ui.screens.home
 
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,13 +25,12 @@ import dev.cordless.loft.ui.components.LocalPadInUse
 import dev.cordless.loft.ui.components.domino
 import dev.cordless.loft.ui.components.pageFoot
 import dev.cordless.loft.ui.components.rememberEntrance
+import dev.cordless.loft.ui.components.revealFocus
 import dev.cordless.loft.ui.components.softFoot
 import dev.cordless.loft.ui.components.softTop
 import dev.cordless.loft.ui.screens.home.widgets.Skeleton
 import dev.cordless.loft.ui.shell.LocalHandsActive
-import dev.cordless.loft.ui.shell.LocalSingleScreen
 import dev.cordless.loft.ui.theme.Loft
-import dev.cordless.loft.ui.theme.Motion
 import dev.cordless.loft.ui.theme.Radius
 import dev.cordless.loft.ui.theme.Size
 import dev.cordless.loft.ui.theme.Space
@@ -94,7 +92,9 @@ internal fun BlockGrid(
     val firstSeen = remember(grid) { grid.firstVisibleItemIndex }
     val reduced = Loft.reduceMotion
     val pad = LocalPadInUse.current
-    LaunchedEffect(focus, count, columns, active, pad) { if (focus >= 0 && active && pad) grid.keepInView(focus, columns, reduced) }
+    LaunchedEffect(grid, focus, count, columns, constraints, foot, active, pad, reduced) {
+        if (active && pad && count != null && focus in 0 until count) grid.revealFocus(focus, reduced)
+    }
     if (onTouchRest != null) {
         // A flick can leave the focused block off the screen. When it rests, one in sight takes over;
         // it never fights the finger or the controller.
@@ -116,21 +116,6 @@ internal fun BlockGrid(
             else items(count, key) { index -> Box { block(index, width, height, Modifier.domino(if (entering) index - firstSeen else null)) } }
         }
     }
-}
-
-/** Keeps one more row in sight on the side the focus is moving to, so it is clear what comes next. */
-private suspend fun LazyGridState.keepInView(index: Int, columns: Int, jump: Boolean) {
-    val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return scrollToItem((index - columns).coerceAtLeast(0))
-    val top = layoutInfo.viewportStartOffset + layoutInfo.beforeContentPadding
-    val bottom = layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding
-    val height = item.size.height
-    val margin = minOf(height / 2, ((bottom - top - height) / 2).coerceAtLeast(0))
-    val by = when {
-        item.offset.y - margin < top -> item.offset.y - margin - top
-        item.offset.y + height + margin > bottom -> item.offset.y + height + margin - bottom
-        else -> return
-    }
-    if (jump) scroll { scrollBy(by.toFloat()) } else animateScrollBy(by.toFloat(), Motion.focus())
 }
 
 /** The whole block nearest to [focus], or null when that one can be seen itself. */
